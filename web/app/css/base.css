@@ -41,6 +41,8 @@ h3:first-child { margin-top: 0; }
 h4 { font-size: var(--t); font-weight: 600; }
 .muted { color: var(--text-2); }
 .small { font-size: var(--t-s); }
+/* (the browser's own small is .83em: 10.8 px inside a chip - too small in a dark room) */
+small { font-size: var(--t-xs); }
 .grow { flex: 1; }
 a { color: var(--text); }
 :focus-visible { outline: 2px solid var(--lit); outline-offset: 1px; }

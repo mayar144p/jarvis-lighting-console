@@ -55,7 +55,7 @@
 .cue-fx { font-size: var(--t-xs); color: var(--lit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .cue-parts { margin-left: 4px; font-size: var(--t-xs); padding: 2px 6px; }
 .cue-fadecell { display: flex; align-items: center; gap: 4px; }
-.cue-fadecell .cue-parts { margin-left: 0; display: inline-flex; align-items: center; gap: 4px; height: calc(26px * var(--ctl)); }
+.cue-fadecell .cue-parts { margin-left: 0; display: inline-flex; align-items: center; gap: 4px; height: var(--h-s); }
 .cue-fadecell .cue-parts svg { width: 13px; height: 13px; }
 
 .cm-row { display: grid; grid-template-columns: 70px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; }

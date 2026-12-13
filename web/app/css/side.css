@@ -50,6 +50,7 @@ body.dragging-heads .grp-row { outline: 1px dashed color-mix(in srgb, var(--lit)
 .fx-table td { height: calc(28px * var(--ctl)); padding: 0 8px; overflow: hidden; vertical-align: middle; }
 .fx-table .c-no { width: calc(46px * var(--ctl)); color: var(--text-3); font-size: var(--t-s); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-table td.c-no { padding-left: var(--pad); padding-right: 0; }
+.fx-table th:is(.c-no, .c-addr) { font-size: var(--t-xs); }
 .fx-table td.c-no > * { vertical-align: middle; }
 .fx-table .c-addr { width: calc(56px * var(--ctl)); padding-right: var(--pad); color: var(--text-2); font-size: var(--t-s); text-align: right; font-variant-numeric: tabular-nums; }
 .fx-table td.c-name { position: relative; padding-right: 4px; }

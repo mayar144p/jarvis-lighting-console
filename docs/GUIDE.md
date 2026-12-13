@@ -8,7 +8,7 @@ How to use the desk. Getting it running is in the [README](../README.md)'s quick
 |---|---|
 | **Title bar** | the show's name and its menu (new, save, open, paperwork, **Check the show…**), **Blind** / **Go live…** (the output), **Arm FX** / **Kill FX**, the three modes, the tempo, the command line (**Command or ask…**), the **Copilot**, undo and redo with the last changes named, the lock, the 3D view, the phone remote, settings and help |
 | **Groups and Lights** (the side panel, left) | **Groups** at the top, each with its colour, its name and how many lights: click one to select its lights (Ctrl / Shift + click adds them or takes them out), hold it to flash them, hover it to ring them in the 3D view (double-click frames them), right-click to add the selected lights, take them out, make it exactly the selection, rename or delete it; **+** makes a group of the selection. Buttons, faders and sound links that use a group follow. **Lights** below: every light, one line each - number, kind, name, address (a run of the same light folds into one line: its numbers open it); the magnifier filters the list, **+** adds lights, **⋯** has the rest (the same type, every mover, every light with gobos, one light at a time, Highlight, the DMX map, parking, arranging, limits). **Drag** a light (or the selected lights) onto a group to put it in. At the foot, the selection: how many, **Locate**, **Group…** (make a group of them, add them to a group, take them out of one), then **All**, **None**, **Odd**, **Even**, **Left**, **Right** |
-| **Programmer** (the middle) | tabs for what the selection can actually do: **Colour** (HSV picker, swatches, hex, white temperature, wheel steps), **Position** (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), **Beam** (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), **Effects** and **Palettes** - a laser's and a special effect's own tabs too when one is selected. The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **Effects** - *Effects*, *Running* (with how many run) and *Step & paint*. Beside every tab, the **Level** bar with **Full** and **Out** under it (double-click the bar: full); under the tab, the value bar; along the foot, **Clear**, **Make a button…**, **Update** and **Record cue…** |
+| **Programmer** (the middle) | tabs for what the selection can actually do: **Colour** (HSV picker, swatches, hex, white temperature, wheel steps), **Position** (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), **Beam** (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), **Effects** and **Palettes** - a laser's and a special effect's own tabs too when one is selected. The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **Effects** - *Effects*, *Running* (with how many run) and *Step & paint*. Beside every tab, the **Level** bar with **Full** and **Out** under it (double-click the bar: full); under the tab, the value bar; along the foot, **Clear** with what the programmer holds beside it (*Dimmer · 3 lights ×*, *Position ×*...: **×** clears just that kind; with many kinds the counts move to the tooltip), **Make a button…**, **Update** and **Record cue…** |
 | **The dock** (under the programmer) | **Buttons** (pages of instant buttons), **Cues** (the playbacks: a fader, GO, Flash, back and stop each, **+** for a new one, the cue list of the one in focus), **Timeline** (the show against the music) and **Group faders**; ⤢ gives it the whole middle |
 | **Master** (right) | the grand master, **Release all** (hold it) and **BLACKOUT**: the same place in Program and Live (Set up is for patching: the status bar says when blackout is on) |
 | **Status bar** | output target and rate, network, what is connected, feed health, last save |
@@ -426,7 +426,7 @@ dimmer effects on the selected lights.
 1. Select the lights, open **Effects**, pick an effect and set its size, speed and
    spread (how it runs across the lights - **Left to right**, **Middle out**...).
 2. **Run** starts it; it is recorded into cues and buttons like any look.
-3. Running effects show as a chip on the programmer bar: **×** on the chip
+3. Running effects show as a chip at the programmer's foot, beside Clear: **×** on the chip
    or **Stop mine** stops yours (a cue's, a button's or the timeline's keep
    running).
 
@@ -800,6 +800,12 @@ Every button, fader, pad and knob follows its own finger - hold BLACKOUT with
 one finger and tap Flash with another; a second finger landing on a fader
 already being moved is ignored. A finger held still on a button is a held
 button, never a menu (the mouse's right-click still opens its menu).
+
+Show keys act the moment they are touched, not when the finger lifts: **GO**,
+**BLACKOUT**, **Back**, Full and Out, the quick colours, **Clear** and the
+timeline's Play and Stop, as well as the buttons. They light up at once, and
+every tap counts however fast you go - twelve quick taps on BLACKOUT end
+where twelve taps should.
 
 Windows' own gestures (a swipe in from an edge for Task View, notifications or
 the taskbar; three or four fingers to switch apps or show the desktop) are

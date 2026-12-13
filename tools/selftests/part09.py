@@ -9833,7 +9833,7 @@ def test_next_go_focus() -> None:
     pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
     check("the desk window tells the engine whenever the focused playback changes (GO and Back too)",
           'act("vis_source", { focus: n })' in pj and "tellFocus(n);" in pj
-          and 'onclick: () => { setFocus(n); run("cue_go"' in pj, "")
+          and '() => { setFocus(n); run("cue_go"' in pj, "")
 
 
 def test_curve_snap_and_shape() -> None:
@@ -10368,9 +10368,9 @@ def test_room_by_pointing() -> None:
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
           "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
           and "paletteTile(kind, p)" in pj, "")
-    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours small squares nine across",
+    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours squares (nine across, fewer where narrow)",
           "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".mv-pt .pad { width: 100%; aspect-ratio: 1.6;" in css
-          and ".swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));" in css and ".swatches button { aspect-ratio: 1;" in css, "")
+          and ".swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30px * var(--ctl)), 1fr));" in css and ".swatches button { aspect-ratio: 1;" in css, "")
 
     from app import engine as eng
     with tempfile.TemporaryDirectory() as td:

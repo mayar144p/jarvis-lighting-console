@@ -24,10 +24,14 @@
 .prog-heads-k { flex: none; color: var(--text-3); font-size: var(--t-xs); }
 .prog-heads .chip { flex: none; height: var(--h-s); }
 .heads-seg { flex: none; }
-.heads-seg button { min-width: calc(28px * var(--ctl)); height: calc(var(--h-s) - 4px); padding: 0 8px; }
+.heads-seg button { min-width: calc(28px * var(--ctl)); height: var(--h-s); padding: 0 8px; }
 .heads-seg .slot-dot { width: 7px; height: 7px; }
 /* what the programmer holds: a chip per kind, its x takes it out */
-.prog-in { display: flex; align-items: center; gap: 5px; flex: none; overflow-x: auto; scrollbar-width: none; padding: 6px var(--pad); border-bottom: 1px solid var(--line); }
+.prog-in { display: flex; align-items: center; gap: 5px; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* (it sits in the foot row beside Clear, and takes the spare width: no row of its own) */
+.prog-in:not([hidden]) + .grow { display: none; }
+/* many kinds held: the names stay, the counts go to the tooltip */
+.prog-in.many .prog-in-chip small { display: none; }
 .prog-cells { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--pad); border-bottom: 1px solid var(--line); }
 .prog-cells .chip.on { background: var(--lit); color: var(--lit-ink); }
 /* a button held, a button being changed: a strip saying so, with its keys */
@@ -486,8 +490,9 @@ details.open-find > summary { cursor: pointer; padding: 4px 0; }
 /* a palette's tiles (the same as on the Palettes page): four across here */
 .palette-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); gap: 4px; margin: 0 0 12px; }
 .col-saved .palette-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
-/* the quick colours: small squares, nine across */
-.swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; max-width: calc(330px * var(--ctl)); }
+/* the quick colours: squares, nine across - fewer, on more rows, where the
+   column is narrow (nine across went down to 18 px: too small to hit) */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30px * var(--ctl)), 1fr)); gap: 5px; max-width: calc(330px * var(--ctl)); }
 .swatches button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
 .swatches button:hover { transform: scale(1.06); }
 .swatches button.on { outline: 2px solid var(--lit); outline-offset: 1px; }

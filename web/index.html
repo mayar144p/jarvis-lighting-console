@@ -272,7 +272,6 @@
         <span class="prog-sel" id="prog-sel"></span>
         <div class="prog-heads" id="prog-heads" hidden></div>
       </div>
-      <div class="prog-in" id="prog-in" hidden></div>
       <div class="prog-cells" id="prog-cells" hidden></div>
       <div class="prog-held" id="prog-held" hidden></div>
       <div class="prog-held prog-editing" id="prog-editing" hidden></div>
@@ -413,6 +412,9 @@
       <!-- the programmer's actions: always here, on every tab -->
       <div class="prog-acts" id="prog-acts">
         <button class="btn" id="prog-clear" title="Clear the programmer">Clear</button>
+        <!-- what the programmer holds, by kind (× clears one): beside Clear, so it
+             takes no height from the programmer -->
+        <div class="prog-in" id="prog-in" hidden></div>
         <span class="grow"></span>
         <button class="btn" id="prog-make" title="A button (on / off) of what the selected lights do now - position, colour, beam and the movement running. It turns on and holds those lights: change them again by turning it off.">Make a button…</button>
         <button class="btn" id="prog-update" title="Update: merge the programmer into the cue that is on">Update</button>
