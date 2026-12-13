@@ -340,7 +340,7 @@ class RigMixin:
         "set_address", "patch_from_csv", "import_scan",
         "remap_heads", "patch_list", "rename_head",
         "set_limits", "clear_limits", "set_orient", "line_up", "keep_out_here", "stay_in", "room_fit",
-        "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "set_venue", "venue_template", "venue_reset",
+        "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_update", "keep_facing", "venue_rig", "venue_orient",
         "venue_remove", "venue_underlay",
@@ -1476,6 +1476,64 @@ class RigMixin:
                         "rigging": len(v.get("rigging") or [])})
         self._venue_list_cache = (stamp, out)
         return out
+
+    def _pod_dir(self) -> Path:
+        return self._venue_dir().parent / "pods"
+
+    def _a_pod_save(self, id=None, name="", **_):
+        """Save a truss (or pipe) with the lights hung on it as a pod, to put
+        into any venue again: Pods -> its name.  The lights' types, modes,
+        names and places along it go with it; addresses are given afresh."""
+        v = venue_mod.normalise(self.venue)
+        where = venue_mod.find(v, str(id or ""))
+        if not where or where[0] != "rigging":
+            raise ValueError("pick a truss or pipe to save as a pod")
+        src = v["rigging"][where[1]]
+        label = str(name or src.get("name") or "Pod").strip()[:40]
+        riders = [json.loads(json.dumps(h, default=str)) for h in self.patch
+                  if (h.get("mount") or {}).get("rig") == src["id"]]
+        payload = {"version": 1, "name": label, "item": json.loads(json.dumps(src, default=str)), "lights": riders,
+                   "saved": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        d = self._pod_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        key = self._venue_key(label)
+        (d / f"{key}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return {"key": key, "summary": f"pod {label!r} saved with {len(riders)} light(s)"}
+
+    def _a_pod_list(self, **_):
+        d = self._pod_dir()
+        out = []
+        for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+            try:
+                j = json.loads(f.read_text(encoding="utf-8"))
+                out.append({"key": f.stem, "name": j.get("name") or f.stem, "kind": (j.get("item") or {}).get("kind"),
+                            "lights": len(j.get("lights") or [])})
+            except (OSError, ValueError):
+                continue
+        return {"pods": out}
+
+    def _a_pod_insert(self, key="", x=None, z=None, **_):
+        """Put a saved pod into this venue, its middle at x / z (or where it
+        was saved): the truss, and new lights hung on it as they were."""
+        f = self._pod_dir() / f"{self._venue_key(key)}.json"
+        if not f.is_file():
+            raise ValueError(f"no pod {key!r}")
+        j = json.loads(f.read_text(encoding="utf-8"))
+        raw = {k: (list(x_) if isinstance(x_, list) else x_) for k, x_ in (j.get("item") or {}).items() if k not in ("id", "group")}
+        mx, mz = (raw["a"][0] + raw["b"][0]) / 2, (raw["a"][2] + raw["b"][2]) / 2
+        dx = float(x) - mx if x is not None else 0.0
+        dz = float(z) - mz if z is not None else 0.0
+        for end in ("a", "b"):
+            raw[end] = [raw[end][0] + dx, raw[end][1], raw[end][2] + dz]
+        raw["name"] = j.get("name") or raw.get("name")
+        v, item = venue_mod.add_item(venue_mod.normalise(self.venue), raw)
+        self._set_venue_doc(v)
+        rows = j.get("lights") or []
+        for i, h in enumerate(rows):
+            h["head_no"] = -1 - i                      # (the copies are numbered afresh)
+        mounts = {h["head_no"]: {**(h.get("mount") or {}), "rig": item["id"]} for h in rows}
+        made = self._copy_heads(rows, dx, 0.0, dz, mounts) if rows else []
+        return self._venue_result(f"pod {raw['name']!r} in, with {len(made)} light(s)", id=item["id"], heads=made)
 
     def _a_venue_save(self, name="", lights=True, **_):
         """Save this venue under a name - its room, rigging, zones and

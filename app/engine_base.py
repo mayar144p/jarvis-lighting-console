@@ -93,7 +93,7 @@ UNDO_EXCLUDED = frozenset({
     "line_up_marks", "status", "undo", "redo", "cue_go", "cue_back", "cue_forward", "quick_fader", "show_templates", "beam_spot",
     # quick buttons are played, not edited: a flash is not an undo step
     "quick_press", "quick_release_all", "quick_rate", "group_flash", "quick_profile_use", "quick_alive",
-    "ready_check", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info",
+    "ready_check", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info", "pod_list", "pod_save",
     # the timeline's transport is playing the show, not editing it
     "timeline_play", "timeline_pause", "timeline_stop", "timeline_seek",
     "blackout", "master", "playback_level", "playback_activate",
@@ -690,7 +690,7 @@ ACTIONS = (
     "venue_template", "venue_reset", "venue_room", "venue_stage", "venue_add",
     "venue_shape", "venue_build", "venue_describe", "venue_array", "venue_align", "venue_ceiling", "venue_preview", "quick_from_programmer",
     "venue_update", "venue_remove", "venue_underlay", "venue_crowd",
-    "venue_camera", "venue_info", "venue_orient", "attach_heads", "place_many", "duplicate_heads", "venue_duplicate",
+    "venue_camera", "venue_info", "venue_orient", "attach_heads", "place_many", "duplicate_heads", "venue_duplicate", "pod_save", "pod_list", "pod_insert",
     "quick_set", "quick_colour_row", "quick_group_controls", "quick_edit", "quick_update", "quick_press", "quick_alive", "quick_release_all", "quick_defaults",
     "quick_page", "quick_profile", "quick_profile_use", "quick_move", "quick_rate", "group_flash", "quick_from_laser", "quick_style", "quick_layout", "show_new", "show_template", "show_templates", "tempo_phrase",
     "venue_save", "venue_open", "venue_delete",

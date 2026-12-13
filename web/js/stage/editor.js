@@ -63,7 +63,7 @@ export class VenueEditor {
         setTimeout(() => { this.busy = false; }, 0);
       }
     });
-    tc.addEventListener("objectChange", () => this._preview());
+    tc.addEventListener("objectChange", () => { this._preview(); if (this.rotKnob.visible) this._placeRotKnob(); });
     tc.addEventListener("change", () => { stage.dirty = true; });
     this.tc = tc;
     this.helper = tc.getHelper();
@@ -92,6 +92,94 @@ export class VenueEditor {
     this.multiMarks = new THREE.Group();
     this.overlay.add(this.multiMarks);
     this.multiMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, toneMapped: false, depthTest: false });
+    // the turn handle: a round knob beside what is picked - drag it round
+    // to turn it (15° steps, Alt for free), in any view and either mode
+    const knobMat = new THREE.MeshBasicMaterial({ color: 0x4fd0ee, toneMapped: false, depthTest: false });
+    this.rotKnob = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 28, Math.PI * 1.5), knobMat);
+    ring.rotation.x = -Math.PI / 2;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 12), knobMat);
+    tip.position.set(0.2, 0, 0.05);
+    tip.rotation.x = Math.PI / 2;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), knobMat);
+    for (const m of [ring, tip, ball]) { m.renderOrder = 999; this.rotKnob.add(m); }
+    this.rotKnob.renderOrder = 999;
+    this.rotKnob.visible = false;
+    this.overlay.add(this.rotKnob);
+    this._wireRotKnob();
+  }
+
+  /** Put the turn knob beside the picked rig / object / light. */
+  _placeRotKnob() {
+    const s = this.sel;
+    const ok = this.enabled && s && !this.draw && (s.type === "object" || s.type === "rig" || s.type === "light") && !(s.item && s.item.bend);
+    this.rotKnob.visible = !!ok;
+    if (!ok) return;
+    let r = 0.6;
+    if (s.type === "rig" && s.item) r = Math.hypot(s.item.a[0] - s.item.b[0], s.item.a[2] - s.item.b[2]) / 2 + 0.5;
+    else if (s.type === "object" && s.item) r = Math.max(s.item.w || 1, s.item.d || 1) / 2 + 0.5;
+    const p = this.proxy.position;
+    this.rotKnob.position.set(p.x + r * 0.71, p.y + 0.02, p.z - r * 0.71);
+    const cam = this.stage.camera;
+    const k = cam.isOrthographicCamera ? Math.max(0.6, (cam.top - cam.bottom) / cam.zoom / 14) : 1;
+    this.rotKnob.scale.setScalar(k);
+    this.stage.dirty = true;
+  }
+
+  _wireRotKnob() {
+    const stage = this.stage;
+    const dom = stage.renderer.domElement;
+    let t = null;
+    const angAt = (ev) => {
+      const q = this.floorPoint(ev, t.c.y);
+      return q ? Math.atan2(-(q.z - t.c.z), q.x - t.c.x) : null;
+    };
+    dom.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || !this.rotKnob.visible || this.draw) return;
+      const hit = this._ray(ev).intersectObjects(this.rotKnob.children, false)[0];
+      if (!hit) return;
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+      stage.controls.enabled = false;
+      this.busy = true;
+      this.tc.setMode("rotate");
+      this._begin();
+      t = { c: this.proxy.position.clone(), q0: this.proxy.quaternion.clone(), a0: 0 };
+      t.a0 = angAt(ev) ?? 0;
+      dom.classList.add("turning");
+    }, true);
+    window.addEventListener("pointermove", (ev) => {
+      if (!t) return;
+      const a = angAt(ev);
+      if (a === null) return;
+      let d = a - t.a0;
+      if (!ev.altKey) d = Math.round(d / (Math.PI / 12)) * (Math.PI / 12);
+      const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d);
+      this.proxy.quaternion.copy(yaw.multiply(t.q0));
+      this._preview();
+      this.rotKnob.rotation.y = d;
+      if (!t.tag) {
+        t.tag = document.createElement("div");
+        t.tag.className = "stage-dragtag";
+        (dom.parentElement || document.body).append(t.tag);
+      }
+      const r = dom.getBoundingClientRect();
+      t.tag.textContent = `${Math.round(-d * 180 / Math.PI) || 0}°${ev.altKey ? "" : "  ·  Alt: free"}`;
+      t.tag.style.left = `${ev.clientX - r.left + 16}px`;
+      t.tag.style.top = `${ev.clientY - r.top + 16}px`;
+      stage.dirty = true;
+    }, true);
+    window.addEventListener("pointerup", () => {
+      if (!t) return;
+      if (t.tag) t.tag.remove();
+      t = null;
+      dom.classList.remove("turning");
+      this._end();
+      this.rotKnob.rotation.y = 0;
+      this._applyMode();
+      stage.controls.enabled = true;
+      setTimeout(() => { this.busy = false; }, 0);
+    }, true);
   }
 
   // ------------------------------------------------------------ lifecycle
@@ -165,6 +253,7 @@ export class VenueEditor {
     this.helper.visible = false;
     this.handles.clear();
     this.snapMark.visible = false;
+    if (this.rotKnob) this.rotKnob.visible = false;
     this.sel = null;
     this.stage.dirty = true;
   }
@@ -250,7 +339,7 @@ export class VenueEditor {
     this.handles.clear();
     this.snapMark.visible = false;
     this.sel = sel;
-    if (!sel) { this.clear(); if (!opts.silent && this.hooks.onSelect) this.hooks.onSelect(null); return; }
+    if (!sel) { this.clear(); this.rotKnob.visible = false; if (!opts.silent && this.hooks.onSelect) this.hooks.onSelect(null); return; }
     const p = this.proxy;
     p.rotation.set(0, 0, 0);
     p.scale.set(1, 1, 1);
@@ -300,6 +389,7 @@ export class VenueEditor {
     this.tc.attach(p);
     this.helper.visible = true;
     this._applyMode();
+    this._placeRotKnob();
     if (!opts.silent && this.hooks.onSelect) this.hooks.onSelect(this.sel);
   }
 

@@ -403,6 +403,11 @@ export function initStage() {
       } },
       { label: "The crowd…", hint: "dancing, shadows, how many", run: () => crowdMenu(btn, keep) },
       "-",
+      { label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
+        const other = stage.proj === "top" ? "per" : "top";
+        window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
+      } },
+      "-",
       { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
       "-",
       { label: tick(stage.options.labels !== false) + "Light numbers", hint: "every light's number on the plan views; the selected ones in 3D", run: () => {
@@ -549,7 +554,9 @@ function initVisBar() {
   stage.setOptions({ roomSizes: pref("roomSizes", "0") === "1", beamInfo: pref("beamInfo", "1") === "1" });
   try { stage.setMeasures(JSON.parse(pref("measures", "[]"))); } catch (e) { /* none */ }
   if (pref("plotLabels", "1") === "0") stage.setOptions({ labels: false });
-  const cam = pref("visCam", "per");
+  // a second view (Show ▾ → Open a second view): ?window=stage&view=top
+  const asked = new URLSearchParams(location.search).get("view");
+  const cam = ["per", "top", "front", "side", "free"].includes(asked) ? asked : pref("visCam", "per");
   if (cam !== "per") setTimeout(() => stage.setProjection(cam), 600);   // once the room is in
   showProjection(stage.proj);
   // pictures a second, twice a second (dimmed while nothing moves)

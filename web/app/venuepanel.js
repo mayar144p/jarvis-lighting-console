@@ -516,6 +516,7 @@ function renderInspector(sel) {
         sel.length ? h("button.btn.small", { onclick: () => run("attach_heads", { heads: sel, rig: s.id }, { toast: true }) }, `Put ${sel.length} selected light${sel.length === 1 ? "" : "s"} on it`) : null,
         copiesBtn(s.id, found.kind, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
         dupBtn(s.id, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
+        podBtn(s.id, found),
         del(s.id, found.kind)));
   } else if (s.type === "object") {
     const o = (venue().objects || []).find((x) => x.id === s.id);
@@ -683,6 +684,28 @@ function dupBtn(id, axis) {
   }, "Duplicate with lights");
 }
 
+/** Save a truss with its lights as a pod, to put into any venue: + Add → Pods. */
+function podBtn(id, found) {
+  if (found.bend) return null;
+  return h("button.btn.small", {
+    title: "Keep this truss and the lights on it, to drop into any venue (+ Add → Pods)",
+    onclick: async () => {
+      const name = await promptBox("Save as a pod", "Name of the pod", found.name || "Front truss pod", { ok: "Save" });
+      if (name) run("pod_save", { id, name }, { toast: true });
+    },
+  }, "Save as pod…");
+}
+
+/** Put a saved pod in: click on the plan where its middle goes. */
+async function insertPod(p) {
+  toPlan();
+  hint(`${p.name}: click where its middle goes. Esc cancels.`);
+  const at = await new Promise((res) => stage.pickPoint(res));
+  if (!at) return;
+  const r = await run("pod_insert", { key: p.key, x: at.x, z: at.z }, { toast: true });
+  if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+}
+
 function copiesBtn(id, what, axis) {
   return h("button.btn.small", {
     title: `Make copies of this ${what} in a row`,
@@ -724,7 +747,9 @@ function icon(kind) {
   return h("svg.lib-ic", { viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: ICON[kind] || ICON.wall }));
 }
 
-function addLibrary() {
+async function addLibrary() {
+  const got = await run("pod_list", {}, { silentError: true });
+  const pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `pod · ${p.lights} light${p.lights === 1 ? "" : "s"}`, run: () => insertPod(p) }));
   const rig = RIG_ADD.map(([k, l, hint]) => ({ k, l, hint, run: () => addItem(k, l) }));
   const objs = OBJECT_ADD.filter((x) => x !== "-").map(([k, l]) => ({ k, l, run: () => addItem(k, l) }));
   const st = { k: "stage", l: "Stage deck", hint: "8 × 4 m, 60 cm high", disabled: !!venue().stage,
@@ -738,7 +763,7 @@ function addLibrary() {
     { k: "library", l: "Rigging report…", hint: "loads, pick-up points, parts", run: () => import("./rigdialog.js").then((m) => m.openRigDialog("report")) },
     { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
   ];
-  const groups = [["Rigging", rig], ["The room", [st, ...objs]], ["Advanced", adv]];
+  const groups = [["Rigging", rig], ...(pods.length ? [["Pods (saved trusses with their lights)", pods]] : []), ["The room", [st, ...objs]], ["Advanced", adv]];
   const find = h("input.lib-find", { type: "search", placeholder: "Search: truss, bar, speaker, screen…", "aria-label": "Search the library" });
   const list = h("div.lib-list");
   let close = null;

@@ -234,6 +234,7 @@ export class Stage {
     this.controls.addEventListener("change", () => {
       this.dirty = true;
       this.camMoved = true;
+      if (this.editor && this.editor.rotKnob && this.editor.rotKnob.visible && !this.editor.busy) this.editor._placeRotKnob();   // (keeps its size on zoom)
       if (this.opts.onCamera) this.opts.onCamera(this.cameraState());
     });
 
@@ -369,7 +370,11 @@ export class Stage {
     if (this.editor) this.editor.refresh();
     // a drawn room that changed size: back to its front - but not for the
     // stand-in room that follows the lights, and not while arranging
-    if ((firstRoom && !this._userMoved) || (roomChanged && !auto && !this.editing)) this.view("front", jump);
+    // (a flat view keeps its view: it is framed to the new room instead)
+    if ((firstRoom && !this._userMoved) || (roomChanged && !auto && !this.editing)) {
+      if (this.proj === "per") this.view("front", jump);
+      else this.setProjection(this.proj);
+    }
     if (this.opts.onVenueBuilt) this.opts.onVenueBuilt(built);
   }
 
