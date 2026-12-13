@@ -102,7 +102,7 @@ function sideLabels(R, orient, outline) {
 }
 import { SfxSystem } from "./sfx.js";
 import { Shadows, SHADOW_SLOTS } from "./shadows.js";
-import { wireUp, wireTint, gridLines, WIRE, WIRE_RIG, WIRE_ROOM, WIRE_SEL, WIRE_BG } from "./wire.js";
+import { wireUp, wireTint, gridLines, plotLine, PLOT_COLOURS, WIRE, WIRE_RIG, WIRE_ROOM, WIRE_SEL, WIRE_BG } from "./wire.js";
 import { LIGHTS, MAX_BOUNCE, glowMap, streakMap, GoboAtlas } from "./materials.js";
 import { GPU_DEVICE, rendererOpts } from "./gpu.js";
 import { pictureOut, exposureFor } from "./picture.js";
@@ -364,6 +364,7 @@ export class Stage {
     this._applySky();
     cutaway(built, this.camera.position);
     this._underlayVisibility();
+    this.applyLayers();
     this.dirty = true;
     if (this.editor) this.editor.refresh();
     // a drawn room that changed size: back to its front - but not for the
@@ -1284,8 +1285,9 @@ export class Stage {
       this._applySky();
       this.scene.background.setHex(WIRE_BG);
     }
-    if (this._plotGrid) this._plotGrid.visible = this.wire;
+    if (this._plotGrid) this._plotGrid.visible = this.wire && this.layerOf("grid").show;
     this._gridSig = null;
+    this._drawLegend();
     this.dirty = true;
   }
 
@@ -1301,8 +1303,12 @@ export class Stage {
     for (const inst of this.fixtures.values()) {
       if (inst.ring) inst.ring.userData.wireSkip = true;
       inst.wireSel = this.selected.has(inst.head);
-      wireUp(inst.holder, true, inst.wireSel ? WIRE_SEL : WIRE);
+      inst.wireMat = inst.wireSel ? WIRE_SEL : this._plotMat(inst);
+      wireUp(inst.holder, true, inst.wireMat);
+      wireTint(inst.holder, inst.wireMat);
     }
+    this.applyLayers();
+    this._drawLegend();
   }
 
   /** Lit beams in a line drawing: one thin line each, in its colour. */
@@ -1370,7 +1376,7 @@ export class Stage {
     if (this.proj === "front") g = gridLines("x", R.x0, R.x1, "y", 0, R.h, R.z0 + 0.03);
     else if (this.proj === "side") g = gridLines("z", R.z0, R.z1, "y", 0, R.h, R.x0 + 0.03);
     else g = gridLines("x", R.x0, R.x1, "z", R.z0, R.z1, 0.004);
-    g.visible = this.wire;
+    g.visible = this.wire && this.layerOf("grid").show;
     this._plotGrid = g;
     this.scene.add(g);
   }
@@ -1567,6 +1573,100 @@ export class Stage {
     return this.raycaster.ray.intersectPlane(this._plotPlane(at), new THREE.Vector3());
   }
 
+
+  // ------------------------------------------------- layers and plot colours
+  /** What each layer shows and whether it can be picked / moved:
+   *  {room, rigging, objects, zones, lights, grid}: {show, lock}. */
+  setLayers(layers) {
+    this.layers = { ...(this.layers || {}), ...layers };
+    this.plotLocked = !!(this.layers.lights && this.layers.lights.lock);
+    this.applyLayers();
+  }
+
+  layerOf(kind) {
+    const L = this.layers || {};
+    return L[kind] || { show: true, lock: false };
+  }
+
+  /** Shows and hides the parts of the room by layer (after every build). */
+  applyLayers() {
+    const b = this.built;
+    if (b && b.group) {
+      const v = b.venue || {};
+      const rigIds = new Set((v.rigging || []).map((r) => r.id));
+      const owner = new Map();
+      if (b.items) for (const [id, g] of b.items) owner.set(g, rigIds.has(id) ? "rigging" : "objects");
+      for (const c of b.group.children) {
+        let kind = owner.get(c);
+        if (!kind) {
+          let zone = false;
+          c.traverse((o) => { if (o.userData && (o.userData.zone || o.userData.venueKind === "zone")) zone = true; });
+          kind = zone ? "zones" : "room";
+        }
+        if (c.userData.layerVis === undefined) c.userData.layerVis = c.visible;
+        const want = this.layerOf(kind).show;
+        // (a zone keeps its own on / off: the Zones button)
+        if (!want) c.visible = false;
+        else if (c.userData.layerHid) c.visible = true;
+        c.userData.layerHid = !want;
+      }
+    }
+    this.rigGroup.visible = this.layerOf("lights").show;
+    if (this._plotGrid) this._plotGrid.visible = this.wire && this.layerOf("grid").show;
+    this.dirty = true;
+  }
+
+  /** The colour of a light's lines on the plan: one colour, or by type,
+   *  or by universe (this.options.plotColour). */
+  _plotMat(inst) {
+    const mode = this.options.plotColour || "plain";
+    if (mode === "plain") return WIRE;
+    const key = this._plotKey(inst, mode);
+    const keys = this._plotKeys || (this._plotKeys = new Map());
+    if (!keys.has(key)) keys.set(key, keys.size);
+    return plotLine(keys.get(key));
+  }
+
+  _plotKey(inst, mode) {
+    const d = inst.data || {};
+    if (mode === "universe") return `Universe ${d.universe || 1}`;
+    const t = (d.body && (d.body.label || d.body.type)) || "Light";
+    return String(t).replace(/^./, (c) => c.toUpperCase());
+  }
+
+  /** A key in the corner of the plan when the lights are coloured. */
+  _drawLegend() {
+    const mode = this.options.plotColour || "plain";
+    if (!this._legend) {
+      this._legend = document.createElement("div");
+      this._legend.className = "plot-legend";
+      this.el.appendChild(this._legend);
+    }
+    const el = this._legend;
+    if (!this.wire || mode === "plain") { el.hidden = true; return; }
+    const keys = new Map();
+    for (const inst of this.fixtures.values()) {
+      const k = this._plotKey(inst, mode);
+      keys.set(k, (keys.get(k) || 0) + 1);
+    }
+    const order = this._plotKeys || new Map();
+    const rows = [...keys].sort((a, b) => (order.get(a[0]) ?? 99) - (order.get(b[0]) ?? 99)).map(([k, n]) => {
+      const c = "#" + PLOT_COLOURS[(order.get(k) || 0) % PLOT_COLOURS.length].toString(16).padStart(6, "0");
+      return `<div><i style="background:${c}"></i>${k.replace(/[<&]/g, "")} <span>${n}</span></div>`;
+    });
+    el.innerHTML = `<b>${mode === "universe" ? "By universe" : "By type"}</b>` + rows.join("");
+    el.hidden = false;
+  }
+
+  /** Colour the plan's lights: "plain", "type" or "universe". */
+  setPlotColour(mode) {
+    this.options.plotColour = ["type", "universe"].includes(mode) ? mode : "plain";
+    this._plotKeys = null;
+    for (const inst of this.fixtures.values()) inst.wireMat = null;
+    this._wireDirty = true;
+    this.dirty = true;
+  }
+
   /** A ring where lights dragged in from the list would land (`onRig`:
    *  on a truss, in the accent); null hides it. */
   dropPreview(p, onRig = false) {
@@ -1683,6 +1783,7 @@ export class Stage {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    if (!this.layerOf("lights").show) return null;
     const picks = [...this.fixtures.values()].map((i) => i.pick);
     const hit = this.raycaster.intersectObjects(picks, false)[0];
     return hit ? this.fixtures.get(hit.object.userData.head) : null;
@@ -3073,9 +3174,10 @@ export class Stage {
         inst.ring.rotation.x = -Math.PI / 2;
         inst.holder.add(inst.ring);
       }
-      if (this.wire && inst.wireSel !== this.selected.has(inst.head)) {
+      if (this.wire) {
         inst.wireSel = this.selected.has(inst.head);
-        wireTint(inst.holder, inst.wireSel ? WIRE_SEL : WIRE);
+        const want = inst.wireSel ? WIRE_SEL : this._plotMat(inst);
+        if (inst.wireMat !== want) { inst.wireMat = want; wireTint(inst.holder, want); }
       }
       if (inst.ring) {
         inst.ring.userData.wireSkip = true;

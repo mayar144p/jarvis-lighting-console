@@ -137,3 +137,14 @@ export function gridLines(a, a0, a1, b, b0, b1, c) {
   }
   return g;
 }
+
+// The plot's colours for "colour the lights by type / universe": light
+// enough to read on the dark, apart enough to tell apart.
+export const PLOT_COLOURS = [0xe3c04a, 0x5aa3ee, 0x5ac98b, 0xe06ab4, 0xa88cf0, 0xd6792c, 0x3aa29a, 0xc9483f, 0x84b03d, 0xeceae4];
+const _byColour = new Map();
+/** The line material for one of PLOT_COLOURS (made once). */
+export function plotLine(i) {
+  const c = PLOT_COLOURS[((i % PLOT_COLOURS.length) + PLOT_COLOURS.length) % PLOT_COLOURS.length];
+  if (!_byColour.has(c)) _byColour.set(c, line(c));
+  return _byColour.get(c);
+}

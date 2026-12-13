@@ -6,7 +6,7 @@ import { modelDefs } from "./real3d.js";
 import { initVenuePanel } from "./venuepanel.js";
 import { state, on, emit, patch } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, $$, menu, promptBox, toast, confirmBox } from "./ui.js";
+import { $, $$, h, menu, modal, promptBox, toast, confirmBox } from "./ui.js";
 import { atPointer, rowMenu } from "./fixtures.js";
 import { openVideoDialog, stopVideo, recording } from "./videorec.js";
 import { toggleLightMap, lightMapOn } from "./lightmap.js";
@@ -410,10 +410,11 @@ export function initStage() {
         stage.setOptions({ labels: now });
         keep("plotLabels", now ? "1" : "0");
       } },
-      { label: tick(!!stage.plotLocked) + "Lock the lights' places", hint: "in the flat views a drag can't move a light (for the show)", run: () => {
-        stage.plotLocked = !stage.plotLocked;
-        keep("plotLocked", stage.plotLocked ? "1" : "0");
-      } },
+      { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
+      "-",
+      ...[["plain", "Lights in one colour"], ["type", "Colour the lights by type"], ["universe", "Colour the lights by universe"]].map(([m, l]) => ({
+        label: tick((stage.options.plotColour || "plain") === m) + l, hint: m === "plain" ? "" : "on the plan views, with a key",
+        run: () => { stage.setPlotColour(m); keep("plotColour", m); } })),
     ]);
   });
   $("#vis-capture").addEventListener("click", (e) => menu(e.currentTarget, captureItems()));
@@ -541,7 +542,8 @@ function initVisBar() {
   on("snapshot", showSource);
   showSource();
   mouse(pref("visMouse", "camera"));
-  stage.plotLocked = pref("plotLocked", "0") === "1";
+  try { stage.setLayers(JSON.parse(pref("layers", "{}"))); } catch (e) { /* none saved */ }
+  stage.setPlotColour(pref("plotColour", "plain"));
   if (pref("plotLabels", "1") === "0") stage.setOptions({ labels: false });
   const cam = pref("visCam", "per");
   if (cam !== "per") setTimeout(() => stage.setProjection(cam), 600);   // once the room is in
@@ -557,6 +559,29 @@ function initVisBar() {
     fps.title = idle ? "Nothing is moving, so the 3D isn't drawing: it draws again the moment anything changes"
       : "How many pictures a second the 3D is drawing";
   }, 500);
+}
+
+const LAYERS = [["room", "The room", "walls, floor, the stage"], ["rigging", "Rigging", "truss, pipes, towers, stands"],
+  ["objects", "Objects", "booth, bar, speakers, screens, furniture"], ["zones", "Zones", "dance floor, bar, no-go…"],
+  ["lights", "Lights", "locked: a drag can't move them (for the show)"], ["grid", "Grid", "the metre grid on the plan"]];
+
+/** Layers: each part of the room shown or hidden, and locked so a click
+ *  or a drag can't move it (remembered on this computer). */
+function openLayers() {
+  const cur = () => stage.layers || {};
+  const save = () => { try { localStorage.setItem("haze.layers", JSON.stringify(cur())); } catch (e) { /* private */ } };
+  const row = ([k, label, hint]) => {
+    const L = { show: true, lock: false, ...(cur()[k] || {}) };
+    const show = h("input", { type: "checkbox", checked: L.show, "aria-label": `Show ${label}` });
+    const lock = h("input", { type: "checkbox", checked: L.lock, "aria-label": `Lock ${label}`, disabled: k === "grid" });
+    const set = () => { stage.setLayers({ [k]: { show: show.checked, lock: lock.checked } }); save(); };
+    show.addEventListener("change", set);
+    lock.addEventListener("change", set);
+    return h("tr", h("td", h("b", label), h("div.muted.small", hint)), h("td.c", show), h("td.c", lock));
+  };
+  modal({ title: "Layers", body: h("table.layers-table",
+    h("thead", h("tr", h("th", ""), h("th.c", "Show"), h("th.c", "Lock"))),
+    h("tbody", ...LAYERS.map(row))) });
 }
 
 function showProjection(kind) {

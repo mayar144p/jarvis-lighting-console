@@ -672,7 +672,8 @@ export class VenueEditor {
   click(ev) {
     if (this.draw) return this._drawClick(ev);
     if (this.tc.object && this.tc.axis) return;  // the click was on the gizmo
-    const got = this.pick(ev);
+    let got = this.pick(ev);
+    if (got && this._locked(got)) got = null;              // a locked layer: not picked
     if (ev.shiftKey && got && got.type === "item") {
       const f = this._item(got.id);
       if (f && f.key !== "zones") return this.toggleMulti(got.id);
@@ -681,6 +682,18 @@ export class VenueEditor {
     if (got.type === "handle") return this.selectHandle(got.key);
     if (got.type === "light" && this.hooks.pickLight) this.hooks.pickLight(got.head, ev);
     this.select(got);
+  }
+
+  /** Is what was clicked on a locked layer (stage.layers)? */
+  _locked(got) {
+    const L = (k) => this.stage.layerOf && this.stage.layerOf(k).lock;
+    if (got.type === "light") return L("lights");
+    if (got.type === "stage") return L("room");
+    if (got.type === "item") {
+      const f = this._item(got.id);
+      return !!f && L(f.key === "rigging" ? "rigging" : f.key === "zones" ? "zones" : "objects");
+    }
+    return false;
   }
 
   // ------------------------------------------------------------ drawing

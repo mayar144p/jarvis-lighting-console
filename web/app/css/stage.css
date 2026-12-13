@@ -194,3 +194,13 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 .lib-tile:hover, .lib-tile:focus-visible { background: var(--hover); border-color: var(--line-strong); outline: none; }
 .lib-tile[disabled] { opacity: .4; cursor: default; }
 .lib-ic { width: 30px; height: 30px; fill: none; stroke: var(--lit); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the plan coloured by type / universe: its key */
+.plot-legend { position: absolute; left: 10px; bottom: 54px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: color-mix(in srgb, var(--black) 85%, transparent); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--t-xs)/1.2 var(--font); color: var(--text-2); pointer-events: none; }
+.plot-legend b { color: var(--text); margin-bottom: 2px; }
+.plot-legend div { display: flex; align-items: center; gap: 6px; }
+.plot-legend i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.plot-legend span { color: var(--text-3); margin-left: auto; padding-left: 8px; font-family: var(--code); }
+.layers-table { width: 100%; border-collapse: collapse; }
+.layers-table td, .layers-table th { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.layers-table .c { text-align: center; width: 64px; }
