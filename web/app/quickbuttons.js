@@ -164,7 +164,34 @@ let lastKey = "";
 const held = new Map();
 
 const quick = () => (state.snap && state.snap.quick) || { buttons: [], active: [], names: {}, pages: 8, slots: 24 };
-const activeIds = () => new Set((state.lite && state.lite.quick_active) || quick().active || []);
+const deskActive = () => new Set((state.lite && state.lite.quick_active) || quick().active || []);
+// What a press shows before the desk answers: a latch lights (or goes out)
+// the moment it is touched, and a hold button goes dark the moment it is let
+// go - not one round trip and a feed tick later.  The desk's own word takes
+// over when it agrees, or after a moment if it never does (a press refused).
+const shown = new Map();                  // button id -> { on, until }
+const activeIds = () => {
+  const act = deskActive();
+  const now = performance.now();
+  for (const [id, o] of [...shown]) {
+    if (now > o.until || act.has(id) === o.on) { shown.delete(id); continue; }
+    if (o.on) act.add(id); else act.delete(id);
+  }
+  return act;
+};
+// a press that waits for the beat, or an effect that isn't armed, is not
+// shown early: the screen would claim what the rig isn't doing
+function showsAtOnce(b) {
+  if (!["latch", "hold"].includes(b.mode)) return false;
+  if (NEEDS_ARM.has(b.kind) && !fxArmed()) return false;
+  if (NO_QUANT.has(b.kind)) return true;
+  return !+(b.quant != null ? b.quant : (quick().quant || 0));
+}
+function showNow(b, on) {
+  shown.set(b.id, { on, until: performance.now() + 700 });
+  const el = document.querySelector(`#qb-grid .qbtn[data-id="${CSS.escape(b.id)}"]`);
+  if (el) el.classList.toggle("on", on);
+}
 const pendingIds = () => new Set((state.lite && state.lite.quick_pending) || quick().pending || []);
 // buttons that act the moment they're touched, whatever the beat setting
 const NO_QUANT = new Set(["fxkill", "arm", "estop", "tempo", "fader", "xy"]);
@@ -520,6 +547,7 @@ function render(force = false) {
         el.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!byTouch(e)) speedMenu(el, b); });
       }
       let finger = null;                        // the finger holding it: a second one on the same button is ignored
+      let heldBefore = false;
       el.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;             // right-click is the speed menu
         e.preventDefault();
@@ -535,13 +563,15 @@ function render(force = false) {
         grab(el, e.pointerId);
         finger = e.pointerId;
         el.classList.add("down");
+        heldBefore = deskActive().has(b.id);      // (held by the timeline too: letting go leaves it on)
+        if (showsAtOnce(b)) showNow(b, b.mode === "latch" ? !activeIds().has(b.id) : true);
         press(b, true, e.pointerId);
       });
       const up = (e) => {
         if (finger === null || e.pointerId !== finger) return;
         finger = null;
         el.classList.remove("down");
-        if (b.mode === "hold" && held.has(b.id)) press(b, false);
+        if (b.mode === "hold" && held.has(b.id)) { if (showsAtOnce(b) && !heldBefore) showNow(b, false); press(b, false); }
         else held.delete(b.id);
       };
       el.addEventListener("pointerup", up);

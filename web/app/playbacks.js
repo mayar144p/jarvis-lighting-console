@@ -6,7 +6,7 @@
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { act } from "./api.js";
-import { $, h, vfader, throttle, menu, promptBox, confirmBox, modal, toast, grab } from "./ui.js";
+import { $, h, vfader, throttle, menu, promptBox, confirmBox, modal, toast, grab, pressNow } from "./ui.js";
 import { onNote, onCC } from "./webmidi.js";
 import { icon } from "./icons.js";
 import { openCueList, openCueDialog } from "./dialogs.js";
@@ -74,9 +74,9 @@ function build() {
       h("div.pb-mid", cue, keys, prog),
       opts,
       h("div.pb-btns",
-        h("button.go", { title: "GO: next cue", onclick: () => { setFocus(n); run("cue_go", { playback: n }); } }, "GO"),
+        pressNow(h("button.go", { title: "GO: next cue" }, "GO"), () => { setFocus(n); run("cue_go", { playback: n }); }),
         flash,
-        h("button", { title: "Back one cue", "aria-label": "Back one cue", onclick: () => { setFocus(n); run("cue_back", { playback: n }); } }, icon("back")),
+        pressNow(h("button", { title: "Back one cue", "aria-label": "Back one cue" }, icon("back")), () => { setFocus(n); run("cue_back", { playback: n }); }),
         h("button", { title: "Stop: release this playback", "aria-label": "Stop", onclick: () => run("playback_release", { playback: n }) }, icon("stop"))),
       rec);
     wireFlash(flash, n);
@@ -327,7 +327,28 @@ function render() {
   const m = state.lite && state.lite.master != null ? state.lite.master : s.master ?? 100;
   gm.set(m);
   $("#gm-num").textContent = m;
-  $("#bo-btn").classList.toggle("on", !!s.blackout);
+  $("#bo-btn").classList.toggle("on", blackoutShown());
+}
+
+// BLACKOUT shows what was pressed at once, and each tap flips what was
+// pressed last - not what the last snapshot said (up to a quarter second
+// old: fast taps sent "on" twice and the lights stayed out).  The desk's
+// own word takes over once it has caught up.
+let boWant = null, boUntil = 0;
+const boDesk = () => !!(state.lite && state.lite.blackout != null ? state.lite.blackout : state.snap && state.snap.blackout);
+function blackoutShown() {
+  if (boWant !== null && (performance.now() < boUntil)) return boWant;
+  boWant = null;
+  return boDesk();
+}
+function pressBlackout() {
+  const next = !blackoutShown();
+  boWant = next;
+  boUntil = performance.now() + 800;
+  $("#bo-btn").classList.toggle("on", next);
+  run("blackout", { state: next ? 1 : 0 }).then((r) => {
+    if (r && r.ok === false && boWant === next) { boWant = null; $("#bo-btn").classList.toggle("on", boDesk()); }
+  });
 }
 
 // The rail's Release all: how many things it would let go of - the running
@@ -356,7 +377,7 @@ function renderMini(pbs) {
       const slot = { n: 0 };
       const name = h("b"), cue = h("small"), lvl = h("i.pbm-lvl");
       const flash = h("button.pbm-flash", { title: "Flash: full while held" }, "Flash");
-      const go = h("button.pbm-go", { title: "GO: next cue", onclick: () => { setFocus(slot.n); run("cue_go", { playback: slot.n }); } }, icon("go"), "GO");
+      const go = pressNow(h("button.pbm-go", { title: "GO: next cue" }, icon("go"), "GO"), () => { setFocus(slot.n); run("cue_go", { playback: slot.n }); });
       const el = h("div.pbm", h("div.pbm-top", h("span.pbm-n"), name), cue, h("div.pbm-bar", lvl), h("div.pbm-btns", go, flash));
       wireFlash(flash, () => slot.n);
       minis.push(Object.assign(slot, { el, name, cue, lvl }));
@@ -619,7 +640,7 @@ export function initPlaybacks() {
       run("master", { level: v }, { silentError: true });
     }, 60),
   });
-  $("#bo-btn").addEventListener("click", () => run("blackout", { state: state.snap && state.snap.blackout ? 0 : 1 }));
+  pressNow($("#bo-btn"), pressBlackout);
   wireRelease($("#pb-relall"));
   // the rail on the left or the right of the screen (right-click it, or hold
   // a finger on it): kept on this computer

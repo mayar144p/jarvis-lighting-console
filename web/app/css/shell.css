@@ -168,7 +168,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 /* a narrow window: the bar folds a stage at a time (topbar.js), only while it doesn't fit */
 .topbar[data-fit] :is(#out-sub, #tempo-src) { display: none; }
 .topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .brand-name { display: none; }
-.topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: calc(130px * var(--ctl)); }
+.topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: calc(150px * var(--ctl)); }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn :is(span, kbd) { display: none; }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: var(--h); padding: 0; justify-content: center; }
 .topbar:is([data-fit="4"], [data-fit="5"]) .mode-seg button { min-width: 0; padding: 0 8px; }
@@ -353,7 +353,7 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 .pb-relall.holding { background-image: linear-gradient(var(--pressed), var(--pressed)); background-repeat: no-repeat; background-size: 0 100%; animation: hold-key .5s linear forwards; }
 .blackout { flex: none; height: calc(96px * var(--ctl)); padding: 0 4px; border: 0; border-radius: var(--r); background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); color: var(--live-ink); font-weight: 700; letter-spacing: .05em; }
 .blackout:hover { background: color-mix(in srgb, var(--live) 20%, var(--live-face)); }
-.blackout:active { background: color-mix(in srgb, var(--live) 34%, var(--live-face)); }
+.blackout:active, .blackout.down { background: color-mix(in srgb, var(--live) 34%, var(--live-face)); }
 .blackout.on { background: var(--live); box-shadow: none; color: var(--text); }
 .blackout.on::after { content: "is on"; display: block; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0; }
 

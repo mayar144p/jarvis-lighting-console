@@ -21,7 +21,7 @@
   background: var(--raised); color: var(--text); font-weight: 500; white-space: nowrap;
 }
 .btn:hover { background: var(--hover); }
-.btn:active { background: var(--pressed); }
+.btn:active, .btn.down { background: var(--pressed); }
 .btn:disabled { background: var(--raised); color: var(--text-3); cursor: default; }
 .btn.small { height: var(--h-s); padding: 0 9px; font-size: var(--t-s); }
 .btn.icon { width: var(--h); padding: 0; }
@@ -39,6 +39,8 @@
 .btn.rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--live); flex: none; }
 .btn.rec:disabled { color: var(--text-3); }
 .btn.rec:disabled::before { background: var(--text-3); }
+/* a key with the record icon has its dot already (Record cue… showed two) */
+.btn.rec:has(svg)::before { display: none; }
 
 /* chip: a small key - a choice, a filter, a tag that can be taken off */
 .chip {

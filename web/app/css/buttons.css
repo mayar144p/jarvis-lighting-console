@@ -218,6 +218,7 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .pbm-btns button:hover { background: var(--hover); }
 .pbm-go { background: var(--go-face); color: var(--go); }
 .pbm-go:hover { background: color-mix(in srgb, var(--go) 22%, var(--go-face)); }
+.pbm-go:active, .pbm-go.down { background: color-mix(in srgb, var(--go) 40%, var(--go-face)); }
 .pbm-flash.on { background: var(--lit); color: var(--lit-ink); }
 
 /* -------------------------------------------------------- the Edit page */

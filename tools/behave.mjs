@@ -398,6 +398,29 @@ check("an AI answer is laid out too: numbered steps, button names as buttons, 'â
   laid.steps === 2 && laid.names === 2 && laid.seps === 1 && !laid.stars, JSON.stringify(laid));
 await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot()));
 
+// -- Show keys act when touched, and fast taps all count --
+console.log("Fast presses: BLACKOUT, GO, the programmer's contents");
+await closeModals();
+await p.evaluate(() => document.querySelector('#mode-seg [data-mode="program"]').click()); await sleep(600);
+await act("blackout", { state: 0 }); await sleep(400);
+const bo = await p.locator("#bo-btn").boundingBox();
+await p.mouse.move(bo.x + bo.width / 2, bo.y + bo.height / 2);
+await p.mouse.down();
+const litAtOnce = await p.evaluate(() => document.querySelector("#bo-btn").classList.contains("on"));
+await sleep(150);
+const deskOnWhileHeld = (await snap()).blackout;
+await p.mouse.up();
+check("BLACKOUT lights the moment it is touched, and acts before the finger lifts", litAtOnce && deskOnWhileHeld === true, `${litAtOnce} ${deskOnWhileHeld}`);
+for (let i = 0; i < 11; i++) { await p.mouse.down(); await sleep(35); await p.mouse.up(); await sleep(35); }
+await sleep(700);
+const boScreen = await p.evaluate(() => document.querySelector("#bo-btn").classList.contains("on"));
+check("...twelve fast taps end off, on the desk and on the screen (none lost)", (await snap()).blackout === false && !boScreen, `${(await snap()).blackout} ${boScreen}`);
+await act("blackout", { state: 0 });
+await act("select_heads", { heads: [3, 4] }); await act("set_intensity", { level: 50 }); await act("set_colour", { hex: "#ff0000" }); await sleep(800);
+const inFoot = await p.evaluate(() => { const x = document.querySelector("#prog-in"); return !x.hidden && !!x.closest("#prog-acts") && x.querySelectorAll(".prog-in-chip .x").length; });
+check("what the programmer holds sits in its foot row beside Clear, each kind with its Ã—", inFoot >= 2, String(inFoot));
+await act("clear_programmer"); await act("clear_selection");
+
 check("no page errors", !errors.length, errors.join(" | "));
 await browser.close();
 console.log(fails ? `${fails} failed` : "all ok");

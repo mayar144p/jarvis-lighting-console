@@ -321,3 +321,23 @@ if (typeof addEventListener === "function") {
 export const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
 
 export const byTouch = (e) => (e && e.pointerType === "touch") || performance.now() - lastTouch < 1500;
+
+/**
+ * A show key that acts the moment it is touched (GO, BLACKOUT, Clear, a
+ * colour): on pointerdown, not on click - a click comes when the finger
+ * lifts, so a GO hit on the beat landed a tap's length late.  It looks
+ * pressed at once (.down) and every press counts, however fast.  The click
+ * that follows is swallowed; a keyboard press (Enter / Space) still works.
+ */
+export function pressNow(el, fn) {
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || el.disabled) return;
+    el.classList.add("down");
+    try { fn(e); } catch (err) { console.error(err); }
+  });
+  const lift = () => el.classList.remove("down");
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, lift);
+  // a pointer's own click comes after its pointerdown, which already acted
+  el.addEventListener("click", (e) => { if (e.detail === 0) fn(e); });
+  return el;
+}

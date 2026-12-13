@@ -5,7 +5,7 @@
 import { post, token } from "./api.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, modal, toast, promptBox, typingInField, cssVar } from "./ui.js";
+import { $, h, menu, modal, toast, promptBox, typingInField, cssVar, pressNow } from "./ui.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
 import { icon } from "./icons.js";
 import { groupColour, GROUP_TINTS } from "./groupcolour.js";
@@ -550,8 +550,13 @@ function syncAudio() {
 }
 
 // ------------------------------------------------------------ wiring
+// what a Play / Stop tap just showed: a feed that left the desk before the
+// tap arrived doesn't flip it back for a moment
+let tWant = null, tUntil = 0;
 function onTransport(t) {
   if (!t) return;
+  if (tWant !== null && performance.now() < tUntil && !!t.playing !== tWant) return;
+  tWant = null;
   transport = t;
   const tc = t.timecode || {};
   const b = $("#tl-tc");
@@ -597,8 +602,23 @@ export function setTimelineVisible(on) {
 }
 
 export function initTimeline() {
-  $("#tl-play").addEventListener("click", () => run(transport.playing ? "timeline_pause" : "timeline_play"));
-  $("#tl-stop").addEventListener("click", () => run("timeline_stop"));
+  // the transport acts when touched, and shows it before the desk answers
+  // (each tap flips what the screen shows, so fast taps never send Play twice)
+  pressNow($("#tl-play"), () => {
+    const playing = !transport.playing;
+    run(playing ? "timeline_play" : "timeline_pause");
+    transport = { ...transport, pos: pos(), playing };
+    tWant = playing; tUntil = performance.now() + 600;
+    stamp = performance.now();
+    drawHead();
+  });
+  pressNow($("#tl-stop"), () => {
+    run("timeline_stop");
+    transport = { ...transport, playing: false, pos: 0 };
+    tWant = false; tUntil = performance.now() + 600;
+    stamp = performance.now();
+    drawHead();
+  });
   $("#tl-tc").addEventListener("click", (e) => timecodeMenu(e.currentTarget));
   $("#tl-loop").addEventListener("click", () => run("timeline_set", { loop: !doc().loop }));
   $("#tl-snap").addEventListener("change", (e) => { snap = e.target.value; });

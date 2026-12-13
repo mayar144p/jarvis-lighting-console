@@ -2,7 +2,7 @@
 import { get } from "./api.js";
 import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu } from "./ui.js";
+import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
 import { paletteFits, paletteTile, saveTile, renderPools } from "./palettes.js";
 import { knob, SPEED_PRESETS, TURN_PRESETS, SIZE_PRESETS } from "./speedpick.js";
 import { createPicker, rgbToHex } from "./picker.js";
@@ -1047,10 +1047,11 @@ function renderProgIn() {
   progInKey = key;
   const groups = IN_GROUPS.filter(([g]) => g in counts).map(([g, l]) => [g, g === "other" ? otherName : l]);
   box.hidden = !groups.length && !mineFx.length;
+  box.classList.toggle("many", groups.length + (mineFx.length ? 1 : 0) > 3);
   box.replaceChildren(...(groups.length || mineFx.length ? [
     // what is in the programmer, by family (each in its colour): × clears it
-    // (in the title row: they used to be a row of their own that pushed the
-    // panel down the moment anything was set)
+    // (in the foot row beside Clear: a row of their own pushed the panel
+    // down the moment anything was set)
     ...groups.map(([g, label]) => h("span.chip.prog-in-chip", { dataset: { g },
       title: counts[g] ? `The programmer holds ${label.toLowerCase()} for ${counts[g]} light${counts[g] === 1 ? "" : "s"} - it goes into the next cue or palette you record. × clears just that.` : `${label}: a movement is running` },
       label, counts[g] ? h("small", ` · ${counts[g]} light${counts[g] === 1 ? "" : "s"}`) : null,
@@ -1538,7 +1539,12 @@ function wireActs() {
   const rec = $("#prog-record");
   rec.textContent = rec.textContent.replace(/^●\s*/, "");
   rec.prepend(icon("rec"));
-  $("#prog-clear").addEventListener("click", () => run("clear_programmer"));
+  // Clear: the programmer's contents go from the screen the moment it is touched
+  pressNow($("#prog-clear"), () => {
+    $("#prog-in").hidden = true;
+    progInKey = "";
+    run("clear_programmer");
+  });
   $("#prog-record").addEventListener("click", () => openCueDialog());
   $("#prog-make").addEventListener("click", makeHoldButton);
 }
@@ -1592,8 +1598,10 @@ export function initProgrammer() {
   wireActs();
   intFader = vfader($("#int-fader"), { min: 0, max: 100, onInput: (v) => { $("#int-num").textContent = String(v); sendIntensity(v); } });
   // Full and Out under the level
-  $("#int-full").addEventListener("click", () => { if (!hasSel()) { toast("Select lights first"); return; } sendIntensity(100); });
-  $("#int-out").addEventListener("click", () => { if (!hasSel()) { toast("Select lights first"); return; } sendIntensity(0); });
+  // (they act when touched, and the level shows it at once)
+  const level = (v) => { if (!hasSel()) { toast("Select lights first"); return; } intFader.set(v); $("#int-num").textContent = String(v); sendIntensity(v); };
+  pressNow($("#int-full"), () => level(100));
+  pressNow($("#int-out"), () => level(0));
   // double-click the level bar: full (drag it for the rest)
   $("#int-fader").addEventListener("dblclick", () => { if (!hasSel()) { toast("Select fixtures first"); return; } sendIntensity(100); });
   $("#locate-btn").addEventListener("click", () => run("locate"));
@@ -1616,9 +1624,13 @@ export function initProgrammer() {
     sendColour(hex);
     void final;
   });
-  $("#swatches").replaceChildren(...SWATCHES.map(([name, hex]) => h("button", {
+  $("#swatches").replaceChildren(...SWATCHES.map(([name, hex]) => pressNow(h("button", {
     title: name, dataset: { hex }, style: { background: hex },
-    onclick: () => { if (!hasSel()) { toast("Select fixtures first"); return; } picker.set(hex); run("set_colour", { hex }); },
+  }), () => {
+    if (!hasSel()) { toast("Select fixtures first"); return; }
+    picker.set(hex);
+    $$("#swatches button").forEach((b) => b.classList.toggle("on", b.dataset.hex === hex));
+    run("set_colour", { hex });
   })));
   $("#hex-in").addEventListener("change", (e) => {
     const v = e.target.value.trim();
