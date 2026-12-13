@@ -230,6 +230,13 @@ async function onDrawn(kind, pts, opts) {
   if (kind === "outline") {
     const heightNow = (venue().room || {}).height || 5;
     await run("venue_room", { outline: pts, height: heightNow }, { toast: "Room outline traced" });
+  } else if (kind === "dim") {
+    // a measurement that stays on the plan (this computer remembers it)
+    const list = [...(stage.measures || []), { a: pts[0], b: pts[1] }];
+    stage.setMeasures(list);
+    try { localStorage.setItem("haze.measures", JSON.stringify(list)); } catch (e) { /* private */ }
+    toast(`${Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]).toFixed(2)} m: it stays on the plan (Draw → Clear measurements)`);
+    return;
   } else if (kind === "truss" || kind === "pipe") {
     // drawn in two clicks: at the height it was asked for (a truss's usual trim)
     const [a, b] = pts;
@@ -770,6 +777,9 @@ function openDraw(btn) {
     "-",
     { label: "Truss…", hint: "two clicks, at its height", run: () => drawRig("truss") },
     { label: "Pipe / bar…", hint: "two clicks, at its height", run: () => drawRig("pipe") },
+    "-",
+    { label: "Measure…", hint: "two clicks: the distance stays on the plan", run: () => { toPlan(); hint("Measure: click one end, then the other (Shift: square). Esc cancels."); editor.startDraw("dim"); } },
+    { label: "Clear measurements", disabled: !(stage.measures || []).length, run: () => { stage.setMeasures([]); try { localStorage.removeItem("haze.measures"); } catch (e) { /* private */ } } },
     "-",
     { label: "Zone…", hint: "dance floor, bar, seating, no-go…", run: () => setTimeout(() => openZones(btn), 0) },
     { label: "Door…", hint: "two clicks along a wall", run: () => drawDraft("door") },

@@ -27,7 +27,7 @@ function nearestOnRig(rigs, p) {
 const JOIN_M = 0.4;
 
 // drafted objects made from two clicks
-const TWO_CLICK = { door: 1, balcony: 1, truss: 1, pipe: 1 };
+const TWO_CLICK = { door: 1, balcony: 1, truss: 1, pipe: 1, dim: 1 };
 // drawn like a wall: square unless Shift, a typed length
 const LINEAR = { outline: 1, truss: 1, pipe: 1 };
 

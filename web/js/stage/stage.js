@@ -1574,6 +1574,107 @@ export class Stage {
   }
 
 
+
+  // ------------------------------------------------- measurements on the plan
+  /** Measurements that stay on the plan: [{a: [x, z], b: [x, z]}] (the
+   *  floor), each a line with end ticks and its length. */
+  setMeasures(list) {
+    this.measures = (list || []).filter((m) => m && m.a && m.b);
+    this._measureSig = null;
+    this.dirty = true;
+  }
+
+  _drawMeasures() {
+    if (!this._measureLayer) {
+      this._measureLayer = document.createElement("div");
+      this._measureLayer.className = "stage-measures";
+      this.el.appendChild(this._measureLayer);
+      const geo = new THREE.BufferGeometry();
+      this._measureLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xf0a93a, toneMapped: false, depthTest: false }));
+      this._measureLines.renderOrder = 999;
+      this._measureLines.frustumCulled = false;
+      this.scene.add(this._measureLines);
+    }
+    const list = [...(this.measures || [])];
+    const tags = [];
+    // the room's own sizes, outside its walls (Show → Room sizes)
+    if (this.options.roomSizes && this.wire && this.room) {
+      const R = this.room, off = 0.8;
+      if (this.proj === "front") {
+        tags.push({ a: new THREE.Vector3(R.x0, -off, R.z1), b: new THREE.Vector3(R.x1, -off, R.z1) });
+        tags.push({ a: new THREE.Vector3(R.x1 + off, 0, R.z1), b: new THREE.Vector3(R.x1 + off, R.h, R.z1) });
+      } else if (this.proj === "side") {
+        tags.push({ a: new THREE.Vector3(R.x1, -off, R.z0), b: new THREE.Vector3(R.x1, -off, R.z1) });
+        tags.push({ a: new THREE.Vector3(R.x1, 0, R.z1 + off), b: new THREE.Vector3(R.x1, R.h, R.z1 + off) });
+      } else {
+        tags.push({ a: new THREE.Vector3(R.x0, 0.01, R.z0 - off), b: new THREE.Vector3(R.x1, 0.01, R.z0 - off) });
+        tags.push({ a: new THREE.Vector3(R.x1 + off, 0.01, R.z0), b: new THREE.Vector3(R.x1 + off, 0.01, R.z1) });
+      }
+    }
+    for (const m of list) tags.push({ a: new THREE.Vector3(m.a[0], 0.02, m.a[1]), b: new THREE.Vector3(m.b[0], 0.02, m.b[1]) });
+    // one selected light: how far it throws and how wide the beam lands
+    const beam = this.selected.size === 1 && this.options.beamInfo !== false ? this._beamInfo([...this.selected][0]) : null;
+    const pts = [];
+    const tick = 0.18;
+    for (const t of tags) {
+      pts.push(t.a, t.b);
+      const d = t.b.clone().sub(t.a);
+      const n = new THREE.Vector3().crossVectors(d, this.camera.getWorldDirection(new THREE.Vector3())).normalize().multiplyScalar(tick);
+      pts.push(t.a.clone().add(n), t.a.clone().sub(n), t.b.clone().add(n), t.b.clone().sub(n));
+    }
+    if (beam) pts.push(...beam.lines);
+    const geo = this._measureLines.geometry;
+    geo.setFromPoints(pts.length ? pts : [new THREE.Vector3(), new THREE.Vector3()]);
+    this._measureLines.visible = pts.length > 0;
+    // the lengths, in the middle of each line
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    const labels = tags.map((t) => ({ at: t.a.clone().add(t.b).multiplyScalar(0.5), text: `${t.a.distanceTo(t.b).toFixed(2)} m` }));
+    if (beam) labels.push({ at: beam.at, text: beam.text, beam: true });
+    const layer = this._measureLayer;
+    while (layer.children.length > labels.length) layer.lastChild.remove();
+    while (layer.children.length < labels.length) layer.appendChild(document.createElement("div"));
+    labels.forEach((l, i) => {
+      const el = layer.children[i];
+      const p = l.at.clone().project(this.camera);
+      el.className = "stage-measure" + (l.beam ? " beam" : "");
+      if (el.textContent !== l.text) el.textContent = l.text;
+      el.style.left = `${((p.x + 1) / 2 * w).toFixed(1)}px`;
+      el.style.top = `${((1 - p.y) / 2 * h).toFixed(1)}px`;
+      el.style.display = p.z > 1 ? "none" : "";
+    });
+  }
+
+  /** A light's throw: its beam from the lens to where it lands, the spot's
+   *  ring where it lands, and "throw 8.2 m · 2.9 m across". */
+  _beamInfo(head) {
+    const inst = this.fixtures.get(head);
+    const b = inst && inst.beams && inst.beams.find((x) => x.reach && x.angle);
+    if (!b || !b.hitN) return null;
+    const end = b.origin.clone().addScaledVector(b.dir, b.reach);
+    const half = (b.angle / 2) * DEG;
+    // the spot where the cone meets the surface it lands on: a ring
+    const cos = Math.max(0.2, Math.abs(b.dir.dot(b.hitN)));
+    const r = Math.tan(half) * b.reach;
+    const n = b.hitN.clone().normalize();
+    const u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? UP : X_AXIS).normalize();
+    const v = new THREE.Vector3().crossVectors(n, u).normalize();
+    // stretched along the way the beam slants onto the surface
+    const along = b.dir.clone().projectOnPlane(n);
+    const slant = along.lengthSq() > 1e-6 ? along.normalize() : u;
+    const side = new THREE.Vector3().crossVectors(n, slant).normalize();
+    const lines = [b.origin.clone(), end.clone()];
+    const N = 40;
+    let prev = null;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const q = end.clone().addScaledVector(slant, Math.cos(a) * r / cos).addScaledVector(side, Math.sin(a) * r).addScaledVector(n, 0.02);
+      if (prev) lines.push(prev, q);
+      prev = q;
+    }
+    void v;
+    return { lines, at: end, text: `throw ${b.reach.toFixed(1)} m · ${(2 * r).toFixed(1)} m across · ${b.angle.toFixed(0)}°` };
+  }
+
   // ------------------------------------------------- layers and plot colours
   /** What each layer shows and whether it can be picked / moved:
    *  {room, rigging, objects, zones, lights, grid}: {show, lock}. */
@@ -2263,6 +2364,7 @@ export class Stage {
     this._present(!this.wire && !!this.options.bloom);
     this._ndiSend(now);
     this._drawLabels();
+    this._drawMeasures();
     // the frame rate shown on the toolbar: pictures drawn in the last second
     this._fpsN++;
     if (now - this._fpsT >= 1000) {
@@ -2891,6 +2993,8 @@ export class Stage {
       const cr = cc ? cc.r : L.r, cg = cc ? cc.g : L.g, cb = cc ? cc.b : L.b;
       const volumetric = this._volumetric();
       b.reach = len;
+      b.angle = angle;
+      if (b.hitN) b.hitN.copy(hit.n); else b.hitN = hit.n.clone();
       // the beam as light in the air (beams.js): the cone runs on past
       // where its centre lands, to where its far edge does, and the room's
       // depth ends it exactly - at a person, the truss, a wall at any angle

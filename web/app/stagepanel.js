@@ -410,6 +410,8 @@ export function initStage() {
         stage.setOptions({ labels: now });
         keep("plotLabels", now ? "1" : "0");
       } },
+      { label: tick(!!stage.options.roomSizes) + "Room sizes", hint: "the width, depth and height, on the plan views", run: () => { stage.setOptions({ roomSizes: !stage.options.roomSizes }); keep("roomSizes", stage.options.roomSizes ? "1" : "0"); } },
+      { label: tick(stage.options.beamInfo !== false) + "Throw and beam size", hint: "one light selected: how far it throws, how wide it lands", run: () => { stage.setOptions({ beamInfo: stage.options.beamInfo === false }); keep("beamInfo", stage.options.beamInfo === false ? "0" : "1"); } },
       { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
       "-",
       ...[["plain", "Lights in one colour"], ["type", "Colour the lights by type"], ["universe", "Colour the lights by universe"]].map(([m, l]) => ({
@@ -544,6 +546,8 @@ function initVisBar() {
   mouse(pref("visMouse", "camera"));
   try { stage.setLayers(JSON.parse(pref("layers", "{}"))); } catch (e) { /* none saved */ }
   stage.setPlotColour(pref("plotColour", "plain"));
+  stage.setOptions({ roomSizes: pref("roomSizes", "0") === "1", beamInfo: pref("beamInfo", "1") === "1" });
+  try { stage.setMeasures(JSON.parse(pref("measures", "[]"))); } catch (e) { /* none */ }
   if (pref("plotLabels", "1") === "0") stage.setOptions({ labels: false });
   const cam = pref("visCam", "per");
   if (cam !== "per") setTimeout(() => stage.setProjection(cam), 600);   // once the room is in
