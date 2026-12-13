@@ -1567,6 +1567,27 @@ export class Stage {
     return this.raycaster.ray.intersectPlane(this._plotPlane(at), new THREE.Vector3());
   }
 
+  /** A ring where lights dragged in from the list would land (`onRig`:
+   *  on a truss, in the accent); null hides it. */
+  dropPreview(p, onRig = false) {
+    if (!this._dropMark) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 32).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x4fd0ee, toneMapped: false, depthTest: false, transparent: true, side: THREE.DoubleSide }));
+      m.renderOrder = 999;
+      this.scene.add(m);
+      this._dropMark = m;
+    }
+    const m = this._dropMark;
+    m.visible = !!p;
+    if (p) {
+      m.position.copy(p);
+      m.material.color.setHex(onRig ? 0x4fd0ee : 0xeceae4);
+      if (this.proj === "front" || this.proj === "side") m.quaternion.copy(this.camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+      else m.quaternion.identity();
+    }
+    this.dirty = true;
+  }
+
   /** The two axes a flat view shows (screen across, screen up). */
   _plotAxes() {
     return this.proj === "front" ? ["x", "y"] : this.proj === "side" ? ["z", "y"] : ["x", "z"];

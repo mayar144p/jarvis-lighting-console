@@ -226,6 +226,49 @@ function plotMenu(anchor, head) {
   menu(anchor, items);
 }
 
+// Lights dragged from the fixture list (this window's or the desk's) onto
+// the view: dropped on a truss or pipe they hang on it, side by side round
+// where they were dropped; anywhere else they stand there, in a row.
+const DRAG_HEADS = "application/x-haze-heads";
+function wireListDrop(el) {
+  const pointOf = (ev) => (stage.wire ? stage.planPointAt(ev.clientX, ev.clientY) : stage.surfacePoint(ev));
+  el.addEventListener("dragover", (ev) => {
+    if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes(DRAG_HEADS)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "copy";
+    const p = pointOf(ev);
+    const near = p && stage._plotRigNear(p);
+    stage.dropPreview(near ? near.point : p, !!near);
+  });
+  el.addEventListener("dragleave", () => stage.dropPreview(null));
+  el.addEventListener("drop", (ev) => {
+    stage.dropPreview(null);
+    let d = null;
+    try { d = JSON.parse(ev.dataTransfer.getData(DRAG_HEADS)); } catch (e) { return; }
+    if (!d || !d.heads || !d.heads.length) return;
+    ev.preventDefault();
+    const p = pointOf(ev);
+    if (!p) return;
+    const near = stage._plotRigNear(p);
+    const heads = d.heads;
+    const gap = 0.5;
+    // along the truss (or across the room): centred where it was dropped
+    let ux = 1, uz = 0;
+    if (near) {
+      const r = near.rig, dx = r.b[0] - r.a[0], dz = r.b[2] - r.a[2], n = Math.hypot(dx, dz);
+      if (n > 1e-3) { ux = dx / n; uz = dz / n; }
+    }
+    const at = near ? near.point : p;
+    const moves = heads.map((head, i) => {
+      const off = (i - (heads.length - 1) / 2) * gap;
+      const inst = stage.fixtures.get(head);
+      const y = near ? at.y : inst ? inst.holder.position.y : 0;
+      return { head, x: Math.round((at.x + ux * off) * 100) / 100, y: Math.round(Math.max(0, y) * 100) / 100, z: Math.round((at.z + uz * off) * 100) / 100 };
+    });
+    run("place_many", { moves, rig: near ? near.rig.id : null }, { toast: true });
+  });
+}
+
 export function initStage() {
   const el = $("#stage");
   stage = new Stage(el, {
@@ -260,6 +303,7 @@ export function initStage() {
     loadGobo,
   });
   setScreenMediaLoader(loadScreenMedia);
+  wireListDrop(el);
   window.hazeStage = stage;          // for the browser console and tests
   initVenuePanel(stage);
 
