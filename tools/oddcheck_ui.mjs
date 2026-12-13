@@ -107,17 +107,20 @@ await A.evaluate(() => fetch("/api/console", { method: "POST", headers: { "conte
 let ms = await until(B, () => document.querySelector("#fx-count").textContent.trim() === "14");
 check(ms >= 0, "a light patched on one screen appears on the other", ms >= 0 ? `${ms} ms` : "not within 3 s");
 // select in B by clicking All -> A's programmer shows the selection
-await B.click('.sel-actions [data-act="select_all"]');
+await B.click('#sel-picks [data-act="select_all"]');
 ms = await until(A, () => /14/.test(document.querySelector("#sel-count").textContent));
 check(ms >= 0, "selecting on one screen selects on the other", ms >= 0 ? `${ms} ms` : await A.evaluate(() => document.querySelector("#sel-count").textContent));
+// the level set on its bar, as a finger does: a press where the level is
+const atLevel = async (page, level) => {
+  const box = await page.$eval("#int-fader", (el) => { const r = el.getBoundingClientRect(); const c = el.querySelector(".cap").offsetHeight || 18; return { x: r.left + r.width / 2, top: r.top, h: r.height, c }; });
+  await page.mouse.click(box.x, box.top + box.c / 2 + (1 - level / 100) * (box.h - box.c));
+};
 // Full in A -> B's level reads 100
-await A.click('#prog-tabs [data-tab="intensity"]');
-await B.click('#prog-tabs [data-tab="intensity"]');            // (the desk opens on Palettes)
-await A.click('#int-quick [data-level="100"]');
+await atLevel(A, 100);
 ms = await until(B, () => parseInt(document.querySelector("#int-num").textContent) === 100);
 check(ms >= 0, "Full on one screen reads 100 on the other", ms >= 0 ? `${ms} ms` : await B.evaluate(() => document.querySelector("#int-num").textContent));
 // both press at the same moment: different levels -> one consistent answer
-await Promise.all([A.click('#int-quick [data-level="25"]'), B.click('#int-quick [data-level="75"]')]);
+await Promise.all([atLevel(A, 25), atLevel(B, 75)]);
 await sleep(800);
 const [la, lb] = [await A.evaluate(() => document.querySelector("#int-num").textContent.trim()), await B.evaluate(() => document.querySelector("#int-num").textContent.trim())];
 check(la === lb && /^(25|75)/.test(la), "pressed on both at once, both screens agree", `${la} vs ${lb}`);
@@ -128,6 +131,7 @@ await A.mouse.move(box.x + box.width / 2, box.y + 8);
 await A.mouse.down();
 await A.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
 await A.mouse.up();
+await sleep(300);                                    // the fader's last move goes out a moment after the finger lifts
 const gmA = await A.evaluate(() => document.querySelector("#gm-num").textContent.trim());
 ms = await until(B, (v) => document.querySelector("#gm-num").textContent.trim() === v, 3000, gmA);
 check(gmA !== "100" && ms >= 0, "the grand master moved on one screen moves on the other", `A ${gmA}, B ${await B.evaluate(() => document.querySelector("#gm-num").textContent)}`);
@@ -150,10 +154,10 @@ if (check(!!tile, "the buttons page has buttons")) {
 }
 // undo from B undoes the last step, whoever did it
 const before = (await act("status")).undo || {};
-await B.keyboard.press("Control+z");
+await B.click("#undo-btn");
 await sleep(600);
 const after = (await act("status")).undo || {};
-check((after.depth ?? 0) < (before.depth ?? 1) || before.depth === undefined, "Ctrl+Z on the other screen undoes the shared last step",
+check((after.depth ?? 0) < (before.depth ?? 1) || before.depth === undefined, "Undo on the other screen undoes the shared last step",
   `depth ${before.depth} -> ${after.depth}`);
 await A.screenshot({ path: join(outDir, "two-A.png") });
 await B.screenshot({ path: join(outDir, "two-B.png") });
@@ -165,18 +169,18 @@ await act("set_intensity", { level: 60 });
 const lightsBefore = await count(A);
 await sleep(1500);                                   // autosave has the rig
 await stopServer();
-ms = await until(A, () => /reconnecting/.test(document.querySelector("#st-feed").textContent), 6000);
+ms = await until(A, () => /reconnecting/i.test(document.querySelector("#st-feed").textContent), 6000);
 check(ms >= 0, "the screen says it lost the desk", ms >= 0 ? `${ms} ms` : "no sign within 6 s");
 const banner = await A.evaluate(() => { const b = document.querySelector("#banner"); return b && !b.classList.contains("hidden") ? b.textContent : ""; });
 check(/Lost contact/.test(banner), "a banner says nothing reaches the rig", banner.slice(0, 80));
 await B.click('#pb-mode [data-mode="faders"]').catch(() => {});
 const errsBefore = errors.A.length + errors.B.length;
 // press things while the desk is gone: nothing must break
-for (const sel of ['#int-quick [data-level="100"]', "#locate-btn", "#prog-clear", '#prog-tabs [data-tab="colour"]', "#bo-btn"]) {
+for (const sel of ["#int-fader", "#locate-btn", "#prog-clear", '#prog-tabs [data-tab="colour"]', "#bo-btn"]) {
   await A.click(sel, { timeout: 1500 }).catch(() => {});
   await sleep(150);
 }
-await A.keyboard.press("Control+z");
+await A.click("#undo-btn", { timeout: 1500 }).catch(() => {});
 await sleep(500);
 const toasts = await A.evaluate(() => [...document.querySelectorAll(".toast")].map((t) => t.textContent).join(" | "));
 check(errors.A.length + errors.B.length === errsBefore, "pressing while disconnected breaks nothing", [...errors.A, ...errors.B].slice(errsBefore).join(" | ").slice(0, 200));
@@ -185,20 +189,17 @@ console.log(`  (while down, the screen said: ${toasts.slice(0, 160) || "nothing"
 // the server comes back
 startServer();
 check(await waitUp(), "the desk starts again");
-ms = await until(A, () => /connected/.test(document.querySelector("#st-feed").textContent) && !/reconnecting/.test(document.querySelector("#st-feed").textContent), 8000);
+ms = await until(A, () => /connected/i.test(document.querySelector("#st-feed").textContent) && !/reconnecting/i.test(document.querySelector("#st-feed").textContent), 8000);
 check(ms >= 0, "screen A reconnects by itself", ms >= 0 ? `${ms} ms` : "not within 8 s");
-ms = await until(B, () => /connected/.test(document.querySelector("#st-feed").textContent) && !/reconnecting/.test(document.querySelector("#st-feed").textContent), 8000);
+ms = await until(B, () => /connected/i.test(document.querySelector("#st-feed").textContent) && !/reconnecting/i.test(document.querySelector("#st-feed").textContent), 8000);
 check(ms >= 0, "screen B reconnects by itself", ms >= 0 ? `${ms} ms` : "not within 8 s");
 await sleep(800);
 check(await count(A) === lightsBefore, "the rig is back as it was (autosave)", `${await count(A)} of ${lightsBefore}`);
 const bannerAfter = await A.evaluate(() => { const b = document.querySelector("#banner"); return b && !b.classList.contains("hidden") ? b.textContent : ""; });
 check(!/Lost contact/.test(bannerAfter), "the lost-contact banner goes away", bannerAfter.slice(0, 80));
-const tabs = await A.evaluate(() => [...document.querySelectorAll("#prog-tabs button")].filter((b) => !b.hidden).map((b) => b.dataset.tab).join(","));
-check(/intensity/.test(tabs), "after reconnecting the programmer still has its Level tab", tabs);
-if (/intensity/.test(tabs)) {
-  await A.click('#prog-tabs [data-tab="intensity"]');
-  await A.click('#int-quick [data-level="50"]');
-}
+const lvl = await A.evaluate(() => { const el = document.querySelector("#level"); return !!el && !el.hidden; });
+check(lvl, "after reconnecting the programmer still has its level bar", String(lvl));
+if (lvl) await atLevel(A, 50);
 ms = await until(B, () => parseInt(document.querySelector("#int-num").textContent) === 50);
 check(ms >= 0, "after the dropout both screens still work together", ms >= 0 ? `${ms} ms` : "");
 await A.screenshot({ path: join(outDir, "back.png") });

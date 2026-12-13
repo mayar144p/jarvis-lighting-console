@@ -314,13 +314,14 @@ const H = BIG
 const STEPS = [
   ["01-start", async () => {}],
   ["02-select-all", async (p) => { const { post } = await setup(p); await post("select_all"); await p.waitForTimeout(600); }],
-  ["03-level", tab("intensity"), { click: '.tab-pane[data-pane="intensity"]' }],
+  ["03-level", tab("colour"), { click: "#level" }],
   ["04-colour", tab("colour"), { click: '.tab-pane[data-pane="colour"]' }],
   ["05-beam", tab("beam"), { click: '.tab-pane[data-pane="beam"]' }],
   ["06-fx", tab("fx"), { click: '.tab-pane[data-pane="fx"]' }],
-  ["07-looks", tab("looks"), { click: '.tab-pane[data-pane="looks"]' }],
-  ["08-setup", tab("tools"), { click: '.tab-pane[data-pane="tools"]' }],
-  ["09-movers", sel(H.movers)],
+  ["07-palettes", tab("desk"), { click: '.tab-pane[data-pane="desk"]' }],
+  ["08-rig-tools", async (p) => { await closeAll(p); await sel(H.movers)(p); await mod(p, "rigtools.js", "openLimits"); await p.waitForTimeout(500); }, { click: ".modal-scrim:last-of-type .modal" }],
+  // (the step before leaves its window open: the click-through puts each step back after)
+  ["09-movers", async (p) => { await closeAll(p); await sel(H.movers)(p); }],
   ["10-move", tab("position"), { click: '.tab-pane[data-pane="position"]' }],
   ["11-wave360-move", async (p) => { await sel(H.wave)(p); await tab("position")(p); }],
   ["12-moover-colour", async (p) => { await sel(H.wheel)(p); await tab("colour")(p); }],
@@ -335,9 +336,10 @@ const STEPS = [
   ["21-show-menu", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.waitForTimeout(400); }],
   ["22-tempo-menu", async (p) => { await closeAll(p); if (await p.isVisible("#tempo-more")) await p.click("#tempo-more"); await p.waitForTimeout(300); }],
   ["23-views-menu", async (p) => { await closeAll(p); await p.click("#views-more"); await p.waitForTimeout(300); }],
-  ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#people-btn"); await p.waitForTimeout(300); }],
-  ["25-zones", async (p) => { await closeAll(p); await p.click("#zones-btn"); await p.waitForTimeout(500); }],
-  ["26-arrange", async (p) => { await closeAll(p); await p.click("#zones-btn").catch(() => {}); if (!(await p.evaluate(() => document.body.classList.contains("arranging")))) await p.click("#arrange-btn"); await p.waitForTimeout(700); }, { click: "#venue-tools" }],
+  // (zones, lights only and the crowd are under the 3D's Show ▾)
+  ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("The crowd…")'); await p.waitForTimeout(300); }],
+  ["25-zones", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("Zones")'); await p.waitForTimeout(500); }],
+  ["26-arrange", async (p) => { await closeAll(p); await p.click("#vis-show").then(() => p.click('.menu button:has-text("Zones")')).catch(() => {}); if (!(await p.evaluate(() => document.body.classList.contains("arranging")))) await p.click("#arrange-btn"); await p.waitForTimeout(700); }, { click: "#venue-tools" }],
   ["27-room-dialog", async (p) => { await closeAll(p); await p.click("#vt-room"); await p.waitForTimeout(600); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["28-rigging-dialog", async (p) => { await closeAll(p); await p.click("#vt-rigging"); await p.waitForTimeout(600); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["29-more-dialog", async (p) => { await closeAll(p); await p.click("#vt-add"); await p.waitForTimeout(500); }],
@@ -373,12 +375,15 @@ const STEPS = [
   ["58-colour-match", async (p) => { await closeAll(p); await mod(p, "colourmatch.js", "openColourMatch"); await p.waitForTimeout(400); }],
   ["59-autopilot", async (p) => { await closeAll(p); await mod(p, "autopilot.js", "openAutopilot"); await p.waitForTimeout(400); }],
   ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigDialog", "add"); await p.waitForTimeout(500); }],
-  ["61-gig-buttons-full", async (p) => { await closeAll(p); await p.click('#pb-mode [data-mode="buttons"]'); await p.click("#qb-full"); await p.waitForTimeout(600); }],
+  // Set up: the patch table, its universes, Before the show and the light picked
+  ["60b-setup", async (p) => { await closeAll(p); await p.click('#mode-seg [data-mode="setup"]'); await p.waitForTimeout(700);
+    await p.click("#su-rows tr:first-child").catch(() => {}); await p.waitForTimeout(500); }],
+  ["61-gig-live", async (p) => { await closeAll(p); await p.click('#mode-seg [data-mode="live"]'); await p.waitForTimeout(600); await closeAll(p); }],
   ["62-stage-full", async (p) => { await closeAll(p); await p.click("#fullscreen-btn"); await p.waitForTimeout(600); }],
   ["63-end", async (p) => {
     await p.keyboard.press("Escape"); await closeAll(p);
-    // (the buttons page back from the whole screen: step 61)
-    if (await p.isVisible("#qb-full")) await p.click("#qb-full", { timeout: 5000 }).catch(() => {});
+    // (back to Program from Live: step 61)
+    await p.click('#mode-seg [data-mode="program"]', { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(300);
   }],
 ];
@@ -386,13 +391,12 @@ const STEPS = [
 const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange", "27-room-dialog", "28-rigging-dialog",
   "29-more-dialog", "30-venues-menu", "31-arrange-done", "62-stage-full"]);
 
-// The 3D's own window, opened as the operator opens it: Palettes -> "3D
-// view" (in a browser a window of its own, ?window=stage; the desktop app
+// The 3D's own window, opened as the operator opens it: the title bar's 3D
+// key (in a browser a window of its own, ?window=stage; the desktop app
 // opens its 3D window the same way).  Once a width: it stays open.
 async function open3dWindow(p) {
   await closeAll(p);
-  await p.click('#prog-tabs [data-tab="desk"]', { timeout: 10000 });
-  const [w] = await Promise.all([p.waitForEvent("popup", { timeout: 15000 }), p.click("button.dv-3d", { timeout: 10000 })]);
+  const [w] = await Promise.all([p.waitForEvent("popup", { timeout: 15000 }), p.click("#view3d-btn", { timeout: 10000 })]);
   w.on("pageerror", (e) => { pageErrors.push("3D window: " + String((e && e.stack) || e.message || e)); });
   w.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) pageErrors.push("3D window console: " + m.text().slice(0, 300)); });
   await w.waitForLoadState();

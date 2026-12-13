@@ -8,6 +8,7 @@ import { get, post } from "./api.js";
 import { run } from "./actions.js";
 import { h, toast, modal } from "./ui.js";
 import { openGuide } from "./guidecard.js";
+import { shortcutsOn } from "./shortcuts.js";
 
 // -- What's this? -------------------------------------------------------------
 let picking = false;
@@ -53,7 +54,7 @@ export function whatsThis() {
 
 // -- Explain this screen: the window open, else the programmer tab, else the mode
 const TAB_TOPIC = { FX: "Effects", Looks: "Palettes", SFX: "Lasers and special effects", Laser: "Lasers and special effects",
-  Position: "Follow me speed aim", Rig: "Lining up a venue invert", Palettes: "Palettes", Colour: "colour palettes",
+  Position: "Follow me speed aim", Palettes: "Palettes", Colour: "colour palettes",
   Dimmer: "cues level", Beam: "gobos beam palettes" };
 export function explainScreen() {
   const win = [...document.querySelectorAll(".modal[aria-label]")].pop();
@@ -152,6 +153,6 @@ export function initHints() {
   on("snapshot", check);
   setInterval(check, 2000);
   // Shift+F1: What's this?
-  document.addEventListener("keydown", (e) => { if (e.key === "F1" && e.shiftKey) { e.preventDefault(); whatsThis(); } });
+  document.addEventListener("keydown", (e) => { if (shortcutsOn() && e.key === "F1" && e.shiftKey) { e.preventDefault(); whatsThis(); } });
 }
 export const _rules = RULES;          // (tests)

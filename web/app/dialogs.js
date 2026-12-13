@@ -8,6 +8,7 @@ import { state, patch, selected } from "./store.js";
 import { run } from "./actions.js";
 import { h, modal, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
 import { requestFixture, openManualFixture, openFixtureBuilder, offerLightTest } from "./lightdialogs.js";
+import { shortcutsOn } from "./shortcuts.js";
 
 export { openCueDialog, openCueList } from "./cuedialogs.js";
 export { openSettings, openSettingsAt } from "./settings.js";
@@ -444,7 +445,7 @@ export function openCsvImport() {
   file.addEventListener("change", async () => { if (file.files[0]) ta.value = await file.files[0].text(); });
   const close = modal({
     title: "Import patch from CSV", wide: true,
-    body: h("div", h("p.muted.small", "Replaces the patch with the rows below (Ctrl+Z undoes it). Columns follow the exported patch sheet."), file, h("div", { style: { height: "8px" } }), ta),
+    body: h("div", h("p.muted.small", "Replaces the patch with the rows below (Undo takes it back). Columns follow the exported patch sheet."), file, h("div", { style: { height: "8px" } }), ta),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", {
       onclick: async () => {
         const d = await post("/api/console/patch", { action: "from_csv", csv: ta.value }).catch((e) => ({ error: e.message }));
@@ -463,7 +464,7 @@ export async function openShowMenu(anchor, menuFn) {
   const current = (state.snap && state.snap.show_file) || "";
   menuFn(anchor, [
     { label: "New show…", hint: "a template (club, wedding, band, theatre, corporate) or empty", run: openNewShow },
-    { label: "Save", hint: "Ctrl+S", run: () => saveShow(current) },
+    { label: "Save", run: () => saveShow(current) },
     { label: "Save as…", run: () => saveShow("") },
     { label: "Save everything to a file…", hint: "to move it to another computer: the show, its fixtures, per-light settings and files", run: saveEverything },
     { label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one) from another computer", run: openEverything },
@@ -478,7 +479,7 @@ export async function openShowMenu(anchor, menuFn) {
     shows.length ? { label: `All shows… (${shows.length})`, hint: "find, open, rename, copy, delete", run: openShowFiles }
       : { label: "No saved shows yet", disabled: true, run() {} },
     "-",
-    { label: "Ready? check…", hint: "before doors", run: openReadyCheck },
+    { label: "Check the show…", hint: "before doors", run: openShowCheck },
     current ? { label: "Earlier versions…", run: () => openVersions(current) } : null,
     current ? { label: "Export (download)", run: () => exportShow(current) } : null,
     "-",
@@ -564,10 +565,21 @@ export async function openShowFiles() {
 }
 
 // Before doors: what would bite during the show, each with what to press.
-export async function openReadyCheck() {
-  const r = await run("ready_check", {});
-  if (!r.ok) return;
-  const ICON = { ok: "✓", info: "i", warn: "!", bad: "✕" };
+// Check the show: one place before doors.  Before doors: what to put right
+// first (the output, a show never saved, no lights, clashing addresses, no
+// cue to play...).  In the show: what is wrong inside it (cues pointing at
+// lights no longer there, profiles that were guessed, lights piled in one
+// spot, output that can't reach the rig).  Each with the button that puts it
+// right.  The Show menu, Set up, the command line and the Copilot's Check
+// the show tab all show it; `done` closes whatever it sits in.
+const CHECK_ICON = { ok: "✓", info: "i", warn: "!", bad: "✕" };
+const DOCTOR_LEVEL = { ok: "ok", info: "info", warn: "warn", error: "bad" };
+export async function renderShowCheck(box, done = () => {}) {
+  box.classList.add("ready");
+  box.replaceChildren(h("p.muted", "Checking…"));
+  const [r, d] = await Promise.all([run("ready_check", {}), get("/api/console/doctor").catch(() => null)]);
+  if (!r.ok) { box.replaceChildren(h("p.muted", r.error || "The desk didn't answer.")); return; }
+  const again = () => renderShowCheck(box, done);
   // each fix as a button that goes straight there
   const head = (n) => (state.snap && state.snap.patch || []).find((x) => x.head_no === n);
   const DO = {
@@ -582,23 +594,42 @@ export async function openReadyCheck() {
     output: ["Output settings…", () => import("./settings.js").then((m) => m.openSettingsAt("output"))],
     save: ["Save the show…", () => saveShow()],
   };
-  let close = () => {};
   const fixBtn = (i) => {
     // a one-tap fix the desk worked out (take the button off, disarm...)
     if (i.act) return h("button.btn.small", { title: "Put it right", onclick: async () => {
       const res = await run(i.act.action, i.act.params || {}, { toast: true });
-      if (res.ok) { close(); openReadyCheck(); }
+      if (res.ok) again();
     } }, "Fix");
-    const d = i.do && DO[i.do];
-    if (!d) return i.fix ? h("small.muted", "→ " + i.fix) : null;
-    return h("button.btn.small", { title: i.fix, onclick: () => { const keep = i.do === "floor_safe"; if (!keep) close(); d[1](i); } }, d[0]);
+    const fix = i.do && DO[i.do];
+    if (!fix) return i.fix ? h("small.muted", "→ " + i.fix) : null;
+    return h("button.btn.small", { title: i.fix, onclick: () => { if (i.do !== "floor_safe") done(); fix[1](i); } }, fix[0]);
   };
-  const body = h("div.ready",
-    h("p.ready-head." + r.worst, r.ready ? "Ready for doors." : r.worst === "bad" ? "Fix these before the show." : "Worth a look before the show."),
-    ...r.items.map((i) => h("div.ready-row." + i.level, h("span.ready-ic", ICON[i.level] || "·"),
-      h("div", h("div", i.text), fixBtn(i)))));
-  close = modal({ title: "Ready?", body, foot: [h("span.grow"), h("button.btn", { onclick: () => { close(); openReadyCheck(); } }, "Check again")] });
+  const row = (level, text, detail, btn) => h("div.ready-row." + level, h("span.ready-ic", CHECK_ICON[level] || "·"),
+    h("div.ready-text", h("div", text), detail ? h("p.ready-detail", detail) : null, btn));
+  // (what Before doors already says - no lights, no cues, blind... - isn't said twice)
+  const said = new Set((r.items || []).map((i) => i.do).filter(Boolean));
+  const found = ((d && d.findings) || []).filter((f) => !(f.also && said.has(f.also)));
+  const worst = [r.worst, ...found.map((f) => DOCTOR_LEVEL[f.level])].includes("bad") ? "bad"
+    : [r.worst, ...found.map((f) => DOCTOR_LEVEL[f.level])].includes("warn") ? "warn" : r.worst;
+  const ready = worst !== "bad" && worst !== "warn";
+  box.replaceChildren(
+    h("p.ready-head." + worst, ready ? "Ready for doors." : worst === "bad" ? "Fix these before the show." : "Worth a look before the show."),
+    h("h3.check-h", "Before doors"),
+    ...r.items.map((i) => row(i.level, i.text, "", fixBtn(i))),
+    h("h3.check-h", "In the show"),
+    ...(!d ? [h("p.muted.small", "The deeper check didn't answer - Check again.")]
+      : found.length ? found.map((f) => row(DOCTOR_LEVEL[f.level] || "info", h("b", f.title), f.detail,
+        f.fix ? h("button.btn.small", { onclick: () => run(f.fix.action, f.fix.params || {}, { toast: true }).then(again) }, f.fix.label || "Fix it") : null))
+        : [h("p.muted.small", "Nothing else: the addresses, the cues and the output line up.")]));
 }
+
+export async function openShowCheck() {
+  const box = h("div.ready");
+  const close = modal({ title: "Check the show", body: box, foot: [h("span.grow"), h("button.btn", { onclick: () => renderShowCheck(box, () => close()) }, "Check again")] });
+  await renderShowCheck(box, () => close());
+}
+// (its old name: Ready?)
+export const openReadyCheck = openShowCheck;
 
 async function openVersions(name) {
   const r = await run("show_versions", { name });
@@ -620,7 +651,7 @@ async function openVersions(name) {
 
 // MVR: a plot from Vectorworks, Capture, grandMA3, Depence... comes in
 // with every light patched (its own GDTF, mode and address) and placed;
-// lights hung in a row get a truss.  One Ctrl+Z takes it all back.
+// lights hung in a row get a truss.  One Undo takes it all back.
 export function importMvr() {
   const pick = h("input", { type: "file", accept: ".mvr", hidden: true });
   document.body.append(pick);
@@ -634,7 +665,7 @@ export function importMvr() {
       const choice = await new Promise((done) => {
         const close = modal({
           title: `Import ${file.name}`,
-          body: h("p", `There are ${patched} light(s) in this show already. Add the plot to them, or start over from the plot (the lights and the trusses go, the room is sized to the plot)? One Ctrl+Z undoes either.`),
+          body: h("p", `There are ${patched} light(s) in this show already. Add the plot to them, or start over from the plot (the lights and the trusses go, the room is sized to the plot)? One Undo takes either back.`),
           foot: [h("button.btn", { onclick: () => { close(); done(null); } }, "Cancel"), h("span.grow"),
             h("button.btn", { onclick: () => { close(); done("add"); } }, "Add to this show"),
             h("button.btn.primary", { onclick: () => { close(); done("new"); } }, "Start from the plot")],
@@ -656,7 +687,7 @@ export function importMvr() {
       title: d.ok ? "MVR imported" : "MVR not imported",
       body: h("div",
         h("p", d.summary || d.error || ""),
-        d.ok ? h("p.muted.small", "Each light has its own GDTF (with its 3D body when the file has one), its mode and its address from the plot. Ctrl+Z takes the whole import back.") : null,
+        d.ok ? h("p.muted.small", "Each light has its own GDTF (with its 3D body when the file has one), its mode and its address from the plot. Undo takes the whole import back.") : null,
         list("Changed on the way", d.notes), list("Not imported", d.problems)),
     });
   });
@@ -783,7 +814,7 @@ const KEY_GROUPS = [
   ["Selecting", [["A / Shift+A", "select all / none"], ["G", "make a group of the selection"], ["H / Shift+H", "highlight / solo the selection"],
     ["[ / ]", "previous / next light, one at a time"], ["{ or }", "all of them again"], ["F", "frame the selection in the 3D"], ["0 … 9", "start a command: 1 THRU 4 @ 70 (Enter runs it)"]]],
   ["The desk", [["/ or Ctrl+K", "the command bar"], ["Ctrl+Z / Ctrl+Shift+Z", "undo / redo"], ["Ctrl+S", "save the show"],
-    ["F1 / F2 / F3", "Set up / Program / Live"], ["Alt+1 … 9", "switch workspace"], ["Esc", "close / leave full screen"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
+    ["F1 / F2 / F3", "Set up / Program / Live"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
 ];
 const KEYS = KEY_GROUPS.flatMap(([, rows]) => rows);
 const SYNTAX = [
@@ -805,7 +836,7 @@ export function openHelp() {
   const panes = {
     start: () => h("ol.help-steps", ...steps.map(([t, d]) => h("li", h("b", t), h("span", d)))),
     keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
-    cmd: () => h("div", h("p.small", "Type in the command bar (/ or any number key): console syntax runs straight away."),
+    cmd: () => h("div", h("p.small", "Type in the command bar (Command or ask… in the title bar): console syntax runs straight away."),
       h("section.help-card", rows(SYNTAX)),
       h("p.muted.small", "Anything that is not console syntax - “slow blue wash on the movers” - goes to the copilot, which shows you the plan before it touches the rig.")),
   };
@@ -816,13 +847,15 @@ export function openHelp() {
     for (const b of tabs.children) b.classList.toggle("on", b.dataset.k === k);
     pane.replaceChildren(panes[k]());
   };
-  for (const [k, l] of [["start", "Getting started"], ["keys", "Keys"], ["cmd", "Command line"]]) tabs.append(h("button", { dataset: { k }, onclick: () => show(k) }, l));
-  show(helpTab);
+  // (the Keys tab only while the keyboard shortcuts are on - shortcuts.js)
+  const keysOn = shortcutsOn();
+  for (const [k, l] of [["start", "Getting started"], ...(keysOn ? [["keys", "Keys"]] : []), ["cmd", "Command line"]]) tabs.append(h("button", { dataset: { k }, onclick: () => show(k) }, l));
+  show(helpTab === "keys" && !keysOn ? "start" : helpTab);
   modal({
     title: "Help", wide: true,
     body: h("div.help", tabs, pane),
     foot: [h("span.muted.small", "A light doing the wrong thing? Right-click it → Report a problem with this light."),
-      h("button.btn", { title: "Then click anything on the screen to see what it is (Shift+F1)", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.whatsThis()); } }, "What's this?"),
+      h("button.btn", { title: "Then click anything on the screen to see what it is", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.whatsThis()); } }, "What's this?"),
       h("button.btn", { title: "What the screen you're on is for, and how to use it", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.explainScreen()); } }, "Explain this screen"),
       h("button.btn.ghost", { title: "Questions the guide had no answer for (kept on this computer)", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.openUnanswered()); } }, "Unanswered questions"),
       h("button.btn", { title: "A minute round the mode on screen (Set up, Program or Live)", onclick: () => { closeTopModal(); startTour(); } },

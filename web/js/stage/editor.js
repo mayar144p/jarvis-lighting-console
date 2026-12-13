@@ -694,7 +694,7 @@ export class VenueEditor {
     line.renderOrder = 20;
     this.overlay.add(line);
     // (walls: `radius` rounds each corner made from now on - R)
-    this.draw = { kind, points: [], radii: [], radius: 0, line, opts, dots: new THREE.Group() };
+    this.draw = { kind, points: [], radii: [], radius: +opts.radius || 0, lastRadius: +opts.radius || 0, line, opts, dots: new THREE.Group() };
     this.overlay.add(this.draw.dots);
     this._wireDrawMove();
     this.stage.dirty = true;

@@ -1,5 +1,5 @@
-// The beat clock in the top bar: the tempo, where the beat is (a light that
-// flashes on each beat, brighter on the 1), and where it comes from - taps,
+// The beat clock in the title bar: the tempo, where the beat is (four lamps,
+// one per beat of the bar, the one for this beat lit), and where it comes from - taps,
 // a typed BPM, MIDI clock, the CDJs (Pro DJ Link) or this browser's MIDI.
 // Tap the pill (or T) on the beat; Shift+T says "this is the 1".
 import { run } from "./actions.js";
@@ -18,7 +18,7 @@ function sync() {
   // beats since some zero, at the moment the lite arrived: the pill counts on
   // from there by itself, so the light flashes on the beat between updates
   recv = { t: performance.now(), beats: (t.beat - 1) + (t.phase || 0), bpm: t.bpm };
-  $("#tempo-bpm").textContent = t.bpm.toFixed(t.bpm % 1 ? 1 : 0);
+  $("#tempo-bpm").textContent = t.bpm.toFixed(1);                 // 120.0, as a DJ reads it
   const src = SRC[t.source] || "";
   $("#tempo-src").textContent = src && (t.live || t.source === "tap") ? src : "";
   $("#tempo").classList.toggle("live", !!t.live);
@@ -27,7 +27,7 @@ function sync() {
   const auto = (state.lite && state.lite.autopilot) || (state.snap && state.snap.autopilot) || {};
   $("#tempo").classList.toggle("auto", !!auto.on);
   $("#tempo").title = `${t.bpm.toFixed(1)} BPM${src ? " from " + (t.source === "prodj" && t.deck ? (t.deck.name || "the CDJs") + (t.deck.master ? " (master)" : "") : src) : ""}`
-    + ` · tap on the beat (T), Shift+T for the 1 · effects locked to the beat follow it`
+    + ` · tap it on the beat · effects locked to the beat follow it`
     + (t.follow ? " · the Speed master follows it" : "");
 }
 
@@ -35,11 +35,14 @@ function tick() {
   raf = requestAnimationFrame(tick);
   const beats = recv.beats + (performance.now() - recv.t) / 1000 * recv.bpm / 60;
   const phase = beats - Math.floor(beats);
-  const one = Math.floor(beats) % 4 === 0;
-  const dot = $("#tempo-dot");
-  const lit = phase < 0.18;
-  dot.classList.toggle("on", lit);
-  dot.classList.toggle("one", lit && one);
+  // the lamp of this beat is lit, brightest just after the beat falls
+  const dots = $("#tempo-dot").children, at = ((Math.floor(beats) % 4) + 4) % 4;
+  for (let i = 0; i < dots.length; i++) {
+    const on = i === at;
+    if (dots[i].classList.contains("on") !== on) dots[i].classList.toggle("on", on);
+    const hit = on && phase < 0.18;
+    if (dots[i].classList.contains("hit") !== hit) dots[i].classList.toggle("hit", hit);
+  }
 }
 
 export function tap() {
@@ -54,8 +57,8 @@ export const downbeat = () => run("tempo_sync", { beat: 1 }, { toast: "Beat 1 is
 function openMenu(anchor) {
   const t = tempo() || {};
   menu(anchor, [
-    { label: "Tap on the beat", hint: "T", run: tap },
-    { label: "This is the 1 (downbeat)", hint: "Shift+T", run: downbeat },
+    { label: "Tap on the beat", run: tap },
+    { label: "This is the 1 (downbeat)", run: downbeat },
     { label: `Phrase starts here (bar ${t.bar_in_phrase || 1} of 8 now)`, hint: "buttons \"on the phrase\" fire 8 bars on", run: () => run("tempo_phrase", {}, { toast: true }) },
     { label: "Type the BPM…", run: async () => {
       const v = await promptBox("Tempo", "BPM", (t.bpm || 120).toFixed(1), { ok: "Set" });

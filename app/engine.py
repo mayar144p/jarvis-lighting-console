@@ -227,6 +227,9 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         # Bumped by every successful edit, so a live client knows when the
         # structure (patch, cues, palettes, shows...) needs a full reload.
         self.act_rev = 0
+        # the live streams wait on this: an edit wakes them at once, so a
+        # press shows on every screen without waiting for the next tick
+        self.wake = threading.Condition()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         # Auto-follow: one small ticker thread while any cue stack has
@@ -547,6 +550,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             self._log(name, True, None, extra.get("summary"))
             if name not in _READ_ONLY and not params.get("dry"):
                 self.act_rev += 1
+                self._wake_streams()
             if name not in ("status", "timecode_ltc") and not self._batching:
                 self._autosave()
             self._sync_follow_thread()        # start/stop the follow ticker
@@ -629,6 +633,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             # reload for every client, no autosave
             if name not in _READ_ONLY:
                 self.act_rev += 1
+                self._wake_streams()
                 self._autosave()
                 self._sync_follow_thread()
         return res
@@ -1429,6 +1434,13 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                                                 self.playbacks),
                 "fx": self._fx_public(),
             }
+
+    def _wake_streams(self) -> None:
+        """An edit happened: the live streams send it now, not on their tick."""
+        wake = self.__dict__.get("wake")
+        if wake is not None:
+            with wake:
+                wake.notify_all()
 
     def lite(self, rev: int | None = None) -> dict:
         """Hot feed for the console window (10 Hz).

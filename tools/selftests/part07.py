@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app import fixtures
 from tools.selftests import fakes
-from tools.selftests.common import ROOT, check, dialogs_js, stage_js
+from tools.selftests.common import ROOT, check, desk_css, dialogs_js, stage_js
 
 
 def test_button_tiles() -> None:
@@ -537,7 +537,7 @@ def test_desktop_only() -> None:
     print("desktop only")
     web = ROOT / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    css = (web / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("the desk has no manifest or tablet module; the phone remote is its own page",
           not (web / "manifest.webmanifest").exists() and not (web / "app" / "tablet.js").exists()
           and 'rel="manifest"' not in html and "apple-touch-icon" not in html
@@ -1151,7 +1151,7 @@ def test_my_venues() -> None:
     tbj = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
     check("less clutter: every executor in its place (an empty one a quiet Record here), short 3D labels, a plain-words status bar",
           "Record here" in pbj and "firstEmpty" not in pbj and "const clash = placed.some" in stj
-          and "safe to program, nothing reaches the lights" in tbj, "")
+          and "Safe to program: nothing reaches the lights" in tbj, "")
     fxj = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
     check("SFX: CO2 hold + 0.5 / 1 / 3 s shots, confetti only after a 1 s hold, haze levels",
           "HOLD TO FIRE" in fxj and "[0.5, 1, 3]" in fxj and "confettiButton" in fxj
@@ -1211,10 +1211,10 @@ def test_big_rig_groups() -> None:
             e.shutdown()
     fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
     st = stage_js()
-    check("the list folds lights of one model into one row, with automatic group chips and splits",
+    check("the list folds lights of one model into one row; the selection named by its group (an automatic one too) and split",
           "FOLD_MIN" in fx and "auto_groups" in fx and '"select_split"' in fx, "")
     check("Shift-drag on the stage box-selects", "headsInRect" in st and "onBox" in st, "")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     mj = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("gig mode: 44 px controls, a switch in Settings; on by itself only on a touch-only screen with no choice saved",

@@ -1,5 +1,5 @@
 // The flat views (Top / Front / Side / Free) are drawings in black and
-// white, as on a pro visualiser's plot: every solid swaps its surface for
+// white, in the desk's own greys, as on a pro visualiser's plot: every solid swaps its surface for
 // a flat fill in its own grey (the room darkest, rigging and objects
 // darker, the lights a solid mid grey) and gets its edges drawn as lines
 // (the room's faint, the rigging's grey, the lights' white).  The lines
@@ -15,21 +15,21 @@ const fill = (c) => new THREE.MeshBasicMaterial({
   polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
 });
 
-export const WIRE_BG = 0x07080a;
-export const WIRE = line(0xf4f5f8);            // the lights
-export const WIRE_RIG = line(0xb4b8c2);        // truss, pipes, objects
-export const WIRE_ROOM = line(0x50545e);       // walls, floor, stage edges
-export const WIRE_SEL = line(0x3fdcf8);        // selected lights
-export const FILL = fill(0x363a44);
-export const FILL_RIG = fill(0x15171c);
-export const FILL_ROOM = fill(0x0c0d10);
-export const FILL_SEL = fill(0x0d4552);
+export const WIRE_BG = 0x0c0c0d;
+export const WIRE = line(0xeceae4);            // the lights
+export const WIRE_RIG = line(0xa9a7a1);        // truss, pipes, objects
+export const WIRE_ROOM = line(0x4a4c50);       // walls, floor, stage edges
+export const WIRE_SEL = line(0x4fd0ee);        // selected lights
+export const FILL = fill(0x3a3d41);
+export const FILL_RIG = fill(0x1b1c1e);
+export const FILL_ROOM = fill(0x141516);
+export const FILL_SEL = fill(0x10404b);
 const FILL_BG = fill(WIRE_BG);
 // a lattice drawn as its centre lines has no fill: its tubes would hide them
 const NO_FILL = new THREE.MeshBasicMaterial({ visible: false });
 // the floor grid: a line every metre, a brighter one every five
-export const GRID = new THREE.LineBasicMaterial({ color: 0x15171c, toneMapped: false, depthWrite: false });
-export const GRID_MAJOR = new THREE.LineBasicMaterial({ color: 0x23262d, toneMapped: false, depthWrite: false });
+export const GRID = new THREE.LineBasicMaterial({ color: 0x1c1d1f, toneMapped: false, depthWrite: false });
+export const GRID_MAJOR = new THREE.LineBasicMaterial({ color: 0x2b2d30, toneMapped: false, depthWrite: false });
 
 const FILL_OF = new Map([[WIRE, FILL], [WIRE_RIG, FILL_RIG], [WIRE_ROOM, FILL_ROOM], [WIRE_SEL, FILL_SEL]]);
 

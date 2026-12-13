@@ -1,0 +1,63 @@
+/* Haze - the desk's look: the Palettes tab.
+ *
+ * What the show has saved, in four fixed pools: the looks across the top,
+ * then the colours (half the width), the positions and the beams.  A tile
+ * is numbered and named; a colour shows its colour, a beam its gobo; it is
+ * lit while the selected lights hold it, quiet when they can't take it.
+ */
+
+.pools { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px 20px; align-content: start; }
+.pool { grid-column: span 12; min-width: 0; }
+.pool-colour { grid-column: span 6; }
+.pool-position, .pool-beam { grid-column: span 3; }
+/* a narrow programmer: the colours over the positions and beams */
+@container (max-width: 800px) {
+  .pool-colour { grid-column: span 12; }
+  .pool-position, .pool-beam { grid-column: span 6; }
+}
+.pool header { display: flex; align-items: center; gap: 8px; min-height: var(--h); margin-bottom: 6px; }
+.pool header h3 { flex: 1; margin: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
+.pool header .count { color: var(--text-3); font-weight: 500; }
+.pool header .look-search { width: calc(220px * var(--ctl)); height: var(--h-s); margin: 0; }
+
+/* a look: its colours along the top, its name and what it holds; a tap
+   plays it, its ⋯ updates, renames, makes a button, deletes */
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170px * var(--ctl)), 1fr)); gap: 4px; }
+.look-grid > p { grid-column: 1 / -1; margin: 0; }
+.look { position: relative; display: flex; min-width: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+.look:hover { background: var(--hover); }
+.look-play { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; padding: 0 0 7px; border: 0; background: none; color: var(--text); text-align: left; }
+.look-sw { display: flex; height: calc(20px * var(--ctl)); margin-bottom: 5px; }
+.look-sw i { flex: 1; }
+.look-sw i.none { background: repeating-linear-gradient(45deg, var(--base) 0 6px, var(--raised) 6px 12px); }
+.look-play b { padding: 0 calc(30px * var(--ctl)) 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-s); font-weight: 500; }
+.look-play small { padding: 0 calc(30px * var(--ctl)) 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-xs); }
+/* (the ⋯ sits under the colours, which run the whole width) */
+.look-more { position: absolute; top: calc(20px * var(--ctl)); right: 0; bottom: 0; width: calc(28px * var(--ctl)); padding: 0; border: 0; background: none; color: var(--text-3); font-size: var(--t-l); }
+.look-more:hover { background: var(--pressed); color: var(--text); }
+
+/* the tiles of a pool */
+.pool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); gap: 4px; }
+.pool-tile {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; height: calc(56px * var(--ctl));
+  padding: 0 6px 5px; overflow: hidden; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); text-align: left;
+}
+.pool-tile:hover { background: var(--hover); }
+.pool-tile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-s); font-weight: 500; }
+.pool-n { position: absolute; top: 4px; left: 6px; color: var(--text-3); font-size: var(--t-xs); font-weight: 600; }
+/* a colour's colour along the top, its number on it in a dark tag (it
+   reads on yellow and on deep blue alike) */
+.pool-sw { position: absolute; top: 0; left: 0; right: 0; height: 45%; }
+.pool-sw ~ .pool-n { top: 3px; left: 4px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--black) 60%, transparent); color: var(--text); }
+/* a beam's gobo at the top right */
+.pool-tile .gobo-ic, .pool-tile > svg { position: absolute; top: 4px; right: 6px; width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); }
+/* held by the selected lights: lit; can't be taken by them: quiet */
+.pool-tile.on { box-shadow: inset 0 0 0 2px var(--lit); }
+.pool-tile.on b { font-weight: 600; }
+.pool-tile.na { opacity: .4; }
+/* saving one, and the usual ones for this rig */
+.pool-add { justify-content: center; align-items: center; padding: 0 8px; background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); font-size: var(--t-s); text-align: center; }
+.pool-add:hover { background: var(--raised); color: var(--text); }
+.pool-offer { color: var(--text-2); white-space: normal; line-height: 1.2; }
+.pool-x { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); border-radius: var(--r); color: var(--text-3); }
+.pool-x:hover { background: var(--hover); color: var(--text); }

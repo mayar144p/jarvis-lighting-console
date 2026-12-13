@@ -1,0 +1,59 @@
+/* Haze - the desk's look: Settings. */
+
+.settings > .set-nav { overflow-y: auto; }
+.settings > .set-pane { overflow-y: auto; min-height: 0; padding-right: 6px; scrollbar-gutter: stable; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); padding-right: 12px; }
+.set-nav button { text-align: left; height: calc(36px * var(--ctl)); padding: 0 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); font-weight: 500; }
+.set-nav button:hover { background: var(--raised); color: var(--text); }
+.set-nav .set-group { margin: 12px 12px 2px; font-size: var(--t-xs); font-weight: 500; color: var(--text-3); }
+.set-nav .set-group:first-child { margin-top: 0; }
+.set-nav button[aria-selected=true] { background: var(--select); border-color: var(--lit); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--lit); }
+.set-pane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.set-pane > h3 { margin: 12px 0 0; }
+.set-title { font-size: var(--t-l); margin-bottom: 4px; }
+.out-box { display: flex; flex-direction: column; gap: 10px; }
+.out-status { display: flex; flex-direction: column; gap: 4px; font-size: var(--t); }
+.out-list { display: flex; flex-direction: column; gap: 4px; }
+.out-list:empty { display: none; }
+.out-grid { grid-template-columns: minmax(calc(230px * var(--ctl)), 1.4fr) minmax(calc(140px * var(--ctl)), 1fr) minmax(calc(160px * var(--ctl)), 1fr); }
+.out-grid .select { width: 100%; }
+.out-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 8px; border-radius: var(--r); background: color-mix(in srgb, var(--text) 3%, transparent); font-size: var(--t); }
+.out-routes { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.out-routes input { width: 9em; }
+.out-more summary { cursor: pointer; color: var(--text-2); margin: 6px 0; }
+.out-row .btn { margin-left: auto; }
+.out-tag { font-size: var(--t-xs); color: var(--lit); background: var(--select); padding: 1px 6px; border-radius: 999px; }
+
+.tpl { display: flex; flex-direction: column; gap: 12px; }
+.tpl h3 { margin: 6px 0 0; font-size: var(--t); color: var(--text-2); }
+.hue-box .row-btns { align-items: flex-end; }
+.hue-lamps { width: auto; min-width: 60%; border-collapse: collapse; margin-top: 8px; }
+.hue-lamps th { text-align: left; font-weight: 600; color: var(--text-3); padding: 4px 6px; }
+.hue-lamps td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.hue-lamps select { max-width: 220px; }
+.standby-box .row-btns { align-items: flex-end; flex-wrap: wrap; }
+.look-rows { display: grid; gap: 12px; margin: 8px 0 12px; }
+.look-row { display: grid; grid-template-columns: 130px auto 1fr; align-items: center; gap: 12px; }
+.look-row input[type=range] { width: 220px; }
+.look-checks { display: grid; gap: 6px; margin-bottom: 8px; }
+
+.modal:has(> .modal-body > .settings), .modal:has(.modal-body > .settings) { width: min(980px, 94vw); height: min(760px, 88vh); display: flex; flex-direction: column; }
+.modal-body:has(> .settings) { flex: 1; min-height: 0; overflow: hidden; }
+.modal-body > .settings { height: 100%; min-height: 0; }
+.settings { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; min-height: min(520px, 64vh); }
+
+/* on / off: a switch at the end of its row, each row ruled off from the next */
+.set-pane input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: calc(34px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 999px;
+  background: radial-gradient(circle at calc(10px * var(--ctl)) 50%, var(--text-2) calc(6px * var(--ctl)), transparent calc(6.5px * var(--ctl))) var(--well);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.set-pane input[type=checkbox]:checked {
+  background: radial-gradient(circle at calc(100% - 10px * var(--ctl)) 50%, var(--lit-ink) calc(6px * var(--ctl)), transparent calc(6.5px * var(--ctl))) var(--lit);
+  box-shadow: none;
+}
+.set-pane input[type=checkbox]:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
+.set-pane label.check:not(.row-btns *, .out-row *, td *) { display: flex; align-items: center; gap: 8px 16px; min-height: calc(40px * var(--ctl)); padding: 4px 0; border-bottom: 1px solid var(--line); }
+.set-pane label.check:not(.row-btns *, .out-row *, td *) > input[type=checkbox] { order: 9; margin-left: auto; }
+.set-pane .look-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.look-checks { gap: 0; }

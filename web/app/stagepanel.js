@@ -128,10 +128,57 @@ async function loadScreenMedia(id) {
   return r.blob();
 }
 
+/** Right-click a light in a flat view with several selected: lay them
+ *  out - in a line, evenly spaced, mirrored, centred - in the view's own
+ *  two directions.  Anywhere else (or one light): the light's own menu. */
+function plotMenu(anchor, head) {
+  const sel = (state.snap && state.snap.selected) || [];
+  if (!stage.wire || sel.length < 2 || !sel.includes(head)) return rowMenu(anchor, head);
+  const insts = sel.map((h) => stage.fixtures.get(h)).filter(Boolean);
+  const [u, v] = stage._plotAxes();
+  const say = { x: "left to right", y: "in height", z: "front to back" };
+  const same = { x: "the same left-right place", y: "the same height", z: "the same distance from the front" };
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const at = (i) => i.holder.position;
+  const mean = (k) => insts.reduce((a, i) => a + at(i)[k], 0) / insts.length;
+  // all on one truss: they stay hung on it (moved along it)
+  const rigs = new Set(insts.map((i) => (i.data.mount || {}).rig || ""));
+  const shared = rigs.size === 1 && [...rigs][0] ? [...rigs][0] : null;
+  const send = (k, fn, label) => {
+    const moves = insts.map((i) => {
+      const q = at(i).clone();
+      fn(i, q);
+      return { head: i.head, x: r2(q.x), y: r2(Math.max(0, q.y)), z: r2(q.z) };
+    });
+    run("place_many", { moves, rig: k === "y" ? null : shared }, { toast: label });
+  };
+  const line = (k) => { const m = mean(k); send(k, (i, q) => { q[k] = m; }, `${insts.length} lights in line`); };
+  const spread = (k) => {
+    const order = [...insts].sort((a, b) => at(a)[k] - at(b)[k]);
+    const lo = at(order[0])[k], hi = at(order[order.length - 1])[k];
+    const spot = new Map(order.map((i, n) => [i.head, lo + (hi - lo) * n / (order.length - 1)]));
+    send(k, (i, q) => { q[k] = spot.get(i.head); }, `${insts.length} lights spaced evenly`);
+  };
+  const cx = stage.room.cx || 0;
+  const items = [
+    { label: `In a line: ${same[v]}`, run: () => line(v) },
+    { label: `In a line: ${same[u]}`, run: () => line(u) },
+    { label: `Space evenly ${say[u]}`, hint: "the two ends stay", disabled: insts.length < 3, run: () => spread(u) },
+    { label: `Space evenly ${say[v]}`, hint: "the two ends stay", disabled: insts.length < 3, run: () => spread(v) },
+  ];
+  if (u === "x") {
+    items.push("-",
+      { label: "Mirror left and right", hint: "about the room's centre line", run: () => send("x", (i, q) => { q.x = 2 * cx - q.x; }, "Mirrored") },
+      { label: "Centre on the centre line", run: () => { const d = cx - mean("x"); send("x", (i, q) => { q.x += d; }, "Centred"); } });
+  }
+  items.push("-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) });
+  menu(anchor, items);
+}
+
 export function initStage() {
   const el = $("#stage");
   stage = new Stage(el, {
-    onMenu: (head, ev) => rowMenu(atPointer(ev), head),        // right-click a light
+    onMenu: (head, ev) => plotMenu(atPointer(ev), head),       // right-click a light
     onBox: (heads, mods) => {
       if (!heads.length) { if (!mods.add) select([]); return; }
       select(heads, { add: mods.add });
@@ -243,6 +290,36 @@ export function initStage() {
   $("#people-btn").classList.toggle("on", stage.options.people);
   $("#people-btn").addEventListener("click", (e) => crowdMenu(e.currentTarget, keep));
   $("#views-more").addEventListener("click", (e) => viewsMenu(e.currentTarget));
+  // Show ▾: what the 3D draws, ticked (the old keys stay, out of sight, and do the work)
+  $("#vis-show").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    const tick = (on) => (on ? "✓ " : "   ");
+    const onOf = (id) => $(id).classList.contains("on");
+    menu(btn, [
+      { label: tick(onOf("#zones-btn")) + "Zones", hint: "dance floor, bar, VIP...", run: () => $("#zones-btn").click() },
+      { label: tick(onOf("#lightsonly-btn")) + "Lights only", hint: "no room, truss, stage or crowd", run: () => $("#lightsonly-btn").click() },
+      { label: tick(stage.options.people) + "The crowd", run: () => {
+        const now = !stage.options.people;
+        stage.setOptions({ people: now });
+        $("#people-btn").classList.toggle("on", now);
+        keep("people", now ? "1" : "0");
+      } },
+      { label: "The crowd…", hint: "dancing, shadows, how many", run: () => crowdMenu(btn, keep) },
+      "-",
+      { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
+      "-",
+      { label: tick(stage.options.labels !== false) + "Light numbers", hint: "every light's number on the plan views; the selected ones in 3D", run: () => {
+        const now = stage.options.labels === false;
+        stage.setOptions({ labels: now });
+        keep("plotLabels", now ? "1" : "0");
+      } },
+      { label: tick(!!stage.plotLocked) + "Lock the lights' places", hint: "in the flat views a drag can't move a light (for the show)", run: () => {
+        stage.plotLocked = !stage.plotLocked;
+        keep("plotLocked", stage.plotLocked ? "1" : "0");
+      } },
+    ]);
+  });
+  $("#vis-capture").addEventListener("click", (e) => menu(e.currentTarget, captureItems()));
   $("#fullscreen-btn").addEventListener("click", toggleFull);
   on("lite", updateNowPlaying);
   on("snapshot", updateNowPlaying);
@@ -279,7 +356,7 @@ function crowdMenu(btn, keep) {
   menu(btn, [
     { label: tick(shown) + "Show the crowd", run: () => {
       stage.setOptions({ people: !shown });
-      btn.classList.toggle("on", !shown);
+      $("#people-btn").classList.toggle("on", !shown);         // (the crowd's own key, not the menu's anchor)
       keep("people", !shown ? "1" : "0");
     } },
     { label: tick(stage.options.dance) + "Dancing", run: () => {
@@ -367,6 +444,8 @@ function initVisBar() {
   on("snapshot", showSource);
   showSource();
   mouse(pref("visMouse", "camera"));
+  stage.plotLocked = pref("plotLocked", "0") === "1";
+  if (pref("plotLabels", "1") === "0") stage.setOptions({ labels: false });
   const cam = pref("visCam", "per");
   if (cam !== "per") setTimeout(() => stage.setProjection(cam), 600);   // once the room is in
   showProjection(stage.proj);
@@ -410,24 +489,9 @@ function pickElement(head, cell, mods) {
   toast(`#${head}: head${cells.length > 1 ? "s" : ""} ${cells.join(", ")} picked - colour and settings go to ${cells.length > 1 ? "them" : "it"} only`, "", 3500);
 }
 
-function viewsMenu(btn) {
-  const v = (state.snap && state.snap.venue) || {};
-  const sel = (state.snap && state.snap.selected) || [];
-  const cams = v.cameras || [];
-  menu(btn, [
-    ...[["front", "Front", "1"], ["left", "House left", "2"], ["right", "House right", "3"], ["back", "Back", "4"],
-      ["top", "Plan", "5"], ["overview", "Whole room (3D)", "6"]].map(([v, l, k]) => ({ label: l, hint: `key ${k}`, run: () => stage.view(v) })),
-    { label: "Frame the selection", hint: sel.length ? "key F" : "the whole rig (key F)", run: () => stage.frame(sel.length ? sel : null) },
-    "-",
-    { label: "From the crowd", hint: "Eye level on the dance floor", run: () => stage.viewCrowd() },
-    { label: "From the DJ booth", hint: "Looking the way the DJ faces (key 7)", run: () => stage.viewStage() },
-    { label: "Through the selected light", hint: sel.length ? `Down #${sel[0]}'s beam` : "Select a light first",
-      disabled: !sel.length, run: () => stage.lookThrough(sel[0]) },
-    { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D to move, drag to look, Esc stops", run: () => {
-      if (stage.walking) { stage.walk(false); return; }
-      stage.walk(true, () => toast("Stopped walking"));
-      toast("Walking: W A S D (or arrows) to move, Shift to run, drag to look round, Esc to stop", "", 5000);
-    } },
+// a photo of the view, or a video (Capture ▾, and the >> menu)
+function captureItems() {
+  return [
     { label: "Take a photo", hint: "the view at 4K, as a PNG", run: () => {
       const url = stage.photo(3840);
       const a = document.createElement("a");
@@ -438,6 +502,28 @@ function viewsMenu(btn) {
     } },
     { label: recording() ? "■ Stop recording" : "Record a video…", hint: recording() ? "and save it" : "the 3D view for the client (MP4)",
       run: () => (recording() ? stopVideo() : openVideoDialog(stage)) },
+  ];
+}
+
+function viewsMenu(btn) {
+  const v = (state.snap && state.snap.venue) || {};
+  const sel = (state.snap && state.snap.selected) || [];
+  const cams = v.cameras || [];
+  menu(btn, [
+    ...[["front", "Front", "1"], ["left", "House left", "2"], ["right", "House right", "3"], ["back", "Back", "4"],
+      ["top", "Plan", "5"], ["overview", "Whole room (3D)", "6"]].map(([v, l]) => ({ label: l, run: () => stage.view(v) })),
+    { label: "Frame the selection", hint: sel.length ? "" : "the whole rig", run: () => stage.frame(sel.length ? sel : null) },
+    "-",
+    { label: "From the crowd", hint: "Eye level on the dance floor", run: () => stage.viewCrowd() },
+    { label: "From the DJ booth", hint: "Looking the way the DJ faces", run: () => stage.viewStage() },
+    { label: "Through the selected light", hint: sel.length ? `Down #${sel[0]}'s beam` : "Select a light first",
+      disabled: !sel.length, run: () => stage.lookThrough(sel[0]) },
+    { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D to move, drag to look, Esc stops", run: () => {
+      if (stage.walking) { stage.walk(false); return; }
+      stage.walk(true, () => toast("Stopped walking"));
+      toast("Walking: W A S D (or arrows) to move, Shift to run, drag to look round, Esc to stop", "", 5000);
+    } },
+    ...captureItems(),
     { label: lightMapOn(stage) ? "✓ Light map (lux)" : "Light map (lux)", hint: "how much light lands where",
       run: () => toggleLightMap(stage) },
     { label: stage.xrOn ? "Leave VR" : "Walk round in VR", disabled: !vrOK && !stage.xrOn,

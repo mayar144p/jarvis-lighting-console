@@ -3,7 +3,7 @@
 import { get, post, token } from "./api.js";
 import { aiPanel, trainingBlock } from "./aisettings.js";
 import { connectedControllers } from "./controllers.js";
-import { themeNow, setTheme, resetTheme, ACCENTS, DENSITIES, TEXT_SCALE } from "./theme.js";
+import { themeNow, setTheme, resetTheme, ACCENTS, ACCENT_NAMES, DENSITIES, TEXT_SCALE } from "./theme.js";
 import { tipsOn, setTips } from "./help.js";
 import { webMidiOn, setWebMidi, webMidiSupported, webMidiInputs, webMidiError } from "./webmidi.js";
 import { openNodeMonitor, openMidiMonitor, virtualNodeOn } from "./monitors.js";
@@ -13,6 +13,7 @@ import { run } from "./actions.js";
 import { remotePanel } from "./remotepanel.js";
 import { ndiPanel } from "./ndisettings.js";
 import { h, modal, toast, confirmBox } from "./ui.js";
+import { shortcutsOn } from "./shortcuts.js";
 
 // ============================================================== settings
 const VENUE_TEMPLATES = [["club", "Club"], ["small_club", "Small club / bar"], ["warehouse", "Warehouse rave"],
@@ -266,7 +267,7 @@ export async function openSettings() {
         h("label.field", h("span", "Template"), tpl),
         h("div.field", h("span", " "), h("button.btn", {
           onclick: async () => {
-            if (!(await confirmBox("Replace the venue", "Start from this template? The room, rigging and zones are replaced; your lights stay where they are (Ctrl+Z undoes it).", { ok: "Replace" }))) return;
+            if (!(await confirmBox("Replace the venue", "Start from this template? The room, rigging and zones are replaced; your lights stay where they are (Undo takes it back).", { ok: "Replace" }))) return;
             run("venue_template", { name: tpl.value, width: +w.value || null, depth: +d.value || null, height: +ht.value || null }, { toast: true });
           },
         }, "Use template"))),
@@ -280,7 +281,8 @@ export async function openSettings() {
       skyRow(v)]],
     ["screen", "Screen & 3D", [
       h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
-      (() => {
+      // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
+      !shortcutsOn() ? null : (() => {
         const box = h("input", { type: "checkbox" });
         try { box.checked = localStorage.getItem("haze.digitsSelect") === "1"; } catch (e) { /* fine */ }
         box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
@@ -345,7 +347,10 @@ export async function openSettings() {
   }
   show(last);
   const body = h("div.settings", nav, pane);
-  modal({ title: "Settings", body, wide: true });
+  let close = () => {};
+  close = modal({ title: "Settings", body, wide: true, foot: [
+    h("span.muted.small", "Changes apply straight away - the show's settings are kept with the show, this computer's on this computer."),
+    h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
 }
 
 // Backup: every saved show copied off this computer (a dead laptop at a
@@ -524,7 +529,7 @@ function describeRoomRow() {
     h("div.row-btns",
       h("button.btn", { onclick: check }, "What would it build?"),
       h("button.btn.primary", { onclick: async () => {
-        if (!(await confirmBox("Build the room", "Replace the room with this one? Your lights stay patched (Ctrl+Z undoes it).", { ok: "Build" }))) return;
+        if (!(await confirmBox("Build the room", "Replace the room with this one? Your lights stay patched (Undo takes it back).", { ok: "Build" }))) return;
         run("venue_describe", { text: text.value }, { toast: true });
       } }, "Build it")));
 }
@@ -658,10 +663,10 @@ function themeRow() {
     const bright = h("input", { type: "range", min: 30, max: 100, step: 5, value: Math.round(t.bright * 100), "aria-label": "Panel brightness" });
     bright.addEventListener("input", () => setTheme({ bright: +bright.value / 100 }));
     const custom = /^#/.test(t.accent);
-    const pickColour = h("input", { type: "color", value: custom ? t.accent : (ACCENTS[t.accent] || ACCENTS.haze)[0], "aria-label": "Your own accent colour", title: "Your own colour" });
+    const pickColour = h("input", { type: "color", value: custom ? t.accent : (ACCENTS[t.accent] || ACCENTS.lit)[0], "aria-label": "Your own accent colour", title: "Your own colour" });
     pickColour.addEventListener("change", () => { setTheme({ accent: pickColour.value }); paint(); });
     const sw = h("div.qe-swatches", ...Object.entries(ACCENTS).map(([k, [c]]) => h("button.qe-sw" + (t.accent === k ? ".on" : ""), {
-      type: "button", title: k, "aria-label": `Accent ${k}`, style: { background: c }, onclick: () => { setTheme({ accent: k }); paint(); },
+      type: "button", title: ACCENT_NAMES[k] || k, "aria-label": `Accent: ${ACCENT_NAMES[k] || k}`, style: { background: c }, onclick: () => { setTheme({ accent: k }); paint(); },
     })), h("label.qe-sw-custom" + (custom ? ".on" : ""), pickColour));
     const motion = h("input", { type: "checkbox", checked: t.motion === "reduced" });
     motion.addEventListener("change", () => setTheme({ motion: motion.checked ? "reduced" : "full" }));
@@ -669,7 +674,7 @@ function themeRow() {
     tips.addEventListener("change", () => setTips(tips.checked));
     box.replaceChildren(
       h("h3", "Look"),
-      h("p.muted.small", "This computer only. Which panels show, where and how wide: the workspace button in the top bar (each workspace keeps its own)."),
+      h("p.muted.small", "This computer only. The side panel's width and the dock's height: drag their edges. Set up, Program and Live each keep how they were left."),
       h("div.look-rows",
         h("div.look-row", h("span", "Text size"), seg(Object.entries(TEXT_SCALE), t.text, (k) => setTheme({ text: k })),
           h("span.muted.small", "every text on the desk bigger - buttons and rows grow with it, nothing gets cut off")),

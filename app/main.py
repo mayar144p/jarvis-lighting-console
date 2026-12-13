@@ -1333,6 +1333,7 @@ class Handler(BaseHTTPRequestHandler):
         sent_parts: dict[str, str] | None = None    # what this screen has
         last_look = None
         next_lite = 0.0
+        lite_rev = None
         next_beat = 0.0
         next_snap = 0.0
         try:
@@ -1362,8 +1363,11 @@ class Handler(BaseHTTPRequestHandler):
                             self.wfile.write(f"event: snapdiff\ndata: {body}\n\n".encode("utf-8"))
                             self.wfile.flush()
                     sent_parts = parts
-                if now >= next_lite:
+                # ...and at once after an edit (a button pressed, BLACKOUT):
+                # the screens show it without waiting up to a tick
+                if now >= next_lite or eng.act_rev != lite_rev:
                     next_lite = now + 0.1
+                    lite_rev = eng.act_rev
                     lite = eng.lite(eng.patch_rev)
                     lite.pop("heads", None)
                     send("lite", lite)
@@ -1376,7 +1380,13 @@ class Handler(BaseHTTPRequestHandler):
                     next_beat = now + 10
                     self.wfile.write(b": beat\n\n")
                     self.wfile.flush()
-                _time.sleep(1 / 30)
+                # wait for the next frame of light, or less: an edit wakes it
+                wake = getattr(eng, "wake", None)
+                if wake is None or eng.act_rev != lite_rev:
+                    _time.sleep(1 / 30)
+                else:
+                    with wake:
+                        wake.wait(1 / 30)
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
 

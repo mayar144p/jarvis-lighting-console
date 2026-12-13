@@ -37,7 +37,7 @@ async function startFrom(id, demo = false) {
   toast(demo ? "Opening the demo…" : "Building the show…", "", 1800);
   const r = await run("show_template", { name: id, demo });
   if (!r.ok) return false;
-  toast(`${r.summary}${demo ? " - playing" : ""}. One Ctrl+Z brings back what was there.`, "ok", 5000);
+  toast(`${r.summary}${demo ? " - playing" : ""}. One Undo brings back what was there.`, "ok", 5000);
   return true;
 }
 
@@ -56,7 +56,7 @@ export async function openNewShow() {
   close = modal({
     title: "New show", wide: true,
     body: h("div.tpl",
-      h("p.muted.small", patched ? "The show that's open now goes (save it first if you want to keep it - one Ctrl+Z also brings it back)." : "Pick the kind of show: a room, lights, groups, palettes, buttons and cues, ready to change."),
+      h("p.muted.small", patched ? "The show that's open now goes (save it first if you want to keep it - one Undo also brings it back)." : "Pick the kind of show: a room, lights, groups, palettes, buttons and cues, ready to change."),
       cards(list, pick)),
     foot: [h("button.btn", { onclick: async () => { close(); const r = await run("show_new", {}); if (r.ok) toast("An empty show", "ok"); } }, "Empty show"),
       h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel")],
@@ -92,31 +92,32 @@ function offerTour() {
 // ---------------------------------------------------------------- the tours
 // one per mode: what is on screen in Set up, Program and Live
 const SETUP_STEPS = [
-  ["#mode-seg", "Three modes", "Set up, Program, Live: the screen arranged for each job. You are in Set up."],
-  ["#fixtures-panel", "Your lights", "Add lights here (+ Add finds any light in the library). Click to select; groups are folders."],
-  ["#stage-wrap", "The room in 3D", "Where the lights hang and what they do. Arrange moves trusses and lights; the DJ view (7) is from the booth."],
-  ["#mode-hub", "Set up, in order", "The lights, the room, the connections, the checks - each with how it stands now and a button to do it."],
-  ["#output", "Output", "BLIND means nothing reaches the real lights. Go live… when the rig is connected."],
+  ["#mode-seg", "Three modes", "Set up, Program, Live: the screen arranged for each job. You are in Set up - the patch."],
+  [".su-patch", "The patch", "Every light: its number, maker, kind, mode, address and groups, each universe drawn under it. + Add lights finds any light in the library."],
+  [".su-check", "Before the show", "What is still to do - the lights, the room, the connections, on the day - each with how it stands and its key. Its head folds it away."],
+  [".su-insp", "The light picked", "Click a light in the patch: its name, mode and address, and which way it is hung."],
+  ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected."],
 ];
 const LIVE_STEPS = [
-  ["#mode-hub", "Live", "The song and its part, the hits (hold to fire), the tempo and the autopilot."],
-  ["#playbacks", "Buttons", "Your pages of buttons: flashes, colours, moves, effects. Full screen for a touch screen."],
-  ["#bo-btn", "Blackout", "Everything off, at once (X). The grand master is beside it."],
+  ["#qb", "Your buttons", "The button page is the screen in Live: flashes, colours, moves, effects. The page tabs are above it."],
+  ["#grp-dock", "Group faders", "A fader for each group, under the buttons. Drag the strip's top edge to make it taller, or fold it away."],
+  ["#rail", "Master and blackout", "The grand master, Release all (hold it) and BLACKOUT: the same place in Program and Live."],
   ["#mode-seg", "Back to programming", "Program to change looks and record cues; Set up for the room and the lights."],
 ];
 const STEPS = [
   ["#show-btn", "Shows", "Save, open and start shows here - New show… has the templates, and MVR plots come in here too."],
-  ["#output", "Output", "BLIND means nothing reaches the real lights. Go live… when the rig is connected."],
-  ["#fixtures-panel", "Fixtures", "Your lights and groups. Click to select; + Add finds any light in the library."],
-  ["#stage-wrap", "The 3D view", "What the lights are doing, live. Drag to look around, click a light to select it, Arrange to move things."],
+  ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected."],
+  ["#fixtures-panel", "Groups and lights", "Your groups at the top, every light below. Click to select; hold a group to flash it."],
   ["#programmer", "Programmer", "Level, colour, position, beam and effects for the selected lights."],
-  ["#playbacks", "Playbacks and buttons", "Cue stacks with GO, a page of instant buttons, and the timeline. BLACKOUT and the grand master on the right."],
+  ["#playbacks", "The dock", "Buttons, Cues (the playbacks with GO), Timeline and Group faders - one at a time. The corner button gives it the whole work area."],
+  ["#rail", "Master", "The grand master, Release all and BLACKOUT: in the same place in Program and Live."],
   ["#ai-btn", "Copilot", "Say what you want - “slow blue wash on the movers” - and the AI does it, in 3D first."],
 ];
 
 /** A short tour of the mode on screen (Set up, Program or Live): a
  *  highlight round each part, Next / Back. */
-export function startTour(mode = document.body.dataset.mode) {
+export function startTour(mode = document.body.dataset.mode, wait = 0) {
+  if (mode === "setup" && !$(".su-patch") && wait < 10) { setTimeout(() => startTour(mode, wait + 1), 150); return; }
   try { localStorage.setItem("haze.toured", "1"); localStorage.setItem("haze.toured." + mode, "1"); } catch { /* private */ }
   const list = mode === "setup" ? SETUP_STEPS : mode === "live" ? LIVE_STEPS : STEPS;
   const steps = list.filter(([sel]) => { const el = $(sel); return el && el.getClientRects().length; });

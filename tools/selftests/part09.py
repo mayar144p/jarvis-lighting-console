@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from app import config, fixtures
-from tools.selftests.common import ROOT, check, dialogs_js, stage_js
+from tools.selftests.common import ROOT, check, desk_css, dialogs_js, stage_js
 
 
 def _free_port() -> int:
@@ -4975,49 +4975,66 @@ def test_dj_master_and_phrase() -> None:
 
 
 def test_workspaces() -> None:
-    """Workspaces (A10 item 6): ready ones for programming, busking,
-    theatre and running a show, each a sane layout; a damaged saved one
-    can't break the screen; the top bar has the switcher and Alt+1..9."""
-    print("Workspaces: the screen arranged for the job")
+    """The three modes, in one frame: the lights on the left, the work in
+    the middle, the master rail on the right.  Set up has no dock, Program
+    the programmer over it, Live the dock on the whole work area; what a
+    computer saved can't break the screen; F1 / F2 / F3 and the title bar's
+    switch change mode."""
+    print("Modes: one frame, the screen arranged for the job")
     import shutil
     import subprocess
     web = ROOT / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
     src = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
     main = (web / "app" / "main.js").read_text(encoding="utf-8")
-    check("the switcher is in the top bar and starts with the desk", 'id="ws-btn"' in html and "initWorkspaces()" in main)
-    check("Alt+1..9 switches (by the key, so a Mac's Alt symbols don't matter)", "Digit([1-9])" in src)
+    check("the switch is in the title bar and starts with the desk",
+          'id="mode-seg"' in html and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
+    check("no layouts menu, floating panels or 'Workspace:' toast any more",
+          "Workspace:" not in src and "floatAt" not in src and "Digit([1-9])" not in src)
+    check("the frame: side panel, work area, master rail", 'id="work"' in html and 'id="rail"' in html
+          and html.index('id="fixtures-panel"') < html.index('id="work"') < html.index('id="rail"'))
     check("a second window keeps its own layout", "dataset.window" in src)
     node = shutil.which("node")
     if not node:
-        check("(node not installed: the layouts not checked)", True, "")
+        check("(node not installed: the modes not checked)", True, "")
         return
     js = """
 const W = await import(process.argv[1]);
-console.log(JSON.stringify({ ids: W.BUILTIN.map((w) => w.id), ok: W.BUILTIN.map((w) => JSON.stringify(W.clean(w)) === JSON.stringify(w)),
-  bad: W.clean({ id: "x", name: "y".repeat(90), fix: 0, fixW: 5000, progW: 10, bottom: "<b>", dock: -3, tab: "<img>" }),
-  nostage: W.BUILTIN.find((w) => w.id === "nostage"), theatre: W.BUILTIN.find((w) => w.id === "theatre"),
-  grid: W.gridFor(W.clean({ ...W.BUILTIN.find((w) => w.id === "nostage") })),
-  none: W.gridFor(W.clean({ id: "x", fix: false, prog: false, stage: false })) }));
+const f = (s, m) => W.frameFor(s, m);
+console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
+  bad: W.clean({ mode: "<b>", sideW: 5000, workW: 10, tab: "<img>", by: { program: { bottom: "x", max: "yes" }, live: { bottom: "groups" } } }),
+  none: W.clean(null),
+  setup: f({}, "setup"), program: f({}, "program"), live: f({}, "live"),
+  max: f({ by: { program: { max: true } } }, "program"),
+  liveGroups: f({ by: { live: { bottom: "groups" } } }, "live"),
+  progGroups: f({ by: { program: { bottom: "groups" } } }, "program") }));
 """
     url = (web / "app" / "wslayouts.js").as_uri()
     r = subprocess.run([node, "--input-type=module", "-e", js, url], capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
-    check("the layouts load in node", r.returncode == 0, r.stderr[-300:])
+    check("the modes load in node", r.returncode == 0, r.stderr[-300:])
     if not got:
         return
-    check("six ready ones: Set up, Live, then programming, theatre, the desk (palettes), no 3D",
-          got["ids"] == ["setup", "live", "programming", "theatre", "desk", "nostage"], str(got["ids"]))
-    check("each ready one is already a clean layout", all(got["ok"]), str(got["ok"]))
+    check("the dock's four tabs: Buttons, Cues, Timeline, Group faders",
+          got["bottoms"] == ["buttons", "faders", "timeline", "groups"]
+          and [got["names"][k] for k in got["bottoms"]] == ["Buttons", "Cues", "Timeline", "Group faders"], str(got["names"]))
     bad = got["bad"]
-    check("a damaged one: widths kept in range, the dock a known mode, no stray markup",
-          bad["fixW"] == 620 and bad["progW"] == 220 and bad["bottom"] == "faders" and bad["dock"] == 0
-          and bad["tab"] == "" and len(bad["name"]) == 40 and bad["fix"] is True, str(bad))
-    check("no 3D: the buttons, the programmer and the fixture list, the programmer takes the 3D's room",
-          got["nostage"]["stage"] is False and got["nostage"]["bottom"] == "buttons"
-          and "stage" not in got["grid"]["areas"] and "minmax(0, 1fr)" in got["grid"]["cols"], str(got["grid"]))
-    check("...no 3D and no panels: the dock fills the screen", got["none"]["areas"] == '"pb"', str(got["none"]))
-    check("Theatre shows the cue list beside the faders", got["theatre"]["cues"] is True)
+    check("a damaged save: widths kept in range, a known mode and tab, no stray markup",
+          bad["mode"] == "program" and bad["sideW"] == 620 and bad["workW"] == 220 and bad["tab"] == ""
+          and bad["by"]["program"] == {"bottom": "buttons", "max": True} and bad["by"]["live"]["bottom"] == "groups", str(bad))
+    check("nothing saved: Program, the dock on Buttons", got["none"]["mode"] == "program"
+          and got["none"]["by"]["program"]["bottom"] == "buttons", str(got["none"]))
+    st, pr, lv = got["setup"], got["program"], got["live"]
+    check("Set up: its own screen (its patch lists the lights), no dock, no master - it is for patching",
+          not st["side"] and st["hub"] and not st["dock"] and not st["programmer"] and not st["rail"], str(st))
+    check("Program: the lights, the programmer over the dock", pr["side"] and pr["programmer"] and pr["dock"] and not pr["max"], str(pr))
+    check("Live: no side panel, the dock on the whole work area, the group faders as a strip, what plays now",
+          not lv["side"] and lv["dock"] and lv["max"] and lv["strip"] and lv["now"] and not lv["programmer"], str(lv))
+    check("the master rail in Program and Live (Set up is for patching)", not st["rail"] and pr["rail"] and lv["rail"])
+    check("Program: the dock can have the whole work area (the programmer hides)",
+          got["max"]["max"] and not got["max"]["programmer"], str(got["max"]))
+    check("Live has the group faders under every tab, so no Group faders tab there",
+          got["liveGroups"]["bottom"] == "buttons" and got["progGroups"]["bottom"] == "groups", str(got["liveGroups"]))
 
 
 def test_bug_report_never_waits_on_git() -> None:
@@ -5895,18 +5912,19 @@ def test_sweep3_fixes() -> None:
           "this._slow = took > 250 ? this._slow + 1 : 0;" in st and "if (t < this._restUntil) return;" in st
           and "this._slow >= 3 ? performance.now() + Math.min(took, 2000) : 0" in st)
     dl = dialogs_js()
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("Output's choices have room (not cut off)", "out-grid" in dl and ".out-grid" in css)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
     check("no Groups strip above the fixture list (groups are its folders)", 'id="group-chips"' not in html and "#group-chips" not in fx)
-    dv = (ROOT / "web" / "app" / "deskview.js").read_text(encoding="utf-8")
+    dv = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
     gi = (ROOT / "web" / "app" / "goboicon.js").read_text(encoding="utf-8")
     pg = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("each gobo button shows its gobo (its picture, as the light throws it)", "/api/console/gobo?ref=" in gi
           and "export function goboIcon" in gi and "goboIcon(goboRef(role, s))" in pg and "goboIcon(goboRef(a.role, s))" in pg
           and "goboIcon(ref)" in dv, "")
-    check("a group tile in the desk view flashes while held", "function holdToFlash" in dv and '"group_flash"' in dv, "")
+    check("a group held in the side panel flashes (a tap still selects it)", "function holdToFlash(list)" in fx
+          and '"group_flash", { group, down: true }' in fx and "holdToFlash(list);" in fx and 'closest(".grp-row")' in fx, "")
 
 
 def test_sweep3_adds() -> None:
@@ -6137,21 +6155,13 @@ console.log(JSON.stringify(out));
                 e.act("clear_programmer")
         finally:
             e.shutdown()
-    if node:
-        js = r"""
-const W = await import(process.argv[1]);
-console.log(JSON.stringify({ both: W.gridFor(W.clean({ fixAt: "right", progAt: "right", dockAt: "top" })),
-  old: W.gridFor(W.clean({ swap: true })), hidden: W.gridFor(W.clean({ fix: false })) }));
-"""
-        r = subprocess.run([node, "--input-type=module", "-e", js, (ROOT / "web" / "app" / "wslayouts.js").as_uri()],
-                           capture_output=True, text=True, timeout=30)
-        g = _json.loads(r.stdout or "{}") if r.returncode == 0 else {}
-        check("workspaces: both panels on one side (the fixture list at the edge), the dock on top",
-              g.get("both", {}).get("areas") == '"pb pb pb" "stage prog fixtures"' and g["both"]["rows"].startswith("var(--pb-h)"), str(g.get("both")))
-        check("...an old 'swap sides' workspace keeps its look", g.get("old", {}).get("areas") == '"prog stage fixtures" "pb pb pb"')
-        check("...a hidden panel takes no column", g.get("hidden", {}).get("areas") == '"stage prog" "pb pb"')
+    css = desk_css()
     ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
-    check("panels move by dragging their title, or from the workspace menu", "wireMove" in ws and 'place("fixAt"' in ws)
+    pbj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    check("the master rail goes on the left or the right of the screen (kept on this computer)",
+          "body.rail-left .workspace" in css and '"haze.mastersSide"' in pbj)
+    check("the side panel (and, with the 3D, the work area) sizes by its inner edge",
+          'wireGrip($("#fixtures-panel"), "--side-w", 1)' in ws and '"--work-w"' in ws)
 
 
 def test_arrange_turn_and_move() -> None:
@@ -6346,20 +6356,9 @@ def test_batch_e() -> None:
         check("an imported GDTF's gobo slots carry the maker's pictures",
               any(s.get("img", "").startswith("gdtf:") and s["name"] == "Star" for s in slots), str(slots))
 
-    # floating panels: the grid leaves them out, positions are kept
-    node = shutil.which("node")
-    if node:
-        js = (ROOT / "web" / "app" / "wslayouts.js").as_uri()
-        out = subprocess.run([node, "--input-type=module", "-e",
-                              f"import {{gridFor, clean}} from {_json.dumps(js)};"
-                              "const g = gridFor({fixAt: 'float', progAt: 'right'}); const c = clean({fixAt: 'float', fixPos: {x: '40', y: -3}});"
-                              "console.log(JSON.stringify({areas: g.areas, at: c.fixAt, pos: c.fixPos}))"],
-                             capture_output=True, text=True, timeout=30)
-        got = _json.loads(out.stdout or "{}")
-        check("a floating panel takes no column, over the 3D at its kept place",
-              got.get("areas") == '"stage prog" "pb pb"' and got.get("at") == "float" and got.get("pos") == {"x": 40, "y": 0}, out.stdout + out.stderr)
-    ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
-    check("...dragged anywhere over the 3D, or near a side to dock", "dropAt(" in ws and '"float"' in ws)
+    # every part has its place in the frame: nothing floats over the 3D
+    check("no floating panels: every part has its place in the frame", '[data-side="float"]' not in desk_css()
+          and "floatAt" not in (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8"))
     sj = stage_js()
     check("lens flare: a streak through a lens that faces the camera", "streakMap" in sj and "b.streak" in sj)
     rc = (ROOT / "tools" / "rulecheck.py").read_text(encoding="utf-8")
@@ -6415,7 +6414,7 @@ def test_desk_popups() -> None:
     api = (ROOT / "web" / "app" / "api.js").read_text(encoding="utf-8")
     check("the pairing code is asked in the desk's own box, once for every waiting request",
           "promptBox(" in api and "await askToken()" in api and "if (asking) return asking" in api)
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("drop-down lists open as a dark card with the purple pick (base-select)",
           "@supports (appearance: base-select)" in css and "::picker(select)" in css and "option:checked" in css)
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
@@ -7362,7 +7361,7 @@ def test_look_and_reach() -> None:
     import re
     from app import engine_base
     th = (ROOT / "web" / "app" / "theme.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
     check("Look: density, reduced motion and your own accent colour, kept per computer",
           all(k in th for k in ("DENSITIES", "motion", "resetTheme", "HEX.test"))
@@ -7370,7 +7369,10 @@ def test_look_and_reach() -> None:
           and "Look back to how it came" in st, "")
     check("no % size or zoom: big screens get their own layout",
           "SIZES" not in th and "zoom" not in th and "ui-zoom" not in css and 'h("span", "Size")' not in st, "")
-    check("buttons and chips follow the density", "height: var(--btn-h)" in css and "min-height: var(--chip-h)" in css, "")
+    # (Density scales every control at once: the keys and chips take their
+    # heights from the named sizes, which follow --ctl-user)
+    check("buttons and chips follow the density", "height: var(--h)" in css and "min-height: var(--h-s)" in css
+          and ':root[data-density="compact"] { --ctl-user:' in css and ':root[data-density="roomy"] { --ctl-user:' in css, "")
     web = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "web").rglob("*.js")
                   if "vendor" not in p.parts and "streamdeck" not in p.parts)
     named = set(re.findall(r'["\'`]([a-z][a-z0-9_]+)["\'`]', web))
@@ -7395,17 +7397,16 @@ def test_modes_and_checkin() -> None:
 
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
-    check("the top bar switches Set up / Program / Live; the hub sits where the programmer is",
+    check("the title bar switches Set up / Program / Live; Set up's screen sits where the programmer is",
           'id="mode-seg"' in html and all(f'data-mode="{m}"' in html for m in ("setup", "program", "live"))
-          and 'id="mode-hub"' in html and "b.dataset.mode = w.mode" in ws and "export function useMode" in ws, "")
+          and 'id="mode-hub"' in html and "b.dataset.mode = f.mode" in ws and "export function useMode" in ws, "")
     check("a new, empty show opens in Set up", "useMode(\"setup\")" in ws and "(state.snap.patch || []).length" in ws, "")
     node = shutil.which("node")
     if node:
         app = (ROOT / "web" / "app").as_uri()
         js = (f"const W=await import('{app}/wslayouts.js');const R=await import('{app}/rigmatch.js');"
-              "const b=Object.fromEntries(W.BUILTIN.map(w=>[w.id,W.clean(w)]));"
-              "console.log(JSON.stringify({modes:Object.values(b).map(w=>w.id+':'+w.mode),"
-              "setupRows:W.gridFor(b.setup).rows,setupAreas:W.gridFor(b.setup).areas,progRows:W.gridFor(b.programming).rows,"
+              "console.log(JSON.stringify({modes:W.MODES,"
+              "setup:W.frameFor({},'setup'),prog:W.frameFor({},'program'),"
               "old:W.clean({id:'u1',name:'Mine'}).mode,"
               "kinds:['Chauvet DJ SlimPAR Q12','ADJ Mega Par Profile','Moving Head Spot 16ch','RGBW Bar 12ch','Clay Paky Sharpy','ETC Source Four 26'].map(R.kindOf),"
               "pairs:R.pairUp([{head:5,model:'LED PAR 4ch',channels:4},{head:6,model:'Moving Head Spot 16ch',channels:16},{head:7,model:'Hazer'}],"
@@ -7413,11 +7414,10 @@ def test_modes_and_checkin() -> None:
               "chips:R.connectionChips({tempo:{prodj:true,decks:2,master_deck:1},osc:{on:true,port:8000,count:3},hue:{paired:true,links:4},standby:{following:true,host:'10.0.0.2:8787'}},[{name:'APC mini mk2',layout:'Akai APC mini'}]).map(c=>c.text),"
               "quiet:R.connectionChips({tempo:{prodj:true,decks:0}}).map(c=>c.k+':'+c.text),none:R.connectionChips({}).length}))")
         out = json.loads(subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=30).stdout or "{}")
-        check("the ready workspaces: Set up and Live modes, the rest Program",
-              "setup:setup" in out.get("modes", []) and "live:live" in out.get("modes", [])
-              and "programming:program" in out.get("modes", []) and out.get("old") == "program", out.get("modes"))
-        check("Set up has no faders row (nothing plays while setting up)",
-              out.get("setupRows") == "minmax(0, 1fr)" and "pb" not in out.get("setupAreas", "") and "var(--pb-h)" in out.get("progRows", ""), out)
+        check("three modes: Set up, Program, Live (an older saved layout opens in Program)",
+              out.get("modes") == ["setup", "program", "live"] and out.get("old") == "program", out.get("modes"))
+        check("Set up has no dock (nothing plays while setting up); Program has",
+              out.get("setup", {}).get("dock") is False and out.get("prog", {}).get("dock") is True, out)
         check("a light's kind from its name (a 'Par Profile' is a PAR, a Source Four a spot)",
               out.get("kinds") == ["par", "par", "spot", "bar", "beam", "spot"], out.get("kinds"))
         check("check-in pairs each missing light with one of its kind found here, each found light once",
@@ -7863,9 +7863,9 @@ def test_b2_groups() -> None:
             e.shutdown()
     fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
     cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
-    check("drag lights onto a group folder, out of its folder, or between groups",
+    check("drag lights onto a group in the Groups list; the selection's Group… adds them to one or takes them out",
           "function dragStart" in fx and "function dropTarget" in fx and '"group_edit", { group: t.to, add: d.heads }' in fx
-          and '"group_edit", { group: d.from, remove: d.heads }' in fx, "")
+          and "function selGroupMenu" in fx and '"group_edit", { group: g.n, remove: sel.filter(' in fx, "")
     check("the screen: a group's menu (its folder, a right-click), Add to group on a light, Tidy auto copies",
           "export function groupMenu" in fx and '"group_edit"' in fx and "function groupItems" in fx
           and "auto: true" in fx and "auto: true" in cj, "")
@@ -8154,18 +8154,23 @@ def test_b6_layouts() -> None:
     from app import engine as eng
     from app import showtemplates
     web = ROOT / "web" / "app"
-    css = (web / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     ws = (web / "workspaces.js").read_text(encoding="utf-8")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    check("a layout with no 3D view (and the 3D stops drawing)", "ws-nostage" in ws
-          and "body.ws-nostage .stage-wrap { display: none; }" in css and 'classList.contains("ws-nostage")' in st, "")
-    check("full-screen buttons: pages, Edit, Layout and a Blackout of their own", 'id="qb-bo"' in html and ".qb.qb-full .qb-bo" in css, "")
-    check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, panel minimums",
-          "clamp(140px, 27vh, 196px)" in css and 'id="grp-fold-btn"' in html and ".grp-masters.folded" in css
-          and ".fx-table-wrap { min-height: 150px; }" in css and ".fixtures, .programmer, .modehub { min-width: 220px; }" in css, "")
-    check("Live on 1280 x 720: one BLACKOUT (the dock's), hits, tempo and autopilot first", ".live-bo { display: none; }" in css
-          and ".hub-body.live .live-bo { display: flex" not in css, "")
+    qbj = (web / "quickbuttons.js").read_text(encoding="utf-8")
+    check("no 3D in the desk's window: no 3D column (the 3D opts in), and the 3D stops drawing", "ws-nostage" in ws
+          and ".workspace > .stage-wrap { grid-area: stage; display: none; }" in css
+          and ":root.has3d .workspace > .stage-wrap { display: block; }" in css and 'classList.contains("ws-nostage")' in st, "")
+    check("Live: the buttons on the whole work area - no separate full-screen page; its key fills the monitor",
+          'id="qb-faders"' not in html and "qb-fullscreen" not in css and 'id="qb-full"' in html and "requestFullscreen" in qbj, "")
+    check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, the side panel's minimum",
+          "--dock-def: clamp(" in css and 'id="grp-fold-btn"' in html and ".grp-dock.folded" in css
+          and ".fx-table-wrap { position: relative; flex: 1; min-height: 150px;" in css and "--side-w: clamp(calc(264px * var(--ctl))" in css, "")
+    check("one BLACKOUT on screen, on the master rail (Program and Live; in Set up the X key and the status bar)", html.count('id="bo-btn"') == 1 and 'id="qb-bo"' not in html
+          and ".live-bo" not in css and html.index('id="rail"') < html.index('id="bo-btn"')
+          and 'body[data-mode="setup"] .workspace > .side, body[data-mode="setup"] .workspace > .rail { display: none; }' in css
+          and "if (s.blackout) item(out, \"bad\"" in (web / "topbar.js").read_text(encoding="utf-8"), "")
     pb = (web / "playbacks.js").read_text(encoding="utf-8")
     check("Theatre: the cue list beside the faders, a tap is GO to that cue", 'id="pb-cues"' in html and "function renderCues" in pb
           and '"cue_go"' in pb, "")
@@ -8373,8 +8378,9 @@ def test_led_sfx() -> None:
     check("the programmer shows Colour and Level for an effects machine with LEDs",
           'hd.body.class === "sfx" && (hd.map || []).some((r) => LED_ROLES.has(r))' in pj, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("full screen has its own ARM FX and KILL FX (the top bar is hidden there)",
-          'id="qb-arm"' in html and 'id="qb-kill"' in html and "export function toggleArm" in (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8"), "")
+    check("Arm FX and Kill FX: always in the title bar (no screen hides it any more)",
+          'id="fx-arm"' in html and 'id="fx-kill"' in html and 'id="qb-arm"' not in html
+          and "export function toggleArm" in (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8"), "")
 
 
 def test_lights_fader() -> None:
@@ -8491,9 +8497,9 @@ def test_lights_fader() -> None:
     check("the screen: Effect speed and Strobe speed faders; a group's menu puts its faders on the page",
           '"Effect speed"' in qb and '"Strobe speed"' in qb and "faderHome" in qb and "qmini" in qb
           and "state.lite.master" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-          and "renderSideFaders" in qb and "stripMenu" in qb and "haze.qbStrip" in qb and '!b.note ? null : h("small", b.note)' in qb and '"Description"' in qb and 'id="qb-faders"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and '!b.note ? null : h("small", b.note)' in qb and '"Description"' in qb and 'id="grp-dock"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "quick_group_controls" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("a fader tile shows its name: on the value's line, two lines when tall, one line in S rows",
           'h("span.qfader-top", h("b.qfader-name"' in qb and "-webkit-line-clamp: 2" in css
           and '.qb-grid[data-height="s"] .qctl.qfader' in css and "@container (max-width: 150px)" in css, "")
@@ -8511,7 +8517,7 @@ def test_programmer_subtabs() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     subs = {"position": ("point", "move", "limits"), "beam": ("quick", "all"), "fx": ("effects", "running", "paint")}
     check("three tabs get sub-tabs, remembered on this computer", "const SUBS = {" in pj and "haze.sub." in pj
           and all(f'["{k}",' in pj for ks in subs.values() for k in ks), "")
@@ -8884,7 +8890,7 @@ def test_buttons_between_pages() -> None:
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("the screen: Page in the button editor, drop on a page's tab, a named empty page stays, the spare tab is a +",
-          'row("Page", chips(pageChoices()' in qb and 'to_slot: "free"' in qb and "function pagesThere" in qb
+          'row("Page", pickList([[null, pageChoices()]]' in qb and 'to_slot: "free"' in qb and "function pagesThere" in qb
           and '"+"' in qb and "qb-newpage" in qb, "")
     check("Make a button: On the page", '"On the page"' in pj and "page: toPage" in pj, "")
 
@@ -9174,10 +9180,9 @@ def test_line_up() -> None:
     fx = (app_dir / "fixtures.js").read_text(encoding="utf-8")
     check("each moving light's own menu: Line up and Invert", "Line up with the real light" in fx
           and '"set_orient", { heads: sameSelection(head), invert_pan' in fx and "Invert tilt" in fx, "")
-    check("Line up is on the Set up screen, the command bar and the desk view",
+    check("Line up is on the Set up screen, the command bar and each moving light's menu",
           "lineup.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
-          and "lineup.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8")
-          and "lineup.js" in (app_dir / "deskview.js").read_text(encoding="utf-8"), "")
+          and "lineup.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "lineup.js" in fx, "")
 
 
 def test_programmer_pro_tools() -> None:
@@ -9314,17 +9319,21 @@ def test_desk_view() -> None:
             check("and deleted", not any(p["name"] == "Blood" for p in e.palettes["colour"]), "")
         finally:
             e.shutdown()
-    dv = (ROOT / "web" / "app" / "deskview.js").read_text(encoding="utf-8")
+    dv = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
     ws = (ROOT / "web" / "app" / "wslayouts.js").read_text(encoding="utf-8")
-    check("the windows: Group, Position, Colour, Beam; the strip: select, flip, record, windows, keypad",
-          all(k in dv for k in ('"Group"', '"position", "Position"', '"colour", "Colour"', '"beam", "Beam"',
-                                '"select_step"', '"flip"', '"run_command"', "ENTER", "openCueList")), "")
-    check("the Desk workspace opens on it", 'id: "desk"' in ws and 'tab: "desk"' in ws, "")
+    ix = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    check("Palettes: the looks across the top, then the colours, positions and beams, each in its own place",
+          all(k in ix for k in ('id="pools"', 'class="pool pool-looks"', 'id="preset-list"', 'id="pool-colour"', 'id="pool-position"', 'id="pool-beam"'))
+          and all(k in dv for k in ('["colour", "Colours", "C"]', '["position", "Positions", "P"]', '["beam", "Beams", "B"]',
+                                    '"include_palette"', '"record_palette"', '"palette_edit"')), "")
+    wsj = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
+    check("the programmer's Palettes tab, and the desk keeps the tab you left", 'data-tab="desk"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and "sel.dataset.tab" in wsj and "saved.tab" in wsj and "export const BOTTOMS" in ws, "")
     pl = (ROOT / "web" / "app" / "plot.js").read_text(encoding="utf-8")
     check("the plot: Plan / Front / Side, head numbers / names / DMX, click and box select, Design mode moves lights",
           all(k in pl for k in ('"plan", "Plan"', '"front", "Front"', '"side", "Side"', '"nos", "Head numbers"',
                                 '"dmx", "DMX addresses"', '"set_place"', "Design mode", "pl-rect", "trussPath"))
-          and "openPlot" in dv, "")
+          and 'lazy("./plot.js", "openPlot")' in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8"), "")
 
 
 def _node_three(js: str) -> dict:
@@ -9824,7 +9833,7 @@ def test_next_go_focus() -> None:
     pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
     check("the desk window tells the engine whenever the focused playback changes (GO and Back too)",
           'act("vis_source", { focus: n })' in pj and "tellFocus(n);" in pj
-          and 'onclick: () => { setFocus(n); run("cue_go"' in pj, "")
+          and '() => { setFocus(n); run("cue_go"' in pj, "")
 
 
 def test_curve_snap_and_shape() -> None:
@@ -10009,7 +10018,7 @@ def test_touch_surface() -> None:
     turn off Windows' edge swipes and three/four-finger gestures.  (Real
     fingers: tools/touchcheck.mjs, run in CI's screen check.)"""
     print("Touch: a control surface, not a web page")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("the page: no overscroll, pan only (no zoom), no tap flash",
           "html, body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }" in css, "")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
@@ -10034,8 +10043,7 @@ def test_touch_surface() -> None:
           "if (dragging !== null) return;" in ui and "if (finger !== null) return;" in qb
           and "if (down !== null) return;" in qb
           and "if (finger !== null) return;" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-          and "if (finger !== null) return;" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "if (finger !== null) return;" in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8"), "")
+          and "if (finger !== null || e.button !== 0) return;" in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8"), "")
     check("a finger held on a live button opens no menu (the mouse's right-click still does)",
           "if (!byTouch(e)) speedMenu(el, b)" in qb and "export const byTouch" in ui, "")
     tc = (ROOT / "tools" / "touchcheck.mjs").read_text(encoding="utf-8")
@@ -10160,20 +10168,21 @@ def test_screen_sizes() -> None:
     distance.  Every text size and control height follows the step."""
     print("Screen sizes: big screens laid out for, not zoomed")
     import re
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("1440p-class and 4K-class breakpoints", "@media (min-width: 2200px) and (min-height: 1250px)" in css
           and "@media (min-width: 3000px) and (min-height: 1700px)" in css and "--ts-base: 1.15" in css and "--ts-base: 1.45" in css, "")
-    check("...each with wider panels and a taller dock", css.count("--fixtures-w: clamp(") >= 3 and css.count("--pb-h: clamp(") >= 6, "")
+    check("...each with wider panels and a taller dock (they grow with the step)",
+          "--side-w: clamp(calc(264px * var(--ctl))" in css and css.count("--dock-def: clamp(calc(") >= 3 and "--rail-w: calc(104px * var(--ctl))" in css, "")
     left = re.findall(r"font-size: \d+(?:\.\d+)?px|font: [^;{}]*?(?<![\w.(])\d+(?:\.\d+)?px(?! \* var)", css)
     check("every text size follows the screen (no fixed px text left)", not left, str(left[:5]))
-    check("control heights follow it too", "--btn-h: calc(32px * var(--ctl))" in css and "--row-h: calc(30px * var(--ctl))" in css
-          and "--topbar-h: calc(46px * var(--ctl))" in css, "")
+    check("control heights follow it too", "--h: calc(28px * var(--ctl))" in css and "--row: calc(28px * var(--ctl))" in css
+          and "--bar: calc(44px * var(--ctl))" in css, "")
     uc = (ROOT / "tools" / "uicheck.mjs").read_text(encoding="utf-8")
     check("the screen check takes whole screens (2560x1440)", '.split("x").map(Number)' in uc, "")
     # the checks see the desk as it opens (the 3D has a window of its own,
-    # opened from Palettes -> 3D view), not the old 3D inside the desk
-    check("the screen checks open the desk as it opens and the 3D in its own window (Palettes -> 3D view)",
-          "await p.goto(BASE);" in uc and 'p.waitForEvent("popup"' in uc and 'p.click("button.dv-3d"' in uc
+    # opened from the title bar's 3D key), not the old 3D inside the desk
+    check("the screen checks open the desk as it opens and the 3D in its own window (the title bar's 3D key)",
+          "await p.goto(BASE);" in uc and 'p.waitForEvent("popup"' in uc and 'p.click("#view3d-btn"' in uc
           and "IN_3D.has(name)" in uc and 'w3.goto(BASE + "?window=stage")' in (ROOT / "tools" / "vischeck.mjs").read_text(encoding="utf-8")
           and not any("3d=1" in (ROOT / "tools" / f).read_text(encoding="utf-8")
                       for f in ("uicheck.mjs", "vischeck.mjs", "pixcheck.mjs", "oddcheck_ui.mjs")), "")
@@ -10189,14 +10198,15 @@ def test_desktop_frame() -> None:
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     pj = (ROOT / "desktop" / "preload.js").read_text(encoding="utf-8")
     wc = (ROOT / "web" / "app" / "wincontrols.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("no system title bar (a Mac keeps its window dots)", '{ frame: false }' in mj and 'titleBarStyle: "hidden"' in mj, "")
     check("the bar's buttons and Desk menu reach the app", 'ipcMain.on("win:do"' in mj and 'ipcMain.handle("win:menu"' in mj
           and 'ipcMain.on("win:run"' in mj and 'act: (what) => ipcRenderer.send("win:do"' in pj, "")
     check("minimise / maximise / close on the top bar, the logo opens the Desk menu",
           'btn("min", "Minimise"' in wc and 'btn("close", "Close"' in wc and "openDeskMenu(brand)" in wc, "")
-    check("the bar moves the window, its buttons stay clickable", ".frameless .topbar, .frameless[data-window=\"stage\"] .vis-bar { -webkit-app-region: drag; }" in css
-          and ".frameless .topbar > *, .frameless .vis-bar > * { -webkit-app-region: no-drag; }" in css, "")
+    check("the bar moves the window, its buttons stay clickable", ".frameless .topbar { padding-right: 0; -webkit-app-region: drag; }" in css
+          and ".frameless .topbar > * { -webkit-app-region: no-drag; }" in css
+          and '.frameless[data-window="stage"] .vis-bar { -webkit-app-region: drag;' in css and ".frameless .vis-bar > * { -webkit-app-region: no-drag; }" in css, "")
     check("the 3D window comes to the front, and can be kept on top", "win.moveTop();" in mj and "win.focus();" in mj
           and '"Keep the 3D view on top"' in mj and 'setAlwaysOnTop(!!on, "floating")' in mj, "")
     mn = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
@@ -10204,10 +10214,9 @@ def test_desktop_frame() -> None:
           'window.addEventListener("storage"' in mn and 'e.key === "haze.calm"' in mn and 'e.key === "haze.theme"' in mn, "")
 
     ic = (ROOT / "web" / "app" / "icons.js").read_text(encoding="utf-8")
-    dv = (ROOT / "web" / "app" / "deskview.js").read_text(encoding="utf-8")
     check("the keys have icons, as on a pro desk: Record, Update, Fade in, Delay, Fan, Flip, Mirror...",
           all(f"  {k}: '" in ic for k in ("rec", "update", "fadein", "fadeout", "delay", "fan", "flip", "mirror", "locate", "go", "stop"))
-          and '"Record…": "rec"' in dv and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+          and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
           and 'icon("fadein"), "Fade in"' in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
           and 'icon("stop")' in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8"), "")
 
@@ -10246,14 +10255,23 @@ def test_council_fixes() -> None:
     check("stopping the output takes a hold, not a tap", '"Hold to stop"' in tb and "}, 600);" in tb, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pb = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("Update next to Record cue; Live shows the playbacks with GO", 'id="prog-update"' in html and 'id="pb-mini"' in html
           and "function renderMini" in pb, "")
     check("finger-sized faders and options; sliders let a scrolling finger pass",
-          ".pb .vfader { width: calc(36px * var(--ctl));" in css and "@media (hover: none) { .pb-top .btn.icon, .row-menu { opacity: 1; } }" in css
+          ".pb .vfader { width: calc(36px * var(--ctl));" in css and ".pb-top .btn.icon { opacity: 1; }" in css and ".row-menu { opacity: 1; }" in css
           and "touch-action: pan-y;" in css, "")
-    check("every programmer tab is named (Rig, not an icon)", "<span>Rig</span>" in html
+    check("every programmer tab is named (Palettes, not an icon); the Rig tab's tools live where they are used",
+          ">Palettes</button>" in html and 'data-tab="tools"' not in html
           and "#prog-tabs :is([data-tab=looks], [data-tab=tools]) span { display: none; }" not in css, "")
+    rt = (ROOT / "web" / "app" / "rigtools.js").read_text(encoding="utf-8")
+    check("...Fan on the value bar, limits and orientation on a light's menu, arranging in the side panel's tools, select by kind under the Lights ⋯",
+          'm.openFan(' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
+          and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits", "openArrange"))
+          and "...selectItems()," in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") and "export function selectItems()" in rt
+          and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"', '"distribute"', '"select_query"', '"select_step"')), "")
+    check("...and Fan offers what the desk does (no 'center' / 'mirror' it would refuse)",
+          all(f'["{m}",' in rt for m in ("normal", "reverse", "centre_out", "into_centre", "random")) and '"center"' not in rt, "")
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     check("the show-safety check runs in CI", "node tools/safetycheck.mjs" in ci
           and (ROOT / "tools" / "safetycheck.mjs").exists(), "")
@@ -10345,12 +10363,14 @@ def test_room_by_pointing() -> None:
           and "zoneOutline" in vj, "")
 
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
-    check("a palette tile is lit only while the selection holds it, and a second tap takes it off",
-          "const lit = paletteOn(kind, p);" in pj and 'if (lit) run("clear_attrs"' in pj and ".pal-item.on {" in css, "")
-    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, swatches stay swatch-sized",
-          ".programmer { container-type: inline-size; }" in css and ".mv-pt .pad { width: 100%; aspect-ratio: 1.6;" in css
-          and "repeat(auto-fill, minmax(calc(40px * var(--ctl)), calc(60px * var(--ctl))))" in css, "")
+    css = desk_css()
+    pt = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
+    check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
+          "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
+          and "paletteTile(kind, p)" in pj, "")
+    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours squares (nine across, fewer where narrow)",
+          "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".mv-pt .pad { width: 100%; aspect-ratio: 1.6;" in css
+          and ".swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30px * var(--ctl)), 1fr));" in css and ".swatches button { aspect-ratio: 1;" in css, "")
 
     from app import engine as eng
     with tempfile.TemporaryDirectory() as td:
@@ -10371,13 +10391,7 @@ def test_room_by_pointing() -> None:
     check("Zones & limits: where the beams may go first, the old Cues & aims too only while a show has it on",
           "function zonesBlock" in mv and 'tag(zonesBlock(), "limits")' in mv and "snap.floor_lock ? toggle(" in mv, "")
 
-    dv = (ROOT / "web" / "app" / "deskview.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
-    check("the desk view's windows move (by the title) and size (by the corner), snapped and remembered, with Reset",
-          "function movable(el, id)" in dv and '"haze.dvLayout"' in dv and "export function resetDeskLayout" in dv
-          and ".dv-resize {" in css, "")
-    check("...the board fills the height there is and scrolls rather than spilling under a taller dock",
-          "function firstFit()" in dv and "if (!layout._own && board.clientHeight" in dv and ".dv-board {" in css, "")
+    css = desk_css()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     check("faders fill to their level, with a cap a finger can catch", "export function faderFill" in qb
           and "linear-gradient(to top, color-mix(in srgb, var(--fill) 75%, transparent) var(--v, 100%)" in css, "")
@@ -10388,10 +10402,10 @@ def test_room_by_pointing() -> None:
           and "When a press takes effect" in qb and "function tryIt(btn, save)" in qb and 'row("Fires"' not in qb, "")
 
     pb = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
-    check("the dock's master faders: a grip sizes the group faders (nearly shut folds them), they go left or right, no fold button",
+    css = desk_css()
+    check("Live's group faders: a grip sizes the strip (nearly shut folds it), the master rail goes left or right, no fold button",
           'class="grp-grip" id="grp-fold-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and '"haze.grpW"' in pb and '"haze.mastersSide"' in pb and "body.masters-left .masters" in css, "")
+          and '"haze.grpH"' in pb and '"haze.mastersSide"' in pb and "body.rail-left .workspace" in css, "")
 
     from app import engine as eng
     with tempfile.TemporaryDirectory() as td:
@@ -10411,12 +10425,13 @@ def test_room_by_pointing() -> None:
             check("OPERATE still lets the programmer busk", e.act("set_intensity", level=90).get("ok"), "")
         finally:
             e.shutdown()
-    css = (ROOT / "web" / "app" / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     check("the lock shows: LOCKED / OPERATE in colour in the top bar, the panels dimmed behind a note when locked",
           'body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after' in css
           and "document.body.dataset.lock = lk" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
     dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
-    check("Help in three tabs, the keys grouped", '["start", "Getting started"], ["keys", "Keys"], ["cmd", "Command line"]' in dj and "KEY_GROUPS" in dj, "")
+    check("Help in tabs: Getting started, Command line - and the keys, grouped, only while the shortcuts are on",
+          '[["start", "Getting started"], ...(keysOn ? [["keys", "Keys"]] : []), ["cmd", "Command line"]]' in dj and "KEY_GROUPS" in dj, "")
     lu = (ROOT / "web" / "app" / "lineup.js").read_text(encoding="utf-8")
     check("Line up: another spot is tapped on a plan of the room (the metres typed only if wanted, explained)",
           "Tap the plan where the spot is" in lu and "0 = the middle, minus = left, plus = right" in lu, "")
@@ -10534,19 +10549,26 @@ def test_visual_polish() -> None:
     print("Visual polish: type scale, icons for symbols, one selected look, the Live band")
     import re as _re
     web = ROOT / "web" / "app"
-    css = (web / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     sizes = set(_re.findall(r"calc\(([0-9.]+)px \* var\(--ts\)\)", css)) - {"0.11"}
-    check("one type scale: six steps on :root, every text size is one of them (bar three big readouts)",
-          "--fs-xs: calc(11px * var(--ts));" in css and "--fs-2xl: calc(24px * var(--ts));" in css
-          and sizes <= {"11", "12", "13", "15", "18", "24", "30", "36", "44"}, str(sorted(sizes)))
+    # (five steps, 12 to 22 px; 18 / 24 and the three big readouts are the
+    # screens not rebuilt yet - css/legacy.css - and go with it)
+    check("one type scale: five steps on :root, every text size is one of them (bar the old screens' readouts)",
+          "--t-xs: calc(12px * var(--ts));" in css and "--t-xl: calc(22px * var(--ts));" in css
+          and sizes <= {"12", "13", "14", "16", "22", "18", "24", "30", "36", "44"}, str(sorted(sizes)))
     ic = (web / "icons.js").read_text(encoding="utf-8")
     check("the old text symbols (carets, notes, full screen, pages, camera, arrows) are drawn as the desk's icons, wherever they appear",
           "export function upgradeGlyphs" in ic and all(f'{k}:' in ic for k in ("caret", "music", "full", "pages", "camera"))
           and "upgradeGlyphs();" in (web / "main.js").read_text(encoding="utf-8"), "")
-    check("one look for selected / on (chips, segments, tabs, toggles, tiles)",
-          "--sel-bg:" in css and css.count("background: var(--sel-bg); border-color: var(--sel-line); color: var(--sel-fg);") >= 15, "")
+    check("one look for selected / on: a switch's choice filled, a chip, toggle or tile lit at the edge",
+          "--select:" in css and css.count("background: var(--select); border-color: var(--lit); color: var(--text);")
+          + css.count("background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text);") >= 10
+          and ".seg button.on, .seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--pressed); color: var(--text); font-weight: 600; }" in css
+          and ".btn.primary, .btn.on { background: var(--lit); color: var(--lit-ink);" in css, "")
     mh = (web / "modehub.js").read_text(encoding="utf-8")
-    check("Live: Now, Tempo and Autopilot in one compact band", 'h("div.live-band"' in mh and "div.live-pair" not in mh and ".lb-cells {" in css, "")
+    check("Live: what plays now in one slim strip above the buttons, only while something plays",
+          'h("div.hub-body.live.now"' in mh and 'box.classList.toggle("quiet", !busy)' in mh
+          and "body[data-mode=\"live\"] .work > .modehub.quiet { display: none; }" in css and ".lb-cells {" not in css, "")
     ui = (web / "ui.js").read_text(encoding="utf-8")
     check("a menu item's description sits under it; a key or a count stays at the right",
           'h("small.mi-desc", it.hint)' in ui and "String(it.hint).length > 14" in ui, "")
@@ -10633,14 +10655,14 @@ def test_dock_and_desk_fit() -> None:
     print("The dock and the desk view fit: faders, group strip, slots, head chips, keys")
     web = ROOT / "web" / "app"
     ui = (web / "ui.js").read_text(encoding="utf-8")
-    css = (web / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     pb = (web / "playbacks.js").read_text(encoding="utf-8")
     pj = (web / "programmer.js").read_text(encoding="utf-8")
-    dv = (web / "deskview.js").read_text(encoding="utf-8")
+    dv = (web / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
     check("group faders: a finger's width each, full names, a strip that scrolls and fades where more wait",
-          ".grp-masters > .master.grp { flex: none; width:" in css and 'h("span.m-name", g.name)' in pb
+          ".master.grp { flex: 1 0 calc(118px * var(--ctl));" in css and 'h("span.m-name", g.name)' in pb
           and "function scrollHints()" in pb and ".grp-masters.more-r" in css, "")
     check("only the playbacks in use show, and one + after them; a card never taller than the dock",
           "const shown = new Set(page.filter((pb) => (pb.stack || []).length || pb.n === plus)" in pb
@@ -10648,29 +10670,21 @@ def test_dock_and_desk_fit() -> None:
     check("a playback's options are buttons on its card (+ Cue, Cues, Loop, Auto)",
           'const opts = h("div.pb-opts"' in pb and ".pb-opt.on {" in css, "")
     check("the head chips sit in the programmer's title row", 'id="prog-heads"' in html and '$("#prog-heads")' in pj, "")
-    check("desk view keys: whole names, windows sized within limits", '"Line up": "lineup"' in dv and "const SIZE = {" in dv
-          and ".dv-keywin .dv-key span { white-space: nowrap;" in css, "")
     check("the usual-palettes tile only when the rig can do it, and it can be put away",
           "canMake(kind) && !noOffer().includes(kind)" in dv and '"haze.dvNoOffer"' in dv, "")
-    check("the keypad says what it is for", '"1 THRU 4 @ FULL, ENTER"' in dv, "")
     check("Settings keeps one size whichever page is open; a long page scrolls inside",
           ".modal:has(.modal-body > .settings) { width: min(980px, 94vw); height: min(760px, 88vh);" in css
           and ".settings > .set-pane { overflow-y: auto;" in css, "")
-    check("the desk view board fills the programmer and scrolls rather than squash; a narrow one stacks its windows",
-          '.prog-body:has(> .tab-pane[data-pane="desk"]:not([hidden]))' in css and ".dv-board.dv-stack" in css
-          and "const STACK_BELOW" in dv, "")
+    check("the pools: looks across, colours half the width, positions and beams a quarter each - on a narrow programmer the colours over them",
+          ".pool-colour { grid-column: span 6; }" in css and ".pool-position, .pool-beam { grid-column: span 3; }" in css
+          and "@container (max-width: 800px)" in css and ".pool-tile.on { box-shadow: inset 0 0 0 2px var(--lit); }" in css, "")
     check("the desk opens on Palettes", 'let tab = "desk";' in pj and 'showTab("desk");' in pj
           and 'data-tab="desk" aria-selected="true"' in html, "")
     check("a dialog that is one scrolling list scrolls once (no two-pixel scroll)",
           ".modal-body:has(> :is(.dmx-map, .qe):only-child)" in css
           and '"tiny-scroll"' in (ROOT / "tools" / "uicheck.mjs").read_text(encoding="utf-8"), "")
-    css = (web / "app.css").read_text(encoding="utf-8")
-    dv = (web / "deskview.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("every desk view window has its own look: tile size (to fill), text size, tiles across, numbers - kept with its place",
-          "function lookMenu(anchor, el, id)" in dv and "r.look = { ...(r.look || {}), ...change };" in dv
-          and '.dv-win[data-size="fill"] .dv-tiles' in css and '.dv-win[data-text="xl"]' in css and ".dv-win[data-cols] .dv-tiles" in css, "")
-    check("what the programmer holds: chips in its title row, saying how many lights", '<div class="prog-in" id="prog-in" hidden></div>\n        <div class="prog-heads"' in html.replace("\r\n", "\n")
+    check("what the programmer holds: chips under its tabs, saying how many lights", 'class="prog-head"' in html and '<div class="prog-in" id="prog-in" hidden></div>' in html
           and "light${counts[g] === 1 ? \"\" : \"s\"}`) : null," in (web / "programmer.js").read_text(encoding="utf-8"), "")
 
 
@@ -10682,7 +10696,7 @@ def test_programmer_overhaul() -> None:
     size; Pan / Tilt on Palettes."""
     print("Programmer overhaul: one strip, columns, sized to the height, Text size")
     web = ROOT / "web" / "app"
-    css = (web / "app.css").read_text(encoding="utf-8")
+    css = desk_css()
     pj = (web / "programmer.js").read_text(encoding="utf-8")
     af = (web / "aimfollow.js").read_text(encoding="utf-8")
     mv = (web / "movepanel.js").read_text(encoding="utf-8")
@@ -10694,42 +10708,32 @@ def test_programmer_overhaul() -> None:
           and '.tab-pane[data-pane="position"][data-sub="point"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
     check("Move in three columns, no folded rows", 'h("div.mv-col.mv-col-shapes"' in mv and 'h("div.mv-col.mv-col-knobs"' in mv
           and "More: direction, arc, lock" not in mv, "")
-    check("Dimmer, Colour and Beam made for a wide panel", '.tab-pane[data-pane="intensity"] #int-fader' in css
-          and '.tab-pane[data-pane="colour"] #picker canvas' in css and ".beam-quick { display: grid;" in css, "")
+    check("the level a bar beside every tab (Full and Out under it, no fade box); Colour and Beam made for a wide panel", ".level .level-bar {" in css and 'id="int-full"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and 'id="int-fade"' not in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and ".col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, .92fr);" in css and ".picker canvas {" in css
+          and ".beam-quick { display: grid;" in css, "")
     check("Text size: Standard / Large / Extra large, layout and all", ':root[data-textsize="xl"]' in css
-          and "--ts: calc(var(--ts-base) * var(--ts-user))" in css
+          and "--ts: calc(var(--ts-base) * var(--ts-user) * var(--ts-gig))" in css
           and "TEXT_SCALE" in (web / "theme.js").read_text(encoding="utf-8"), "")
     check("the programmer's foot doesn't move (the why is a tooltip)", 'if (w) w.textContent = "";' in pj, "")
-    check("a floating programmer keeps a size (no 3D view: the workspace's area) and sizes by its corner",
-          "if (st.width < 200 || st.height < 200)" in (web / "workspaces.js").read_text(encoding="utf-8")
-          and '.programmer[data-side="float"] { resize: both;' in css.replace(".fixtures[data-side=\"float\"], ", ""), "")
-    check("Pan / Tilt / Dimmer knobs on Palettes (a window of their own)", "export function mountWheels(box, list)" in (web / "wheels.js").read_text(encoding="utf-8"), "")
-    dv = (web / "deskview.js").read_text(encoding="utf-8")
-    check("desk view windows follow the pointer pixel by pixel (an outline shows where they land)",
-          "requestAnimationFrame(paint)" in dv and 'h("div.dv-ghost")' in dv and ".dv-ghost {" in css, "")
-    check("...sized to the pixel: the windows below move down or come up, never overlapping",
-          "function reflow(live = null)" in dv and "top = Math.max(top, p.top + p.hp + GAP)" in dv
-          and "if (board.clientWidth < 50) { owed = true; return null; }" in dv, "")
-    check("...and the dock moving up or down doesn't resize them (Show -> Fit the windows to the panel)",
-          "function fitRows()" in dv and "if (e.isTrusted) reflow();" in dv and "layout._own = true;" in dv, "")
     mp = (web / "movepanel.js").read_text(encoding="utf-8")
     check("Roam's speed is a slider (any speed, named as it moves)", "function roamSlider()" in mp and '"Roam speed"' in mp, "")
     pj2 = (web / "programmer.js").read_text(encoding="utf-8")
     check("a colour effect (and Breathe) goes through the colours you pick, in order",
           "function colourPicker(fx, params, mine)" in pj2 and '"haze.fxColours"' in pj2, "")
-    check("Set up and Live grow with their panel (bigger text, two columns on a wide one)",
-          "container: hub / inline-size" in css and "@container hub (min-width: 1000px)" in css, "")
+    check("Set up follows its panel: the patch and Before the show side by side, one under the other when it is narrow",
+          "container: hub / inline-size" in css and "@container hub (max-width: 900px)" in css
+          and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(360px * var(--ctl));" in css, "")
     check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
     af = (web / "aimfollow.js").read_text(encoding="utf-8")
     check("the map's DJ marker: an arrow with a head, its zone's label not drawn on top, a tooltip on each mark",
           "am-front-head" in af and "Math.hypot(cx - bx, cz - bz) < 1.2" in af and "The middle of the room" in af, "")
     wh = (web / "wheels.js").read_text(encoding="utf-8")
-    check("a wheel the selection doesn't have is greyed in its place (the row never shifts)", 'el.classList.add("off")' in wh and ".wheel.off {" in css, "")
+    check("a value the selection doesn't have is greyed in its place (the row never shifts)", 'el.classList.add("off")' in wh and ".pv.off {" in css, "")
     ws = (web / "workspaces.js").read_text(encoding="utf-8")
-    check("the workspace menu stays open for layout toggles; no 3D view toggle there", "keep: again" in ws and '"3D view", hint: "show or hide' not in ws
-          and "if (it.keep) {" in (web / "ui.js").read_text(encoding="utf-8"), "")
-    check("Palettes has a 3D view button (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d.js").read_text(encoding="utf-8")
-          and "m.open3d()" in dv, "")
+    check("no layouts menu: the three modes are the switch, and no 3D view toggle hides in a menu",
+          "function openMenu" not in ws and '"3D view", hint: "show or hide' not in ws, "")
+    check("the title bar has a 3D view key (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d.js").read_text(encoding="utf-8")
+          and "m.open3d()" in (web / "topbar.js").read_text(encoding="utf-8") and 'id="view3d-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
 
 
 def test_freeze_watchdog() -> None:
@@ -10783,8 +10787,8 @@ def test_shapes_drawn_palettes_fit() -> None:
     print("Shapes drawn and explained; palettes dimmed for lights that can't take them")
     web = ROOT / "web" / "app"
     se = (web / "shapeeditor.js").read_text(encoding="utf-8")
-    dv = (web / "deskview.js").read_text(encoding="utf-8")
-    css = (web / "app.css").read_text(encoding="utf-8")
+    dv = (web / "palettes.js").read_text(encoding="utf-8")
+    css = desk_css()
     check("a shape is drawn with one stroke, turned into key points (no clicking point by point)",
           "function fromStroke(raw)" in se and "Draw the path: press and drag" in se and "s.points.splice(best + 1, 0, p)" not in se, "")
     check("...the box says its degrees, which way is pan and tilt, and shows the motors' tracks",
@@ -10792,13 +10796,10 @@ def test_shapes_drawn_palettes_fit() -> None:
     check("...and whether the path stays inside the box (Fit inside the box)", "function overshoot(pts, smooth)" in se
           and "Fit inside the box" in se and "The whole path stays inside the box." in se, "")
     check("a palette the selected lights can't take is dimmed and says why", "export function paletteFits(p)" in dv
-          and '(fits === false ? ".na" : "")' in dv and ".dv-tile.na {" in css, "")
+          and '(fits === false ? ".na" : "")' in dv and ".pool-tile.na {" in css, "")
     pj = (web / "programmer.js").read_text(encoding="utf-8")
     check("...and the Beam / Colour / Position tabs list only the palettes the selected lights can take",
-          ".filter((p) => paletteFits(p) !== false).map((p) => palButton(kind, p))" in pj, "")
-    check("Dimmer, Pan and Tilt as a Knobs window on Palettes (no box, sized by its menu)", '["knobs", h("section.dv-win.dv-knobwin"' in dv
-          and 'mountWheels(body, [["dimmer", "Dimmer"], ["pan", "Pan"], ["tilt", "Tilt"]])' in dv and ".dv-knobwin[data-size=\"xl\"]" in css, "")
-    check("key windows can be sized small (no forced empty space)", "select: { w: [2, 10], h: [2, 8] }" in dv, "")
+          ".filter((p) => paletteFits(p) !== false).map((p) => paletteTile(kind, p))" in pj, "")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("the desktop app keeps one address, so the screen settings survive a restart", "function localPort()" in mj
           and "await localPort()" in mj and "saved._localPort" in mj, "")
@@ -12725,4 +12726,138 @@ def test_haze_area() -> None:
                   "By the DJ" not in xml and "SceneObject" in xml, "the room's other objects go, the haze area doesn't")
         finally:
             e.shutdown()
+
+
+def test_palette_tile_colour() -> None:
+    """A saved colour's tile shows the colour it makes: recorded on a wheel light and LED lights
+    together, its colour comes from a light that mixes (a wheel only gets near it: Pink read
+    magenta, UV blue); the tile works it out from the values, white, amber and UV included."""
+    from app import engine as eng_mod
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng_mod.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            fixtures.create_profile(db, "TestCo", "Wheel Spot", "6ch", ["Dimmer", "Shutter", "Color Wheel", "Gobo", "Pan", "Tilt"])
+            e.act("add_heads", query="TestCo Wheel Spot", qty=1, universe=1, address=1)
+            e.act("add_heads", query="LED PAR 4ch", mode="4ch RGBW", qty=2, universe=1, address=40)
+            wheel_light = e.patch[0]
+            check("(the first light picks its colour with a wheel)", "wheel" in (wheel_light.get("map") or []), wheel_light.get("map"))
+            # the pars mix pink; the wheel light's nearest step is magenta
+            e.act("select_heads", heads=[2, 3])
+            e.act("set_colour", hex="#ff7fbf")
+            e.act("select_heads", heads=[1])
+            e.act("set_attribute", attribute="wheel", value=87)
+            own = e._hex_for
+            e._hex_for = lambda hd, vals: "#ff00ff" if hd["head_no"] == 1 else own(hd, vals)
+            e.act("select_heads", heads=[1, 2, 3])
+            e.act("record_palette", kind="colour", name="Pink")
+            entry = e.snapshot()["palettes"]["colour"][0]
+            hx = str(entry.get("hex") or "")
+            g = int(hx[3:5], 16) if len(hx) == 7 else -1
+            check("a pink recorded on a wheel light and LED pars keeps pink as its tile's colour (not the wheel's magenta)",
+                  g >= 0x60, hx)
+        finally:
+            e.shutdown()
+    pal = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
+    check("the tile works its colour out from the values (white, amber and UV on top), the stored colour only for a wheel's step",
+          "mixedHex(p.values || {}) || p.hex" in pal and "export function mixedHex(v)" in pal and 'n("uv")' in pal, "")
+
+
+def test_setup_screen() -> None:
+    """Set up as the mockup: the patch (number, light, maker, kind, mode, address, channels,
+    groups) with each universe drawn under it; Before the show beside it, grouped (the lights,
+    the room, connections, on the day), each step's main key and the rest under its ⋯; the
+    selected light's name, mode, address and Pan / Tilt switches.  No side panel in Set up."""
+    web = ROOT / "web" / "app"
+    ss = (web / "setupscreen.js").read_text(encoding="utf-8")
+    mh = (web / "modehub.js").read_text(encoding="utf-8")
+    css = desk_css()
+    check("the patch: every column, + Add lights, Import, Auto-address, Find nodes",
+          all(f'"{c}"' in ss for c in ("No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"))
+          and all(k in ss for k in ('"+ Add lights"', '"Import ▾"', '"Auto-address"', '"Find nodes"', '"auto_patch"')), "")
+    check("...each universe in use (one strip for one), its DMX map… opening the map at that universe",
+          "unis.map((u, ui) =>" in ss and "m.openDmxMap(u)" in ss
+          and "export function openDmxMap(atUniverse = null)" in (web / "fixtures.js").read_text(encoding="utf-8"), "")
+    check("...each universe: channels used, clashes, a block per light (selected lit, lasers and effects amber)",
+          "channels used, " in ss and '"lasers and effects"' in ss and ".su-uni-bar i.sel {" in css and ".su-uni-bar i.fx {" in css
+          and ".su-uni-bar i.clash {" in css, "")
+    check("...a click selects (Ctrl adds, Shift a run), a right-click is the light's menu",
+          '"select_heads"' in ss and "e.shiftKey && anchorHead !== null" in ss and "rowMenu(atPointer(e)" in ss, "")
+    check("Before the show: grouped, done of all, the next step lit, one key and a ⋯ each",
+          all(f'["{g}", [' in mh for g in ("The lights", "The room", "Connections", "On the day"))
+          and '"Before the show"' in ss and "of ${judged.length} done" in ss and 'h("div.su-step" + (isNext ? ".next" : "")' in ss
+          and "const [main, ...rest] = st.buttons.filter(Boolean);" in ss, "")
+    check("the light picked: name, mode, address and Pan / Tilt switches, each doing the real thing",
+          all(k in ss for k in ('"rename_head"', '"change_type"', '"set_address"', '"set_orient"', '"Pan"', '"Tilt"', '"Test this light…"', '"Limits…"')), "")
+    check("no side panel in Set up (the patch lists the lights), its width kept for Program",
+          'body[data-mode="setup"] .workspace > .side, body[data-mode="setup"] .workspace > .rail { display: none; }' in css and 'body[data-mode="setup"] .workspace { --side-w: 0px; }' in css
+          and 'saved.sideW && f.mode !== "setup"' in (web / "workspaces.js").read_text(encoding="utf-8"), "")
+
+
+def test_shortcuts_off() -> None:
+    """The keyboard shortcuts are off for now: one switch (shortcuts.js, off unless
+    localStorage says so) in front of every handler - the desk's keys, a button's and a
+    playback's own key, the timeline's, help's, arranging's, the 3D view's; Esc still closes;
+    no tooltip, menu or message points at a key that does nothing; the key fields hide."""
+    web = ROOT / "web" / "app"
+    sc = (web / "shortcuts.js").read_text(encoding="utf-8")
+    check("one switch, off unless turned on", 'localStorage.getItem("haze.shortcuts") === "1"' in sc and "export function shortcutsOn()" in sc, "")
+    keys = (web / "keys.js").read_text(encoding="utf-8")
+    esc_at, gate_at = keys.find('if (e.key === "Escape") {'), keys.find("if (!shortcutsOn()) return;")
+    check("...the desk's keys wait on it, Esc still closes before it", 0 <= esc_at < gate_at, "")
+    guarded = {"playbacks.js": "if (!shortcutsOn()) return;", "quickbuttons.js": "if (!shortcutsOn()) return [];",
+               "timeline.js": "!shortcutsOn()) return;", "helpmode.js": "shortcutsOn() && e.key === \"F1\"",
+               "venuepanel.js": 'if (!shortcutsOn() && ev.key !== "Escape") return;'}
+    check("...and so do a playback's and a button's own key, the timeline, What's this?, arranging",
+          all(g in (web / f).read_text(encoding="utf-8") for f, g in guarded.items()), "")
+    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+    check("...and the 3D view's keys (the same switch)", 'localStorage.getItem("haze.shortcuts") === "1"' in st and "if (!keysOn()) return;" in st, "")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    code = "".join((web / f).read_text(encoding="utf-8") for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
+    dead = [k for k in ("(Ctrl+Z)", "(Ctrl+Shift+Z)", "Blackout (X)", "(F1)", "(F2)", "(F3)", "<kbd>/</kbd>", "(Shift+Space)", "Full (F)", "(Ctrl+A)", "key F", "hint: \"G\"", "hint: \"X\"", "hint: \"T\"")
+            if k in html or k in code]
+    check("no tooltip or menu points at a key that does nothing", not dead, ", ".join(dead))
+    msgs = "".join(f.read_text(encoding="utf-8") for f in web.glob("*.js") if f.name not in ("keys.js", "shortcuts.js"))
+    check("...and no message says Ctrl+Z (it says Undo, the title bar's key)",
+          not any(m in msgs for m in ("Ctrl+Z brings", "Ctrl+Z undoes", "Ctrl+Z takes", "Ctrl+Z puts")), "")
+    qb, pb = (web / "quickbuttons.js").read_text(encoding="utf-8"), (web / "playbacks.js").read_text(encoding="utf-8")
+    check("a button's and a playback's key fields show only while the shortcuts are on",
+          'if (shortcutsOn()) kids.push(row("Keyboard key"' in qb and 'shortcutsOn() ? row("GO key", keyIn' in pb, "")
+
+
+def test_stylesheet_rules() -> None:
+    """The desk's stylesheets keep their own rules: every file linked, in
+    its place (the colours first, the base next, the 3D last); a colour is
+    named once, in tokens.css, and used by name everywhere else;
+    !important only in base.css (hidden, reduced motion, the pointer modes);
+    and a generic one-word class can't hide a part of another screen (the
+    side panel's "empty" once hid the Cues tab's "+")."""
+    print("Stylesheets: every file linked in order, colours by name, !important only in the base")
+    import re as _re
+    web = ROOT / "web"
+    css_dir = web / "app" / "css"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    linked = _re.findall(r'<link rel="stylesheet" href="/app/css/([\w.-]+\.css)">', html)
+    files = sorted(f.name for f in css_dir.glob("*.css"))
+    check("every stylesheet is linked once, the colours first, the base next and the 3D last",
+          sorted(linked) == files and len(set(linked)) == len(linked)
+          and linked[:2] == ["tokens.css", "base.css"] and linked[-1] == "stage.css", str(linked))
+    raw = _re.compile(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(")
+    colours, important = [], []
+    for f in files:
+        text = _re.sub(r"/\*.*?\*/", "", (css_dir / f).read_text(encoding="utf-8"), flags=_re.S)
+        for m in _re.finditer(r"\{([^{}]*)\}", text):
+            body = m.group(1)
+            if f != "tokens.css" and raw.search(body):
+                colours.append(f"{f}: {body.strip()[:70]}")
+            if f != "base.css" and "!important" in body:
+                important.append(f"{f}: {body.strip()[:70]}")
+    check("no colour is written out but in tokens.css: everything else uses the named colours", not colours, "; ".join(colours[:5]))
+    check("!important only in base.css", not important, "; ".join(important[:5]))
+    css = desk_css()
+    check("the generic 'empty' class hides nothing on its own (the side panel's 'no lights yet' box is scoped)",
+          not _re.search(r"(^|\})\s*\.empty\s*\{[^}]*display:\s*none", css)
+          and ".fx-table-wrap .empty { display: none;" in css, "")
 

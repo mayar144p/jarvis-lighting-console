@@ -91,7 +91,7 @@ function planView(plan, onApply) {
     apply.disabled = preview.disabled = discard.disabled = true;
     const res = await onApply();
     mark(res);
-    bar.replaceChildren(h("span.muted.small", res && res.ok ? "Applied - Ctrl+Z undoes all of it." : `Nothing changed: ${(res && res.error) || "failed"}`));
+    bar.replaceChildren(h("span.muted.small", res && res.ok ? "Applied - Undo takes all of it back." : `Nothing changed: ${(res && res.error) || "failed"}`));
   });
   preview.addEventListener("click", async () => {
     if (state.snap && state.snap.blind && state.snap.blind.on) { toast("Already in preview - Apply runs it in 3D only"); return; }
@@ -112,7 +112,7 @@ function planView(plan, onApply) {
     keep.addEventListener("click", async () => {
       keep.disabled = drop.disabled = true;
       await act("blind", { state: false, keep: true });
-      done("Kept - the rig has it now. Ctrl+Z undoes all of it.");
+      done("Kept - the rig has it now. Undo takes all of it back.");
     });
     drop.addEventListener("click", async () => {
       keep.disabled = drop.disabled = true;
@@ -141,7 +141,7 @@ let attached = null;           // a photo to match (data URL), for the next mess
 function showAi(st) {
   const ai = (st && st.ai) || {};
   const mode = { online: "Online", local: "Local", auto: "Auto" }[ai.mode] || "";
-  $("#ai-status").textContent = st && st.llm_configured ? `${st.model}${mode ? " · " + mode : ""} ▾` : "offline compiler ▾";
+  $("#ai-status").textContent = st && st.llm_configured ? `${st.model}${mode ? " · " + mode : ""} ▾` : "On this computer ▾";
 }
 
 // no AI set up (or the key was refused): the desk's own offline planner
@@ -291,7 +291,7 @@ async function assist(text) {
       const done = (t) => bar.replaceChildren(h("span.muted.small", t));
       // (kept = a good example for teaching the offline AI, thrown away = a bad one)
       const verdict = (good) => r.example && post("/api/console/assistant", { example: r.example, good }).catch(() => {});
-      keep.addEventListener("click", async () => { keep.disabled = drop.disabled = true; await act("blind", { state: false, keep: true }); verdict(true); done("Kept - the rig has it now. Ctrl+Z undoes all of it."); });
+      keep.addEventListener("click", async () => { keep.disabled = drop.disabled = true; await act("blind", { state: false, keep: true }); verdict(true); done("Kept - the rig has it now. Undo takes all of it back."); });
       drop.addEventListener("click", async () => { keep.disabled = drop.disabled = true; await act("undo"); await act("blind", { state: false }); verdict(false); done("Thrown away - the rig never saw it."); });
       extra.append(bar);
     } else if (r.example && !r.changed) {
@@ -301,7 +301,7 @@ async function assist(text) {
       extra.append(h("div.ai-rate", h("button.btn.small.ghost", { title: "A good answer", onclick: rate(true) }, "👍"),
         h("button.btn.small.ghost", { title: "Not right", onclick: rate(false) }, "👎")));
     } else if (r.changed) {
-      extra.append(h("div.muted.small", "Done - Ctrl+Z undoes all of it."));
+      extra.append(h("div.muted.small", "Done - Undo takes all of it back."));
     }
     if (r.guide_card) {
       // it looked it up: the guide's own steps, one tap away
@@ -540,7 +540,7 @@ function showPlan(r, ask = "") {
     h("div.row-btns",
       h("button.btn.primary", { onclick: async () => {
         const pb = ask ? (autoDesign.playback || +$("#auto-pb").value || 1) : (+$("#auto-pb").value || 1);
-        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues on PB${pb} and the timeline's Auto tracks (your own tracks stay). Ctrl+Z undoes all of it.`, { ok: "Build" }))) return;
+        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues on PB${pb} and the timeline's Auto tracks (your own tracks stay). Undo takes all of it back.`, { ok: "Build" }))) return;
         // a change to the show rebuilds its cues and timeline; its buttons stay
         // (it used to make a new button profile - "Halloween 2" - every time)
         const res = await post("/api/console/autoshow", { apply: true, design: autoDesign, playback: pb, buttons: !ask }).catch((e) => ({ error: e.message }));
@@ -567,33 +567,26 @@ function showPlan(r, ask = "") {
   ].filter(Boolean));
 }
 
-// -------------------------------------------------------------- doctor
-async function diagnose() {
-  const box = $("#doctor");
-  box.replaceChildren(h("p.muted", "Checking…"));
-  try {
-    const d = await get("/api/console/doctor");
-    const found = d.findings || [];
-    box.replaceChildren(...found.map((f) => h("div.finding." + (f.level || "warn"),
-      h("b", f.title), h("p", f.detail || ""),
-      f.fix ? h("button.btn.small", { style: { marginTop: "8px" }, onclick: () => run(f.fix.action, f.fix.params || {}, { toast: true }).then(diagnose) }, f.fix.label || "Fix it") : null)));
-    if (d.summary) box.prepend(h("p.muted.small", d.summary));
-  } catch (err) {
-    box.replaceChildren(h("p.muted", err.message));
-  }
-}
+// -------------------------------------------------------------- check
+// The Check the show tab: the same check as the Show menu's, in the drawer
+const diagnose = () => import("./dialogs.js").then((m) => m.renderShowCheck($("#doctor")));
 
 export function openCopilot(tab = "chat") {
   $("#copilot").classList.remove("hidden");
+  document.body.classList.add("cop-open");                  // its column (shell.css)
+  window.dispatchEvent(new Event("resize"));
   $("#ai-btn").classList.add("on");
   $$("#copilot-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.ctab === tab)));
   $$("#copilot .ctab").forEach((p) => { p.hidden = p.dataset.cpane !== tab; });
   renderSuggest();
   if (tab === "chat") setTimeout(() => $("#ai-text").focus(), 20);
+  if (tab === "doctor") diagnose();
 }
 
 export function closeCopilot() {
   $("#copilot").classList.add("hidden");
+  document.body.classList.remove("cop-open");
+  window.dispatchEvent(new Event("resize"));
   $("#ai-btn").classList.remove("on");
 }
 
@@ -603,13 +596,15 @@ export const copilotOpen = () => !$("#copilot").classList.contains("hidden");
 function wireCopilotWidth() {
   const box = $("#copilot");
   const keep = (w) => { try { if (w) localStorage.setItem("haze.copilotW", String(w)); else localStorage.removeItem("haze.copilotW"); } catch (e) { /* private window */ } };
-  const set = (w) => { if (w) box.style.setProperty("--copilot-w", `${w}px`); else box.style.removeProperty("--copilot-w"); };
+  // (on the page, so the work area's grid gives its column the same width)
+  const root = document.documentElement.style;
+  const set = (w) => { if (w) root.setProperty("--copilot-w", `${w}px`); else root.removeProperty("--copilot-w"); };
   try { set(+localStorage.getItem("haze.copilotW") || 0); } catch (e) { /* private window */ }
   const grip = h("div.copilot-grip", { title: "Drag to make the Copilot wider or narrower (double-click: back to normal)" });
   box.append(grip);
   let x0 = 0, w0 = 0, on = false;
   grip.addEventListener("pointerdown", (e) => { on = true; x0 = e.clientX; w0 = box.getBoundingClientRect().width; grip.setPointerCapture(e.pointerId); grip.classList.add("on"); });
-  grip.addEventListener("pointermove", (e) => { if (on) set(Math.round(Math.max(360, Math.min(window.innerWidth * 0.8, w0 + (x0 - e.clientX))))); });
+  grip.addEventListener("pointermove", (e) => { if (on) set(Math.round(Math.max(340, Math.min(window.innerWidth * 0.5, w0 + (x0 - e.clientX))))); });
   const end = () => { if (!on) return; on = false; grip.classList.remove("on"); keep(Math.round(box.getBoundingClientRect().width)); };
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", end);
@@ -680,7 +675,7 @@ export function initCopilot() {
   });
   $("#ai-memory").addEventListener("click", showMemory);
   $("#ai-operator").addEventListener("click", () => import("./aioperator.js").then((m) => m.openOperator()));
-  const syncTools = () => { $("#ai-tools").hidden = !assistantOn(); $("#ai-send").textContent = assistantOn() ? "Send" : "Plan"; };
+  const syncTools = () => { $("#ai-tools").hidden = !assistantOn(); $("#ai-send").textContent = assistantOn() ? "Send" : "Plan it"; };
   $("#ai-text").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ai-form").requestSubmit(); }
   });
@@ -713,6 +708,6 @@ export function initCopilot() {
   });
   syncTools();
   say("bot", assistantOn()
-    ? "Tell me what you want - a look, a feeling (\"the drop needs to hit harder\"), or a question about the show. I'll work the desk, check the real lights, and show it in 3D first; one Ctrl+Z undoes it."
-    : "Tell me the look you want in plain words. I'll show you the plan first - nothing touches the rig until you press Apply, and one Ctrl+Z undoes it.");
+    ? "Tell me what you want - a look, a feeling (\"the drop needs to hit harder\"), or a question about the show. I'll work the desk, check the real lights, and show it in 3D first; one Undo takes it back."
+    : "Tell me the look you want in plain words. I'll show you the plan first - nothing touches the rig until you press Apply, and one Undo takes it back.");
 }

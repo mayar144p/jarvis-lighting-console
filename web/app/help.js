@@ -13,7 +13,6 @@ const HELP = {
   "fx-filter": "Find lights by name, type, brand or DMX address (U1.17).",
   house: "House lights: how lit the room is in the 3D view (not the rig).",
   haze: "Haze in the 3D view: more haze, more visible beams.",
-  "int-fade": "Fade: seconds the level takes to get there.",
   "hex-in": "A colour as #rrggbb.",
   kelvin: "White by colour temperature: low warm, high cool.",
   "aim-pan": "Pan in degrees for Aim.", "aim-tilt": "Tilt in degrees for Aim.",
@@ -30,13 +29,13 @@ const HELP = {
   "lim-clear": "Remove the limit.",
   "sel-similar": "Select every light of the same type as the first one selected.",
   "qb-quant": "Buttons fire on the next beat, bar, 2 or 4 bars, or phrase of the tempo.",
-  "tl-bpm": "The timeline's tempo.", "tl-snap": "What clips snap to on the timeline.",
+  "tl-snap": "What clips snap to on the timeline.",
   "cmd-input": "Console syntax (1 thru 4 @ 50) runs at once; anything else goes to the copilot.",
   "ai-send": "Send to the copilot: it shows the plan in 3D before anything changes.",
   "auto-btn": "Design a whole show for this rig, on the timeline.",
   "design-btn": "Three show concepts to choose from.", "doctor-btn": "Check the rig, patch and output for problems.",
   "gm-fader": "Grand master: every light's level, last in line.",
-  "bo-btn": "Blackout (X): everything off at once.",
+  "bo-btn": "Blackout: everything off at once.",
 };
 let tip = null, timer = 0, held = null;
 

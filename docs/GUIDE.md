@@ -6,12 +6,16 @@ How to use the desk. Getting it running is in the [README](../README.md)'s quick
 
 | Region | What it does |
 |---|---|
-| **Top bar** | show name, output state and **GO LIVE**, undo/redo with the last action named, command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), copilot, patch lock, settings, help |
-| **Fixtures** (left) | the patch as a table; filter, add lights, select by click / ctrl-click / shift-click, select similar. **Change a group after it exists:** a right-click on its folder adds the selected lights, takes them out, makes it exactly the selection, renames or deletes it; a light's own menu has *Add to “group”* / *Take it out of “group”*. Buttons, faders and sound links that use the group follow. **Drag and drop:** drag a light (or the selected lights, or a folded type) onto a group's folder to put it in; drag it out of a group's folder onto the list to take it out; from one group onto another moves it (hold Alt to keep it in both); *＋ New group* appears while you drag. **Your groups are folders**, like a code editor's file tree: ▸ opens one, clicking its name selects all its lights, hovering it rings them in the 3D view (double-click frames them). Lights in no group stay in the list below |
-| **Stage** (centre) | the 3D venue; views and saved views, frame selection, house lights, haze, crowd, zones, **Arrange** mode, full screen, and a *now playing* strip |
-| **Programmer** (right) | tabs for what the selection can actually do: Level (and shutter open/close for lights without a dimmer), Colour (HSV picker, swatches, hex, white temperature, wheel steps), Position (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), Beam (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), FX, Looks (palettes and presets), Tools (fan, arrange, limits). The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves; direction / arc / lock under *More*), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **FX** - *Effects*, *Running* (with how many run) and *Step & paint* |
-| **Bottom panel** | three modes: **Faders** (cue stacks with GO / back / release, crossfade time, a per-cue fade / hold / follow timeline), **Buttons** (quick buttons) and **Timeline** (the show against the music), plus the grand master and BLACKOUT |
-| **Status bar** | output target and rate, network, feed health, last save |
+| **Title bar** | the show's name and its menu (new, save, open, paperwork, **Check the show…**), **Blind** / **Go live…** (the output), **Arm FX** / **Kill FX**, the three modes, the tempo, the command line (**Command or ask…**), the **Copilot**, undo and redo with the last changes named, the lock, the 3D view, the phone remote, settings and help |
+| **Groups and Lights** (the side panel, left) | **Groups** at the top, each with its colour, its name and how many lights: click one to select its lights (Ctrl / Shift + click adds them or takes them out), hold it to flash them, hover it to ring them in the 3D view (double-click frames them), right-click to add the selected lights, take them out, make it exactly the selection, rename or delete it; **+** makes a group of the selection. Buttons, faders and sound links that use a group follow. **Lights** below: every light, one line each - number, kind, name, address (a run of the same light folds into one line: its numbers open it); the magnifier filters the list, **+** adds lights, **⋯** has the rest (the same type, every mover, every light with gobos, one light at a time, Highlight, the DMX map, parking, arranging, limits). **Drag** a light (or the selected lights) onto a group to put it in. At the foot, the selection: how many, **Locate**, **Group…** (make a group of them, add them to a group, take them out of one), then **All**, **None**, **Odd**, **Even**, **Left**, **Right** |
+| **Programmer** (the middle) | tabs for what the selection can actually do: **Colour** (HSV picker, swatches, hex, white temperature, wheel steps), **Position** (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), **Beam** (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), **Effects** and **Palettes** - a laser's and a special effect's own tabs too when one is selected. The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **Effects** - *Effects*, *Running* (with how many run) and *Step & paint*. Beside every tab, the **Level** bar with **Full** and **Out** under it (double-click the bar: full); under the tab, the value bar; along the foot, **Clear** with what the programmer holds beside it (*Dimmer · 3 lights ×*, *Position ×*...: **×** clears just that kind; with many kinds the counts move to the tooltip), **Make a button…**, **Update** and **Record cue…** |
+| **The dock** (under the programmer) | **Buttons** (pages of instant buttons), **Cues** (the playbacks: a fader, GO, Flash, back and stop each, **+** for a new one, the cue list of the one in focus), **Timeline** (the show against the music) and **Group faders**; ⤢ gives it the whole middle |
+| **Master** (right) | the grand master, **Release all** (hold it, or tap it twice quickly) and **BLACKOUT**: the same place in Program and Live (Set up is for patching: the status bar says when blackout is on) |
+| **Status bar** | output target and rate, network, what is connected, feed health, last save |
+
+The 3D view opens in a window of its own (the cube in the title bar) - put
+it on a second screen. **Settings → Screen & 3D → Also show the 3D in this
+window** puts it beside the programmer instead.
 
 It is made for a desktop or laptop screen (1280 px wide and up).
 
@@ -22,21 +26,20 @@ cue lists and buttons aren't all there at once.
 
 | Mode | On screen | For |
 |---|---|---|
-| **Set up** | the fixture list, the 3D view and the **Set up** hub (no faders: nothing plays yet) | the lights (add, import a plot or CSV, DMX map, address them all), the room (arrange, shape, rigging, describe it in words), the connections (output, nodes, RDM, DJ gear, MIDI / OSC / Stream Deck, Hue, a backup desk), the checks (**venue check-in**, test a light, ready check). Each step says how it stands (6 lights patched · no clashes) |
-| **Program** | the fixture list, the 3D view, the programmer, and the faders / buttons / timeline below | looks, cues, palettes, effects, buttons, the timeline and songs |
-| **Live** | the 3D view, the **Live** view and the buttons, master and BLACKOUT | running the show: what plays now and what comes next |
+| **Set up** | the **patch** (every light: number, name, maker, kind, mode, address, channels, groups; each universe drawn under it), **Before the show** beside it, and the selected light's name, mode, address and which way it is hung (no faders: nothing plays yet) | the patch (**+ Add lights**, **Import** a plot or CSV, **Auto-address**, **Find nodes**; ⋯: DMX map, RDM), and under it a strip for each universe in use with its **DMX map…** (every channel, light by light, and any clash); then each step with how it stands (20 lights patched · no clashes) and its key: the lights, the room (**Arrange the room**, **Line up…**, zones), the connections (**Output…**, DJ gear, Hue, a backup desk), on the day (**Venue check-in**, the **Ready check**) |
+| **Program** | the lights, the programmer and the dock | looks, cues, palettes, effects, buttons, the timeline and songs |
+| **Live** | the buttons page full size, the playbacks with GO above it, the group faders, the master | running the show: what plays now and what comes next |
 
 A new, empty show opens in Set up; otherwise the desk opens as you left
-it. Each mode remembers the workspace you last used for it (the workspace
-button still arranges panels, sides and widths; your own workspaces keep
-their mode).
+it. Each mode keeps how you left it: the side panel's width, the dock's
+height and the tab it was on.
 
-**The Live view** shows the song playing (or the track on the master deck),
-the part it is in - *Drop 2* - with a bar running to the next part and
-*Breakdown in 6 bars*; the tempo with the beat and Tap / Phrase starts now;
-the autopilot (start, next look, or "covering between songs"); and the hit
-buttons (strobe, flash, blinder, fog... from the Buttons page) big enough to
-hit in the dark. A hit holds while your finger is on it.
+**Live** is the buttons page, big enough to hit in the dark (a hit holds
+while your finger is on it), with the playbacks that hold cues and their GO
+above it. While something plays, a slim strip over them says what: the song
+(or the track on the master deck), the part it is in - *Drop 2* - with a bar
+running to the next part, and the autopilot (a new look every so many bars,
+*the next now*, stop).
 
 **The programmer follows the rig:** with nothing selected it shows the tabs
 the patched lights can use at all - no moving heads, no Position tab.
@@ -50,12 +53,12 @@ connected, nothing shown.
 ### Venue check-in
 
 A show made for one rig meets another at each venue. **Set up → Venue
-check-in…** asks the lights here (RDM) and lines them up against the show:
+check-in → Check in…** asks the lights here (RDM) and lines them up against the show:
 - lights found as patched;
 - **lights to swap in**: a light of the show that didn't answer, and a light
   of the same kind found here (*#5 LED PAR isn't here; the SlimPAR at 1.033
   is a PAR*) - **Use it** makes it take #5's place: its type and address
-  change, its number, place, groups, cues and songs stay (one Ctrl+Z);
+  change, its number, place, groups, cues and songs stay (one Undo);
   another found light can be picked instead;
 - patched here but a different light (change it to the one that answered);
 - the show's lights not heard, with no light of their kind (park dark);
@@ -71,10 +74,11 @@ The stage sits in a real room: floor, walls, ceiling or an open roof, a stage
 deck, zones (dance floor, bar, seating, VIP, DJ, FOH) and the rigging lights
 go on. A fresh desk opens in a **club**. **Settings → Venue** swaps in a
 template (club, small club, warehouse, concert stage, theatre, ballroom,
-outdoor stage) and resizes the room.
+outdoor stage) and resizes the room. To add a stage, a bar, speakers or
+walls: **Arrange the room → + More**.
 
-* **House lights** (bottom right of the stage) make the room visible with the
-  rig dark. Walls between you and the stage are cut away automatically.
+* **House lights** (bottom right of the 3D view, beside Haze, Exposure and
+  the frame rate) make the room visible with the rig dark. Walls between you and the stage are cut away automatically.
 * **Exposure** (next to House and Haze) brightens or darkens the picture, the
   way a camera's exposure does; the lights themselves don't change.
   Double-click it to put it back to the middle.
@@ -82,10 +86,10 @@ outdoor stage) and resizes the room.
   New lights place themselves by type: movers and washes on the trusses,
   PARs and bars on the stage lip. A light on a truss is *mounted*, so moving
   the truss moves its lights.
-* **Crowd ▾**: show or hide the crowd, simple or varied figures, how packed
-  it is, dancing or still. People stand in the zones and are lit by the rig.
-* **Lights only**: hides the room, truss, stage, objects and crowd, so only
-  the lights and their beams are left (**Arrange** turns it off).
+* **Show ▾** ticks what is drawn: **Zones**, **Lights only** (just the lights
+  and their beams), **The crowd** (**The crowd…**: figures, how packed,
+  dancing; lit by the rig) and the **Light map (lux)**. **Capture ▾** takes a
+  photo (4K) or records a video.
 * **Views ▾**: front, sides, back, plan and whole room. There's also eye level
   from the crowd, the DJ's view, and **through the selected light** along its
   beam, the way you would check a focus. Save any view by name.
@@ -131,7 +135,7 @@ shows in haze as a beam of its own colours, and counts in the light map.
 
 ### Arrange mode
 
-*Where:* Set up → Arrange the room
+*Where:* Set up → Room and rigging → Arrange the room (the same key is on the 3D view)
 
 **Arrange** (stage toolbar) turns the stage into an editor:
 
@@ -143,9 +147,10 @@ shows in haze as a beam of its own colours, and counts in the light map.
   whole selection and drop it on a truss to hang the whole row.
 * An inspector gives exact numbers: position, which rig and where along it,
   hang or stand, aim; truss ends and height; object size and rotation.
-* **+ Add** puts in rigging (truss, pipe, tower, ladder, stand, floor base)
-  and objects (DJ booth, bar, speakers, subs, pillars, LED screen, risers,
-  tables, balcony, walls, performer marks).
+* **+ Truss**, **+ Pole** and **+ Pipe** put in rigging; **+ More** adds
+  towers, ladders, stands, floor bases and objects (a stage, DJ booth, bar,
+  speakers, subs, pillars, LED screen, risers, tables, balcony, walls,
+  performer marks).
 * **Draw room** traces the walls by clicking corners, any shape.
   **Draw zone** draws a dance floor, bar, seating area and so on.
 * **Floor plan** uploads an image or a **PDF** of the venue's plan. Set its
@@ -250,8 +255,8 @@ physically is and who made it:
   **Open the 3D window**, and untick showing it in the desk's window): the
   desk's own buttons stay quick however long a picture takes.
 
-Views: <kbd>1</kbd>–<kbd>6</kbd> (front, house left, house right, back, plan,
-whole room), <kbd>F</kbd> to frame the selection.
+Views: the 3D view's **>>** menu (front, house left, house right, back,
+plan, whole room) and **Frame the selection**.
 
 ### The light map (how much light lands where)
 
@@ -290,9 +295,9 @@ when the 3D is on WebGPU the desk offers to switch it and reload, then choose
 
 ### Quick buttons
 
-*Where:* Buttons (bottom left)
+*Where:* the dock → Buttons
 
-**Buttons** in the bottom panel is a grid of instant buttons on up to 32
+**Buttons** in the dock is a grid of instant buttons on up to 32
 named pages (double-click a page in Edit to name it), like a MagicQ execute
 window. Each one is **hold** (on while pressed),
 **latch** (press on, press off) or **tap**:
@@ -354,14 +359,16 @@ another button or the whole page; what the buttons do stays the same.
 
 ### Groups
 
-*Where:* Fixtures → Group
+*Where:* Groups (the side panel, top) → + (or the selection's Group… under the lights)
 
 A group is a set of lights you pick often (the back truss, the floor PARs).
 
 1. Select the lights (click, Ctrl+click, or drag in the 3D / the list).
-2. Press **Group** under the fixture list (or right-click →
-   **Make a group of them…**), name it, **Create group**.
-3. Its chip selects them again. A group's **⋯** (or a right-click on its chip):
+2. Press **+** beside *Groups* (or **Group…** → **Make a group of them…**
+   under the list of lights), name it, **Create group**.
+3. The groups sit at the top of the side panel, each with its colour: click
+   a group to select its lights again, and hold it down to flash them (full,
+   until you let go). Right-click a group:
    **Add the selected lights**, **Take the selected lights out**, **Rename…**,
    **Delete group…**. Buttons and faders that use the group follow the change.
 4. Each group gets a **fader** next to the masters at the bottom: its lights at
@@ -372,19 +379,24 @@ A group is a set of lights you pick often (the back truss, the floor PARs).
 
 ### Palettes
 
-*Where:* Programmer → Looks → + Record
+*Where:* Programmer → Palettes → + Save
 
 A palette is a colour, a position or a beam setting, saved once and used
 everywhere: cues and buttons point at it, so changing the palette changes
-every cue that uses it.
+every cue that uses it. The **Palettes** tab keeps them in four pools: your
+looks across the top, then the colours, the positions and the beams. Each
+tile has its number (C1, P1, B1...) and its name; a colour shows its colour,
+a beam its gobo.
 
 1. Select lights and set the look in the programmer.
-2. Programmer → **Looks** → the row for **Colour**, **Position** or **Beam** →
-   **+ Record**, give it a name, **Record**.
-3. Tap a palette to put it on the selected lights.
-4. To change it everywhere: set the new look, then the palette's **⋯** →
-   **Update from the selection**. **Rename palette** and **Delete palette**
-   are there too.
+2. Programmer → **Palettes** → **+ Save** in the colours, positions or beams,
+   give it a name, **Save**. (The Colour, Position and Beam tabs have the same
+   **+ Save** above their controls.)
+3. Tap a palette to put it on the selected lights. Its tile is outlined while
+   the selected lights hold it, and faded when they can't take it (a gobo
+   palette on lights with no gobo wheel).
+4. To change it everywhere: set the new look, then right-click the palette →
+   **Update from the programmer**. **Rename…** and **Delete** are there too.
 
 ### Cues and playbacks
 
@@ -402,65 +414,68 @@ played one after another with **GO**.
    lets it go.
 4. To change a cue: open it, change the look, and **Update** on the
    programmer bar. Cues can be dragged to reorder, inserted (**Insert before**)
-   and deleted; Ctrl+Z brings any of it back.
+   and deleted; Undo brings any of it back.
 
 ### Effects
 
-*Where:* Programmer → FX
+*Where:* Programmer → Effects
 
-Programmer → **FX**: chases, waves, circles and other movement, colour and
+Programmer → **Effects**: chases, waves, circles and other movement, colour and
 dimmer effects on the selected lights.
 
-1. Select the lights, open **FX**, pick an effect and set its size, speed and
+1. Select the lights, open **Effects**, pick an effect and set its size, speed and
    spread (how it runs across the lights - **Left to right**, **Middle out**...).
 2. **Run** starts it; it is recorded into cues and buttons like any look.
-3. Running effects show as a chip on the programmer bar: **×** on the chip
+3. Running effects show as a chip at the programmer's foot, beside Clear: **×** on the chip
    or **Stop mine** stops yours (a cue's, a button's or the timeline's keep
    running).
 
 ### Timeline
 
-*Where:* Timeline (bottom left)
+*Where:* the dock → Timeline
 
-**Timeline** in the bottom panel runs the show against the music:
+**Timeline** in the dock runs the show against the music:
 
 * **Tracks.** *Cue* tracks GO a playback to a cue at a time. *Button* tracks
   hold a quick button for a clip's length, such as strobe hits on the beat.
   *Effect* tracks run an effect on a group or type. *Level* tracks automate a
   playback fader or the grand master with keyframes.
-* **Audio.** Add an MP3, WAV, OGG, FLAC or M4A; its waveform is drawn under the
-  tracks. Set BPM by typing, tapping, or **detect** it from the audio. There
-  is a beat and bar grid, snap (beat, bar, seconds, off; Alt for free),
-  markers, zoom (Ctrl+wheel) and loop.
+* **Music…** Add an MP3, WAV, OGG, FLAC or M4A; its waveform is drawn under the
+  tracks. The tempo: click *Bars at 120 BPM* over the track names to type
+  it, or **Music… → Tap the tempo** (tap along) or **Find the tempo in the
+  music**. The ruler names the bars with their time (*17 · 0:32*); there is
+  snap (beat, bar, seconds, off; Alt for free), markers, zoom (− / + or
+  Ctrl+wheel) and loop. Each track has its colour down its edge (an effect
+  track its group's), **Mute** and **⋯** (rename, delete).
 * **Editing.** Double-click a lane to add a clip. Drag a clip to move it and
-  its edge to resize it; right-click to edit, duplicate or delete. **+ Track →
-  Cue list from PB1** lays an existing cue list out in time.
-* **Timecode.** The **TC** button follows timecode: *MIDI timecode (MTC)* from
+  its edge to resize it; right-click to edit, duplicate or delete. **+ Track**
+  adds a track; **+ Track → Cue list from PB1** lays an existing cue list out in time.
+* **Timecode.** **Music… → Follow timecode…** follows timecode (a **Timecode** key shows on the bar while it does): *MIDI timecode (MTC)* from
   the desk's MIDI input, or *audio timecode (LTC)* - a timecode track into the
   sound input picked in Sound (a line in from the playback computer). The
   timeline jumps to it and plays along, and pauses when it stops; you say
   which timecode is the timeline's 0.
 * The **engine owns the clock**, so the lights stay in time even if the browser
   stutters, and the audio follows it. Seeking puts the rig where it would be
-  at that moment. <kbd>Shift</kbd>+<kbd>Space</kbd> plays and pauses.
+  at that moment.
 
 ### A light show per song
 
 A song can keep its own show, so the same track looks the same every night:
 
-1. **♪ Audio → Add audio**, then **Find the song's parts**: the desk listens
+1. **Music… → Add music…**, then **Find the song's parts**: the desk listens
    to how loud each 8-bar phrase is and puts *Intro, Build, Drop, Breakdown,
    Outro* markers on the timeline (move or rename them if it guessed wrong;
    your own markers named *verse, chorus, bridge…* work too).
 2. **Auto show** now builds one section per part, at those very bars: the
    drop hits where the drop is.
-3. **Songs → Keep the timeline as a song**. The song keeps the timeline
+3. **Music… → Songs… → Keep the timeline as a song**. The song keeps the timeline
    (music, markers, tracks) and the cue lists its cue tracks play.
 
 **Songs** lists them: **Play** puts a song's timeline and cues back and
 plays it; **Edit** puts it on the timeline to change, then **Update**. Any
 number of songs share the same playback: each brings its own cues with it.
-Ctrl+Z undoes keeping, deleting and renaming.
+Undo takes back keeping, deleting and renaming.
 
 **With Pro DJ Link (CDJs / XDJs):** play the track on the tempo-master deck
 and press **Tie to deck** next to its song (the desk remembers the track's
@@ -522,7 +537,7 @@ it**, or **Change…** next to a song: “make the second drop harder”, “the
 breakdown in blue and white”, “no strobes in the intro”, “movers on the crowd
 in drop 2”. The AI gets the show as it is and changes only what you name; the
 desk checks it like a new show. You see the parts that changed before
-building; one Ctrl+Z undoes it. With no AI the desk's own rules understand
+building; one Undo takes it back. With no AI the desk's own rules understand
 harder / softer, strobes or no strobes, colours, where the movers aim, and
 slower or snappier fades - and say so when they don't understand. A show
 made before this version has no design kept with it: make it once more
@@ -550,7 +565,7 @@ that spot. The pan/tilt dials still move each light's own pan and tilt.
 
 ### Lining up a venue (the real lights match the desk)
 
-*Where:* Set up → Line up with the real lights…
+*Where:* Set up → Line up the moving lights → Line up…
 
 The desk aims a light from where it thinks the light hangs and which way it
 faces. In a real venue those are never exact, so line the rig up once per
@@ -562,12 +577,12 @@ venue; it's saved with the show.
    x across, z towards the audience, metres) and draw the dance floor zone.
 2. **Hang each light where it really is.** Drag it onto its truss, or type
    its position; set its **Hang** (hung, standing, on a boom...). A light hung
-   the other way round to the rest: **Invert pan / Invert tilt** in
-   Programmer → Rig.
+   the other way round to the rest: **Invert pan / Invert tilt** in its
+   menu (right-click it), or **Limits and orientation…** there.
 3. **Mark the floor.** Two or three spots far apart: the middle of the dance
    floor, its left and right, the DJ booth - the desk lists the room's own
    spots - or tape a cross somewhere and keep it as a room mark.
-4. **Line up.** Set up → **Line up with the real lights…** (or a light's own
+4. **Line up.** Set up → **Line up…** (or a light's own
    menu). One step at a time: the light comes on alone and the desk points it
    at a mark by itself (the two marks furthest apart). Nudge the REAL light
    onto it with the arrows (**Fine** for the last bit) and press **It's on
@@ -585,11 +600,11 @@ handy to walk the room and tick lights off.
 
 ### The room the lights know: teach it by pointing
 
-*Where:* Set up → Teach the room by pointing…
+*Where:* Set up → Zones → Teach by pointing…
 
 Once a light is lined up, the desk knows exactly where its beam lands on the
-floor - so the light itself can show the desk the room. **Set up → Teach the
-room by pointing…** (or the command bar, or Arrange → Add):
+floor - so the light itself can show the desk the room. **Set up → Zones →
+Teach by pointing…** (or the command bar, or Arrange → Add):
 
 - **Mark out a zone.** Pick the kind (Dance floor, Bar, VIP...), aim the light
   at each corner with the arrows and press **Add this corner**; three corners
@@ -636,7 +651,7 @@ group (lights added to the group later follow it). Rename it in Edit.
 **Stopping effects:** the "In the programmer" bar shows **Effects** with
 a ×: it stops the effects you started and leaves the lights' colour, level
 and position (and the effects of cues, buttons and the timeline) alone.
-The FX tab's Running list says where each effect comes from; **Stop mine**
+The Effects tab's Running list says where each effect comes from; **Stop mine**
 and **Stop all** are there too. **Clear all** no longer stops the effects
 of cues and buttons.
 
@@ -647,12 +662,12 @@ on the edges, the readout in degrees, and the part they can't reach (their
 limits, the dance floor when it's locked) greyed out. A drag stops at the
 limit. A light that only tilts (a CO2 jet, some bars) gets a tilt-only pad,
 only the movements it can do (Bounce), and no aim tools. The Level, Colour,
-Beam and FX tabs are for lights. A laser's or effect machine's own colour
+Beam and Effects tabs are for lights. A laser's or effect machine's own colour
 and settings are on its Laser or SFX tab.
 
 ### Painting the rig and shapes
 
-* **FX tab -> Paint the rig.** A **gradient** of 2 to 6 colours across
+* **Effects tab → Paint the rig.** A **gradient** of 2 to 6 colours across
   the room (left to right, from the stage out, bottom to top, centre out,
   round the room), still, scrolling or on the beat. Or a **picture or
   video** laid over the lights as seen from the front or from above. A
@@ -669,7 +684,7 @@ and settings are on its Laser or SFX tab.
   *Spot (DJ)* moves the beams' spot left / right / away / nearer as the DJ
   sees it, and *● middle* sends them to the middle; the spots list has a
   *Middle* too.  The map redraws when objects, trusses or lights move.  The
-  3D's **DJ** view (key 7) looks from the booth the way the DJ faces, so
+  3D's **DJ** view looks from the booth the way the DJ faces, so
   dragging lights there works from the DJ's side.
 * **Move tab -> A → B.** A move between two angles in each light's own
   degrees (0 is the middle of its travel): *pan −100° → +40°*, tilt from
@@ -708,7 +723,7 @@ session's tempo and its place in the bar, and joins no session of its own).
   jumps between two tempos mid-mix.
 * **The phrase** (tempo menu -> *Phrase starts here* on the drop or the
   first beat of a section): the desk counts 8 bars from it (*bar 3 of 8*).
-* **Buttons on the beat** (Buttons page -> *On the beat*: off, half beat,
+* **Buttons on the beat** (the Buttons dock -> *On the beat* in Live; in Program, its **⋯** -> *On the beat…*: off, half beat,
   beat, 2 beats, bar, 2 bars, 4 bars or the phrase). A press waits for the next one, and the tile blinks
   while it waits. Pressed just after the beat, it fires at once. A quick tap
   between beats still gives a hit on the beat. Each button can say
@@ -722,7 +737,7 @@ session's tempo and its place in the bar, and joins no session of its own).
 ### Shows
 
 The show name in the top bar opens the **show menu**: New show (a template
-or empty), Save (Ctrl+S), Save as, and the first 8 shows (A to Z) to open.
+or empty), Save, Save as, and the first 8 shows (A to Z) to open.
 **All shows…** lists every one with when it was saved and its earlier
 versions; find one by name, and **Open**, **Rename**, **Copy** (start next
 week's venue from this one) or **Delete** it. A deleted show goes to the
@@ -732,7 +747,7 @@ work, and **Earlier versions…** opens any saved state of the show.
 
 ### A video for the client
 
-View -> **Record a video…** films the 3D view: pick the camera first, then
+The 3D view's **Capture ▾** → **Record a video…** films the 3D view: pick the camera first, then
 either *play the timeline from the start* (it records the whole timeline and
 stops at its end) or *record what I do* while you run the show by hand (up to
 10 minutes; the red REC button on the 3D view stops early). Full HD, 4K or a
@@ -752,28 +767,20 @@ takes longer (the progress shows how long is left; Cancel stops it). Full
 HD, 4K or small, at 30 or 60 pictures a second (60 shows fast strobes as
 they are).
 
-### Workspaces
+### The layout: panels, the dock and the 3D view
 
-The top bar's **workspace** button arranges the screen for the job:
-*Set up*, *Live*, *Programming*, *Theatre (cues)* (the cue list of the
-playback in focus beside the faders: the live cue marked, a tap is GO to
-that cue) and *No 3D (buttons + programmer)* (no visualiser at all: the
-programmer and the buttons get the room, and the computer does no 3D
-work).  The menu's *3D view* and *Cue list beside the faders* turn those on
-or off in any workspace.  (Busking and Show from earlier versions stay in
-your list as your own workspaces.)
-Alt+1 ... Alt+9 switches between them. Each one keeps the screen as you
-left it: the fixture list and programmer shown or hidden, which side each
-is on (drag a panel by its title to the side you want - both can go on the
-same side - or pick it in the workspace menu), or floating over the 3D view
-(drag it by its title anywhere over the 3D; drag it near a side to dock it
-again), their widths (drag a panel's
-inner edge; double-click for the normal width), the faders / buttons dock at
-the bottom or the top and its height, the programmer's tab. *Save as a new workspace* makes your own. Workspaces belong to this
-computer (each operator's own), not to the show.
+The modes are the switch: no menu of layouts. Drag the side panel's inner
+edge, and the dock's top edge, to size them (double-click: back to the
+normal size); each mode keeps its own. ⤢ on the dock gives it the whole
+middle, and back. The master can sit on the left of the screen instead
+(right-click it: *Master on the left of the screen*). The 3D view is a
+window of its own - close it to hide the 3D; **Settings → Screen & 3D →
+Also show the 3D in this window** puts it beside the programmer, and
+unticking it hides it again. These belong to this computer (each
+operator's own), not to the show.
 
 **Small screens (1280 x 720):** the dock's height follows the window, the
-group faders fold away (the ‹ beside them) and scroll, the fixture list
+group faders fold away (the ‹ beside them) and scroll, the list of lights
 keeps at least 5 rows, and panels never squeeze below what they can show.
 In Live, blackout, the hits, the tempo and the autopilot come first.  In
 full screen the buttons have their own Blackout; pages, Edit and Layout
@@ -781,7 +788,7 @@ work there too.
 
 **Help → Take the tour** shows round the mode on screen (Set up, Program
 or Live); the first time in each mode the desk offers it once.  A greyed
-*Record cue* says why underneath.  **Ready?** puts a button on each thing
+*Record cue* says why (hold the pointer on it).  **Check the show…** (the Show menu) puts a button on each thing
 to fix (Add lights, Show the clashes, Record a cue, Save, Output
 settings, Turn on Stay on the floor...) and *Check again*.
 
@@ -793,6 +800,12 @@ Every button, fader, pad and knob follows its own finger - hold BLACKOUT with
 one finger and tap Flash with another; a second finger landing on a fader
 already being moved is ignored. A finger held still on a button is a held
 button, never a menu (the mouse's right-click still opens its menu).
+
+Show keys act the moment they are touched, not when the finger lifts: **GO**,
+**BLACKOUT**, **Back**, Full and Out, the quick colours, **Clear** and the
+timeline's Play and Stop, as well as the buttons. They light up at once, and
+every tap counts however fast you go - twelve quick taps on BLACKOUT end
+where twelve taps should.
 
 Windows' own gestures (a swipe in from an edge for Task View, notifications or
 the taskbar; three or four fingers to switch apps or show the desktop) are
@@ -808,26 +821,15 @@ out and back in; **Unlock** puts them back).
 
 ### Keyboard
 
-*Where:* Help (?) → Keys
-
-| key | does | key | does |
-|---|---|---|---|
-| <kbd>Space</kbd> | GO on the focused playback (Enter never fires GO) | <kbd>B</kbd> | cue back |
-| <kbd>X</kbd> / <kbd>Shift</kbd>+<kbd>X</kbd> | BLACKOUT / lights back | <kbd>C</kbd> | clear the programmer |
-| <kbd>A</kbd> / <kbd>Shift</kbd>+<kbd>A</kbd> | select all / none | <kbd>L</kbd> | locate |
-| <kbd>0</kbd>–<kbd>9</kbd> | start a command (`1 thru 4 @ 70`, `3 go`); Enter runs it | <kbd>↑</kbd> <kbd>↓</kbd> | intensity ±5 (<kbd>Shift</kbd> ±1) |
-| <kbd>R</kbd> | record a cue | <kbd>G</kbd> | group the selection |
-| <kbd>O</kbd> / <kbd>Shift</kbd>+<kbd>O</kbd> | update the current cue (merge) / replace it | <kbd>I</kbd> / <kbd>D</kbd> | insert after / delete the current cue |
-| <kbd>F</kbd> | frame the selection | <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> | command bar |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | undo / redo | <kbd>Ctrl</kbd>+<kbd>S</kbd> | save show |
-| <kbd>?</kbd> | help | <kbd>Esc</kbd> | close the top panel |
-| <kbd>Shift</kbd>+<kbd>Space</kbd> | play / pause the timeline | <kbd>W</kbd> / <kbd>E</kbd> | Arrange: move / rotate |
-
-Typing in a field never fires the rig.
+Keyboard shortcuts are off for now: the desk is played with the pointer and
+the touch screen, so a stray key can't fire the rig. Typing in a box, Enter
+to confirm it, Esc to close a dialog or a menu, and the arrow keys on a
+slider you have clicked work as ever. Undo and redo are the arrows in the
+title bar.
 
 ### Command bar
 
-<kbd>/</kbd> opens it. It searches every action and also takes desk syntax:
+**Command or ask…** in the title bar opens it. It searches every action and also takes desk syntax:
 `1-4 red`, `1-8 at 60`, `all dimmer 40`, `1-4 pan 90`, `cue 3 go`.
 `at` (or `@`) is the level, as on other desks: `1 thru 6 at 70`,
 `3 @ full`, `1-4 at out`. `1-4 aim 90 -30` points them (pan, then
@@ -839,7 +841,7 @@ tilt); `cue 3 at 50` runs cue 3 at half.
 
 *Where:* Copilot (top bar)
 
-With `LLM_API_KEY` in `.env`, the copilot's Program tab is an assistant
+With `LLM_API_KEY` in `.env`, the copilot's Ask tab is an assistant
 that works the desk itself. It looks at the rig, does things, then
 **checks the real lights** (level, colour, which zone each beam lands in)
 and fixes what isn't right, in as many rounds as it needs. Ask for a feeling
@@ -860,7 +862,7 @@ really do, from its own file, and says what it couldn't: *"the 6 PARs can't
 tilt, so they stay"*. It talks about the desk and nothing else.
 
 Everything it does runs in 3D first (**Keep** / **Throw away**) and is one
-Ctrl+Z. Going live, arming, firing confetti / CO2 / lasers / haze, saving or
+Undo. Going live, arming, firing confetti / CO2 / lasers / haze, saving or
 opening a show and every delete are only **prepared**: each shows up with
 **Do it** / **No**, and nothing happens until you tap. Calibration, the
 network, locks and undo stay yours. **New chat** starts over.
@@ -871,9 +873,9 @@ desk after each one.
 Tick *Offline compiler* (or have no key) for the keyword copilot described
 below.
 
-**AI** in the top bar opens it. Three tabs:
+**Copilot** in the top bar opens it, in a column of its own beside the master (the master and **BLACKOUT** stay in reach; drag its left edge to make it wider). Three tabs:
 
-* **Program.** *“Warm wash on the pars at 70%, then a slow rainbow on the
+* **Ask.** *“Warm wash on the pars at 70%, then a slow rainbow on the
   movers.”* The request, your rig (types, groups, palettes, cues, selection)
   and recent turns go to the model, which returns a structured plan through a
   forced tool call. You see the steps first, then apply them. They run as
@@ -898,7 +900,7 @@ below.
   included, and the real lights keep what they have. **Keep** hands it to
   the rig, **Throw away** drops it. Cues, blackout, the master and the
   timeline still go live.
-* **Design a show → Build the whole show.** The copilot reads the rig in the
+* **Build a show → Build the whole show.** The copilot reads the rig in the
   3D view and the song on the timeline, then designs and builds the whole
   show:
   * **What it reads:** what each light is, where it hangs (front truss movers,
@@ -915,18 +917,20 @@ below.
     by earlier versions (*Auto · …*) can be tidied away in one tap (the
     *Tidy auto copies* chip under Groups).
 
-  You see the plan first. Building it is one <kbd>Ctrl</kbd>+<kbd>Z</kbd>, and
+  You see the plan first. Building it is one Undo, and
   your own timeline tracks are kept. It works offline too, with a style-aware
   designer; pick a style chip (techno, house, EDM, hip hop, lounge, wedding,
   latin) or describe it.
-* **Design a show → concepts.** A brief (*winter wedding, slow and elegant,
+* **Build a show → concepts.** A brief (*winter wedding, slow and elegant,
   warm whites, avoid red*) returns two or three concepts, each with a
   palette and cue list, for one playback.
-* **Diagnose.** The show doctor reads the show and reports problems with a fix where one exists:
-  nothing patched, universes seen on the network but not patched, guessed
-  profiles, channels with no control, cues pointing at removed heads, lights
-  piled at one spot, output blind or stalled, a broadcast target that cannot
-  reach the node.
+* **Check the show.** The same check as the Show menu's **Check the show…**,
+  each thing with the button that puts it right. *Before doors*: what to put
+  right first (the output, a show never saved, no lights, clashing
+  addresses, no cue to play). *In the show*: what is wrong inside it -
+  universes seen on the network but not patched, guessed profiles, channels
+  with no control, cues pointing at removed heads, lights piled at one spot,
+  output blind or stalled, a broadcast target that cannot reach the node.
 
 **The allowlist.** The model can only call a fixed list of non-destructive
 actions with validated parameters. It cannot arm output, load or save show
@@ -935,13 +939,13 @@ buttons.
 
 ### Talking with the copilot (voice)
 
-*Where:* Copilot → 🗣 Talk
+*Where:* Copilot → Talk
 
-With the online AI (Settings → AI → your key), **🗣 Talk** in the copilot
+With the online AI (Settings → AI → your key), **Talk** in the copilot
 starts a spoken conversation: you talk, it answers out loud, and you can talk
 over it. What you ask it to do goes to the copilot as if typed - the room's
-rules, the preview and one Ctrl+Z all hold. Press it again to stop. Without
-the online AI, hold 🎙 to speak one request.
+rules, the preview and one Undo all hold. Press it again to stop. Without
+the online AI, hold the microphone key to speak one request.
 
 ### What the AI has learned
 
@@ -955,12 +959,12 @@ again (your shows stay).
 
 ### DJ requests from a phone
 
-*Where:* Copilot → 📱 DJ requests…
+*Where:* Copilot → DJ requests…
 
 The DJ or the host asks for things from their phone (more energy, a speech,
 blackout for the intro) and you decide.
 
-1. Copilot → **📱 DJ requests…** → **Copy the link**, and send it to them.
+1. Copilot → **DJ requests…** → **Copy the link**, and send it to them.
    On another device use this computer's network address in place of
    localhost.
 2. Each request shows as a card on the desk: **Do it** (the copilot does it
@@ -1167,7 +1171,7 @@ the computer). It also offers a **template**, or an empty show, and a short
 - a first set of cues and the timeline.
 
 It's a normal show, so change anything. A template, or **Empty show**, is
-one Ctrl+Z, and that brings back the show that was open.
+one Undo, and that brings back the show that was open.
 
 ## Look and help
 
@@ -1191,21 +1195,22 @@ one Ctrl+Z, and that brings back the show that was open.
 - **Hover help:** rest the pointer on any control for what it does (on by
   default). **Look back to how it came** undoes all of it.
 
-Which panels show, on which side and how wide is the **workspace** button
-in the top bar (each workspace keeps its own; Alt+1..9 switches).
-
-**Arranging lights:** select some, then the fixture list's **⋯**: line them
-up in a row across the stage or at the same height, space them evenly left
-to right or front to back, or flip them left ↔ right. **Clear the
+**Arranging lights:** select some, then the Lights **⋯** →
+**Arrange the selection…**: line them up, spread them evenly or mirror
+them - across the stage, front to back or in height (or the quick *in a
+row across the stage* / *all at the same height*). **Clear the
 selection's values** takes only those lights out of the programmer.
 **Settings → Venue → Describe the room** builds a room from words ("a 12 x
 8 m club, bar on the left, DJ booth on a 40 cm riser"); *What would it
 build?* shows what it understood first.
 
-**Wheels:** under the programmer's tabs, a wheel for each attribute of the
-open tab that the selected lights have (dimmer, colour, pan / tilt, zoom,
-focus, iris, frost, gobo spin). Drag up or down or scroll to turn. **FINE**,
-or holding Shift, turns a tenth as far. Arrow keys work too.
+**The value bar:** under the programmer's tab, a cell for each attribute
+of the open tab (colour, pan / tilt, zoom, focus, iris, frost, gobo spin),
+with its value now; one the selected lights don't have is greyed in its
+place. Drag a cell sideways or scroll on it to change it - every selected
+light moves by the same share of its travel. **Fine**, or holding Shift,
+moves a tenth as far; arrow keys work too. **Fan…** spreads one value
+across the selection, from the first light to the last.
 
 **More universes:** Settings → Output → *More universes* sends any universe
 to a node of its own (one node per truss), over Art-Net or sACN. With sACN
@@ -1353,7 +1358,7 @@ like chairs, are counted and left out). With a show already patched you choose *
 show** or **Start from the plot** (the old lights and trusses go, and the room
 is sized to the plot). What couldn't come in is listed: a GDTF missing from
 the file, or a mode the file doesn't have (the light gets its first mode).
-The whole import is one Ctrl+Z.
+The whole import is one Undo.
 
 A light whose GDTF isn't in the MVR comes in from the desk's own fixtures or
 the libraries when one has the same maker and model (the import says so;
@@ -1452,7 +1457,7 @@ add a model the desk hasn't seen pass the test). Go live first, then:
    macro", a small LED's "Programs") and whose file calls 0 only "No
    function" is asked once more: with that channel at 0, is the real light
    **Dark** or **Lit**? The answer is kept for the model: Full lights it,
-   Out and Blackout darken it, and the 3D draws it that way. **Ready?** lists
+   Out and Blackout darken it, and the 3D draws it that way. **Check the show** lists
    such lights until they've been asked.
 3. It then moves pan and tilt, shows red, green and blue, and strobes fast then
    slow, asking each time whether the real light did the same (on a multi-head
