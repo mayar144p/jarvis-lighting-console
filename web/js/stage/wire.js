@@ -1,15 +1,37 @@
-// The flat views (Top / Front / Side) are line drawings, white on black, as
-// on a pro visualiser: every solid swaps its surface for one that only
-// hides what is behind it, and gets its edges drawn as lines.  The lines
+// The flat views (Top / Front / Side / Free) are drawings in black and
+// white, as on a pro visualiser's plot: every solid swaps its surface for
+// a flat fill in its own grey (the room darkest, rigging and objects
+// darker, the lights a solid mid grey) and gets its edges drawn as lines
+// (the room's faint, the rigging's grey, the lights' white).  The lines
 // are children of the mesh, so a moving head's lines move with it.
+// A truss is drawn as its centre lines - chords and lacing, one line
+// each - not as the outline of every tube, which read as noise.
 import * as THREE from "three";
 
-export const WIRE = new THREE.LineBasicMaterial({ color: 0xf2f2f5, toneMapped: false });
-export const WIRE_ROOM = new THREE.LineBasicMaterial({ color: 0x9a9aa4, toneMapped: false });
-export const WIRE_SEL = new THREE.LineBasicMaterial({ color: 0x2fd6f5, toneMapped: false });
-// fills nothing, but still hides the lines behind it (pushed back a hair so
-// its own edges are never hidden by it)
-const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const line = (c) => new THREE.LineBasicMaterial({ color: c, toneMapped: false });
+const fill = (c) => new THREE.MeshBasicMaterial({
+  color: c, toneMapped: false,
+  // pushed back a hair, so its own edges are never hidden by it
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+});
+
+export const WIRE_BG = 0x07080a;
+export const WIRE = line(0xf4f5f8);            // the lights
+export const WIRE_RIG = line(0xb4b8c2);        // truss, pipes, objects
+export const WIRE_ROOM = line(0x50545e);       // walls, floor, stage edges
+export const WIRE_SEL = line(0x3fdcf8);        // selected lights
+export const FILL = fill(0x363a44);
+export const FILL_RIG = fill(0x15171c);
+export const FILL_ROOM = fill(0x0c0d10);
+export const FILL_SEL = fill(0x0d4552);
+const FILL_BG = fill(WIRE_BG);
+// a lattice drawn as its centre lines has no fill: its tubes would hide them
+const NO_FILL = new THREE.MeshBasicMaterial({ visible: false });
+// the floor grid: a line every metre, a brighter one every five
+export const GRID = new THREE.LineBasicMaterial({ color: 0x15171c, toneMapped: false, depthWrite: false });
+export const GRID_MAJOR = new THREE.LineBasicMaterial({ color: 0x23262d, toneMapped: false, depthWrite: false });
+
+const FILL_OF = new Map([[WIRE, FILL], [WIRE_RIG, FILL_RIG], [WIRE_ROOM, FILL_ROOM], [WIRE_SEL, FILL_SEL]]);
 
 function invisible(m) {
   if (Array.isArray(m)) return m.every(invisible);
@@ -17,28 +39,35 @@ function invisible(m) {
 }
 
 /** Turn a part of the scene into a line drawing (on) or back (off).
- *  `mat` is the line colour for this part. */
+ *  `mat` is the line colour for this part (its fill goes with it). */
 export function wireUp(root, on, mat = WIRE) {
   const meshes = [];
   root.traverse((o) => { if (o.isMesh && !o.isSprite) meshes.push(o); });
+  const surface = FILL_OF.get(mat) || FILL;
   for (const o of meshes) {
     const ud = o.userData;
     if (on) {
       if (ud.wireOrig !== undefined) continue;                 // already drawn as lines
       if (invisible(o.material) || ud.wireSkip) continue;      // click volumes, rings
       ud.wireOrig = o.material;
-      o.material = HIDE;
       // a crowd of thousands, a floor plan, the ground round the room:
       // hidden, no lines
-      if (o.isInstancedMesh || ud.wireBare || ud.crowd || ud.performer || ud.venueKind === "underlay") continue;
+      if (o.isInstancedMesh || ud.wireBare || ud.crowd || ud.performer || ud.venueKind === "underlay") {
+        o.material = ud.crowd || ud.performer ? FILL_RIG : o.isInstancedMesh ? surface : FILL_BG;
+        continue;
+      }
+      // the room's own surfaces in the room's colours, whatever part asks
+      const own = ud.venueKind && ROOM_KINDS.has(ud.venueKind) ? WIRE_ROOM : mat;
+      o.material = ud.wireGeo ? NO_FILL : FILL_OF.get(own) || surface;
       if (!ud.wireLines) {
-        const lines = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), mat);
+        const geo = ud.wireGeo || new THREE.EdgesGeometry(o.geometry, 28);
+        const lines = new THREE.LineSegments(geo, own);
         lines.userData.wireOf = true;
         lines.raycast = () => {};                               // never picked
         ud.wireLines = lines;
         o.add(lines);
       }
-      ud.wireLines.material = mat;
+      ud.wireLines.material = own;
       ud.wireLines.visible = true;
     } else {
       if (ud.wireOrig === undefined) continue;
@@ -49,7 +78,61 @@ export function wireUp(root, on, mat = WIRE) {
   }
 }
 
-/** The colour of one light's lines (selected lights in the accent). */
+// the room itself: drawn faint, whatever it sits under
+const ROOM_KINDS = new Set(["floor", "wall", "ceiling", "room", "ground"]);
+
+/** The colour of one part's lines and fill (selected lights in the accent). */
 export function wireTint(root, mat) {
-  root.traverse((o) => { if (o.userData && o.userData.wireLines) o.userData.wireLines.material = mat; });
+  const surface = FILL_OF.get(mat) || FILL;
+  root.traverse((o) => {
+    const ud = o.userData;
+    if (!ud || !ud.wireLines) return;
+    if (ud.venueKind && ROOM_KINDS.has(ud.venueKind)) return;
+    ud.wireLines.material = mat;
+    if (ud.wireOrig !== undefined && !ud.wireGeo) o.material = surface;
+  });
+}
+
+/** Centre lines for a merged lattice: each rod one line from end to end,
+ *  each box its own edges (venue.js keeps the rods' ends). */
+export function centreLines(parts) {
+  const pts = [];
+  for (const g of parts) {
+    const ax = g.userData && g.userData.axis;
+    if (ax) { pts.push(...ax); continue; }
+    const e = new THREE.EdgesGeometry(g, 28);
+    pts.push(...e.attributes.position.array);
+    e.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts), 3));
+  return geo;
+}
+
+/** A grid on a plane: `a` and `b` name the plane's two axes ("x", "y",
+ *  "z"), `c` the third axis's value; it fills [a0, a1] x [b0, b1] with a
+ *  line at every whole metre, every 5 m (and the centre line) brighter. */
+export function gridLines(a, a0, a1, b, b0, b1, c) {
+  const third = ["x", "y", "z"].find((k) => k !== a && k !== b);
+  const minor = [], big = [];
+  const P = new THREE.Vector3(), Q = new THREE.Vector3();
+  const run = (u, u0, u1, v, v0, v1) => {
+    for (let i = Math.ceil(u0 - 1e-6); i <= u1 + 1e-6; i++) {
+      P.set(0, 0, 0); Q.set(0, 0, 0);
+      P[u] = i; Q[u] = i; P[v] = v0; Q[v] = v1; P[third] = c; Q[third] = c;
+      (i % 5 === 0 ? big : minor).push(P.x, P.y, P.z, Q.x, Q.y, Q.z);
+    }
+  };
+  run(a, a0, a1, b, b0, b1);
+  run(b, b0, b1, a, a0, a1);
+  const g = new THREE.Group();
+  for (const [arr, mat] of [[minor, GRID], [big, GRID_MAJOR]]) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(arr), 3));
+    const ls = new THREE.LineSegments(geo, mat);
+    ls.raycast = () => {};
+    ls.renderOrder = 1;                 // over the floor's fill (which it never hides)
+    g.add(ls);
+  }
+  return g;
 }

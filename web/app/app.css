@@ -403,6 +403,15 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   padding: 3px 7px; border-radius: 6px;
 }
 .stage-tag.sel { border-color: var(--accent); color: #fff; }
+/* the flat views are a plot: each light's number under it, small, no box */
+.stage-tag.plot { transform: translate(-50%, 0); margin-top: 7px; padding: 0 2px; border: 0; background: none;
+  font: 600 10px/1 var(--font-mono, ui-monospace, monospace); color: #9ea3ad; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.stage-tag.plot.sel { color: #3fdcf8; }
+/* moving a light in a flat view: where it is going */
+.stage-dragtag { position: absolute; z-index: 3; pointer-events: none; white-space: nowrap;
+  font: 600 var(--fs-xs)/1.2 var(--font-mono, ui-monospace, monospace); color: #fff;
+  background: rgba(10, 12, 15, .92); border: 1px solid rgba(63, 220, 248, .55); border-radius: 6px; padding: 4px 8px; }
+.stage canvas.plot-dragging { cursor: grabbing !important; }
 .stage-fallback { display: grid; place-items: center; height: 100%; color: var(--muted); padding: 20px; text-align: center; }
 .stage-hud { position: absolute; display: flex; gap: 6px; align-items: center; z-index: 2; }
 .stage-hud.top-left { top: 10px; left: 10px; }
@@ -2602,7 +2611,7 @@ body.gig .pb-pages button { min-width: calc(44px * var(--ctl)); min-height: calc
 #vis-fps { min-width: calc(60px * var(--ctl)); }
 #vis-fps.idle { color: var(--text-2); }
 .vis-grow { flex: 1; }
-.stage.wire { background: #000; }
+.stage.wire { background: #07080a; }
 .stage canvas.box-select { cursor: crosshair; }
 /* a narrow 3D (beside the panels): the short names (Camera, Fit, Per, Top...) */
 .stage-wrap { container-type: inline-size; }

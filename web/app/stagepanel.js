@@ -152,6 +152,9 @@ export function initStage() {
       }
     },
     onElement: (head, cell, mods) => pickElement(head, cell, mods),
+    // a light dragged in a flat view (Top / Front / Side / Free): one undo
+    // step; dropped on a truss or pipe it hangs there
+    onMoveLights: (moves, rig) => run("place_many", { moves, rig }, rig ? { toast: true } : {}),
     onProjection: (kind) => showProjection(kind),
     loadUnderlay,
     loadGobo,

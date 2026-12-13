@@ -14,7 +14,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { buildFixture } from "./models.js";
 import { buildGdtf } from "./gdtf.js";
-import { buildVenue, hitDistance, cutaway, releaseScreens, mediaUrlFor } from "./venue.js";
+import { buildVenue, hitDistance, cutaway, releaseScreens, mediaUrlFor, curveSamples } from "./venue.js";
 import { skyNode, skyLight, pictureLight } from "./sky.js";
 import { Projectors } from "./projectors.js";
 import { VRWalk } from "./vr.js";
@@ -102,7 +102,7 @@ function sideLabels(R, orient, outline) {
 }
 import { SfxSystem } from "./sfx.js";
 import { Shadows, SHADOW_SLOTS } from "./shadows.js";
-import { wireUp, wireTint, WIRE, WIRE_ROOM, WIRE_SEL } from "./wire.js";
+import { wireUp, wireTint, gridLines, WIRE, WIRE_RIG, WIRE_ROOM, WIRE_SEL, WIRE_BG } from "./wire.js";
 import { LIGHTS, MAX_BOUNCE, glowMap, streakMap, GoboAtlas } from "./materials.js";
 import { GPU_DEVICE, rendererOpts } from "./gpu.js";
 import { pictureOut, exposureFor } from "./picture.js";
@@ -267,6 +267,7 @@ export class Stage {
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
+    this._plotDrag();                 // (first: a press on a light in a flat view moves it)
     this._wirePointer();
     this._wireKeys();
 
@@ -973,7 +974,7 @@ export class Stage {
     this.key.intensity = 0.15 + k * 1.1 + (sky ? sky.room * 1.2 : 0);
     this._applyExposure();
     this.scene.background.setRGB(0.014, 0.014, 0.016).lerp(new THREE.Color(0.055, 0.055, 0.06), k);
-    if (this.wire) this.scene.background.setRGB(0, 0, 0);          // a line drawing: on black
+    if (this.wire) this.scene.background.setHex(WIRE_BG);          // a line drawing: on black
     this.dirty = true;
   }
 
@@ -1280,8 +1281,10 @@ export class Stage {
       this._applyHouse();
     } else {
       this._applySky();
-      this.scene.background.setRGB(0, 0, 0);
+      this.scene.background.setHex(WIRE_BG);
     }
+    if (this._plotGrid) this._plotGrid.visible = this.wire;
+    this._gridSig = null;
     this.dirty = true;
   }
 
@@ -1291,8 +1294,9 @@ export class Stage {
     this._wireDirty = false;
     if (!this.wire) return;
     wireUp(this.venueGroup, true, WIRE_ROOM);
-    // rigging and objects in white, the room itself in grey
-    if (this.built && this.built.items) for (const g of this.built.items.values()) wireTint(g, WIRE);
+    // rigging and objects in grey, the room itself fainter, the lights white
+    if (this.built && this.built.items) for (const g of this.built.items.values()) wireTint(g, WIRE_RIG);
+    this._gridUpkeep();
     for (const inst of this.fixtures.values()) {
       if (inst.ring) inst.ring.userData.wireSkip = true;
       inst.wireSel = this.selected.has(inst.head);
@@ -1322,6 +1326,198 @@ export class Stage {
     geo.attributes.position.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
     this._wireBeams.visible = n > 0;
+  }
+
+
+  /** A flat view, drawn as a plot: the room, rigging and beams first, then
+   *  the lights over them (a light under a truss is still seen from above,
+   *  as on a paper plot); the marks on top of it all stay on top. */
+  _renderPlot(cam) {
+    const r = this.renderer, rig = this.rigGroup;
+    rig.visible = false;
+    r.render(this.scene, cam);
+    rig.visible = true;
+    const hide = [];
+    for (const o of this.scene.children) {
+      if (o === rig || !o.visible || o.isLight || o.renderOrder >= 998) continue;
+      hide.push(o);
+      o.visible = false;
+    }
+    const bg = this.scene.background, ac = r.autoClear;
+    this.scene.background = null;
+    r.autoClear = false;
+    r.clearDepth();
+    r.render(this.scene, cam);
+    r.autoClear = ac;
+    this.scene.background = bg;
+    for (const o of hide) o.visible = true;
+  }
+
+  /** The grid under a flat view: a line every metre, every 5 m brighter,
+   *  on the floor (Top, Free) or the back wall (Front) or side (Side). */
+  _gridUpkeep() {
+    const R = this.room;
+    if (!R) return;
+    const sig = [this.proj, R.x0, R.x1, R.z0, R.z1, R.h].join();
+    if (sig === this._gridSig && this._plotGrid) return;
+    this._gridSig = sig;
+    if (this._plotGrid) {
+      this._plotGrid.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      this.scene.remove(this._plotGrid);
+    }
+    let g;
+    if (this.proj === "front") g = gridLines("x", R.x0, R.x1, "y", 0, R.h, R.z0 + 0.03);
+    else if (this.proj === "side") g = gridLines("z", R.z0, R.z1, "y", 0, R.h, R.x0 + 0.03);
+    else g = gridLines("x", R.x0, R.x1, "z", R.z0, R.z1, 0.004);
+    g.visible = this.wire;
+    this._plotGrid = g;
+    this.scene.add(g);
+  }
+
+  /** Which way a drag in this flat view moves a light: the plane it slides
+   *  in (Top and Free: level; Front: across and up; Side: along and up). */
+  _plotPlane(at) {
+    const n = this.proj === "front" ? new THREE.Vector3(0, 0, 1)
+      : this.proj === "side" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(n, at);
+  }
+
+  /** The rig piece a light dropped at `p` would hang on, as this flat view
+   *  sees it (from above only its plan counts, from the front its height
+   *  and across...): {rig, point} or null. */
+  _plotRigNear(p) {
+    const rigs = (this.built && this.built.venue && this.built.venue.rigging) || [];
+    const keep = this.proj === "front" ? ["x", "y"] : this.proj === "side" ? ["z", "y"] : ["x", "z"];
+    let best = null;
+    for (const r of rigs) {
+      if (!["truss", "pipe", "tower", "ladder", "stand"].includes(r.kind)) continue;
+      const reach = 0.45 + (r.size || 0.3) / 2;
+      for (const q of curveSamples(r, 0.1)) {
+        const dd = Math.hypot(q[keep[0]] - p[keep[0]], q[keep[1]] - p[keep[1]]);
+        if (dd <= reach && (!best || dd < best.d)) best = { rig: r, point: q, d: dd };
+      }
+    }
+    return best;
+  }
+
+  /** In a flat view a light is moved by dragging it: press on it and drag
+   *  (the selected lights move together if it is one of them).  It snaps
+   *  to 5 cm and, dropped on a truss or pipe, hangs on it; hold Alt for
+   *  neither.  Esc while dragging puts it back.  Moves are one undo step
+   *  (opts.onMoveLights). */
+  _plotDrag() {
+    const dom = this.renderer.domElement;
+    let d = null;
+    const rayAt = (ev, plane) => {
+      const r = dom.getBoundingClientRect();
+      this.pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    };
+    const tag = () => {
+      if (!this._dragTag) {
+        this._dragTag = document.createElement("div");
+        this._dragTag.className = "stage-dragtag";
+        this.el.appendChild(this._dragTag);
+      }
+      return this._dragTag;
+    };
+    const mark = () => {
+      if (!this._dragMark) {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 32),
+          new THREE.MeshBasicMaterial({ color: 0x3fdcf8, toneMapped: false, depthTest: false, transparent: true, side: THREE.DoubleSide }));
+        m.renderOrder = 999;
+        m.visible = false;
+        this.scene.add(m);
+        this._dragMark = m;
+      }
+      return this._dragMark;
+    };
+    const finish = (commit) => {
+      if (!d) return;
+      const g = d;
+      d = null;
+      this._plotDragging = false;
+      this.controls.enabled = true;
+      dom.classList.remove("plot-dragging");
+      if (this._dragTag) this._dragTag.style.display = "none";
+      if (this._dragMark) this._dragMark.visible = false;
+      this.dirty = true;
+      if (!g.moved) return;
+      if (!commit) {
+        for (const o of g.list) o.inst.holder.position.copy(o.pos);
+        return;
+      }
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const moves = g.list.map((o) => {
+        const q = o.inst.holder.position;
+        return { head: o.inst.head, x: r2(q.x), y: r2(Math.max(0, q.y)), z: r2(q.z) };
+      });
+      this.opts.onMoveLights(moves, g.snap ? g.snap.rig.id : null);
+    };
+    dom.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || !this.wire || !this.opts.onMoveLights || this.plotLocked) return;
+      if (this.editing || this.pickOnce || this._follow || this.walking) return;
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || this.mouseMode === "elements") return;
+      const inst = this._hit(ev);
+      if (!inst) return;
+      const plane = this._plotPlane(inst.holder.position);
+      const p0 = rayAt(ev, plane);
+      if (!p0) return;
+      const heads = this.selected.has(inst.head) ? [...this.selected] : [inst.head];
+      const list = heads.map((h) => this.fixtures.get(h)).filter(Boolean)
+        .map((i) => ({ inst: i, pos: i.holder.position.clone() }));
+      d = { x: ev.clientX, y: ev.clientY, plane, p0, lead: inst, lead0: inst.holder.position.clone(), list, moved: false, snap: null };
+      this._plotDragging = true;
+      this.controls.enabled = false;              // the press is the light's, not the camera's
+    }, true);
+    dom.addEventListener("pointermove", (ev) => {
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 5) return;
+        d.moved = true;
+        dom.classList.add("plot-dragging");
+        try { dom.setPointerCapture(ev.pointerId); } catch { /* old browsers */ }
+        // dragging a light that wasn't selected selects it
+        if (!this.selected.has(d.lead.head) && this.opts.onPick) this.opts.onPick(d.lead.head, {});
+      }
+      const p = rayAt(ev, d.plane);
+      if (!p) return;
+      const want = d.lead0.clone().add(p.sub(d.p0));
+      if (!ev.altKey) for (const k of ["x", "y", "z"]) want[k] = Math.round(want[k] * 20) / 20;
+      want.y = Math.max(0, want.y);
+      const delta = want.sub(d.lead0);
+      for (const o of d.list) {
+        o.inst.holder.position.copy(o.pos).add(delta);
+        o.inst.holder.position.y = Math.max(0, o.inst.holder.position.y);
+      }
+      const lead = d.lead.holder.position;
+      d.snap = ev.altKey ? null : this._plotRigNear(lead);
+      const m = mark();
+      m.visible = !!d.snap;
+      if (d.snap) {
+        m.position.copy(d.snap.point);
+        m.quaternion.copy(this.camera.quaternion);
+      }
+      const t = tag();
+      const r = this.el.getBoundingClientRect();
+      const n = d.list.length;
+      const at = this.proj === "front" ? `x ${lead.x.toFixed(2)}  ·  height ${lead.y.toFixed(2)} m`
+        : this.proj === "side" ? `z ${lead.z.toFixed(2)}  ·  height ${lead.y.toFixed(2)} m`
+          : `x ${lead.x.toFixed(2)}  ·  z ${lead.z.toFixed(2)} m`;
+      t.textContent = `${n > 1 ? n + " lights" : "#" + d.lead.head}   ${at}`
+        + (d.snap ? `   →  on ${d.snap.rig.name || d.snap.rig.id}` : "");
+      t.style.display = "";
+      t.style.left = `${ev.clientX - r.left + 14}px`;
+      t.style.top = `${ev.clientY - r.top + 16}px`;
+      this.dirty = true;
+      ev.stopPropagation();
+    }, true);
+    window.addEventListener("pointerup", () => finish(true), true);
+    dom.addEventListener("pointercancel", () => finish(false), true);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && d) { e.stopPropagation(); finish(false); }
+    }, true);
   }
 
   // --------------------------------------------------------- pick and drag
@@ -1439,6 +1635,7 @@ export class Stage {
     // (Select Fixtures / Select Elements: a plain drag draws the box)
     dom.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || this.editing || this.pickOnce || !this.opts.onBox || this.walking || this._follow) return;
+      if (this._plotDragging) return;                        // a light is being moved (_plotDrag)
       if (!ev.shiftKey && this.mouseMode === "camera") return;
       const wrap = dom.parentElement;
       const el = document.createElement("div");
@@ -1482,7 +1679,8 @@ export class Stage {
       const h = inst ? inst.head : null;
       if (h !== this.hover) { this.hover = h; this.dirty = true; }
       dom.style.cursor = this.editing && this.editor && this.editor.drawing ? "crosshair"
-        : inst ? "pointer" : "";
+        : inst && this.wire && this.opts.onMoveLights && !this.plotLocked && this.mouseMode !== "elements" ? "grab"
+          : inst ? "pointer" : "";
     });
     const up = (ev) => {
       if (!down) return;
@@ -1959,7 +2157,8 @@ export class Stage {
         { beams: vol && this.beamScene.children.some((m) => m.visible), hide: fm.hide, steps: 8 });
     } else this.mirror.off();
     r.setRenderTarget(this.sceneRT);
-    r.render(this.scene, cam);
+    if (this.wire) this._renderPlot(cam);
+    else r.render(this.scene, cam);
     if (vol) {
       VOL.z01.value = z01;
       VOL.near.value = cam.near;
@@ -2632,6 +2831,9 @@ export class Stage {
   _drawLabels() {
     // rings mark a big selection; a cloud of tags would hide the rig
     const want = new Set(this.options.labels && this.selected.size <= 12 ? this.selected : []);
+    // a flat view is a plot: every light carries its number (up to a big rig's worth)
+    const plot = this.wire && this.options.labels && this.fixtures.size <= 200;
+    if (plot) for (const head of this.fixtures.keys()) want.add(head);
     // a light running its own program says so (its colours and moves are a stand-in)
     if (this.options.labels) for (const inst of this.fixtures.values()) if (inst.cur && inst.cur.prog && want.size < 16) want.add(inst.head);
     if (this.options.labels && this.hover !== null && this.hover !== undefined) want.add(this.hover);
@@ -2650,7 +2852,10 @@ export class Stage {
       const inst = this.fixtures.get(head);
       if (!inst) continue;
       p.copy(inst.holder.position);
-      p.y += (inst.hung ? 0.25 : inst.sk.height + 0.12);
+      // (a plot's number goes under the light: from the front or side,
+      // under its body)
+      if (!plot) p.y += (inst.hung ? 0.25 : inst.sk.height + 0.12);
+      else if (this.proj === "front" || this.proj === "side") p.y -= inst.hung ? inst.sk.height : 0;
       p.project(this.camera);
       let tag = this.tags.get(head);
       if (!tag) {
@@ -2665,12 +2870,12 @@ export class Stage {
       const full = head === this.hover || want.size === 1;
       const prog = inst.cur && inst.cur.prog ? `  ▶ ${inst.cur.prog}` : "";
       const drawn = !!(this.drawn && this.drawn.has(head));
-      const text = (full ? `#${head}  ${brand}${d.model || ""}`.trim() + (drawn ? "  · placeholder 3D" : "") : `#${head}`) + prog;
-      const cls = "stage-tag" + (this.selected.has(head) ? " sel" : "") + (drawn ? " drawn" : "");
+      const text = (full ? `#${head}  ${brand}${d.model || ""}`.trim() + (drawn ? "  · placeholder 3D" : "") : plot ? String(head) : `#${head}`) + prog;
+      const cls = "stage-tag" + (plot && !full ? " plot" : "") + (this.selected.has(head) ? " sel" : "") + (drawn ? " drawn" : "");
       if (tag.textContent !== text) tag.textContent = text;
       if (tag.className !== cls) tag.className = cls;
       const sx = (p.x + 1) / 2 * w, sy = (1 - p.y) / 2 * h;
-      const clash = placed.some(([x, y]) => Math.abs(x - sx) < (full ? 90 : 34) && Math.abs(y - sy) < 18);
+      const clash = placed.some(([x, y]) => Math.abs(x - sx) < (full ? 90 : plot ? 20 : 34) && Math.abs(y - sy) < (plot ? 12 : 18));
       tag.style.display = p.z > 1 || clash ? "none" : "";
       if (!clash) placed.push([sx, sy]);
       tag.style.left = sx.toFixed(1) + "px";

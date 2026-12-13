@@ -8,6 +8,7 @@
 // draw call, not three hundred.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { centreLines } from "./wire.js";
 import { surfaceMaterial, crowdMaterial } from "./materials.js";
 import { CASTER_LAYER } from "./shadows.js";
 import { zoneOutline } from "../../app/zoneshape.js";
@@ -136,6 +137,8 @@ function merged(parts, mat) {
   const list = parts.filter(Boolean);
   if (!list.length) return null;
   const mesh = new THREE.Mesh(mergeGeometries(list, false), mat);
+  // the flat views draw a lattice as its centre lines (wire.js)
+  if (list.some((p) => p.userData.axis)) mesh.userData.wireGeo = centreLines(list);
   for (const p of list) p.dispose();
   return mesh;
 }
@@ -149,7 +152,9 @@ function rod(a, b, r, seg = 8) {
   if (len < 1e-4) return null;
   const g = new THREE.CylinderGeometry(r, r, len, seg, 1, false);
   const q = new THREE.Quaternion().setFromUnitVectors(_up, dir.normalize());
-  return baked(g, new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q);
+  const out = baked(g, new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q);
+  out.userData.axis = [a.x, a.y, a.z, b.x, b.y, b.z];      // the flat views draw it as this one line
+  return out;
 }
 
 function boxGeo(w, h, d, x, y, z, rotY = 0) {
@@ -181,7 +186,16 @@ function trussGeo(a, b, size, triangle = false) {
         new THREE.Vector3(c1[0], flip ? y1 : y0, c1[1]), 0.009, 4));
     }
   }
-  return local.filter(Boolean).map((g) => { g.applyQuaternion(q); g.translate(a.x, a.y, a.z); return g; });
+  const v = new THREE.Vector3();
+  return local.filter(Boolean).map((g) => {
+    g.applyQuaternion(q);
+    g.translate(a.x, a.y, a.z);
+    const ax = g.userData.axis;
+    for (let i = 0; ax && i < 6; i += 3) {
+      v.fromArray(ax, i).applyQuaternion(q).add(a).toArray(ax, i);
+    }
+    return g;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -347,7 +361,7 @@ function buildRig(r, M, room, hoisted) {
       const hull = rod(pts[i], pts[i + 1], Math.max(0.15, (r.size || 0.3) * 0.6), 8);
       if (hull) g.add(new THREE.Mesh(hull, PICK_HULL));
     }
-    g.traverse((o) => { if (o.isMesh) o.userData = { venueId: r.id, venueKind: r.kind }; });
+    g.traverse((o) => { if (o.isMesh) o.userData = { venueId: r.id, venueKind: r.kind, wireGeo: o.userData.wireGeo }; });
     return g;
   }
   if (r.kind === "truss" || r.kind === "tower") {
@@ -406,7 +420,7 @@ function buildRig(r, M, room, hoisted) {
     const hull = rod(a, b, Math.max(0.15, (r.size || 0.3) * 0.6), 8);
     if (hull) g.add(new THREE.Mesh(hull, PICK_HULL));
   }
-  g.traverse((o) => { if (o.isMesh) o.userData = { venueId: r.id, venueKind: r.kind }; });
+  g.traverse((o) => { if (o.isMesh) o.userData = { venueId: r.id, venueKind: r.kind, wireGeo: o.userData.wireGeo }; });
   return g;
 }
 
