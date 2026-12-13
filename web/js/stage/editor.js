@@ -27,7 +27,9 @@ function nearestOnRig(rigs, p) {
 const JOIN_M = 0.4;
 
 // drafted objects made from two clicks
-const TWO_CLICK = { door: 1, balcony: 1 };
+const TWO_CLICK = { door: 1, balcony: 1, truss: 1, pipe: 1 };
+// drawn like a wall: square unless Shift, a typed length
+const LINEAR = { outline: 1, truss: 1, pipe: 1 };
 
 // The heading of a turned object, from its quaternion.  Read in YXZ order:
 // three.js keeps .rotation in XYZ, where a turn past 90 degrees comes back
@@ -735,7 +737,7 @@ export class VenueEditor {
         return;
       }
       // a typed length: the next wall exactly this long, towards the pointer
-      if (/^[0-9.,]$/.test(ev.key) && d.points.length && (d.kind === "outline" || d.kind === "zone")) {
+      if (/^[0-9.,]$/.test(ev.key) && d.points.length && (d.kind in LINEAR || d.kind === "zone")) {
         ev.preventDefault(); ev.stopPropagation();
         d.typed = (d.typed || "") + (ev.key === "," ? "." : ev.key);
         this._updateLine(d.hover);
@@ -770,10 +772,20 @@ export class VenueEditor {
     p.x = Math.round(p.x / grid) * grid;
     p.z = Math.round(p.z / grid) * grid;
     const pts = this.draw ? this.draw.points : [];
+    // onto a wall's corner, a truss end or the stage's corner when close
+    if (!ev.altKey && this.stage.snapTargets) {
+      const raw = this.floorPoint(ev, this.draw && this.draw.opts.y || 0) || p;
+      let best = null;
+      for (const [x, z] of this.stage.snapTargets().pts) {
+        const d = Math.hypot(raw.x - x, raw.z - z);
+        if (d < 0.3 && (!best || d < best.d)) best = { d, x, z };
+      }
+      if (best) { p.x = best.x; p.z = best.z; return p; }
+    }
     // Walls are drawn like a plan: square to the last corner unless Shift
     // is held (a zone or a measurement the other way round: free unless
     // Shift squares it).
-    const walls = this.draw && this.draw.kind === "outline";
+    const walls = this.draw && this.draw.kind in LINEAR;
     if (pts.length && (walls ? !ev.shiftKey : ev.shiftKey)) {
       const last = pts[pts.length - 1];
       const dx = p.x - last.x, dz = p.z - last.z;

@@ -1072,6 +1072,63 @@ def _small_club(v, W, D, H):
     return rigs, objs, zones
 
 
+def _basement(v, W, D, H):
+    """A basement club: a low ceiling, pillars down the room, the DJ on a
+    low riser against the back wall, pipes between the pillars."""
+    v["room"].update({"width": W, "depth": D, "height": H, "back": -1.0,
+                      "ceiling": "flat", "floor": "concrete"})
+    v["stage"] = {"x": 0.0, "z": 0.0, "width": min(5.0, W * 0.4), "depth": 2.0,
+                  "height": 0.25, "colour": "#1f2026"}
+    top = H - 0.2
+    rigs = [_truss(v, f"Pipe {i + 1}", -W * 0.42, W * 0.42, top, z, "pipe")
+            for i, z in enumerate((1.4, D * 0.35, D * 0.6))]
+    objs = [_obj(v, "dj_booth", "DJ booth", 0, 1.0, 2.2, 0.8, 1.0, y=0.25),
+            _obj(v, "speaker", "Speaker L", -W * 0.35, 0.6, 0.6, 0.6, 1.5),
+            _obj(v, "speaker", "Speaker R", W * 0.35, 0.6, 0.6, 0.6, 1.5),
+            _obj(v, "bar", "Bar", 0, D - 2.2, W * 0.45, 0.8, 1.1, rot=0)]
+    for i, z in enumerate((D * 0.3, D * 0.55)):
+        for s, x in (("L", -W * 0.22), ("R", W * 0.22)):
+            objs.append(_obj(v, "pillar", f"Pillar {s}{i + 1}", x, z, 0.5, 0.5, H))
+    zones = [_zone(v, "dancefloor", "Dance floor", -W * 0.4, 2.4, W * 0.4, D * 0.62, 0.8)]
+    return rigs, objs, zones
+
+
+def _rounded_rect(x0, z0, x1, z1, r, step=15):
+    """A rectangle's corners with each one rounded (radius r), as a list."""
+    r = max(0.0, min(r, (x1 - x0) / 2, (z1 - z0) / 2))
+    pts = []
+    for cx, cz, a0 in ((x1 - r, z0 + r, -90), (x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180)):
+        for k in range(0, 91, step):
+            a = math.radians(a0 + k)
+            pts.append([round(cx + r * math.cos(a), 3), round(cz + r * math.sin(a), 3)])
+    return pts
+
+
+def _tent(v, W, D, H):
+    """A festival tent: a big rounded top, the stage across one end, a
+    front-of-house riser, towers either side of the stage."""
+    v["room"].update({"width": W, "depth": D, "height": H, "back": -1.0,
+                      "ceiling": "flat", "floor": "grass",
+                      "outline": _rounded_rect(-W / 2, -1.0, W / 2, D - 1.0, min(W, D) * 0.3)})
+    sw = min(14.0, W * 0.55)
+    v["stage"] = {"x": 0.0, "z": 0.0, "width": sw, "depth": 6.0, "height": 1.4,
+                  "colour": "#1f2026"}
+    top = H - 1.2
+    rigs = [_truss(v, "Stage front truss", -sw / 2, sw / 2, top - 1.0, 5.6),
+            _truss(v, "Stage mid truss", -sw / 2, sw / 2, top - 1.0, 3.0),
+            _truss(v, "Upstage truss", -sw / 2, sw / 2, top - 1.0, 0.6),
+            _truss(v, "Audience truss", -W * 0.3, W * 0.3, top, D * 0.45),
+            _tower(v, "Tower L", -sw / 2 - 1.2, 5.0, top - 1.0),
+            _tower(v, "Tower R", sw / 2 + 1.2, 5.0, top - 1.0)]
+    objs = [_obj(v, "dj_booth", "DJ booth", 0, 2.5, 3.0, 1.0, 1.05, y=1.4),
+            _obj(v, "speaker", "PA L", -sw / 2 - 1.2, 6.6, 1.2, 1.0, 3.0),
+            _obj(v, "speaker", "PA R", sw / 2 + 1.2, 6.6, 1.2, 1.0, 3.0),
+            _obj(v, "riser", "Front of house", 0, D * 0.72, 3.0, 2.5, 0.4),
+            _obj(v, "bar", "Bar", 0, D - 3.0, W * 0.4, 0.8, 1.1, rot=0)]
+    zones = [_zone(v, "dancefloor", "Dance floor", -W * 0.38, 7.5, W * 0.38, D * 0.68, 0.85)]
+    return rigs, objs, zones
+
+
 def _lounge(v, W, D, H):
     """A club with a VIP lounge: the DJ at the back, the dance floor ringed
     by high tables, a half-round bar in the middle of the room, VIP booths
@@ -1230,7 +1287,9 @@ TEMPLATES = {
     "club": ("Club", (16.0, 22.0, 5.5), _club),
     "small_club": ("Small club / bar", (10.0, 14.0, 3.6), _small_club),
     "lounge": ("Club with VIP lounge", (18.0, 24.0, 5.0), _lounge),
+    "basement": ("Basement club (low ceiling, pillars)", (12.0, 18.0, 3.0), _basement),
     "warehouse": ("Warehouse rave", (30.0, 40.0, 9.0), _warehouse),
+    "tent": ("Festival tent", (30.0, 40.0, 12.0), _tent),
     "concert": ("Concert stage", (24.0, 32.0, 11.0), _concert),
     "theatre": ("Theatre", (16.0, 26.0, 9.0), _theatre),
     "ballroom": ("Ballroom / event", (20.0, 24.0, 5.0), _ballroom),

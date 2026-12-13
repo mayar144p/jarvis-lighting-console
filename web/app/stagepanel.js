@@ -131,9 +131,60 @@ async function loadScreenMedia(id) {
 /** Right-click a light in a flat view with several selected: lay them
  *  out - in a line, evenly spaced, mirrored, centred - in the view's own
  *  two directions.  Anywhere else (or one light): the light's own menu. */
+// Copy / paste on the plan: the lights copied (their numbers); a paste makes
+// new lights of the same types at the next free addresses (duplicate_heads)
+let plotClip = [];
+
+function plotEdit(what, at) {
+  const sel = (state.snap && state.snap.selected) || [];
+  if (what === "copy") {
+    if (!sel.length) { toast("Select the lights to copy first", "bad"); return; }
+    plotClip = [...sel];
+    toast(`${sel.length} light${sel.length === 1 ? "" : "s"} copied: right-click the plan (or Ctrl+V) to paste`);
+    return;
+  }
+  const heads = what === "duplicate" ? sel : plotClip;
+  if (!heads.length) { toast(what === "paste" ? "Copy some lights first" : "Select the lights to duplicate first", "bad"); return; }
+  const [u, v] = stage._plotAxes();
+  const d = { x: 0, y: 0, z: 0 };
+  let rig = null;
+  const lead = stage.fixtures.get(heads[0]);
+  if (what === "paste" && at && lead) {
+    // the first copied light lands under the pointer (hung there if a truss is)
+    for (const k of [u, v]) d[k] = Math.round((at[k] - lead.holder.position[k]) * 20) / 20;
+    const drop = lead.holder.position.clone();
+    drop[u] += d[u]; drop[v] += d[v];
+    const near = stage._plotRigNear(drop);
+    rig = near ? near.rig.id : null;
+  } else {
+    d[u] = 0.5;                                  // a duplicate: half a metre along
+    const lm = lead && lead.data.mount;
+    if (lm && v !== "y") rig = lm.rig;           // beside it on the same truss
+  }
+  run("duplicate_heads", { heads, dx: d.x, dy: d.y, dz: d.z, rig }, { toast: true });
+}
+
+function planMenu(anchor, at) {
+  menu(anchor, [
+    { label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: "Ctrl+V", disabled: !plotClip.length, run: () => plotEdit("paste", at) },
+    "-",
+    { label: "Fit the whole room", run: () => stage.fitRoom() },
+  ]);
+}
+
 function plotMenu(anchor, head) {
   const sel = (state.snap && state.snap.selected) || [];
-  if (!stage.wire || sel.length < 2 || !sel.includes(head)) return rowMenu(anchor, head);
+  if (!stage.wire) return rowMenu(anchor, head);
+  const edit = [
+    { label: sel.includes(head) && sel.length > 1 ? `Duplicate ${sel.length} lights` : "Duplicate", hint: "Ctrl+D", run: () => {
+      if (!sel.includes(head)) select([head]).then(() => plotEdit("duplicate")); else plotEdit("duplicate");
+    } },
+    { label: "Copy", hint: "Ctrl+C", run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
+  ];
+  if (sel.length < 2 || !sel.includes(head)) {
+    menu(anchor, [...edit, "-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) }]);
+    return;
+  }
   const insts = sel.map((h) => stage.fixtures.get(h)).filter(Boolean);
   const [u, v] = stage._plotAxes();
   const say = { x: "left to right", y: "in height", z: "front to back" };
@@ -171,7 +222,7 @@ function plotMenu(anchor, head) {
       { label: "Mirror left and right", hint: "about the room's centre line", run: () => send("x", (i, q) => { q.x = 2 * cx - q.x; }, "Mirrored") },
       { label: "Centre on the centre line", run: () => { const d = cx - mean("x"); send("x", (i, q) => { q.x += d; }, "Centred"); } });
   }
-  items.push("-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) });
+  items.push("-", ...edit, "-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) });
   menu(anchor, items);
 }
 
@@ -202,6 +253,8 @@ export function initStage() {
     // a light dragged in a flat view (Top / Front / Side / Free): one undo
     // step; dropped on a truss or pipe it hangs there
     onMoveLights: (moves, rig) => run("place_many", { moves, rig }, rig ? { toast: true } : {}),
+    onPlotEdit: (what, at) => plotEdit(what, at),
+    onPlanMenu: (at, ev) => planMenu(atPointer(ev), at),
     onProjection: (kind) => showProjection(kind),
     loadUnderlay,
     loadGobo,

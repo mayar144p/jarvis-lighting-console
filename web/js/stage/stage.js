@@ -1526,6 +1526,47 @@ export class Stage {
   }
 
 
+
+  /** What things line up with on the plan (and in the drawing tools): the
+   *  room's corners, each rig piece's ends, the stage's edges, objects'
+   *  middles - as values per axis, and as plan points [x, z]. */
+  snapTargets() {
+    const v = this.built && this.built.venue;
+    if (this._snapFor === v && this._snap) return this._snap;
+    const T = { x: [], y: [], z: [], pts: [] };
+    const pt = (x, z) => { T.x.push(x); T.z.push(z); T.pts.push([x, z]); };
+    if (v) {
+      for (const c of (this._outline || [])) pt(c[0], c[1]);
+      if (!this._outline && this.room) {
+        const R = this.room;
+        for (const x of [R.x0, R.x1]) for (const z of [R.z0, R.z1]) pt(x, z);
+      }
+      for (const r of v.rigging || []) {
+        for (const e of [r.a, r.b]) if (e) { pt(e[0], e[2]); T.y.push(e[1]); }
+      }
+      const st = v.stage;
+      if (st) {
+        for (const x of [st.x - st.width / 2, st.x, st.x + st.width / 2]) for (const z of [st.z, st.z + st.depth]) pt(x, z);
+        T.y.push(st.height || 0);
+      }
+      for (const o of v.objects || []) if (typeof o.x === "number") pt(o.x, o.z);
+    }
+    this._snap = T;
+    this._snapFor = v;
+    return T;
+  }
+
+  /** The point of the plan under a screen point: on the floor (Top, Free),
+   *  or on the plane through the room's middle (Front, Side). */
+  planPointAt(cx, cy, through = null) {
+    const dom = this.renderer.domElement, r = dom.getBoundingClientRect();
+    this.pointer.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const R = this.room;
+    const at = through || new THREE.Vector3(R.cx || 0, 0, (R.z0 + R.z1) / 2);
+    return this.raycaster.ray.intersectPlane(this._plotPlane(at), new THREE.Vector3());
+  }
+
   /** The two axes a flat view shows (screen across, screen up). */
   _plotAxes() {
     return this.proj === "front" ? ["x", "y"] : this.proj === "side" ? ["z", "y"] : ["x", "z"];
@@ -1537,11 +1578,15 @@ export class Stage {
   _plotGuides(p, skip) {
     const out = [];
     const reach = 0.08;
+    const T = this.snapTargets();
     for (const k of this._plotAxes()) {
       let best = null;
-      const take = (v) => { const dd = Math.abs(p[k] - v); if (dd <= reach && (!best || dd < best.d)) best = { d: dd, v }; };
+      const take = (v) => { const dd = Math.abs(p[k] - v); if (dd <= reach * 1.6 && (!best || dd < best.d)) best = { d: dd, v }; };
       if (k === "x") take(this.room.cx || 0);                    // the centre line
-      for (const inst of this.fixtures.values()) if (!skip.has(inst.head)) take(inst.holder.position[k]);
+      for (const v of T[k]) take(v);                             // walls' corners, truss ends, the stage's edges
+      if (best && best.d > reach * 1.6) best = null;
+      const near = (v) => { const dd = Math.abs(p[k] - v); if (dd <= reach && (!best || dd < best.d)) best = { d: dd, v }; };
+      for (const inst of this.fixtures.values()) if (!skip.has(inst.head)) near(inst.holder.position[k]);
       if (best) { p[k] = best.v; out.push({ axis: k, at: best.v }); }
     }
     return out;
@@ -1766,6 +1811,7 @@ export class Stage {
       down = { x: ev.clientX, y: ev.clientY, gizmo: !!onGizmo };
     });
     dom.addEventListener("pointermove", (ev) => {
+      this._lastPointer = [ev.clientX, ev.clientY];
       if (down) return;
       const inst = this._hit(ev);
       const h = inst ? inst.head : null;
@@ -1805,7 +1851,12 @@ export class Stage {
     dom.addEventListener("pointercancel", () => { down = null; });
     dom.addEventListener("contextmenu", (ev) => {
       const inst = this.editing ? null : this._hit(ev);
-      if (inst && this.opts.onMenu) { ev.preventDefault(); this.opts.onMenu(inst.head, ev); }
+      if (inst && this.opts.onMenu) { ev.preventDefault(); this.opts.onMenu(inst.head, ev); return; }
+      // the plan's own menu: paste here, add a light here...
+      if (!inst && this.wire && !this.editing && this.opts.onPlanMenu) {
+        const p = this.planPointAt(ev.clientX, ev.clientY);
+        if (p) { ev.preventDefault(); this.opts.onPlanMenu(p, ev); }
+      }
     });
     dom.addEventListener("dblclick", (ev) => {
       if (this.editing && this.editor && this.editor.drawing) { this.editor.finishDraw(); return; }
@@ -1944,6 +1995,15 @@ export class Stage {
     dom.addEventListener("keydown", (ev) => {
       // (arrow keys move the selected lights in a flat view: always on)
       if (this._plotNudge(ev)) { ev.preventDefault(); ev.stopPropagation(); return; }
+      // copy, paste and duplicate in a flat view (the usual keys: always on)
+      if (this.wire && !this.editing && (ev.ctrlKey || ev.metaKey) && this.opts.onPlotEdit) {
+        const k = ev.key.toLowerCase();
+        if (k === "c" || k === "v" || k === "d") {
+          const at = this._lastPointer && this.planPointAt(this._lastPointer[0], this._lastPointer[1]);
+          this.opts.onPlotEdit({ c: "copy", v: "paste", d: "duplicate" }[k], at);
+          ev.preventDefault(); ev.stopPropagation(); return;
+        }
+      }
       if (!keysOn()) return;
       if (views[ev.key]) { this.view(views[ev.key]); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === "0") { this.view("front"); ev.preventDefault(); ev.stopPropagation(); }

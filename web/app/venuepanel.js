@@ -119,6 +119,11 @@ async function addItem(kind, label) {
 
 // ------------------------------------------------------------ floor plan
 async function fileToImage(file) {
+  if (/\.dxf$/i.test(file.name)) {
+    const { dxfToPlan } = await import("./dxf.js");
+    return dxfToPlan(await file.text());
+  }
+  if (/\.dwg$/i.test(file.name)) throw new Error("DWG can't be read here: save it as DXF from your CAD program and upload that");
   if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
     const pdfjs = await import("/vendor/pdfjs/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
@@ -173,12 +178,26 @@ async function uploadPlan(file) {
     return;
   }
   const R = stage.room;
-  const width = R.w || 20;
+  const width = got.metres || R.w || 20;
+  const cx = R.cx || 0, cz = (R.z0 + R.z1) / 2;
   await run("venue_underlay", {
-    id: res.id, x: R.cx || 0, z: (R.z0 + R.z1) / 2, width,
+    id: res.id, x: cx, z: cz, width,
     aspect: got.canvas.width / got.canvas.height, opacity: 0.65, show: true, rot: 0,
   });
   toPlan();
+  if (got.metres) {
+    // a CAD plan is at its real size already: no scale step
+    if (got.outline) {
+      const yes = await confirmBox("Walls from the drawing", `The drawing has a closed outline (${got.outline.length} corners). Make it the room's walls?`, { ok: "Use it" });
+      if (yes) {
+        await run("venue_room", { outline: got.outline.map(([x, z]) => [r2(x + cx), r2(z + cz)]), height: (venue().room || {}).height || 5 }, { toast: "Walls from the drawing" });
+        return;
+      }
+    }
+    toast("CAD plan placed at its real size. Trace the walls over it.", "ok", 6000);
+    setTimeout(() => drawRoom(), 600);
+    return;
+  }
   toast("Floor plan placed. Now set its scale: click two points whose real distance you know.", "ok", 6000);
   setTimeout(() => startMeasure(), 700);
 }
@@ -201,7 +220,8 @@ async function onMeasure(len, pts) {
   const [px, pz] = pts[0];
   await run("venue_underlay", {
     width: r2(u.width * k), x: r2(px + (u.x - px) * k), z: r2(pz + (u.z - pz) * k),
-  }, { toast: `Scale set: ${m} m. Trace the room with "Draw room".` });
+  }, { toast: `Scale set: ${m} m. Now trace the walls over the plan.` });
+  setTimeout(() => drawRoom(), 600);               // straight on to the walls
 }
 
 // ------------------------------------------------------------ drawing
@@ -210,6 +230,15 @@ async function onDrawn(kind, pts, opts) {
   if (kind === "outline") {
     const heightNow = (venue().room || {}).height || 5;
     await run("venue_room", { outline: pts, height: heightNow }, { toast: "Room outline traced" });
+  } else if (kind === "truss" || kind === "pipe") {
+    // drawn in two clicks: at the height it was asked for (a truss's usual trim)
+    const [a, b] = pts;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) { toast("Draw it at least half a metre long", "bad"); return; }
+    const y = opts.y;
+    const n = (venue().rigging || []).filter((r) => r.kind === kind).length + 1;
+    const r = await run("venue_add", { item: { kind, name: `${kind === "pipe" ? "Pipe" : "Truss"} ${n}`, a: [a[0], y, a[1]], b: [b[0], y, b[1]] } }, { toast: true });
+    if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+    return;
   } else if (kind === "door" || kind === "balcony" || kind === "pillar") {
     const H = (venue().room || {}).height || stage.room.h || 5;
     const made = kind === "door" ? doorFrom(pts[0], pts[1], outlineOf(venue()))
@@ -281,6 +310,17 @@ function drawDraft(kind) {
   toPlan();
   hint(DRAFT_HINT[kind]);
   editor.startDraw(kind);
+}
+
+async function drawRig(kind) {
+  const H = (venue().room || {}).height || stage.room.h || 5;
+  const usual = r2(Math.max(2.5, H - (kind === "pipe" ? 0.3 : 0.8)));
+  const got = await promptBox(kind === "pipe" ? "Draw a pipe" : "Draw a truss", `At what height, in metres? (The ceiling is ${H} m.)`, String(usual), { ok: "Draw" });
+  const y = parseFloat(String(got || "").replace(",", "."));
+  if (!(y >= 0)) return;
+  toPlan();
+  hint(`Draw the ${kind}: click where it starts, then where it ends (square unless Shift; type a length + Enter). Esc cancels.`);
+  editor.startDraw(kind, { y: Math.min(y, H) });
 }
 
 function drawCeiling() {
@@ -468,6 +508,7 @@ function renderInspector(sel) {
       h("div.row-btns",
         sel.length ? h("button.btn.small", { onclick: () => run("attach_heads", { heads: sel, rig: s.id }, { toast: true }) }, `Put ${sel.length} selected light${sel.length === 1 ? "" : "s"} on it`) : null,
         copiesBtn(s.id, found.kind, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
+        dupBtn(s.id, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
         del(s.id, found.kind)));
   } else if (s.type === "object") {
     const o = (venue().objects || []).find((x) => x.id === s.id);
@@ -623,6 +664,18 @@ function screenContent(o, upd) {
 }
 
 // Copies of one truss / object in a row: "4 trusses 2 m apart".
+/** One copy of a truss 2 m along, with the lights hung on it (new lights at
+ *  the next free addresses): build a rig by repeating a pod. */
+function dupBtn(id, axis) {
+  return h("button.btn.small", {
+    title: "A copy 2 m along with its lights (new lights, next free addresses)",
+    onclick: async () => {
+      const r = await run("venue_duplicate", { id, dx: axis === "x" ? 2 : 0, dz: axis === "z" ? 2 : 0 }, { toast: true });
+      if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+    },
+  }, "Duplicate with lights");
+}
+
 function copiesBtn(id, what, axis) {
   return h("button.btn.small", {
     title: `Make copies of this ${what} in a row`,
@@ -645,14 +698,66 @@ function copiesBtn(id, what, axis) {
 }
 
 // ------------------------------------------------------------ toolbar
-function openAdd(btn) {
-  menu(btn, [
-    ...RIG_ADD.map(([k, l, hint]) => ({ label: l, hint, run: () => addItem(k, l) })),
-    { label: "Curved truss: circle, arc, spiral, S…", hint: "from the rigging library", run: () => setTimeout(() => openTruss(btn), 0) },
-    "-",
-    { label: "Stage deck", disabled: !!venue().stage, run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }) },
-    ...OBJECT_ADD.map((x) => (x === "-" ? x : { label: x[1], run: () => addItem(x[0], x[1]) })),
-  ]);
+// + Add: one library, searched by typing, each thing with its picture;
+// the specialist pieces (curved truss, the rigging library) under Advanced
+const ICON = {
+  truss: "M2 6h20M2 12h20M2 6l4 6 4-6 4 6 4-6 4 6", pipe: "M2 9h20v2H2z", pole: "M11 2h2v20h-2z",
+  tower: "M8 2v20M16 2v20M8 6l8 4-8 4 8 4", ladder: "M8 2v20M16 2v20M8 6h8M8 11h8M8 16h8", stand: "M12 4v12M6 4h12M12 16l-6 6M12 16l6 6M12 16v6",
+  base: "M4 18h16v2H4z", stage: "M2 10h20v6H2zM2 10l3-3h14l3 3", dj_booth: "M3 9h18v9H3zM6 6h4v3H6zM14 6h4v3h-4z",
+  bar: "M2 10h20v3H2zM4 13v7M20 13v7", bar_curve: "M3 18a9 9 0 0 1 18 0", speaker: "M7 3h10v18H7zM12 8a2 2 0 1 0 .01 0M12 15a3 3 0 1 0 .01 0",
+  sub: "M5 8h14v12H5zM12 14a3 3 0 1 0 .01 0", pillar: "M9 2h6v20H9z", screen: "M2 4h20v12H2zM10 16h4v4h-4z", riser: "M3 14h18v6H3z",
+  table: "M4 10h16M6 10v8M18 10v8", high_table: "M7 6h10M12 6v14M8 20h8", half_table: "M4 14a8 8 0 0 1 16 0z", couch: "M3 10h18v8H3zM3 10V7h18v3",
+  vip_booth: "M4 18a8 8 0 0 1 16 0M9 16h6", armchair: "M6 10h12v8H6zM4 10v8M20 10v8", stool: "M8 6h8M12 6v14M9 20h6", rope: "M4 8v12M20 8v12M4 10q8 6 16 0",
+  plant: "M12 22v-8M12 14c-4 0-6-4-6-8 4 0 6 4 6 8zM12 14c4 0 6-4 6-8-4 0-6 4-6 8z", balcony: "M2 8h20v3H2zM4 11v9M20 11v9", wall: "M2 6h20v12H2z",
+  mark: "M12 4l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z", drape: "M3 3v18M7 3v18M11 3v18M15 3v18M19 3v18", panels: "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",
+  haze: "M3 12q3-3 6 0t6 0 6 0M3 17q3-3 6 0t6 0 6 0", projector: "M3 9h10v6H3zM13 12l8-5v10z", curve: "M3 18a9 9 0 0 1 18 0", library: "M4 4h6v16H4zM14 4h6v16h-6z",
+  point: "M12 2l3 9H9zM12 11v11",
+};
+function icon(kind) {
+  return h("svg.lib-ic", { viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: ICON[kind] || ICON.wall }));
+}
+
+function addLibrary() {
+  const rig = RIG_ADD.map(([k, l, hint]) => ({ k, l, hint, run: () => addItem(k, l) }));
+  const objs = OBJECT_ADD.filter((x) => x !== "-").map(([k, l]) => ({ k, l, run: () => addItem(k, l) }));
+  const st = { k: "stage", l: "Stage deck", hint: "8 × 4 m, 60 cm high", disabled: !!venue().stage,
+    run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }) };
+  const adv = [
+    { k: "curve", l: "Circle of truss…", run: () => rigDialog("circle") },
+    { k: "curve", l: "Arc of truss…", run: () => rigDialog("arc") },
+    { k: "curve", l: "Spiral…", run: () => rigDialog("spiral") },
+    { k: "curve", l: "S curve…", run: () => rigDialog("scurve") },
+    { k: "library", l: "Corner, frame, goal post…", hint: "the rigging library", run: () => rigDialog("frame") },
+    { k: "library", l: "Rigging report…", hint: "loads, pick-up points, parts", run: () => import("./rigdialog.js").then((m) => m.openRigDialog("report")) },
+    { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
+  ];
+  const groups = [["Rigging", rig], ["The room", [st, ...objs]], ["Advanced", adv]];
+  const find = h("input.lib-find", { type: "search", placeholder: "Search: truss, bar, speaker, screen…", "aria-label": "Search the library" });
+  const list = h("div.lib-list");
+  let close = null;
+  const draw = () => {
+    const q = find.value.trim().toLowerCase();
+    list.replaceChildren(...groups.flatMap(([name, items]) => {
+      const hit = items.filter((it) => !q || (it.l + " " + (it.hint || "") + " " + it.k).toLowerCase().includes(q));
+      if (!hit.length) return [];
+      return [h("div.lib-head", name), h("div.lib-grid", ...hit.map((it) => h("button.lib-tile", {
+        disabled: it.disabled, title: it.hint || it.l,
+        onclick: () => { close(); it.run(); },
+      }, icon(it.k), h("span", it.l.replace(/ - .*/, "")))))];
+    }));
+    if (!list.children.length) list.append(h("p.muted.small", "Nothing by that name: try another word."));
+  };
+  find.addEventListener("input", draw);
+  find.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const first = list.querySelector(".lib-tile:not([disabled])"); if (first) first.click(); }
+  });
+  draw();
+  close = modal({ title: "Add to the room", body: h("div.lib", find, list), wide: true });
+  setTimeout(() => find.focus(), 30);
+}
+
+function openAdd() {
+  addLibrary();
 }
 
 // Draw: everything that is drawn on the plan, in one place
@@ -663,6 +768,9 @@ function openDraw(btn) {
     { label: "Walls with rounded corners…", hint: "a radius, then click the corners", run: drawRoundRoom },
     { label: "Round the room's corners…", hint: "every corner, or just the ones you pick", run: () => roundCorners() },
     "-",
+    { label: "Truss…", hint: "two clicks, at its height", run: () => drawRig("truss") },
+    { label: "Pipe / bar…", hint: "two clicks, at its height", run: () => drawRig("pipe") },
+    "-",
     { label: "Zone…", hint: "dance floor, bar, seating, no-go…", run: () => setTimeout(() => openZones(btn), 0) },
     { label: "Door…", hint: "two clicks along a wall", run: () => drawDraft("door") },
     { label: "Pillars…", hint: "click where each one stands", run: () => drawDraft("pillar") },
@@ -670,7 +778,7 @@ function openDraw(btn) {
     { label: "Ceiling area…", hint: "a lower or higher ceiling over part of the room", run: () => drawCeiling() },
     ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
     "-",
-    { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image or PDF", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
+    { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image, PDF or CAD (DXF)", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
     { label: "Mark out by pointing a light…", hint: "a zone's corners, or Not here", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
   ]);
 }
@@ -755,10 +863,23 @@ function openPlan(btn) {
 // the lights hung in it - to open again at the next gig there.
 const venues = () => (state.snap && state.snap.venues) || [];
 
+async function openTemplates(btn) {
+  const info = await run("venue_info", {}, { silentError: true });
+  const list = (info && info.templates) || [];
+  menu(btn, list.map((t) => ({ label: t.name, hint: `${t.size[0]} × ${t.size[1]} m, ${t.size[2]} m high`, run: async () => {
+    const yes = await confirmBox(t.name, "Replace this room, its stage, rigging, objects and zones with the template? Your lights stay (unhooked from the trusses that go). Undo brings it back.", { ok: "Use it" });
+    if (!yes) return;
+    await run("venue_template", { name: t.key }, { toast: true });
+    toPlan();
+    setTimeout(() => stage.fitRoom(), 400);
+  } })));
+}
+
 function openVenues(btn) {
   const list = venues();
   menu(btn, [
     { label: "Which way round…", hint: "where the DJ is: the floor's DJ / back / left / right follow it", run: () => openWhichWay() },
+    { label: "Start from a template…", hint: "club, basement, VIP lounge, warehouse, festival tent…", run: () => setTimeout(() => openTemplates(btn), 0) },
     "-",
     { label: "Save this venue…", hint: "room, rigging, zones and the lights", run: saveVenue },
     { label: "Clear the venue to start again…", hint: "the stage, trusses, objects and zones go; the lights stay", danger: true, run: resetVenue },

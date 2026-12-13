@@ -340,7 +340,7 @@ class RigMixin:
         "set_address", "patch_from_csv", "import_scan",
         "remap_heads", "patch_list", "rename_head",
         "set_limits", "clear_limits", "set_orient", "line_up", "keep_out_here", "stay_in", "room_fit",
-        "set_place", "place_many", "attach_heads", "set_venue", "venue_template", "venue_reset",
+        "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_update", "keep_facing", "venue_rig", "venue_orient",
         "venue_remove", "venue_underlay",
@@ -771,6 +771,106 @@ class RigMixin:
         res = self._a_venue_build(spec=got["spec"], keep_mounts=keep_mounts)
         res.update(out)
         return res
+
+    def _free_block(self, channels: int, taken: list) -> tuple[int, int]:
+        """The first universe / address where `channels` fit, after the
+        patch and the blocks in `taken` [(pos, channels)]."""
+        ends = [(h["universe"] - 1) * 512 + h["address"] - 1 + h["channels"] for h in self.patch]
+        ends += [p + c for p, c in taken]
+        pos = max(ends) if ends else 0
+        if pos % 512 + channels > 512:
+            pos = (pos // 512 + 1) * 512
+        return pos // 512 + 1, pos % 512 + 1
+
+    def _copy_heads(self, rows, dx=0.0, dy=0.0, dz=0.0, mounts=None) -> list[int]:
+        """New lights just like `rows` (type, mode, look of the profile,
+        aim, limits, name), each at the next free address, moved by
+        dx/dy/dz - or hung on `mounts[head_no]` = {rig, t}."""
+        next_no = max((h["head_no"] for h in self.patch), default=0) + 1
+        taken, made, old = [], [], list(self.patch)
+        try:
+            for i, src in enumerate(sorted(rows, key=lambda h: h["head_no"])):
+                new = copy.deepcopy(src)
+                no = next_no + i
+                new["head_no"] = no
+                uni, addr = self._free_block(int(src["channels"]), taken)
+                taken.append(((uni - 1) * 512 + addr - 1, int(src["channels"])))
+                new["universe"], new["address"] = uni, addr
+                base = re.sub(r"\s*\d+$", "", str(src.get("name") or src.get("model") or "Head"))
+                new["name"] = f"{base} {no}"
+                new.pop("mount", None)
+                if mounts and src["head_no"] in mounts:
+                    new["mount"] = dict(mounts[src["head_no"]])
+                for k, d in (("x", dx), ("y", dy), ("z", dz)):
+                    new[k] = round(float(src.get(k) or 0.0) + float(d), 3)
+                new["y"] = max(0.0, new["y"])
+                self.patch.append(new)
+                made.append(no)
+            self.patch.sort(key=lambda h: h["head_no"])
+            self._validate_patch()
+        except (ValueError, TypeError):
+            self.patch = old
+            raise
+        if mounts:
+            self._reflow_mounts()
+        self.patch_rev += 1
+        return made
+
+    def _a_duplicate_heads(self, heads=None, dx=0.5, dy=0.0, dz=0.0, rig=None, select=True, **_):
+        """Copy lights: the same type and mode, each at the next free DMX
+        address, `dx`/`dz` m along (a copy beside the original).  With
+        `rig` the copies hang on that rig, at the points nearest them.
+        The copies become the selection."""
+        rows = self._cmd_rows(heads) if heads else self._require_selection()
+        if not rows:
+            raise ValueError("pick the lights to copy")
+        mounts = None
+        if rig:
+            target = venue_mod.rig(self.venue, str(rig))
+            if not target:
+                raise ValueError(f"no rig {rig!r}")
+            mounts = {}
+            for h in rows:
+                near = venue_mod.nearest_rig({"rigging": [target]}, float(h.get("x") or 0) + float(dx),
+                                             float(h.get("y") or 0) + float(dy), float(h.get("z") or 0) + float(dz), reach=1e9)
+                mounts[h["head_no"]] = {"rig": target["id"], "t": near[1] if near else 0.5}
+        made = self._copy_heads(rows, dx, dy, dz, mounts)
+        if select:
+            self._a_select_heads(heads=made)
+        return {"heads": made, "summary": f"{len(made)} light(s) copied: #{made[0]}" + (f"-{made[-1]}" if len(made) > 1 else "")}
+
+    def _a_venue_duplicate(self, id=None, dx=0.0, dz=2.0, lights=True, **_):
+        """Copy one truss / pipe / object `dx`/`dz` m along - with the
+        lights hung on it (new lights, next free addresses, hung the same
+        way) unless `lights` is false.  A pod: a truss and its lights."""
+        v = venue_mod.normalise(self.venue)
+        where = venue_mod.find(v, str(id or ""))
+        if not where or where[0] == "zones":
+            raise ValueError("pick a truss, pipe or object to copy")
+        key, i = where
+        src = v[key][i]
+        raw = {k: (list(x) if isinstance(x, list) else x) for k, x in src.items() if k not in ("id", "group")}
+        dx, dz = float(dx or 0), float(dz or 0)
+        if key == "rigging":
+            for end in ("a", "b"):
+                raw[end] = [raw[end][0] + dx, raw[end][1], raw[end][2] + dz]
+        else:
+            raw["x"] = raw.get("x", 0) + dx
+            raw["z"] = raw.get("z", 0) + dz
+        base = re.sub(r"\s*\d+$", "", src.get("name") or src["kind"].replace("_", " ").title())
+        nums = [int(m.group(1)) for item in v[key]
+                for m in [re.match(re.escape(base) + r"\s*(\d+)$", item.get("name") or "")] if m]
+        raw["name"] = f"{base} {max(nums or [1]) + 1}"
+        v, item = venue_mod.add_item(v, raw)
+        self._set_venue_doc(v)
+        made = []
+        if lights and key == "rigging":
+            riders = [h for h in self.patch if (h.get("mount") or {}).get("rig") == src["id"]]
+            if riders:
+                mounts = {h["head_no"]: {**h["mount"], "rig": item["id"]} for h in riders}
+                made = self._copy_heads(riders, dx, 0.0, dz, mounts)
+        return self._venue_result(f"copied {src.get('name') or src['kind']}" + (f" with {len(made)} light(s)" if made else ""),
+                                  id=item["id"], heads=made)
 
     def _a_venue_array(self, id=None, count=2, step=2.0, axis="z", **_):
         """Copies of one truss, object or piece of rigging, `count` in all,
