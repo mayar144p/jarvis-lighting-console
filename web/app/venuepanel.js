@@ -12,6 +12,7 @@ import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { openPlotCheck, openSetup, openVenueSettings } from "./plotcheck.js";
 
 let stage = null;
 let editor = null;
@@ -461,7 +462,10 @@ function renderInspector(sel) {
       h("button.btn.small", { onclick: () => run("set_place", { head: s.head, x: hd.x, y: hd.y, z: hd.z, snap: true }, { toast: true }) }, "Snap to nearest rig"),
       mount.rig && sel.length > 1 ? h("button.btn.small", {
         onclick: () => run("attach_heads", { heads: sel, rig: mount.rig }, { toast: true }),
-      }, `Spread ${sel.length} selected here`) : null));
+      }, `Spread ${sel.length} selected here`) : null),
+      h("div.row-btns",
+        h("button.btn.small", { title: "A copy 50 cm along (a new light at the next free address)", onclick: () => run("duplicate_heads", { heads: [s.head], select: true }, { toast: true }) }, "Duplicate"),
+        h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => stage.frame([s.head]) }, "Frame")));
   } else if (s.type === "rig") {
     const found = (venue().rigging || []).find((r) => r.id === s.id);
     if (!found) { box.hidden = true; return; }
@@ -525,6 +529,7 @@ function renderInspector(sel) {
     const name = h("input", { type: "text", value: o.name || "", placeholder: o.kind });
     name.addEventListener("change", () => upd({ name: name.value }));
     body.push(h("div.vi-title", o.name || o.kind.replace("_", " ")),
+      h("div.vi-sub", `${o.kind.replace("_", " ")} · ${o.w} × ${o.d} m, ${o.h} m high`),
       field("Name", name),
       h("div.vi-row", field("X", num(o.x, (v) => upd({ x: v }))), field("Z", num(o.z, (v) => upd({ z: v }))), field("Up", num(o.y, (v) => upd({ y: v }), { min: 0 }))),
       h("div.vi-row", field("W", num(o.w, (v) => upd({ w: v }), { min: 0.05 })), field("D", num(o.d, (v) => upd({ d: v }), { min: 0.05 })), field("H", num(o.h, (v) => upd({ h: v }), { min: 0.01 }))),
@@ -546,7 +551,12 @@ function renderInspector(sel) {
       o.kind === "screen" || o.kind === "projector" ? screenContent(o, upd) : null,
       o.kind === "projector" ? projectorFields(o, upd) : null,
       h("p.muted.small", "Shift+click other objects or rigging to line them up."),
-      h("div.row-btns", copiesBtn(s.id, o.kind.replace("_", " "), "x"), del(s.id, o.kind === "mark" ? "mark" : "object")));
+      h("div.row-btns", copiesBtn(s.id, o.kind.replace("_", " "), "x"),
+        h("button.btn.small", { title: "A copy 1 m across", onclick: async () => {
+          const r = await run("venue_duplicate", { id: s.id, dx: 1, dz: 0 }, { toast: true });
+          if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+        } }, "Duplicate"),
+        del(s.id, o.kind === "mark" ? "mark" : "object")));
   } else if (s.type === "zone") {
     const z = (venue().zones || []).find((x) => x.id === s.id);
     if (!z) { box.hidden = true; return; }
@@ -558,14 +568,15 @@ function renderInspector(sel) {
     name.addEventListener("change", () => upd({ name: name.value }));
     const dens = h("input", { type: "range", min: 0, max: 1, step: 0.05, value: z.density >= 0 ? z.density : 0.5 });
     dens.addEventListener("change", () => upd({ density: +dens.value }));
-    body.push(h("div.vi-title", z.name || z.kind), field("Name", name), field("Kind", kind), field("Crowd", dens),
+    const area = Math.abs(z.points.reduce((a, p, i) => { const q = z.points[(i + 1) % z.points.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    body.push(h("div.vi-title", z.name || z.kind), h("div.vi-sub", `${z.kind} zone · ${area.toFixed(1)} m²`), field("Name", name), field("Kind", kind), field("Crowd", dens),
       h("p.muted.small", "Drag the yellow corners to reshape it."),
       h("div.row-btns", del(s.id, "zone")));
   } else if (s.type === "stage") {
     const st = venue().stage;
     if (!st) { box.hidden = true; return; }
     const upd = (changes) => run("venue_stage", changes);
-    body.push(h("div.vi-title", "Stage"),
+    body.push(h("div.vi-title", "Stage"), h("div.vi-sub", `${st.width} × ${st.depth} m, ${st.height} m high`),
       h("div.vi-row", field("X", num(st.x, (v) => upd({ x: v }))), field("Back Z", num(st.z, (v) => upd({ z: v })))),
       h("div.vi-row", field("W", num(st.width, (v) => upd({ width: v }), { min: 0.5 })), field("D", num(st.depth, (v) => upd({ depth: v }), { min: 0.5 })), field("H", num(st.height, (v) => upd({ height: v }), { min: 0 }))),
       h("div.row-btns", h("button.btn.small.danger", { onclick: () => { run("venue_stage", { remove: true }, { toast: true }); editor.select(null); } }, "Remove stage")));
@@ -814,7 +825,6 @@ function openDraw(btn) {
     ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
     "-",
     { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image, PDF or CAD (DXF)", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
-    { label: "Mark out by pointing a light…", hint: "a zone's corners, or Not here", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
   ]);
 }
 
@@ -910,9 +920,26 @@ async function openTemplates(btn) {
   } })));
 }
 
+// what the set-up guide and venue settings open
+function venueTools(btn) {
+  return {
+    templates: () => openTemplates(btn), walls: () => drawRoom(), room: () => openRoomDialog(), plan: () => $("#plan-file").click(),
+    stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
+    booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
+    truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => addLibrary(),
+    rigging: () => import("./rigdialog.js").then((m) => m.openRigDialog()),
+    lights: () => { toPlan(); hint("Drag lights from the fixture list onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
+    check: () => openPlotCheck(stage, editor), save: saveVenue,
+  };
+}
+
 function openVenues(btn) {
   const list = venues();
   menu(btn, [
+    { label: "Set up step by step…", hint: "room, stage, rigging, lights, check", run: () => openSetup(venueTools(btn)) },
+    { label: "Check the plot…", hint: "lights outside the room or not hung, low trusses, lights into walls", run: () => openPlotCheck(stage, editor) },
+    { label: "Venue settings…", hint: "name, size, floor, walls, ceiling, sky", run: () => openVenueSettings(venueTools(btn)) },
+    "-",
     { label: "Which way round…", hint: "where the DJ is: the floor's DJ / back / left / right follow it", run: () => openWhichWay() },
     { label: "Start from a template…", hint: "club, basement, VIP lounge, warehouse, festival tent…", run: () => setTimeout(() => openTemplates(btn), 0) },
     "-",
@@ -1067,6 +1094,13 @@ export function setArranging(on) {
   $("#arrange-btn").classList.toggle("on", arranging);
   $("#venue-tools").hidden = !arranging;
   stage.setEditing(arranging, editor);
+  if (arranging) {
+    const v = venue();
+    const empty = !(v.rigging || []).length && !((v.room || {}).outline || []).length && !(v.objects || []).length;
+    let seen = false;
+    try { seen = !!localStorage.getItem("haze.setupSeen"); localStorage.setItem("haze.setupSeen", "1"); } catch (e) { seen = true; }
+    if (empty && !seen) setTimeout(() => openSetup(venueTools($("#vt-venues"))), 300);
+  }
   if (!arranging) { hint(null); renderInspector(null); }
   $("#stage-hint").textContent = arranging
     ? "Arrange: click a light, truss, object or zone to move it · W move · E rotate · Del delete · Esc done"
