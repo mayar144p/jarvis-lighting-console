@@ -4,6 +4,7 @@
 import { openRoomDialog } from "./roomdialog.js";
 import { VenueEditor } from "/js/stage/editor.js";
 import { outlineOf } from "/js/stage/venue.js";
+import { fillet, sharpCorners } from "/js/stage/fillet.js";
 import { doorFrom, balconyFrom, pillarAt } from "./drafting.js";
 import { post, token } from "./api.js";
 import { pickNdiSource } from "./ndipick.js";
@@ -176,7 +177,7 @@ async function uploadPlan(file) {
     id: res.id, x: R.cx || 0, z: (R.z0 + R.z1) / 2, width,
     aspect: got.canvas.width / got.canvas.height, opacity: 0.65, show: true, rot: 0,
   });
-  stage.view("top");
+  toPlan();
   toast("Floor plan placed. Now set its scale: click two points whose real distance you know.", "ok", 6000);
   setTimeout(() => startMeasure(), 700);
 }
@@ -234,6 +235,11 @@ async function onDrawn(kind, pts, opts) {
   }
 }
 
+/** Drawing happens on the plan: the flat Top view, the whole room in it. */
+function toPlan() {
+  if (stage.proj !== "top") stage.setProjection("top");
+}
+
 function hint(text) {
   const box = $("#draw-hint");
   box.hidden = !text;
@@ -242,8 +248,8 @@ function hint(text) {
 }
 
 function drawRoom() {
-  stage.view("top");
-  hint("Draw the walls: click each corner; click the first corner (or Enter) to close. Right angles and a 10 cm grid (Shift: any angle); type a length + Enter for an exact wall; Backspace undoes a corner.");
+  toPlan();
+  hint("Draw the walls: click each corner; click the first corner (or Enter) to close. Square and 45° walls on a 10 cm grid (Shift: any angle); type a length + Enter for an exact wall; R rounds the corners from here on (type a radius); Backspace undoes a corner.");
   editor.startDraw("outline");
 }
 
@@ -265,13 +271,13 @@ const DRAFT_HINT = {
 };
 
 function drawDraft(kind) {
-  stage.view("top");
+  toPlan();
   hint(DRAFT_HINT[kind]);
   editor.startDraw(kind);
 }
 
 function drawCeiling() {
-  stage.view("top");
+  toPlan();
   hint("Draw the part of the room with a ceiling of its own (under a mezzanine, over the dance floor): click its corners, then the first one again (or Enter).");
   editor.startDraw("zone", { kind: "ceiling", label: "Ceiling area" });
 }
@@ -293,7 +299,7 @@ function editArea(ar) {
 }
 
 function drawZone(kind, label) {
-  stage.view("top");
+  toPlan();
   stage.setOptions({ zones: true });
   $("#zones-btn").classList.add("on");
   hint(`Draw the ${label.toLowerCase()}: click its corners, then click the first one again (or press Enter).`);
@@ -635,18 +641,76 @@ function copiesBtn(id, what, axis) {
 function openAdd(btn) {
   menu(btn, [
     ...RIG_ADD.map(([k, l, hint]) => ({ label: l, hint, run: () => addItem(k, l) })),
-    "-",
-    ...OBJECT_ADD.map((x) => (x === "-" ? x : { label: x[1], run: () => addItem(x[0], x[1]) })),
-    "-",
-    { label: "Mark out by pointing a light…", hint: "a zone's corners, or Not here", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
-    { label: "Draw a door…", hint: "two clicks along a wall", run: () => drawDraft("door") },
-    { label: "Draw pillars…", hint: "click where each one stands", run: () => drawDraft("pillar") },
-    { label: "Draw a balcony…", hint: "two corners", run: () => drawDraft("balcony") },
-    { label: "Draw a ceiling area…", hint: "a lower or higher ceiling over part of the room", run: () => drawCeiling() },
-    ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
+    { label: "Curved truss: circle, arc, spiral, S…", hint: "from the rigging library", run: () => setTimeout(() => openTruss(btn), 0) },
     "-",
     { label: "Stage deck", disabled: !!venue().stage, run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }) },
+    ...OBJECT_ADD.map((x) => (x === "-" ? x : { label: x[1], run: () => addItem(x[0], x[1]) })),
   ]);
+}
+
+// Draw: everything that is drawn on the plan, in one place
+function openDraw(btn) {
+  const u = venue().underlay;
+  menu(btn, [
+    { label: "Walls (the room)…", hint: "click the corners · type a length · R rounds the corners", run: drawRoom },
+    { label: "Round the room's corners…", hint: "every corner, or just the ones you pick", run: () => roundCorners() },
+    "-",
+    { label: "Zone…", hint: "dance floor, bar, seating, no-go…", run: () => setTimeout(() => openZones(btn), 0) },
+    { label: "Door…", hint: "two clicks along a wall", run: () => drawDraft("door") },
+    { label: "Pillars…", hint: "click where each one stands", run: () => drawDraft("pillar") },
+    { label: "Balcony…", hint: "two corners", run: () => drawDraft("balcony") },
+    { label: "Ceiling area…", hint: "a lower or higher ceiling over part of the room", run: () => drawCeiling() },
+    ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
+    "-",
+    { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image or PDF", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
+    { label: "Mark out by pointing a light…", hint: "a zone's corners, or Not here", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
+  ]);
+}
+
+/** Rounded corners for the room there is: a radius, then every corner or
+ *  only the ones clicked on the plan. */
+async function roundCorners() {
+  const pts = outlineOf(venue());
+  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room…)", "bad"); return; }
+  const got = await promptBox("Round the corners", "How round, as the corner's radius in metres? (Drawing new walls, press R to round as you go.)", "1", { ok: "Next" });
+  const r = parseFloat(String(got || "").replace(",", "."));
+  if (!(r > 0)) return;
+  const i = await choiceBox("Which corners?", { message: `Round them at ${r} m:`,
+    buttons: ["Cancel", "Only the ones I click", "Every corner"], cancel: 0, primary: 2 });
+  if (!i) return;
+  const which = i === 2 ? "all" : "pick";
+  const corners = sharpCorners(pts);
+  const apply = (idx) => {
+    const radii = pts.map((_, i) => (idx.includes(i) ? r : 0));
+    return run("venue_room", { outline: fillet(pts, radii, true), height: (venue().room || {}).height || stage.room.h }, { toast: "Corners rounded" });
+  };
+  if (which === "all") { apply(corners); return; }
+  toPlan();
+  const picked = [];
+  hint(`Click each corner to round (${corners.length} in the room), then Enter. Esc cancels.`);
+  const nearCorner = (p) => {
+    let best = -1, bd = 1.2;
+    for (const i of corners) {
+      const dd = Math.hypot(pts[i][0] - p.x, pts[i][1] - p.z);
+      if (dd < bd) { bd = dd; best = i; }
+    }
+    return best;
+  };
+  stage.pickPoint(function again(p) {
+    const i = nearCorner(p);
+    if (i >= 0 && !picked.includes(i)) picked.push(i);
+    hint(`${picked.length} corner${picked.length === 1 ? "" : "s"} picked: click more, then Enter. Esc cancels.`);
+    stage.pickPoint(again);
+  });
+  const key = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    window.removeEventListener("keydown", key, true);
+    stage.pickOnce = null;
+    stage.renderer.domElement.classList.remove("picking");
+    hint(null);
+    if (e.key === "Enter" && picked.length) apply(picked);
+  };
+  window.addEventListener("keydown", key, true);
 }
 
 // + Truss: a straight one here and now, or a curve from the rigging library
@@ -686,6 +750,8 @@ const venues = () => (state.snap && state.snap.venues) || [];
 function openVenues(btn) {
   const list = venues();
   menu(btn, [
+    { label: "Which way round…", hint: "where the DJ is: the floor's DJ / back / left / right follow it", run: () => openWhichWay() },
+    "-",
     { label: "Save this venue…", hint: "room, rigging, zones and the lights", run: saveVenue },
     { label: "Clear the venue to start again…", hint: "the stage, trusses, objects and zones go; the lights stay", danger: true, run: resetVenue },
     ...(list.length ? ["-"] : []),
@@ -859,12 +925,13 @@ export function initVenuePanel(theStage) {
     updateUnderlay: (changes) => run("venue_underlay", changes),
     onMeasure,
     onDrawn,
-    onDrawProgress: (kind, n, len, typed) => {
+    onDrawProgress: (kind, n, len, typed, extra) => {
       if (!kind) { hint(null); return; }
       const box = $("#draw-hint");
       const base = box.dataset.base || box.textContent;
       box.dataset.base = base;
-      box.textContent = base + (typed ? `  ·  length: ${typed}▏ (Enter)` : len ? `  ·  ${len.toFixed(2)} m` : "");
+      box.textContent = base + (typed ? `  ·  length: ${typed}▏ (Enter)` : len ? `  ·  ${len.toFixed(2)} m` : "")
+        + (extra ? `  ·  ${extra}` : "");
     },
   });
   window.hazeEditor = editor;
@@ -873,15 +940,10 @@ export function initVenuePanel(theStage) {
   $("#vt-move").addEventListener("click", () => { editor.setMode("translate"); modeButtons(); });
   $("#vt-rotate").addEventListener("click", () => { editor.setMode("rotate"); modeButtons(); });
   $("#vt-add").addEventListener("click", (e) => openAdd(e.currentTarget));
-  $("#vt-truss").addEventListener("click", (e) => openTruss(e.currentTarget));
-  $("#vt-pole").addEventListener("click", () => addItem("pole", "Pole"));
-  $("#vt-pipe").addEventListener("click", () => addItem("pipe", "Pipe"));
+  $("#vt-draw").addEventListener("click", (e) => openDraw(e.currentTarget));
   $("#vt-rigging").addEventListener("click", () => import("./rigdialog.js").then((m) => m.openRigDialog()));
   $("#vt-venues").addEventListener("click", (e) => openVenues(e.currentTarget));
   $("#vt-room").addEventListener("click", () => openRoomDialog());
-  $("#vt-orient").addEventListener("click", () => openWhichWay());
-  $("#vt-zone").addEventListener("click", (e) => openZones(e.currentTarget));
-  $("#vt-plan").addEventListener("click", (e) => openPlan(e.currentTarget));
   $("#vt-done").addEventListener("click", () => setArranging(false));
   $("#plan-file").addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];

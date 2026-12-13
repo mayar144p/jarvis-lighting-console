@@ -49,6 +49,7 @@ export function wireUp(root, on, mat = WIRE) {
     if (on) {
       if (ud.wireOrig !== undefined) continue;                 // already drawn as lines
       if (invisible(o.material) || ud.wireSkip) continue;      // click volumes, rings
+      if (ud.venueKind === "underlay") continue;               // a traced floor plan stays a picture
       ud.wireOrig = o.material;
       // a crowd of thousands, a floor plan, the ground round the room:
       // hidden, no lines

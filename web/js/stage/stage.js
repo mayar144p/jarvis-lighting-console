@@ -1180,6 +1180,7 @@ export class Stage {
     if (this.camera === cam) return;
     this.camera = cam;
     this.controls.object = cam;
+    if (this.editor && this.editor.tc) this.editor.tc.camera = cam;     // Arrange works in the flat views too
     this.resize();
   }
 
@@ -1442,6 +1443,7 @@ export class Stage {
       dom.classList.remove("plot-dragging");
       if (this._dragTag) this._dragTag.style.display = "none";
       if (this._dragMark) this._dragMark.visible = false;
+      this._showGuides([]);
       this.dirty = true;
       if (!g.moved) return;
       if (!commit) {
@@ -1486,6 +1488,9 @@ export class Stage {
       const want = d.lead0.clone().add(p.sub(d.p0));
       if (!ev.altKey) for (const k of ["x", "y", "z"]) want[k] = Math.round(want[k] * 20) / 20;
       want.y = Math.max(0, want.y);
+      // line up with the other lights and the room's centre line (a guide shows it)
+      d.guides = ev.altKey ? [] : this._plotGuides(want, new Set(d.list.map((o) => o.inst.head)));
+      this._showGuides(d.guides);
       const delta = want.sub(d.lead0);
       for (const o of d.list) {
         o.inst.holder.position.copy(o.pos).add(delta);
@@ -1518,6 +1523,93 @@ export class Stage {
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && d) { e.stopPropagation(); finish(false); }
     }, true);
+  }
+
+
+  /** The two axes a flat view shows (screen across, screen up). */
+  _plotAxes() {
+    return this.proj === "front" ? ["x", "y"] : this.proj === "side" ? ["z", "y"] : ["x", "z"];
+  }
+
+  /** Pull `p` onto the line of another light (or the centre line) when it
+   *  is within 8 cm of it, on each of the view's two axes.  Returns the
+   *  guide lines to show: [{axis, at}]. */
+  _plotGuides(p, skip) {
+    const out = [];
+    const reach = 0.08;
+    for (const k of this._plotAxes()) {
+      let best = null;
+      const take = (v) => { const dd = Math.abs(p[k] - v); if (dd <= reach && (!best || dd < best.d)) best = { d: dd, v }; };
+      if (k === "x") take(this.room.cx || 0);                    // the centre line
+      for (const inst of this.fixtures.values()) if (!skip.has(inst.head)) take(inst.holder.position[k]);
+      if (best) { p[k] = best.v; out.push({ axis: k, at: best.v }); }
+    }
+    return out;
+  }
+
+  _showGuides(list) {
+    if (!this._guides) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
+      this._guides = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xf5a524, toneMapped: false, depthTest: false, transparent: true, opacity: 0.85 }));
+      this._guides.renderOrder = 999;
+      this._guides.frustumCulled = false;
+      this.scene.add(this._guides);
+    }
+    const R = this.room, a = this._guides.geometry.attributes.position;
+    const span = { x: [R.x0 - 1, R.x1 + 1], y: [0, R.h + 1], z: [R.z0 - 1, R.z1 + 1] };
+    const [u, v] = this._plotAxes();
+    const third = ["x", "y", "z"].find((k) => k !== u && k !== v);
+    const depth = third === "y" ? R.h + 0.5 : third === "z" ? R.z1 + 1 : R.x1 + 1;
+    let n = 0;
+    for (const g of list.slice(0, 2)) {
+      const other = g.axis === u ? v : u;
+      for (const end of span[other]) {
+        const q = { x: 0, y: 0, z: 0 };
+        q[g.axis] = g.at; q[other] = end; q[third] = depth;
+        a.setXYZ(n++, q.x, q.y, q.z);
+      }
+    }
+    this._guides.geometry.setDrawRange(0, n);
+    a.needsUpdate = true;
+    this._guides.visible = n > 0;
+    this.dirty = true;
+  }
+
+  /** Arrow keys in a flat view move the selected lights 5 cm (Shift: 50 cm)
+   *  the way the arrow points on screen; saved a moment after the last
+   *  press (one undo step a burst). */
+  _plotNudge(ev) {
+    if (!this.wire || this.editing || this.plotLocked || !this.opts.onMoveLights || !this.selected.size) return false;
+    const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    const dd = dirs[ev.key];
+    if (!dd) return false;
+    const step = ev.shiftKey ? 0.5 : 0.05;
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const axisOf = (v) => {                        // the world axis nearest a screen direction
+      const k = ["x", "y", "z"].reduce((b, c) => (Math.abs(v[c]) > Math.abs(v[b]) ? c : b), "x");
+      return [k, Math.sign(v[k])];
+    };
+    const [k, sgn] = axisOf(dd[0] ? right : up);
+    const move = (dd[0] || dd[1]) * sgn * step;
+    const list = [...this.selected].map((h) => this.fixtures.get(h)).filter(Boolean);
+    for (const inst of list) {
+      inst.holder.position[k] = Math.round((inst.holder.position[k] + move) * 100) / 100;
+      if (k === "y") inst.holder.position.y = Math.max(0, inst.holder.position.y);
+    }
+    this.dirty = true;
+    clearTimeout(this._nudgeT);
+    this._nudgeT = setTimeout(() => {
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const moves = list.map((i) => ({ head: i.head, x: r2(i.holder.position.x), y: r2(i.holder.position.y), z: r2(i.holder.position.z) }));
+      // still on its truss: it stays hung there (slid along it)
+      const lead = list[0];
+      const near = lead && this._plotRigNear(lead.holder.position);
+      const own = lead && lead.data.mount && near && near.rig.id === lead.data.mount.rig ? near.rig.id : null;
+      this.opts.onMoveLights(moves, own);
+    }, 450);
+    return true;
   }
 
   // --------------------------------------------------------- pick and drag
@@ -1833,8 +1925,13 @@ export class Stage {
     if (editor) this.editor = editor;
     this.editing = !!on;
     if (this.sideLabels) this.sideLabels.visible = this.editing || !!this.options.zones;
-    if (this.editing) this.setProjection("per");
-    if (this.editor) this.editor.setEnabled(this.editing);
+    // Arrange works best from above, as a plan: it opens in the Top view
+    // (any view works: Per for heights, Front / Side for trims)
+    if (this.editing && this.proj === "per") this.setProjection("top");
+    if (this.editor) {
+      if (this.editor.tc) this.editor.tc.camera = this.camera;
+      this.editor.setEnabled(this.editing);
+    }
     this._underlayVisibility();
     this.dirty = true;
   }
@@ -1843,6 +1940,7 @@ export class Stage {
     const dom = this.renderer.domElement;
     const views = { 1: "front", 2: "left", 3: "right", 4: "back", 5: "top", 6: "overview", 7: "dj" };
     dom.addEventListener("keydown", (ev) => {
+      if (this._plotNudge(ev)) { ev.preventDefault(); ev.stopPropagation(); return; }
       if (views[ev.key]) { this.view(views[ev.key]); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === "0") { this.view("front"); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === "f" || ev.key === "F") {

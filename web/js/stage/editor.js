@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { ceilingAt, curveNearest } from "./venue.js";
+import { fillet } from "./fillet.js";
 
 const SNAP_REACH = 0.6;
 
@@ -65,13 +66,16 @@ export class VenueEditor {
     this.tc = tc;
     this.helper = tc.getHelper();
     this.helper.visible = false;
+    this.helper.renderOrder = 999;             // (a flat view draws it over the lights: stage._renderPlot)
     stage.scene.add(this.helper);
 
     this.proxy = new THREE.Object3D();
     stage.scene.add(this.proxy);
     this.handles = new THREE.Group();
+    this.handles.renderOrder = 999;
     stage.scene.add(this.handles);
     this.overlay = new THREE.Group();          // snap marker, drawing preview
+    this.overlay.renderOrder = 999;
     stage.scene.add(this.overlay);
     this.snapMark = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 32),
       new THREE.MeshBasicMaterial({ color: 0x22c55e, toneMapped: false }));
@@ -689,7 +693,8 @@ export class VenueEditor {
     const line = new THREE.Line(new THREE.BufferGeometry(), mat);
     line.renderOrder = 20;
     this.overlay.add(line);
-    this.draw = { kind, points: [], line, opts, dots: new THREE.Group() };
+    // (walls: `radius` rounds each corner made from now on - R)
+    this.draw = { kind, points: [], radii: [], radius: 0, line, opts, dots: new THREE.Group() };
     this.overlay.add(this.draw.dots);
     this._wireDrawMove();
     this.stage.dirty = true;
@@ -705,6 +710,30 @@ export class VenueEditor {
     this._drawKey = (ev) => {
       const d = this.draw;
       if (!d) return;
+      // R: rounded corners from here on (type a radius, Enter); R again: sharp
+      if (d.kind === "outline" && (ev.key === "r" || ev.key === "R") && !ev.ctrlKey && !ev.metaKey) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (d.radiusTyping || d.radius > 0) { d.radius = 0; d.radiusTyping = false; d.typed = ""; }
+        else { d.radius = d.lastRadius || 1; d.radiusTyping = true; d.typed = ""; }
+        this._updateLine(d.hover);
+        return;
+      }
+      if (d.radiusTyping && /^[0-9.,]$/.test(ev.key)) {
+        ev.preventDefault(); ev.stopPropagation();
+        d.typed = (d.typed || "") + (ev.key === "," ? "." : ev.key);
+        const r = parseFloat(d.typed);
+        if (r >= 0) d.radius = r;
+        this._updateLine(d.hover);
+        return;
+      }
+      if (d.radiusTyping && (ev.key === "Enter" || ev.key === "Escape")) {
+        ev.preventDefault(); ev.stopPropagation();
+        d.radiusTyping = false;
+        d.typed = "";
+        if (d.radius > 0) d.lastRadius = d.radius;
+        this._updateLine(d.hover);
+        return;
+      }
       // a typed length: the next wall exactly this long, towards the pointer
       if (/^[0-9.,]$/.test(ev.key) && d.points.length && (d.kind === "outline" || d.kind === "zone")) {
         ev.preventDefault(); ev.stopPropagation();
@@ -747,7 +776,16 @@ export class VenueEditor {
     const walls = this.draw && this.draw.kind === "outline";
     if (pts.length && (walls ? !ev.shiftKey : ev.shiftKey)) {
       const last = pts[pts.length - 1];
-      if (Math.abs(p.x - last.x) > Math.abs(p.z - last.z)) p.z = last.z; else p.x = last.x;
+      const dx = p.x - last.x, dz = p.z - last.z;
+      const ang = Math.atan2(dz, dx), q = Math.round(ang / (Math.PI / 4));
+      if (walls && q % 2 !== 0) {
+        // walls: a 45 degree wall too (the length to the grid's 10 cm)
+        const len = Math.round(Math.hypot(dx, dz) / grid) * grid;
+        p.x = Math.round((last.x + Math.cos(q * Math.PI / 4) * len) * 1000) / 1000;
+        p.z = Math.round((last.z + Math.sin(q * Math.PI / 4) * len) * 1000) / 1000;
+        return p;
+      }
+      if (Math.abs(dx) > Math.abs(dz)) p.z = last.z; else p.x = last.x;
       // line up with the first corner, so the last wall closes square
       const first = pts[0];
       if (pts.length >= 2) {
@@ -773,6 +811,7 @@ export class VenueEditor {
   _addPoint(p) {
     const d = this.draw;
     d.points.push(p);
+    d.radii.push(d.radius || 0);
     const dot = new THREE.Mesh(this.handleGeo, this.handleMat);
     dot.scale.setScalar(0.6);
     dot.position.set(p.x, (d.opts.y || 0) + 0.03, p.z);
@@ -783,8 +822,13 @@ export class VenueEditor {
 
   _updateLine(hover) {
     const d = this.draw;
-    const pts = d.points.map((q) => new THREE.Vector3(q.x, (d.opts.y || 0) + 0.03, q.z));
+    let pts = d.points.map((q) => new THREE.Vector3(q.x, (d.opts.y || 0) + 0.03, q.z));
     if (hover) pts.push(new THREE.Vector3(hover.x, (d.opts.y || 0) + 0.03, hover.z));
+    if (d.kind === "outline" && pts.length > 2 && d.radii.some((r) => r > 0)) {
+      // the rounded corners as they will be (the first one once the room closes)
+      const y = (d.opts.y || 0) + 0.03;
+      pts = fillet(pts.map((q) => [q.x, q.z]), [...d.radii, 0], false).map(([x, z]) => new THREE.Vector3(x, y, z));
+    }
     if (d.kind === "balcony" && pts.length === 2) {
       // the rectangle between the two corners
       const [a, b] = pts;
@@ -797,7 +841,10 @@ export class VenueEditor {
     if (this.hooks.onDrawProgress) {
       const a = d.points[d.points.length - 1];
       const len = a && hover ? Math.hypot(hover.x - a.x, hover.z - a.z) : 0;
-      this.hooks.onDrawProgress(d.kind, d.points.length, len, d.typed || "");
+      const extra = d.kind !== "outline" ? ""
+        : d.radiusTyping ? `corner radius: ${d.typed || d.radius}▏ m (Enter)`
+          : d.radius > 0 ? `rounded corners ${d.radius} m (R: sharp)` : "";
+      this.hooks.onDrawProgress(d.kind, d.points.length, len, d.radiusTyping ? "" : d.typed || "", extra);
     }
     this.stage.dirty = true;
   }
@@ -821,8 +868,13 @@ export class VenueEditor {
   finishDraw() {
     const d = this.draw;
     if (!d) return;
-    const pts = d.points.map((q) => [Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100]);
+    let pts = d.points.map((q) => [Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100]);
     const kind = d.kind, opts = d.opts;
+    if (kind === "outline" && pts.length >= 3) {
+      const radii = [...d.radii];
+      radii[0] = d.radius || 0;                    // the first corner is made as the room closes
+      if (radii.some((r) => r > 0)) pts = fillet(pts, radii, true);
+    }
     this.cancelDraw();
     if (kind === "measure" && pts.length === 2) {
       this.hooks.onMeasure && this.hooks.onMeasure(Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), pts);

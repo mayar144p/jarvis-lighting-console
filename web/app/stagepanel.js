@@ -347,9 +347,7 @@ function initVisBar() {
   };
   $$("#vis-mouse button").forEach((b) => b.addEventListener("click", () => mouse(b.dataset.mouse)));
   $$("#vis-cams button").forEach((b) => b.addEventListener("click", () => {
-    // Arrange works in the perspective view: a flat view leaves it first
-    if (b.dataset.cam !== "per" && document.body.classList.contains("arranging")) $("#arrange-btn").click();
-    stage.setProjection(b.dataset.cam);
+    stage.setProjection(b.dataset.cam);          // (Arrange works in every view)
     keep("visCam", stage.proj);
   }));
   $("#vis-fit").addEventListener("click", () => stage.fitRoom());
