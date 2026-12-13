@@ -36,12 +36,21 @@ from app import config
 HF = "https://huggingface.co"
 # What the desk offers.  The file itself is found in the repo's listing
 # when downloading (its name, size and SHA-256 come from there).
+# `sees`: it comes with its picture part (a projector, "mmproj" in the repo):
+# it can look at a photo of the room or the rig, a sketch, the 3D view.  The
+# text-only ones are the better planners for their size, so the one picked for
+# a computer is a text-only one; one that sees is there to choose.
 CATALOG = [
     {"id": "qwen3-8b", "label": "Qwen3 8B", "repo": "Qwen/Qwen3-8B-GGUF", "quant": "Q4_K_M",
-     "gb": 5.0, "ram_gb": 16, "note": "for 16 GB computers"},
+     "gb": 5.0, "ram_gb": 16, "note": "for 16 GB computers", "sees": False},
     {"id": "qwen3-14b", "label": "Qwen3 14B", "repo": "Qwen/Qwen3-14B-GGUF", "quant": "Q4_K_M",
-     "gb": 9.0, "ram_gb": 32, "note": "smarter; 32 GB of memory or a 10 GB graphics card"},
+     "gb": 9.0, "ram_gb": 32, "note": "smarter; 32 GB of memory or a 10 GB graphics card", "sees": False},
+    {"id": "gemma-3-4b", "label": "Gemma 3 4B", "repo": "ggml-org/gemma-3-4b-it-GGUF", "quant": "Q4_K_M",
+     "gb": 3.4, "ram_gb": 12, "note": "reads photos and sketches of the room; a simpler planner", "sees": True},
+    {"id": "gemma-3-12b", "label": "Gemma 3 12B", "repo": "ggml-org/gemma-3-12b-it-GGUF", "quant": "Q4_K_M",
+     "gb": 8.2, "ram_gb": 24, "note": "reads photos and sketches; 24 GB of memory or a 10 GB graphics card", "sees": True},
 ]
+PROJECTOR = ".mmproj.gguf"            # a model's picture part, kept beside it: <model>.mmproj.gguf
 IDLE_S = 600
 CHUNK = 1 << 20
 
@@ -62,7 +71,20 @@ def folder() -> Path:
 
 
 def models() -> list[dict]:
-    return [{"file": p.name, "bytes": p.stat().st_size} for p in sorted(folder().glob("*.gguf"))]
+    """The model files here (a model's picture part is not a model of its own)."""
+    return [{"file": p.name, "bytes": p.stat().st_size, "sees": _projector(p).is_file()}
+            for p in sorted(folder().glob("*.gguf")) if not p.name.endswith(PROJECTOR)]
+
+
+def _projector(model: Path) -> Path:
+    return model.with_name(model.stem + PROJECTOR)
+
+
+def sees(model: str) -> bool:
+    """Can the desk's own AI with this model (its file or name) see pictures?"""
+    name = Path(str(model or "")).name
+    stem = name[:-5] if name.endswith(".gguf") else name
+    return (folder() / (stem + PROJECTOR)).is_file()
 
 
 def runtime() -> list[str] | None:
@@ -126,6 +148,8 @@ def start(wait_s: float = 180.0) -> bool:
         _port = _free_port()
         args = cmd + ["-m", str(model), "--host", "127.0.0.1", "--port", str(_port),
                       "-c", "8192", "-ngl", "99", "--jinja", "--alias", model.stem]
+        if _projector(model).is_file():
+            args += ["--mmproj", str(_projector(model))]       # (it sees pictures)
         flags = 0x08000000 if os.name == "nt" else 0          # CREATE_NO_WINDOW
         _proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=flags)
@@ -228,7 +252,7 @@ def _fits(item: dict, ram: float, vram: float, free: float) -> tuple[bool, str]:
         return False, f"needs {item['gb'] + 1:.0f} GB free on the disk (has {free:.0f} GB)"
     if ram < 12:
         return False, "this computer has under 12 GB of memory"
-    if item["id"] == "qwen3-14b" and ram < item["ram_gb"] and vram < 10:
+    if item["id"] in ("qwen3-14b", "gemma-3-12b") and ram < item["ram_gb"] and vram < 10:
         return True, "slow"
     return True, ""
 
@@ -245,7 +269,9 @@ def suggest() -> dict:
         options.append({"id": item["id"], "ok": ok, "slow": slow,
                         "why": (f"it would be slow here: it wants {item['ram_gb']} GB of memory or a 10 GB graphics card"
                                 if slow else why)})
-    fitting = [o for o in options if o["ok"] and not o["slow"]] or [o for o in options if o["ok"]]
+    plain = {m["id"] for m in CATALOG if not m.get("sees")}       # (the pick: the better planner)
+    fitting = [o for o in options if o["ok"] and not o["slow"] and o["id"] in plain] \
+        or [o for o in options if o["ok"] and o["id"] in plain] or [o for o in options if o["ok"]]
     pick = fitting[-1] if fitting else options[0]
     return {"id": pick["id"], "ok": pick["ok"], "why": pick["why"], "options": options,
             "ram_gb": round(ram, 1), "vram_gb": round(vram, 1), "free_gb": round(free, 1)}
@@ -266,10 +292,22 @@ def resolve(item: dict) -> dict:
     if status != 200:
         raise ValueError(f"Hugging Face answered {status}")
     files = json.loads(b"".join(body).decode("utf-8"))
-    hit = next((f for f in files if str(f.get("path", "")).endswith(".gguf")
-                and item["quant"].lower() in f["path"].lower()), None)
+    ggufs = [f for f in files if str(f.get("path", "")).endswith(".gguf")]
+    hit = next((f for f in ggufs if item["quant"].lower() in f["path"].lower() and "mmproj" not in f["path"].lower()), None)
     if not hit:
         raise ValueError(f"no {item['quant']} file in {item['repo']}")
+    out = _entry(item, hit)
+    if item.get("sees"):
+        # its picture part: the repo's mmproj file (16-bit if there's a choice)
+        proj = sorted((f for f in ggufs if "mmproj" in f["path"].lower()),
+                      key=lambda f: (0 if "f16" in f["path"].lower() else 1 if "q8" in f["path"].lower() else 2, f["path"]))
+        if not proj:
+            raise ValueError(f"{item['repo']} has no picture part (mmproj) file")
+        out["projector"] = _entry(item, proj[0])
+    return out
+
+
+def _entry(item: dict, hit: dict) -> dict:
     lfs = hit.get("lfs") or {}
     return {"file": Path(hit["path"]).name, "bytes": int(lfs.get("size") or hit.get("size") or 0),
             "sha256": str(lfs.get("oid") or lfs.get("sha256") or ""),
@@ -402,38 +440,60 @@ def _fetch(item: dict) -> None:
         if runtime() is None:
             fetch_engine()                    # first the engine, then the model
         info = resolve(item)
-        _dl.update(file=info["file"], total=info["bytes"])
+        _dl["base"] = 0
+        proj = info.get("projector")
+        _dl.update(file=info["file"], total=info["bytes"] + (proj["bytes"] if proj else 0))
         target = folder() / info["file"]
-        part = target.with_name(target.name + ".part")
-        have = part.stat().st_size if part.exists() else 0
-        sha = hashlib.sha256()
-        if have:
-            with part.open("rb") as f:                      # resume: hash what's there
-                for chunk in iter(lambda: f.read(CHUNK), b""):
-                    sha.update(chunk)
-        status_, _h, body = _get(info["url"], {"Range": f"bytes={have}-"} if have else {})
-        if status_ == 200 and have:                         # no resume on the server: start over
-            have, sha = 0, hashlib.sha256()
-            part.unlink()
-        elif status_ not in (200, 206):
-            raise ValueError(f"the download answered {status_}")
-        _dl["done"] = have
-        with part.open("ab") as out:
-            for chunk in body:
-                if _dl.get("paused"):
-                    _dl.update(running=False)
-                    return
-                out.write(chunk)
-                sha.update(chunk)
-                _dl["done"] += len(chunk)
-        if info["sha256"] and sha.hexdigest() != info["sha256"]:
-            part.unlink()
-            raise ValueError("the file arrived damaged (its fingerprint doesn't match) - download it again")
-        part.replace(target)
+        if proj and _projector(target).is_file():
+            _dl.update(done=proj["bytes"], base=proj["bytes"])     # (fetched before a pause)
+        elif proj:
+            # the picture part first (small): the model only counts once both are here
+            _fetch_file(proj, _projector(target), count=False)
+            if _dl.get("paused"):
+                _dl.update(running=False)
+                return
+        _fetch_file(info, target)
+        if _dl.get("paused"):
+            _dl.update(running=False)
+            return
         _dl.update(running=False, finished=True)
         (folder() / WANTED).unlink(missing_ok=True)       # the installer's tick: done
     except (OSError, ValueError, urllib.error.URLError) as exc:
         _dl.update(running=False, error=str(exc))
+
+
+def _fetch_file(info: dict, target: Path, count: bool = True) -> None:
+    """One file, resumed where a cut-short download left it, its fingerprint
+    checked.  The progress (_dl["done"]) runs on over both of a model's files;
+    a pause returns with the part kept."""
+    base = _dl.get("done", 0) if not count else _dl.get("base", 0)
+    part = target.with_name(target.name + ".part")
+    have = part.stat().st_size if part.exists() else 0
+    sha = hashlib.sha256()
+    if have:
+        with part.open("rb") as f:                      # resume: hash what's there
+            for chunk in iter(lambda: f.read(CHUNK), b""):
+                sha.update(chunk)
+    status_, _h, body = _get(info["url"], {"Range": f"bytes={have}-"} if have else {})
+    if status_ == 200 and have:                         # no resume on the server: start over
+        have, sha = 0, hashlib.sha256()
+        part.unlink()
+    elif status_ not in (200, 206):
+        raise ValueError(f"the download answered {status_}")
+    _dl["done"] = base + have
+    with part.open("ab") as out:
+        for chunk in body:
+            if _dl.get("paused"):
+                return
+            out.write(chunk)
+            sha.update(chunk)
+            _dl["done"] += len(chunk)
+    if info["sha256"] and sha.hexdigest() != info["sha256"]:
+        part.unlink()
+        raise ValueError("the file arrived damaged (its fingerprint doesn't match) - download it again")
+    part.replace(target)
+    if not count:
+        _dl["base"] = _dl["done"]                       # (the model's own bytes count on from here)
 
 
 def import_pack(path: str) -> dict:
@@ -502,6 +562,7 @@ def remove(file: str) -> dict:
         raise ValueError("no such model")
     stop()
     p.unlink()
+    _projector(p).unlink(missing_ok=True)          # (its picture part goes with it)
     return status()
 
 

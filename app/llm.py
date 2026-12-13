@@ -129,6 +129,206 @@ def save_settings(mode=None, key=None, model=None, local_url=None, local_model=N
     return public()
 
 
+# ------------------------------------------------------------ pictures
+# Which AIs can see a picture (a photo of the room or the rig, the 3D view).
+# A picture never goes to one that can't: it is taken out of the request and
+# the AI is told it was there, so it says it can't see it instead of making
+# something up.  An online model that refuses a picture is remembered.
+_SEES = re.compile(r"vision|\bvl\b|[-_.]vl\b|vl[-_]|llava|gemma-?3|gemma-?4|minicpm-?v|pixtral|moondream|"
+                   r"qwen[\d.]*-?vl|qwen2\.5-?omni|llama-?3\.2-?vision|llama-?4|mistral-small-?3|granite-?vision|"
+                   r"gpt-4o|gpt-4\.1|gpt-5|o3|o4|gemini|claude|grok-.*vision|internvl", re.I)
+BLIND_NOTE = ("[A picture was attached, but the AI answering now can't see pictures. Say so in one line - "
+              "they can switch to an AI that sees (Settings -> AI) or trace a floor plan (Arrange -> Draw -> "
+              "Upload a floor plan) - and don't guess what it shows.]")
+
+
+def _blind_models() -> set[str]:
+    try:
+        got = json.loads(_settings_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        got = {}
+    return {str(m) for m in got.get("no_pictures") or []}
+
+
+def _learn_blind(model: str) -> None:
+    """This model refused a picture: never send it one again."""
+    try:
+        cur = json.loads(_settings_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cur = {}
+    seen = set(cur.get("no_pictures") or [])
+    if model in seen:
+        return
+    cur["no_pictures"] = sorted(seen | {model})
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    _settings_file().write_text(json.dumps(cur, indent=1), encoding="utf-8")
+
+
+def can_see(ai: dict | None) -> bool:
+    """Can this AI ({name, url, model}) take a picture?  The desk's own
+    offline AI: when its model came with its picture part (localai's
+    projector).  Ollama / LM Studio: by the model's name.  Online: yes,
+    unless this model has refused one."""
+    if not ai:
+        return False
+    model = str(ai.get("model") or "")
+    if model in _blind_models():
+        return False
+    if ai.get("name") == "local":
+        own = _local_url()
+        if own and str(ai.get("url") or "").startswith(own.rsplit("/v1", 1)[0]):
+            try:
+                from . import localai
+                return localai.sees(model)
+            except ImportError:
+                return False
+        return bool(_SEES.search(model))
+    return True
+
+
+def _has_picture(messages: list[dict]) -> bool:
+    return any(isinstance(m.get("content"), list) and any(isinstance(p, dict) and p.get("type") == "image_url"
+                                                          for p in m["content"]) for m in messages)
+
+
+def _without_pictures(messages: list[dict]) -> list[dict]:
+    """The request with every picture taken out, and the AI told so."""
+    out = []
+    for m in messages:
+        c = m.get("content")
+        if isinstance(c, list) and any(isinstance(p, dict) and p.get("type") == "image_url" for p in c):
+            text = " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict) and p.get("type") == "text")
+            m = {**m, "content": (text + "\n\n" + BLIND_NOTE).strip()}
+        out.append(m)
+    return out
+
+
+def _refused_picture(code: int, detail: str) -> bool:
+    return code in (400, 415, 422, 500) and bool(re.search(
+        r"image|vision|multimodal|multi-modal|modalit|image_url|mmproj|does not support (this )?input", detail, re.I))
+
+
+# ------------------------------------------------------------ which models
+# The online service says which models it offers (GET {base}/models, as every
+# OpenAI-style service has): Settings lists them, a model it no longer offers
+# is caught before it fails mid-show, and a newer one of the same family is
+# suggested - so the desk keeps up with releases without a new version.
+_online_seen: dict = {"t": 0.0, "models": None, "sig": ""}
+ONLINE_LIST_S = 900
+_NOT_CHAT = re.compile(r"embed|tts|imagen|image-generation|-image\b|audio|live|veo|aqa|learnlm|robotics|"
+                       r"computer-use|whisper|dall-e|moderation|transcribe|search", re.I)
+
+
+def online_models(force: bool = False, wait: bool = True) -> list[str] | None:
+    """The models the online service offers (asked at most every 15 min),
+    or None when it can't be asked.  wait=False: what was last seen, asked
+    again in the background."""
+    st = settings()
+    if not st["key"]:
+        return None
+    sig = config.LLM_BASE_URL + "|" + st["key"][-6:]
+    same = _online_seen["sig"] == sig
+    if same and not force and time.monotonic() - _online_seen["t"] < ONLINE_LIST_S:
+        return _online_seen["models"]
+    if not wait and not force:
+        if not _online_seen.get("asking"):
+            _online_seen["asking"] = True
+
+            def ask():
+                try:
+                    online_models(force=True)
+                finally:
+                    _online_seen["asking"] = False
+            threading.Thread(target=ask, name="online-models-ask", daemon=True).start()
+        return _online_seen["models"] if same else None
+    models = None
+    try:
+        req = urllib.request.Request(f"{config.LLM_BASE_URL}/models",
+                                     headers={"Authorization": f"Bearer {st['key']}"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        models = sorted({str(m.get("id")).split("models/", 1)[-1] for m in data.get("data") or [] if m.get("id")})
+    except (OSError, ValueError, urllib.error.URLError):
+        models = _online_seen["models"] if same else None      # (offline now: keep what was seen)
+    _online_seen.update(t=time.monotonic(), models=models, sig=sig)
+    return models
+
+
+def _family(model: str) -> tuple:
+    drop = {"preview", "exp", "latest", "it", "instruct", "models"}
+    return tuple(w for w in re.findall(r"[a-z]+", str(model).lower()) if w not in drop)
+
+
+def _version(model: str) -> tuple:
+    # the model's own version numbers, not a date (a "09-2025" preview tag)
+    bare = re.sub(r"-\d{2}-\d{4}\b|-\d{3,8}\b", "", str(model))      # (09-2025, -001, -20250514)
+    nums = re.findall(r"\d+(?:\.\d+)?", bare)
+    return tuple(float(n) for n in nums)
+
+
+def closest(model: str, offered: list[str] | None, newer_only: bool = False) -> str | None:
+    """The model to use instead of `model`: the newest stable one of the same
+    family (gemini ... flash lite), else of the nearest family.  newer_only:
+    only one newer than `model` itself."""
+    if not offered:
+        return None
+    fam = _family(model)
+    talk = bool(_NOT_CHAT.search(model))
+    pool = [m for m in offered if bool(_NOT_CHAT.search(m)) == talk]
+    same = [m for m in pool if _family(m) == fam]
+    near = same or [m for m in pool if fam and _family(m)[:1] == fam[:1] and set(fam) <= set(_family(m))] \
+        or [m for m in pool if fam and _family(m)[:1] == fam[:1]]
+    if not near:
+        return None
+    stable = [m for m in near if not re.search(r"preview|exp", m, re.I)] or near
+    best = max(stable, key=lambda m: (_version(m), -len(m)))
+    if newer_only and (best == model or _version(best) <= _version(model)):
+        return None
+    return best if best != model else None
+
+
+def model_check() -> dict:
+    """Is the online model still offered, and is there a newer one?"""
+    st = settings()
+    offered = online_models(wait=False)
+    if not st["key"] or not offered:
+        return {"listed": bool(offered), "gone": False, "suggest": None, "newer": None}
+    gone = st["model"] not in offered
+    return {"listed": True, "gone": gone,
+            "suggest": closest(st["model"], offered) if gone else None,
+            "newer": None if gone else closest(st["model"], offered, newer_only=True)}
+
+
+def _gone(detail: str, model: str) -> bool:
+    # (only when the error is about the model: a wrong address is a plain 404 too)
+    if not re.search(r"model", detail, re.I) and model not in detail:
+        return False
+    return bool(re.search(r"not found|does not exist|no longer|deprecated|decommissioned|unknown model|"
+                          r"invalid model|is not supported for|model_not_found", detail, re.I))
+
+
+def _gone_message(ai: dict) -> str:
+    if ai.get("name") != "online":
+        return f"the local AI has no model {ai['model']!r} - pick one in Settings -> AI"
+    sug = closest(ai["model"], online_models(force=True))
+    return (f"the AI service doesn't offer the model {ai['model']!r} any more - "
+            + (f"{sug!r} is the nearest it has; " if sug else "")
+            + "pick one in Settings -> AI")
+
+
+def live_model() -> str:
+    """The model for talking: the one set, unless the service no longer has
+    it - then its newest talking (native audio) model."""
+    offered = online_models(wait=False)
+    want = config.LIVE_MODEL.split("models/", 1)[-1]
+    if not offered or want in offered:
+        return want
+    talk = [m for m in offered if re.search(r"native-audio|live", m, re.I)]
+    if not talk:
+        return want
+    return max(talk, key=lambda m: (bool(re.search(r"native-audio", m)), _version(m), m))
+
+
 def _online() -> dict | None:
     st = settings()
     return {"name": "online", "url": config.LLM_BASE_URL, "key": st["key"], "model": st["model"]} \
@@ -210,7 +410,26 @@ def public(wait: bool = True) -> dict:
             "local_url": st["local_url"], "local_model": st["local_model"],
             "local_running": bool(models), "local_models": models or [],
             "available": available(), "last_used": last_used, "last_note": last_note,
-            "web": st["web"], "google_search": google() is not None}
+            "web": st["web"], "google_search": google() is not None,
+            "can_see": _sees_now(), "online_models": [m for m in online_models(wait=False) or [] if not _NOT_CHAT.search(m)],
+            "model_check": model_check(), "no_pictures": sorted(_blind_models())}
+
+
+def _sees_now() -> bool:
+    """Can the AI that answers first see a picture?"""
+    st = settings()
+    online = _online()
+    if st["mode"] != "local" and online is not None:
+        return can_see(online)
+    local = _local()
+    if local is not None:
+        return can_see(local)
+    try:
+        from . import localai
+        f = localai._model_file()
+        return bool(f) and localai.sees(f.stem)
+    except (ImportError, OSError):
+        return False
 
 
 def transcribe(audio_b64: str, fmt: str = "wav") -> str:
@@ -288,7 +507,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
     if mode != "local" and online is not None:
         try:
             # Auto doesn't sit out a "retry in 46 s": the offline AI takes over
-            msg = _chat(online, messages, tools, tool_choice, temperature, patient=mode == "online")
+            msg = _chat(online, _fit(online, messages), tools, tool_choice, temperature, patient=mode == "online")
             last_used, last_note = "online", ""
             return msg
         except LLMError as exc:
@@ -303,12 +522,17 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
     if local is None:
         raise LLMError((why + "; " if mode == "auto" else "") + "no local AI is running - "
                        "download the offline AI in Settings -> AI, or start Ollama")
-    msg = _chat(local, messages, tools, tool_choice, temperature)
+    msg = _chat(local, _fit(local, messages), tools, tool_choice, temperature)
     last_used = "local"
     last_note = "" if mode == "local" else (
         ("Gemini limit reached" if "limit" in why else "No online AI" if "key" in why
          else "Gemini didn't answer") + " - using the offline AI")
     return msg
+
+
+def _fit(ai: dict, messages: list[dict]) -> list[dict]:
+    """The request as this AI can take it: no picture for one that can't see."""
+    return messages if not _has_picture(messages) or can_see(ai) else _without_pictures(messages)
 
 
 def _start_local() -> dict | None:
@@ -361,6 +585,14 @@ def _chat(ai: dict, messages: list[dict], tools, tool_choice, temperature: float
                                 + (f" - try again in {int(wait)} s" if wait else "") + ".")
                 raise last from exc
             last = LLMError(f"AI service HTTP {exc.code}: {detail}")
+            if _has_picture(body["messages"]) and _refused_picture(exc.code, full):
+                _learn_blind(ai["model"])             # it can't see: tell it so, and ask again
+                body["messages"] = _without_pictures(body["messages"])
+                data = json.dumps(body).encode("utf-8")
+                continue
+            if exc.code in (400, 404) and _gone(full, ai["model"]):
+                last = LLMError(_gone_message(ai))
+                raise last from exc
             if exc.code == 400 and "reasoning" in full.lower() and "reasoning_effort" in body:
                 _no_effort.add(ai["model"])           # this model doesn't think: ask again plainly
                 body.pop("reasoning_effort", None)
@@ -472,7 +704,7 @@ def live_token(minutes: int = 30) -> dict:
     token = str(got.get("name") or "")
     if not token:
         raise LLMError("Gemini answered without a pass for talking")
-    model = config.LIVE_MODEL
+    model = live_model()
     setup = {"setup": {"model": model if model.startswith("models/") else f"models/{model}",
                        "generationConfig": {"responseModalities": ["AUDIO"]},
                        "systemInstruction": {"parts": [{"text": LIVE_SAYS}]},

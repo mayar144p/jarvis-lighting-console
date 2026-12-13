@@ -75,6 +75,10 @@
 .ai-model.rec { border-color: var(--lit); background: var(--select); }
 .ai-rec { margin-left: 8px; font: 600 var(--t-xs) var(--font); text-transform: uppercase; letter-spacing: .05em; color: var(--lit); }
 .ai-model .warn { color: var(--blind); }
+.ai-sees { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--lit); border-radius: 999px; font: 600 var(--t-xs) var(--font); color: var(--lit); }
+.ai-sees.off { border-color: var(--line-strong); color: var(--text-3); }
+.ai-panel .warn { color: var(--blind); }
+.ai-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--blind); border-radius: 8px; color: var(--blind); font-size: var(--t-s); }
 
 .ai-learn { display: grid; gap: 14px; max-width: 900px; }
 .ai-learn-sec h4 { margin: 0 0 2px; }

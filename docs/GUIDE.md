@@ -880,6 +880,24 @@ preferences (Settings → AI → **What the AI has learned…**: keep, forget or
 view** sends a small picture of the view with each message, and **Photo…**
 (or paste / drop) gives it a picture to match.
 
+**Pictures and which AI sees them.** The online AI sees pictures. Of the
+offline models in Settings → AI, the ones marked **sees pictures** (Gemma 3)
+do, and the text-only ones (Qwen3, the better planners) don't. Settings → AI
+says whether the AI answering now can. A picture is never sent to an AI
+that can't see: the desk takes it out and the AI says in one line that it
+can't see it, without guessing. If an online model refuses a picture, the
+desk remembers that and stops sending it pictures. An offline model that
+sees comes with a second small file (its picture part), downloaded with it
+and removed with it.
+
+**Keeping up with new models.** Settings → AI reads the list of models the
+online service offers and lets you pick from it. If the service stops
+offering the model you use, it warns you before the show, with
+**Use …** for the nearest one it still has. If the service has a newer
+model of the same family, it shows **Newer: …** with **Use it**. Talking
+moves to the service's newest talking model by itself when its own is
+retired. If the list can't be read (no internet), nothing changes.
+
 It works the whole desk in words: it adds lights from the library (*"add a
 Chauvet Intimidator Spot 260"*; it asks when several fit and says so when a
 model isn't there), places them (*"middle of the front truss"*, *"both

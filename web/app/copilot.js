@@ -185,8 +185,18 @@ async function lightReadings(spots) {
   } catch (e) { return null; }
 }
 
+// Can the AI answering now see a picture?  (The desk's offline AI: only a
+// model that came with its picture part.  The desk never sends a picture to
+// one that can't - it tells it one was there - so this is just to say so.)
+export function aiSees() {
+  const ai = state.status && state.status.ai;
+  return !(ai && ai.can_see === false);
+}
+const BLIND = "The AI answering now can't see pictures - choose one that does in Settings → AI (the online AI, or an offline model marked \"sees pictures\").";
+
 function setAttached(url) {
   attached = url;
+  if (url && !aiSees()) toast(BLIND, "bad");
   const el = $("#ai-att");
   el.hidden = !url;
   el.replaceChildren(...(url ? [h("img", { src: url, alt: "" }), h("button.x", { title: "Remove the photo", onclick: () => setAttached(null) }, "×")] : []));
@@ -373,6 +383,7 @@ async function plan(text) {
  *  sketch): the online AI looks at it.  False when no online AI is set up. */
 export async function askWithPhoto(file, text) {
   if (!assistantOn()) return false;
+  if (!aiSees()) return "blind";
   openCopilot("chat");
   setAttached(await shrink(URL.createObjectURL(file), 1024));
   say("user", text);

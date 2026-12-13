@@ -25,8 +25,17 @@ class H(BaseHTTPRequestHandler):
         self._send({"data": [{"id": alias}]})
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        self._send({"choices": [{"message": {"role": "assistant", "content": "local says hi from " + alias}}]})
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if b'"image_url"' in body and "--mmproj" not in args:
+            data = b'{"error":{"code":500,"message":"image input is not supported - you may need to provide the mmproj"}}'
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        seen = " (saw the picture)" if b'"image_url"' in body else ""
+        self._send({"choices": [{"message": {"role": "assistant", "content": "local says hi from " + alias + seen}}]})
 
 
 HTTPServer(("127.0.0.1", port), H).serve_forever()

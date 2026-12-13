@@ -33,7 +33,23 @@ export function aiPanel() {
     const seg = h("div.seg", ...MODES.map(([k, label, hint]) => h("button" + (d.mode === k ? ".on" : ""), {
       title: hint, onclick: async () => { const r = await setAiMode(k); if (r) refresh(); } }, label)));
     const key = h("input", { type: "password", autocomplete: "off", placeholder: d.has_key ? "a key is saved - type to replace it" : "paste your Gemini API key" });
-    const model = h("input", { type: "text", value: d.model || "" });
+    // the models the service offers now (read from it): pick from the list
+    const offered = d.online_models || [];
+    const listId = "ai-model-list";
+    const model = h("input", { type: "text", value: d.model || "", list: listId, placeholder: "e.g. gemini-3.5-flash-lite" });
+    const modelList = h("datalist", { id: listId }, ...offered.map((m) => h("option", { value: m })));
+    const mc = d.model_check || {};
+    const useModel = (m) => h("button.btn.small", { onclick: () => save({ model: m }) }, `Use ${m}`);
+    const modelNote = !d.has_key ? null
+      : mc.gone ? h("div.ai-warn", `The service doesn't offer ${d.model} any more - the AI will fail until another is chosen.`,
+        mc.suggest ? useModel(mc.suggest) : null)
+        : mc.newer ? h("div.muted.small.row-btns", `Newer: ${mc.newer}.`, useModel(mc.newer))
+          : mc.listed ? h("div.muted.small", `${offered.length} models offered by the service - type to pick from them.`)
+            : h("div.muted.small", "The service's list of models couldn't be read just now.");
+    // pictures (a photo or sketch of the room, the 3D view): only an AI that sees
+    const sees = h("p.small" + (d.can_see === false ? ".warn" : ".muted"), d.can_see === false
+      ? "The AI answering now can't see pictures: a photo or sketch of the room isn't read (it says so). The online AI, or an offline model marked \"sees pictures\", can."
+      : "The AI answering now can see pictures (a photo or sketch of the room).");
     const ollama = h("input", { type: "text", value: d.local_url || "", placeholder: "http://127.0.0.1:11434/v1" });
     const pack = h("input", { type: "text", placeholder: "the AI pack's path, e.g. E:\\qwen3-8b.gguf" });
     // or pick the file: streamed to the desk (a 5 GB pack takes a minute or two)
@@ -80,6 +96,7 @@ export function aiPanel() {
       h("h3", "Which AI"), seg,
       h("p.muted.small", (MODES.find((m) => m[0] === d.mode) || [, , ""])[2]
         + (d.last_note ? ` · last time: ${d.last_note}` : "")),
+      d.available ? sees : null,
       h("h3", "Looking things up online"),
       h("label.check", h("input", { type: "checkbox", checked: d.web !== false, onchange: (e) => save({ web: e.target.checked }) }),
         " Let the AI look things up online for ideas (a theme's colours, a genre's style, a light's real abilities)"),
@@ -89,7 +106,8 @@ export function aiPanel() {
       h("h3", "Online (Gemini)"),
       h("div.form-grid",
         h("label.field", h("span", "API key"), key),
-        h("label.field", h("span", "Model"), model)),
+        h("label.field", h("span", "Model"), model, modelList)),
+      modelNote,
       h("div.row-btns", h("button.btn", { onclick: () => save({ ...(key.value.trim() ? { key: key.value.trim() } : {}), model: model.value.trim() }) }, "Save"),
         h("span.muted.small", "Free key: aistudio.google.com. It stays on this computer, never in a show or a bug report.")),
       h("h3", "Offline AI (on this computer)"),
@@ -97,7 +115,7 @@ export function aiPanel() {
         ? `Running: ${(d.local_models || []).join(", ")}`
         : (off.models || []).length ? "Ready - it starts by itself the first time the copilot needs it (the first answer takes a minute)."
           : "Not installed yet."),
-      ...(off.models || []).map((m) => h("div.row-btns", h("span", m.file), h("span.muted.small", gb(m.bytes)),
+      ...(off.models || []).map((m) => h("div.row-btns", h("span", m.file), m.sees ? h("span.ai-sees", "sees pictures") : null, h("span.muted.small", gb(m.bytes)),
         h("button.btn.small.danger", { onclick: () => local({ remove: m.file }) }, "Remove"))),
       // every model, the one for this computer marked; the operator picks
       (off.runtime || off.can_fetch_engine) && !dl.running ? h("div.ai-models",
@@ -107,6 +125,7 @@ export function aiPanel() {
           const have = (off.models || []).some((f) => f.file.toLowerCase().includes(m.repo.split("/")[1].replace("-GGUF", "").toLowerCase()));
           return h("div.ai-model" + (m.id === sug.id ? ".rec" : ""),
             h("div", h("b", m.label), m.id === sug.id && o.ok ? h("span.ai-rec", "recommended") : null,
+              h("span.ai-sees" + (m.sees ? "" : ".off"), m.sees ? "sees pictures" : "text only"),
               h("div.muted.small", `${m.gb} GB · ${m.note}`),
               !o.ok ? h("div.small.warn", `Not on this computer: ${o.why}`) : o.slow ? h("div.small.warn", `Works, but ${o.why}`) : null),
             have ? h("span.muted.small", "installed")

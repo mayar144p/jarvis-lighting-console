@@ -176,8 +176,11 @@ function roomFromPhoto() {
     const f = inp.files[0];
     if (!f) return;
     const m = await import("./copilot.js");
-    if (!(await m.askWithPhoto(f, PHOTO_ASK))) {
-      toast("Reading a picture needs the online AI (Settings → AI). Or trace it: Draw → Upload a floor plan.", "bad");
+    const went = await m.askWithPhoto(f, PHOTO_ASK);
+    if (went === "blind") {
+      toast("The AI answering now can't see pictures: choose one that does in Settings → AI, or trace it: Draw → Upload a floor plan.", "bad");
+    } else if (!went) {
+      toast("Reading a picture needs an AI that sees (Settings → AI). Or trace it: Draw → Upload a floor plan.", "bad");
     }
   });
   inp.click();

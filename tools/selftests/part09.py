@@ -12968,3 +12968,181 @@ def test_room_model() -> None:
     check("the browser reads glTF, OBJ, STL and COLLADA, each face both ways round, its units guessed",
           all(k in st for k in ("GLTFLoader", "OBJLoader", "STLLoader", "ColladaLoader", "function twoSided(g)", "export function guessScale"))
           and (ROOT / "web" / "vendor" / "three" / "addons" / "loaders" / "ColladaLoader.js").is_file(), "")
+
+
+def test_ai_pictures_and_models() -> None:
+    """Pictures only go to an AI that can see them (taken out and the AI told
+    otherwise, and a model that refuses one is remembered); the desk's own
+    AI can download a model that sees (with its picture part); the online
+    service's model list is read: a model it no longer offers is caught, with
+    the nearest suggested, and a newer one is pointed out."""
+    print("AI: pictures only to an AI that sees; models kept up to date")
+    import hashlib
+    import json as _json
+    import os
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from app import llm, localai
+    from app import config as cfg
+
+    offered = ["models/gemini-2.5-flash-lite", "models/gemini-3.5-flash-lite", "models/gemini-4.0-flash-lite-preview",
+               "models/gemini-3.5-pro", "models/text-embedding-004", "models/gemini-2.5-flash-native-audio-preview-09-2025",
+               "models/gemini-3.5-flash-native-audio"]
+    seen: list = []
+
+    class Online(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, obj):
+            body = _json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            seen.append(("GET", self.path, self.headers.get("Authorization", "")))
+            self._send(200, {"object": "list", "data": [{"id": m} for m in offered]})
+
+        def do_POST(self):
+            req = _json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+            pic = "image_url" in _json.dumps(req["messages"])
+            seen.append(("POST", req["model"], pic, _json.dumps(req["messages"])))
+            if req["model"] == "blind-1" and pic:
+                return self._send(400, {"error": {"message": "This model does not support image input."}})
+            if req["model"] == "gemini-1.5-flash-lite":
+                return self._send(404, {"error": {"message": "models/gemini-1.5-flash-lite is not found for API version v1beta"}})
+            self._send(200, {"choices": [{"message": {"role": "assistant", "content": "ok " + ("saw" if pic else "text")}}]})
+    srv = HTTPServer(("127.0.0.1", 0), Online)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    saved = (cfg.DATA, cfg.LLM_API_KEY, cfg.LLM_BASE_URL, cfg.LIVE_MODEL, os.environ.get("LLAMA_SERVER"), localai.transport)
+    photo = [{"role": "user", "content": [{"type": "text", "text": "make the room from this"},
+                                          {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]}]
+    with tempfile.TemporaryDirectory() as td:
+        cfg.DATA = Path(td)
+        cfg.LLM_API_KEY = ""
+        cfg.LLM_BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
+        cfg.LIVE_MODEL = "models/gemini-2.5-flash-native-audio-preview-09-2025"
+        os.environ["LLAMA_SERVER"] = str(ROOT / "tools" / "selftests" / "fake_llama.py")
+        llm._online_seen.update(t=0.0, models=None, sig="")
+        llm._local_seen["t"] = 0.0
+        try:
+            # ---- which AIs can see
+            check("an online AI sees pictures", llm.can_see({"name": "online", "model": "gemini-3.5-flash-lite"}), "")
+            check("Ollama with a text model doesn't", not llm.can_see({"name": "local", "url": "http://127.0.0.1:11434/v1", "model": "qwen3:8b"}), "")
+            check("...with a vision model it does", llm.can_see({"name": "local", "url": "http://127.0.0.1:11434/v1", "model": "qwen2.5vl:7b"})
+                  and llm.can_see({"name": "local", "url": "http://127.0.0.1:11434/v1", "model": "gemma3:12b"}), "")
+            stripped = llm._without_pictures(photo)
+            check("a picture for an AI that can't see is taken out, and it is told so",
+                  not llm._has_picture(stripped) and "make the room from this" in stripped[0]["content"]
+                  and "can't see pictures" in stripped[0]["content"], str(stripped))
+            check("a request without a picture goes as it is", llm._fit({"name": "local", "model": "x"}, [{"role": "user", "content": "hi"}])
+                  == [{"role": "user", "content": "hi"}], "")
+            # ---- the online AI refuses a picture: remembered, asked again without it
+            llm.save_settings(mode="online", key="AIza" + "p" * 35, model="blind-1")
+            msg = llm.chat(photo)
+            posts = [s for s in seen if s[0] == "POST"]
+            check("an online model that refuses a picture: asked again without it, and it answers",
+                  msg["content"] == "ok text" and len(posts) == 2 and posts[0][2] and not posts[1][2], str(posts))
+            check("...and it is remembered: no picture is sent to it again",
+                  "blind-1" in llm.public()["no_pictures"] and not llm.can_see(llm._online()), str(llm.public()["no_pictures"]))
+            seen.clear()
+            llm.chat(photo)
+            check("...next time the picture never leaves the desk", [s[2] for s in seen if s[0] == "POST"] == [False], str(seen))
+            check("the screen is told the AI answering can't see", llm.public()["can_see"] is False, "")
+            llm.save_settings(model="gemini-3.5-flash-lite")
+            check("a model that sees: the screen is told so", llm.public()["can_see"] is True, "")
+            seen.clear()
+            check("...and the picture goes with the request", llm.chat(photo)["content"] == "ok saw", str(seen))
+            # ---- the service's model list
+            got = llm.online_models(force=True)
+            check("the online service's models are read (its own names)",
+                  got and "gemini-3.5-flash-lite" in got and not any(m.startswith("models/") for m in got), str(got))
+            check("...with the key, never the key in the address",
+                  any(s[0] == "GET" and s[1].endswith("/models") and s[2].startswith("Bearer AIza") for s in seen), str(seen))
+            check("in Settings: the list", "gemini-3.5-pro" in llm.public()["online_models"], "")
+            check("the newest stable of the same family is suggested (not a preview, not another family)",
+                  llm.closest("gemini-2.0-flash-lite-001", got) == "gemini-3.5-flash-lite", str(llm.closest("gemini-2.0-flash-lite-001", got)))
+            check("a model with nothing newer: nothing suggested", llm.closest("gemini-3.5-flash-lite", got, newer_only=True) is None, "")
+            llm.save_settings(model="gemini-2.5-flash-lite")
+            mc = llm.model_check()
+            check("a newer model of the same family is pointed out",
+                  not mc["gone"] and mc["newer"] == "gemini-3.5-flash-lite", str(mc))
+            llm.save_settings(model="gemini-1.5-flash-lite")
+            mc = llm.model_check()
+            check("a model the service no longer offers is caught before the show, with the nearest",
+                  mc["gone"] and mc["suggest"] == "gemini-3.5-flash-lite", str(mc))
+            try:
+                llm.chat([{"role": "user", "content": "hi"}])
+                why = ""
+            except llm.LLMError as exc:
+                why = str(exc)
+            check("...and if it is asked anyway, a plain reason with the nearest model",
+                  "doesn't offer" in why and "gemini-3.5-flash-lite" in why and "Settings" in why, why)
+            check("talking keeps its model while it is offered", llm.live_model() == "gemini-2.5-flash-native-audio-preview-09-2025", llm.live_model())
+            cfg.LIVE_MODEL = "models/gemini-2.0-flash-live-001"
+            check("...and moves to the newest talking model when it is retired",
+                  llm.live_model() == "gemini-3.5-flash-native-audio", llm.live_model())
+            # ---- the desk's own AI: a model that sees, with its picture part
+            blob = b"GGUF" + bytes(range(256)) * 20
+            proj = b"GGUF" + b"P" * 900
+            listing = _json.dumps([
+                {"path": "gemma-3-4b-it-Q4_K_M.gguf", "size": len(blob), "lfs": {"oid": hashlib.sha256(blob).hexdigest(), "size": len(blob)}},
+                {"path": "gemma-3-4b-it-Q8_0.gguf", "size": 7},
+                {"path": "mmproj-model-f16.gguf", "size": len(proj), "lfs": {"oid": hashlib.sha256(proj).hexdigest(), "size": len(proj)}},
+                {"path": "mmproj-model-q8_0.gguf", "size": 5}]).encode()
+
+            def fake(url, headers):
+                if "/api/models/" in url:
+                    return 200, {}, iter([listing])
+                data = proj if "mmproj" in url else blob
+                start = int(headers.get("Range", "bytes=0-")[6:].rstrip("-") or 0)
+                return (206 if start else 200), {}, iter([data[start:]])
+            localai.transport = fake
+            item = next(m for m in localai.CATALOG if m["id"] == "gemma-3-4b")
+            res = localai.resolve(item)
+            check("a model that sees: its picture part is found beside it (16-bit)",
+                  res["file"] == "gemma-3-4b-it-Q4_K_M.gguf" and res["projector"]["file"] == "mmproj-model-f16.gguf", str(res))
+            check("the catalogue says which models see", item["sees"] and not next(m for m in localai.CATALOG if m["id"] == "qwen3-8b").get("sees"), "")
+            localai.download("gemma-3-4b", background=False)
+            st = localai.status()["download"]
+            folder = cfg.DATA / "ai"
+            check("both files arrive, checked, and the picture part sits beside the model",
+                  st.get("finished") and (folder / "gemma-3-4b-it-Q4_K_M.gguf").read_bytes() == blob
+                  and (folder / ("gemma-3-4b-it-Q4_K_M" + localai.PROJECTOR)).read_bytes() == proj
+                  and st.get("total") == len(blob) + len(proj), str(st))
+            check("the picture part is not a model of its own", [m["file"] for m in localai.models()] == ["gemma-3-4b-it-Q4_K_M.gguf"]
+                  and localai.models()[0]["sees"], str(localai.models()))
+            check("...and the desk knows its AI now sees", localai.sees("gemma-3-4b-it-Q4_K_M"), "")
+            llm.save_settings(mode="local", local_model="gemma-3-4b-it-Q4_K_M")
+            msg = llm.chat(photo)
+            check("its own AI starts with the picture part and sees the photo",
+                  msg["content"] == "local says hi from gemma-3-4b-it-Q4_K_M (saw the picture)", str(msg))
+            check("Settings: the AI answering sees", llm.public()["can_see"] is True, "")
+            localai.stop()
+            llm._local_seen["t"] = 0.0
+            (folder / ("gemma-3-4b-it-Q4_K_M" + localai.PROJECTOR)).unlink()
+            msg = llm.chat(photo)
+            check("without its picture part: the photo is held back and it says it can't see (never a crash)",
+                  msg["content"] == "local says hi from gemma-3-4b-it-Q4_K_M", str(msg))
+            localai.stop()
+            localai.download("gemma-3-4b", background=False)
+            check("downloading again fetches only the missing picture part",
+                  localai.status()["download"].get("finished") and localai.sees("gemma-3-4b-it-Q4_K_M"), str(localai.status()["download"]))
+            localai.remove("gemma-3-4b-it-Q4_K_M.gguf")
+            check("Remove takes the picture part with it", not list(folder.glob("*.gguf")), str(list(folder.glob("*"))))
+            check("the suggested download is still a text model (they plan better)",
+                  not next(m for m in localai.CATALOG if m["id"] == localai.suggest()["id"]).get("sees"), str(localai.suggest()))
+        finally:
+            localai.stop()
+            srv.shutdown()
+            cfg.DATA, cfg.LLM_API_KEY, cfg.LLM_BASE_URL, cfg.LIVE_MODEL, env, localai.transport = saved
+            if env is None:
+                os.environ.pop("LLAMA_SERVER", None)
+            else:
+                os.environ["LLAMA_SERVER"] = env
+            llm._local_seen["t"] = 0.0
+            llm._online_seen.update(t=0.0, models=None, sig="")
