@@ -830,6 +830,9 @@ class Handler(BaseHTTPRequestHandler):
                     elif body.get("stop"):
                         localai.stop()
                         out = localai.status()
+                    elif body.get("catalog"):
+                        localai.refresh_catalog(force=True)      # "Check for new models"
+                        out = localai.status()
                     else:
                         out = localai.status()
                 except ValueError as exc:

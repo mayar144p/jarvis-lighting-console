@@ -82,6 +82,11 @@ export function aiPanel() {
       if (r.error) toast(r.error, "bad");
       refresh();
     };
+    const ci = off.catalog_info || {};
+    const ago = ci.checked ? Math.max(0, Math.round((Date.now() / 1000 - ci.checked) / 3600)) : null;
+    const catLine = (ci.source === "online" ? `Model list from the Haze site (${ci.updated})` : `Model list: the one built in (${ci.updated || "?"})`)
+      + ((ci.new || []).length ? ` · ${ci.new.length} new` : "")
+      + (ci.error ? ` · couldn't check: ${ci.error}` : ago === null ? (ci.off ? " · checks are off (Settings → Screen)" : "") : ` · checked ${ago < 1 ? "just now" : ago + " h ago"}`);
     const pct = dl.total ? Math.min(100, (dl.done || 0) * 100 / dl.total) : 0;
     const dlRow = dl.running || dl.paused || dl.error
       ? h("div.ai-dl",
@@ -122,16 +127,22 @@ export function aiPanel() {
         h("p.muted.small", `This computer: ${sug.ram_gb} GB memory${sug.vram_gb ? `, a ${sug.vram_gb} GB graphics card` : ""}, ${sug.free_gb} GB free on the disk.`),
         ...(off.catalog || []).map((m) => {
           const o = (sug.options || []).find((x) => x.id === m.id) || { ok: m.id === sug.id && sug.ok, why: sug.why };
+          const isNew = (ci.new || []).includes(m.id);
           const have = (off.models || []).some((f) => f.file.toLowerCase().includes(m.repo.split("/")[1].replace("-GGUF", "").toLowerCase()));
           return h("div.ai-model" + (m.id === sug.id ? ".rec" : ""),
             h("div", h("b", m.label), m.id === sug.id && o.ok ? h("span.ai-rec", "recommended") : null,
+              isNew ? h("span.ai-rec", "new") : null,
               h("span.ai-sees" + (m.sees ? "" : ".off"), m.sees ? "sees pictures" : "text only"),
               h("div.muted.small", `${m.gb} GB · ${m.note}`),
               !o.ok ? h("div.small.warn", `Not on this computer: ${o.why}`) : o.slow ? h("div.small.warn", `Works, but ${o.why}`) : null),
             have ? h("span.muted.small", "installed")
               : h("button.btn" + (m.id === sug.id ? ".primary" : ""), { disabled: !o.ok, onclick: () => local({ download: m.id }) },
                 `Download (${m.gb} GB${off.runtime ? "" : " + its engine"})`));
-        })) : null,
+        }),
+        // the list itself: read from the Haze repository once a day, so new
+        // models show up here without a new version of the desk
+        h("div.row-btns", h("span.muted.small", catLine),
+          h("button.btn.small", { onclick: () => local({ catalog: true }) }, "Check for new models"))) : null,
       dlRow,
       off.runtime || off.can_fetch_engine ? h("div",
         h("div.row-btns", h("button.btn", { title: "A .gguf model file, e.g. from a USB stick", onclick: () => packFile.click() }, "Choose an AI pack…"),

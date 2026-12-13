@@ -21,6 +21,7 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+__import__("os").environ.setdefault("HAZE_NO_MODEL_LIST", "1")     # (the offline AI's model list: only when a test asks)
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -163,6 +164,7 @@ from tools.selftests.part09 import (  # noqa: E402
     test_bug_report,
     test_ai_switch,
     test_ai_pictures_and_models,
+    test_ai_model_list,
     test_ai_engine_fetch,
     test_ai_runs_desk,
     test_button_looks,
@@ -488,6 +490,7 @@ def _standalone_suites():
     ("Report a problem: the bug bundle and the GitHub link", test_bug_report),
     ("The AI switch and the desk's own offline AI", test_ai_switch),
     ("AI: pictures only to an AI that sees; models kept up to date", test_ai_pictures_and_models),
+    ("The offline AI's model list, kept up to date online", test_ai_model_list),
     ("The offline AI's engine, fetched when the app has none", test_ai_engine_fetch),
     ("The AI runs the whole desk (A13)", test_ai_runs_desk),
     ("Button looks: size, shape, fill, text, icons; a page's grid", test_button_looks),

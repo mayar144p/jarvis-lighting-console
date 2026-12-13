@@ -1,0 +1,49 @@
+{
+ "_about": "The offline AI models Haze offers (Settings -> AI). Desks read this file from the repository's main branch once a day; the copy shipped with the desk is the list when they can't. Fields: id, label, repo (Hugging Face, GGUF), quant (the file to pick), gb (download), ram_gb (memory it wants), vram_gb (a graphics card that runs it well instead; optional), note, sees (it comes with a picture part, mmproj), pick (false: never the one recommended; optional). The recommended one is the biggest text model that fits the computer. Change `updated` (a date, YYYY-MM-DD) with every change: a desk takes the list only when it is at least as new as its own.",
+ "version": 1,
+ "updated": "2026-12-13",
+ "models": [
+  {
+   "id": "qwen3-8b",
+   "label": "Qwen3 8B",
+   "repo": "Qwen/Qwen3-8B-GGUF",
+   "quant": "Q4_K_M",
+   "gb": 5.0,
+   "ram_gb": 16,
+   "note": "for 16 GB computers",
+   "sees": false
+  },
+  {
+   "id": "qwen3-14b",
+   "label": "Qwen3 14B",
+   "repo": "Qwen/Qwen3-14B-GGUF",
+   "quant": "Q4_K_M",
+   "gb": 9.0,
+   "ram_gb": 32,
+   "vram_gb": 10,
+   "note": "smarter; 32 GB of memory or a 10 GB graphics card",
+   "sees": false
+  },
+  {
+   "id": "gemma-3-4b",
+   "label": "Gemma 3 4B",
+   "repo": "ggml-org/gemma-3-4b-it-GGUF",
+   "quant": "Q4_K_M",
+   "gb": 3.4,
+   "ram_gb": 12,
+   "note": "reads photos and sketches of the room; a simpler planner",
+   "sees": true
+  },
+  {
+   "id": "gemma-3-12b",
+   "label": "Gemma 3 12B",
+   "repo": "ggml-org/gemma-3-12b-it-GGUF",
+   "quant": "Q4_K_M",
+   "gb": 8.2,
+   "ram_gb": 24,
+   "vram_gb": 10,
+   "note": "reads photos and sketches; 24 GB of memory or a 10 GB graphics card",
+   "sees": true
+  }
+ ]
+}

@@ -21,6 +21,7 @@ import atexit
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -34,22 +35,173 @@ from pathlib import Path
 from app import config
 
 HF = "https://huggingface.co"
-# What the desk offers.  The file itself is found in the repo's listing
-# when downloading (its name, size and SHA-256 come from there).
+# What the desk offers: app/ai_models.json.  The file itself is found in the
+# repo's listing when downloading (its name, size and SHA-256 come from there).
 # `sees`: it comes with its picture part (a projector, "mmproj" in the repo):
 # it can look at a photo of the room or the rig, a sketch, the 3D view.  The
 # text-only ones are the better planners for their size, so the one picked for
 # a computer is a text-only one; one that sees is there to choose.
-CATALOG = [
-    {"id": "qwen3-8b", "label": "Qwen3 8B", "repo": "Qwen/Qwen3-8B-GGUF", "quant": "Q4_K_M",
-     "gb": 5.0, "ram_gb": 16, "note": "for 16 GB computers", "sees": False},
-    {"id": "qwen3-14b", "label": "Qwen3 14B", "repo": "Qwen/Qwen3-14B-GGUF", "quant": "Q4_K_M",
-     "gb": 9.0, "ram_gb": 32, "note": "smarter; 32 GB of memory or a 10 GB graphics card", "sees": False},
-    {"id": "gemma-3-4b", "label": "Gemma 3 4B", "repo": "ggml-org/gemma-3-4b-it-GGUF", "quant": "Q4_K_M",
-     "gb": 3.4, "ram_gb": 12, "note": "reads photos and sketches of the room; a simpler planner", "sees": True},
-    {"id": "gemma-3-12b", "label": "Gemma 3 12B", "repo": "ggml-org/gemma-3-12b-it-GGUF", "quant": "Q4_K_M",
-     "gb": 8.2, "ram_gb": 24, "note": "reads photos and sketches; 24 GB of memory or a 10 GB graphics card", "sees": True},
-]
+#
+# The list keeps up with new models without a new version of the desk: once a
+# day (in the background, when Settings -> AI or a download needs it) the desk
+# reads the newest copy of the same file from the repository, checks every
+# entry and keeps it in DATA/.  Without internet, or with a bad file, the list
+# it has stays.  Models only ever come from Hugging Face: an entry names a
+# repo there, never an address of its own.
+CATALOG_FILE = Path(__file__).with_name("ai_models.json")
+CATALOG_URL = "https://raw.githubusercontent.com/mayar144p/jarvis-lighting-console/main/app/ai_models.json"
+CATALOG_EVERY_S = 24 * 3600
+CATALOG_MAX_BYTES = 256 * 1024
+_RE_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$")
+_RE_REPO = re.compile(r"^[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.-]{0,95}$")
+_RE_QUANT = re.compile(r"^[A-Za-z0-9][\w.-]{0,23}$")
+
+
+def _text(v, n: int) -> str:
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", str(v or "")).strip()[:n]
+
+
+def clean_catalog(doc) -> list[dict]:
+    """The entries of a model list that are sound (the rest are left out)."""
+    rows = doc.get("models") if isinstance(doc, dict) else None
+    out, seen = [], set()
+    for m in rows if isinstance(rows, list) else []:
+        if not isinstance(m, dict):
+            continue
+        mid, repo, quant = str(m.get("id") or ""), str(m.get("repo") or ""), str(m.get("quant") or "")
+        if not (_RE_ID.match(mid) and _RE_REPO.match(repo) and _RE_QUANT.match(quant)) or ".." in repo or mid in seen:
+            continue
+        try:
+            gb, ram = float(m.get("gb")), float(m.get("ram_gb"))
+            vram = float(m.get("vram_gb") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not (0.1 <= gb <= 200 and 1 <= ram <= 1024 and 0 <= vram <= 512):
+            continue
+        item = {"id": mid, "label": _text(m.get("label"), 60) or mid, "repo": repo, "quant": quant,
+                "gb": round(gb, 1), "ram_gb": round(ram), "note": _text(m.get("note"), 160),
+                "sees": m.get("sees") is True}
+        if vram:
+            item["vram_gb"] = round(vram)
+        if m.get("pick") is False:
+            item["pick"] = False
+        out.append(item)
+        seen.add(mid)
+        if len(out) >= 40:
+            break
+    return out
+
+
+def _read_list(path: Path) -> tuple[list[dict], str]:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], ""
+    return clean_catalog(doc), str(doc.get("updated") or "") if isinstance(doc, dict) else ""
+
+
+SHIPPED, SHIPPED_DATE = _read_list(CATALOG_FILE)
+SHIPPED = SHIPPED or [{"id": "qwen3-8b", "label": "Qwen3 8B", "repo": "Qwen/Qwen3-8B-GGUF", "quant": "Q4_K_M",
+                       "gb": 5.0, "ram_gb": 16, "note": "for 16 GB computers", "sees": False}]
+CATALOG: list[dict] = list(SHIPPED)          # (kept in place: what the desk offers now)
+_cat: dict = {"source": "built in", "updated": SHIPPED_DATE, "checked": 0.0, "asking": False, "error": ""}
+
+
+def _cat_cache() -> Path:
+    return config.DATA / "ai_models.json"
+
+
+def _use_list(models: list[dict], updated: str, source: str) -> None:
+    CATALOG[:] = models
+    _cat.update(source=source, updated=updated)
+
+
+def _load_cached() -> None:
+    """The list fetched last time, when it is newer than the one shipped
+    (once per data folder)."""
+    if _cat.get("data") == str(config.DATA):
+        return
+    _cat.update(data=str(config.DATA), checked=0.0, error="")
+    _use_list(list(SHIPPED), SHIPPED_DATE, "built in")
+    models, updated = _read_list(_cat_cache())
+    if models and updated >= SHIPPED_DATE:
+        _use_list(models, updated, "online")
+    try:
+        _cat["checked"] = float(json.loads(_cat_cache().read_text(encoding="utf-8")).get("_checked") or 0)
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def _checks_off() -> bool:
+    if os.environ.get("HAZE_NO_MODEL_LIST") == "1":      # (the selftests: no going online by itself)
+        return True
+    try:
+        from app import updates
+        return bool(updates._load().get("off"))      # (Settings -> Screen: no checks online)
+    except ImportError:
+        return False
+
+
+def refresh_catalog(force: bool = False, wait: bool = True) -> dict:
+    """Read the newest model list (at most once a day; force: now)."""
+    _load_cached()
+    if not force and (_checks_off() or time.time() - _cat["checked"] < CATALOG_EVERY_S):
+        return catalog_status()
+    if not wait:
+        if not _cat["asking"]:
+            _cat["asking"] = True
+
+            def ask():
+                try:
+                    refresh_catalog(force=True)
+                finally:
+                    _cat["asking"] = False
+            threading.Thread(target=ask, name="ai-model-list", daemon=True).start()
+        return catalog_status()
+    _cat["checked"] = time.time()
+    try:
+        status_code, _h, body = _get(CATALOG_URL)
+        if status_code != 200:
+            raise ValueError(f"the list's address answered {status_code}")
+        raw = b""
+        for chunk in body:
+            raw += chunk
+            if len(raw) > CATALOG_MAX_BYTES:
+                raise ValueError("the list is too big")
+        doc = json.loads(raw.decode("utf-8"))
+        models = clean_catalog(doc)
+        if not models:
+            raise ValueError("the list has no model the desk can use")
+        updated = str(doc.get("updated") or "")
+        _cat["error"] = ""
+        if updated >= SHIPPED_DATE:
+            _use_list(models, updated, "online")
+        else:
+            models, updated = list(CATALOG), _cat["updated"]     # (older than the desk's own: not taken)
+        config.DATA.mkdir(parents=True, exist_ok=True)
+        _cat_cache().write_text(json.dumps({"updated": updated, "models": models, "_checked": _cat["checked"]},
+                                           indent=1), encoding="utf-8")
+    except urllib.error.HTTPError as exc:
+        _cat["error"] = f"the list's address answered {exc.code}"
+    except (OSError, ValueError, urllib.error.URLError) as exc:
+        _cat["error"] = str(exc)[:200] or "no answer"          # (the list it has stays)
+    return catalog_status()
+
+
+def catalog_status() -> dict:
+    shipped = {m["id"] for m in SHIPPED}
+    return {"source": _cat["source"], "updated": _cat["updated"], "error": _cat["error"],
+            "checked": _cat["checked"], "off": _checks_off(),
+            "new": [m["id"] for m in CATALOG if m["id"] not in shipped]}
+
+
+def _item(model_id: str) -> dict | None:
+    # (one the list dropped since a download started can still be finished)
+    _load_cached()
+    return next((m for m in CATALOG if m["id"] == model_id), None) \
+        or next((m for m in SHIPPED if m["id"] == model_id), None)
+
+
 PROJECTOR = ".mmproj.gguf"            # a model's picture part, kept beside it: <model>.mmproj.gguf
 IDLE_S = 600
 CHUNK = 1 << 20
@@ -252,14 +404,15 @@ def _fits(item: dict, ram: float, vram: float, free: float) -> tuple[bool, str]:
         return False, f"needs {item['gb'] + 1:.0f} GB free on the disk (has {free:.0f} GB)"
     if ram < 12:
         return False, "this computer has under 12 GB of memory"
-    if item["id"] in ("qwen3-14b", "gemma-3-12b") and ram < item["ram_gb"] and vram < 10:
-        return True, "slow"
+    if item.get("vram_gb") and ram < item["ram_gb"] and vram < item["vram_gb"]:
+        return True, "slow"                 # (it runs, but only well on a graphics card)
     return True, ""
 
 
 def suggest() -> dict:
     """The model for this computer (the biggest that fits), and every
     model with whether it fits - the operator picks."""
+    _load_cached()
     ram, vram = memory_gb(), vram_gb()
     free = shutil.disk_usage(folder()).free / 2 ** 30
     options = []
@@ -267,12 +420,14 @@ def suggest() -> dict:
         ok, why = _fits(item, ram, vram, free)
         slow = why == "slow"
         options.append({"id": item["id"], "ok": ok, "slow": slow,
-                        "why": (f"it would be slow here: it wants {item['ram_gb']} GB of memory or a 10 GB graphics card"
+                        "why": (f"it would be slow here: it wants {item['ram_gb']} GB of memory or a {item['vram_gb']} GB graphics card"
                                 if slow else why)})
-    plain = {m["id"] for m in CATALOG if not m.get("sees")}       # (the pick: the better planner)
+    # the pick: the biggest text model that runs well here (the better planner)
+    size = {m["id"]: m["gb"] for m in CATALOG}
+    plain = {m["id"] for m in CATALOG if not m.get("sees") and m.get("pick") is not False}
     fitting = [o for o in options if o["ok"] and not o["slow"] and o["id"] in plain] \
         or [o for o in options if o["ok"] and o["id"] in plain] or [o for o in options if o["ok"]]
-    pick = fitting[-1] if fitting else options[0]
+    pick = max(fitting, key=lambda o: size[o["id"]]) if fitting else options[0]
     return {"id": pick["id"], "ok": pick["ok"], "why": pick["why"], "options": options,
             "ram_gb": round(ram, 1), "vram_gb": round(vram, 1), "free_gb": round(free, 1)}
 
@@ -318,7 +473,7 @@ def download(model_id: str, live: bool = False, background: bool = True) -> dict
     """Start (or resume) downloading a catalog model into DATA/ai/."""
     if live:
         raise ValueError("not while the output is live - downloads wait for the show to end")
-    item = next((m for m in CATALOG if m["id"] == model_id), None)
+    item = _item(model_id)
     if item is None:
         raise ValueError(f"no model {model_id!r}")
     with _lock:
@@ -572,4 +727,5 @@ def status() -> dict:
     dl = {k: _dl.get(k) for k in ("id", "file", "running", "paused", "done", "total", "error", "finished") if k in _dl}
     return {"runtime": runtime() is not None, "can_fetch_engine": engine_pattern() is not None,
             "models": models(), "running": running,
-            "download": dl, "suggest": suggest(), "catalog": CATALOG}
+            "download": dl, "suggest": suggest(), "catalog": CATALOG,
+            "catalog_info": refresh_catalog(wait=False)}

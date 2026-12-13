@@ -13146,3 +13146,102 @@ def test_ai_pictures_and_models() -> None:
                 os.environ["LLAMA_SERVER"] = env
             llm._local_seen["t"] = 0.0
             llm._online_seen.update(t=0.0, models=None, sig="")
+
+
+def test_ai_model_list() -> None:
+    """The offline AI's model list keeps up without a new desk: the newest
+    copy of app/ai_models.json is read from the repository (once a day, or
+    "Check for new models"), every entry checked, kept for next time; a bad
+    or older list, or no internet, leaves the one it has; the recommended
+    model is the biggest text model that runs well on this computer."""
+    print("The offline AI's model list, kept up to date online")
+    import json as _json
+    import os
+    import re
+
+    from app import localai
+    from app import config as cfg
+
+    shipped_raw = _json.loads((ROOT / "app" / "ai_models.json").read_text(encoding="utf-8"))
+    check("the list shipped with the desk is sound: no entry left out",
+          len(localai.clean_catalog(shipped_raw)) == len(shipped_raw["models"]) == len(localai.SHIPPED)
+          and re.match(r"^\d{4}-\d{2}-\d{2}$", shipped_raw.get("updated", "")), str(shipped_raw.get("updated")))
+    check("it comes from the repository's own main branch",
+          localai.CATALOG_URL.startswith("https://raw.githubusercontent.com/mayar144p/jarvis-lighting-console/main/app/ai_models.json"), "")
+    newer = {"version": 1, "updated": "2099-01-01", "models": shipped_raw["models"] + [
+        {"id": "qwen4-9b", "label": "Qwen4 9B", "repo": "Qwen/Qwen4-9B-GGUF", "quant": "Q4_K_M", "gb": 6.0, "ram_gb": 16,
+         "note": "the newer planner", "sees": False, "url": "http://example.invalid/evil.gguf"},
+        {"id": "big-one", "label": "Big", "repo": "x/Big-GGUF", "quant": "Q4_K_M", "gb": 7.0, "ram_gb": 16, "pick": False},
+        {"id": "Bad Id", "repo": "a/b", "quant": "Q4", "gb": 1, "ram_gb": 8},
+        {"id": "escape", "repo": "../../etc", "quant": "Q4", "gb": 1, "ram_gb": 8},
+        {"id": "huge", "repo": "a/b", "quant": "Q4", "gb": 9999, "ram_gb": 8},
+        {"id": "qwen3-8b", "repo": "someone/else", "quant": "Q4", "gb": 1, "ram_gb": 8},
+        "not a model"]}
+    calls: list = []
+    answer = {"code": 200, "body": _json.dumps(newer).encode()}
+
+    def fake(url, headers):
+        calls.append(url)
+        return answer["code"], {}, iter([answer["body"]])
+    saved = (cfg.DATA, localai.transport, localai.memory_gb, localai.vram_gb, os.environ.get("HAZE_NO_MODEL_LIST"))
+    with tempfile.TemporaryDirectory() as td:
+        cfg.DATA = Path(td)
+        localai.transport = fake
+        localai.memory_gb = lambda: 16.0
+        localai.vram_gb = lambda: 0.0
+        try:
+            st = localai.status()
+            check("before it has looked: the list built in", st["catalog_info"]["source"] == "built in"
+                  and [m["id"] for m in st["catalog"]] == [m["id"] for m in localai.SHIPPED] and not calls, str(st["catalog_info"]))
+            got = localai.refresh_catalog(force=True)
+            ids = [m["id"] for m in localai.CATALOG]
+            check("Check for new models: the newer list is read", got["source"] == "online" and got["updated"] == "2099-01-01"
+                  and calls == [localai.CATALOG_URL], str(got))
+            check("...a new model shows up, marked new", "qwen4-9b" in ids and "qwen4-9b" in got["new"], str(got))
+            check("...entries that aren't sound are left out (bad id, a path out of the repo, absurd size, a repeat)",
+                  not {"Bad Id", "escape", "huge"} & set(ids) and ids.count("qwen3-8b") == 1
+                  and next(m for m in localai.CATALOG if m["id"] == "qwen3-8b")["repo"] == "Qwen/Qwen3-8B-GGUF", str(ids))
+            q4 = next(m for m in localai.CATALOG if m["id"] == "qwen4-9b")
+            check("...and an entry can't carry an address of its own: models only come from Hugging Face",
+                  "url" not in q4 and localai._entry(q4, {"path": "x.gguf"})["url"].startswith(localai.HF + "/Qwen/Qwen4-9B-GGUF/"), str(q4))
+            check("the recommended model: the biggest text model that runs well here",
+                  localai.suggest()["id"] == "qwen4-9b", str(localai.suggest()["id"]))
+            check("...never one the list says not to pick", localai.suggest()["id"] != "big-one", "")
+            check("a slow fit says which graphics card it wants",
+                  "10 GB graphics card" in next(o for o in localai.suggest()["options"] if o["id"] == "qwen3-14b")["why"], "")
+            localai._cat["data"] = None          # (the desk restarts)
+            localai._load_cached()
+            check("the list is kept for next time (the desk starts with it, no internet needed)",
+                  "qwen4-9b" in [m["id"] for m in localai.CATALOG] and localai.catalog_status()["source"] == "online", "")
+            n = len(calls)
+            os.environ.pop("HAZE_NO_MODEL_LIST", None)
+            localai.refresh_catalog()
+            check("once a day at most: just checked, it doesn't ask again", len(calls) == n, str(calls))
+            os.environ["HAZE_NO_MODEL_LIST"] = "1"
+            for code, body, why in ((404, b"", "answered 404"), (200, b"<html>not json", ""),
+                                    (200, b"{" + b" " * (localai.CATALOG_MAX_BYTES + 10) + b"}", "too big"),
+                                    (200, _json.dumps({"updated": "2099-02-01", "models": [{"id": "x"}]}).encode(), "no model")):
+                answer.update(code=code, body=body)
+                got = localai.refresh_catalog(force=True)
+                check(f"a bad answer ({why or 'not a list'}): the list it has stays, and it says why",
+                      "qwen4-9b" in [m["id"] for m in localai.CATALOG] and got["error"] and (why in got["error"]), str(got))
+            answer.update(code=200, body=_json.dumps({**newer, "updated": "2000-01-01", "models": newer["models"][:1]}).encode())
+            localai._cat_cache().unlink()          # (a desk that never read one)
+            localai._cat["data"] = None
+            localai._load_cached()
+            localai.refresh_catalog(force=True)
+            check("an older list than the desk's own is not taken",
+                  [m["id"] for m in localai.CATALOG] == [m["id"] for m in localai.SHIPPED], str([m["id"] for m in localai.CATALOG]))
+            check("a model the list dropped can still be finished downloading", localai._item("gemma-3-12b") is not None
+                  and localai._item("qwen4-9b") is None, "")
+            js = (ROOT / "web" / "app" / "aisettings.js").read_text(encoding="utf-8")
+            check("Settings -> AI: where the list came from, and Check for new models",
+                  "Check for new models" in js and "catalog: true" in js and "catalog_info" in js, "")
+        finally:
+            cfg.DATA, localai.transport, localai.memory_gb, localai.vram_gb, env = saved
+            if env is None:
+                os.environ.pop("HAZE_NO_MODEL_LIST", None)
+            else:
+                os.environ["HAZE_NO_MODEL_LIST"] = env
+            localai._cat["data"] = None
+            localai._load_cached()

@@ -898,6 +898,22 @@ model of the same family, it shows **Newer: …** with **Use it**. Talking
 moves to the service's newest talking model by itself when its own is
 retired. If the list can't be read (no internet), nothing changes.
 
+**New offline models without a new desk.** The offline models Settings → AI
+offers come from a list, `app/ai_models.json`. Once a day, the desk reads
+the newest copy of that file from the Haze repository (its `main` branch), and
+**Check for new models** reads it at once. New models show up marked
+**new**. Every entry is checked: a model only ever comes from Hugging Face,
+never from an address in the list, and its file is checked when it
+downloads. If the list is older than the desk's own, isn't sound, or can't be
+read (no internet), the list the desk has stays. The line under the models
+says where the list came from and when it was last checked. Turning off
+update checks (Settings → Screen) turns off this daily check too.
+The recommended model is the biggest text model that runs well on this
+computer.
+
+To offer a new model: add it to `app/ai_models.json`, change `updated` to
+today's date, and push it to `main`.
+
 It works the whole desk in words: it adds lights from the library (*"add a
 Chauvet Intimidator Spot 260"*; it asks when several fit and says so when a
 model isn't there), places them (*"middle of the front truss"*, *"both
