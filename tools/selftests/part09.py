@@ -12905,3 +12905,59 @@ def test_pods_and_copies() -> None:
     pc = (ROOT / "web" / "app" / "plotcheck.js").read_text(encoding="utf-8")
     check("Check the plot finds lights outside, not hung, into walls, and trusses too low over the stage",
           all(k in pc for k in ('kind: "outside"', 'kind: "floating"', 'kind: "wall"', 'kind: "headroom"', "st.height + 2")), "")
+
+
+def test_room_model() -> None:
+    """A 3D model of the room (SketchUp's .dae, .glb, .obj, .stl): the
+    upload knows each kind by its bytes, the venue keeps where it sits."""
+    print("room model: kinds of file, placing it")
+    import base64
+    from app import engine as eng
+    from app import main as app_main
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        old = config.DATA
+        config.DATA = tmp
+        try:
+            b64 = lambda raw: base64.b64encode(raw).decode()
+            kinds = {
+                "glb": b"glTF" + b"\x02\x00\x00\x00" + b"\x00" * 16,
+                "gltf": b'{"asset": {"version": "2.0"}, "buffers": [{"uri": "data:application/octet-stream;base64,AA=="}]}',
+                "dae": b'<?xml version="1.0"?><COLLADA xmlns="x" version="1.4.1"></COLLADA>',
+                "stl": b"solid room\nendsolid room\n",
+                "obj": b"# room\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+            }
+            got = {k: app_main.save_shell({"data": b64(raw)})["type"] for k, raw in kinds.items()}
+            check("each kind of room model is known by its bytes", got == {k: k for k in kinds}, str(got))
+            bad = []
+            for raw in (b"\x00\x01 not a model", b'{"asset": {}, "buffers": [{"uri": "room.bin"}]}'):
+                try:
+                    app_main.save_shell({"data": b64(raw)})
+                    bad.append(raw[:12])
+                except ValueError:
+                    pass
+            check("...and a file that isn't one, or a .gltf with its data in a separate .bin, is refused", not bad, str(bad))
+            ident = app_main.save_shell({"data": b64(kinds["dae"])})["id"]
+            check("...kept, to be read again", app_main.shell_path(ident) is not None, "")
+        finally:
+            config.DATA = old
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            r = e.act("venue_shell", x=1)
+            check("placing a model with none uploaded says so", not r["ok"] and "upload" in (r.get("error") or ""), str(r))
+            r = e.act("venue_shell", id="abc123", type="dae", name="Club", scale=0.0254, upright=True, x=1.5, opacity=0.5)
+            sh = e.venue.get("shell") or {}
+            check("the venue keeps the model: kind, scale, stood up, where, see-through",
+                  r["ok"] and sh.get("type") == "dae" and sh.get("scale") == 0.0254 and sh.get("upright") and sh.get("x") == 1.5
+                  and sh.get("opacity") == 0.5, str(sh))
+            e.act("undo")
+            check("...one undo step", not e.venue.get("shell"), "")
+        finally:
+            e.shutdown()
+    st = (ROOT / "web" / "js" / "stage" / "shell.js").read_text(encoding="utf-8")
+    check("the browser reads glTF, OBJ, STL and COLLADA, each face both ways round, its units guessed",
+          all(k in st for k in ("GLTFLoader", "OBJLoader", "STLLoader", "ColladaLoader", "function twoSided(g)", "export function guessScale"))
+          and (ROOT / "web" / "vendor" / "three" / "addons" / "loaders" / "ColladaLoader.js").is_file(), "")

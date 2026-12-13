@@ -38,7 +38,7 @@ MORE = (
     "duplicate_heads", "venue_duplicate", "pod_list", "pod_insert",
     # the rest of the desk: everything an operator does by hand
     "beam_spot", "palette_defaults", "palette_edit", "playback_bind", "room_fit", "select_step",
-    "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "tempo_phrase", "venue_underlay",
+    "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "tempo_phrase", "venue_underlay", "venue_shell",
 )
 # Prepared by the AI, done only when the operator taps "Do it".
 CONFIRM = {

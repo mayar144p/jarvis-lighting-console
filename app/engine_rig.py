@@ -343,7 +343,7 @@ class RigMixin:
         "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_update", "keep_facing", "venue_rig", "venue_orient",
-        "venue_remove", "venue_underlay",
+        "venue_remove", "venue_underlay", "venue_shell",
         "stand_in",
     })
 
@@ -1371,6 +1371,25 @@ class RigMixin:
         self.venue = v
         self.patch_rev += 1
         return self._venue_result("floor plan " + ("removed" if remove else "placed"))
+
+    def _a_venue_shell(self, id=None, type=None, name=None, x=None, y=None, z=None, rot=None,
+                       scale=None, upright=None, opacity=None, show=None, remove=False, **_):
+        """A 3D model of the room (GLB / glTF, OBJ, STL, or COLLADA .dae -
+        what SketchUp exports) shown around the rig, placed and scaled."""
+        v = venue_mod.normalise(self.venue)
+        if _truthy(remove):
+            v["shell"] = None
+        else:
+            cur = dict(v.get("shell") or {})
+            for key, val in (("id", id), ("type", type), ("name", name), ("x", x), ("y", y), ("z", z), ("rot", rot),
+                             ("scale", scale), ("upright", upright), ("opacity", opacity), ("show", show)):
+                if val is not None:
+                    cur[key] = _truthy(val) if key in ("upright", "show") else val
+            v["shell"] = venue_mod.clean_shell(cur)
+            if not v["shell"]:
+                raise ValueError("upload a 3D model of the room first (GLB, glTF, OBJ, STL or DAE)")
+        self._set_venue_doc(v)
+        return self._venue_result("room model " + ("removed" if _truthy(remove) else "placed"))
 
     def _a_venue_crowd(self, style=None, density=None, show=None, **_):
         v = venue_mod.normalise(self.venue)

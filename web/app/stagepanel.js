@@ -112,6 +112,14 @@ async function loadUnderlay(id) {
   return r.blob();
 }
 
+async function loadShell(id) {
+  const t = token();
+  const r = await fetch("/api/console/shell?id=" + encodeURIComponent(id),
+    { headers: t ? { "X-Haze-Token": t } : {} });
+  if (!r.ok) throw new Error("room model " + r.status);
+  return r.arrayBuffer();
+}
+
 async function loadGobo(ref) {
   const t = token();
   const r = await fetch("/api/console/gobo?ref=" + encodeURIComponent(ref),
@@ -300,6 +308,7 @@ export function initStage() {
     onPlanMenu: (at, ev) => planMenu(atPointer(ev), at),
     onProjection: (kind) => showProjection(kind),
     loadUnderlay,
+    loadShell,
     loadGobo,
   });
   setScreenMediaLoader(loadScreenMedia);

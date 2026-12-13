@@ -118,7 +118,7 @@ def empty() -> dict:
             "stage": None, "zones": [], "rigging": [], "objects": [],
             "cameras": [], "crowd": {"style": "varied", "density": 0.45,
                                      "show": True},
-            "underlay": None, "orient": {}, "seq": 0}
+            "underlay": None, "shell": None, "orient": {}, "seq": 0}
 
 
 def _next_id(v: dict, prefix: str) -> str:
@@ -410,6 +410,7 @@ def normalise(raw) -> dict:
                   "density": round(_num(crowd.get("density"), 0.45, 0, 1), 3),
                   "show": crowd.get("show") is not False}
     v["underlay"] = clean_underlay(raw.get("underlay"))
+    v["shell"] = clean_shell(raw.get("shell"))
     v["orient"] = clean_orient(raw.get("orient"))
     return v
 
@@ -493,6 +494,28 @@ def clean_underlay(raw) -> dict | None:
             "aspect": round(_num(raw.get("aspect"), 1, 0.01, 100), 5),
             "rot": round(_num(raw.get("rot"), 0, -360, 360), 2),
             "opacity": round(_num(raw.get("opacity"), 0.6, 0, 1), 3),
+            "show": raw.get("show") is not False}
+
+
+SHELL_TYPES = ("glb", "gltf", "obj", "stl", "dae")
+
+
+def clean_shell(raw) -> dict | None:
+    """A 3D model of the room (from SketchUp, Blender, a CAD program)
+    shown around the rig: where it sits, how it is turned and scaled."""
+    if not isinstance(raw, dict) or not raw.get("id"):
+        return None
+    ident = "".join(ch for ch in str(raw["id"]) if ch.isalnum())[:64]
+    kind = str(raw.get("type") or "").lower()
+    if not ident or kind not in SHELL_TYPES:
+        return None
+    return {"id": ident, "type": kind, "name": _text(raw.get("name"), "Room model", 60),
+            "x": round(_num(raw.get("x")), 3), "y": round(_num(raw.get("y"), 0, -_LIMIT, _LIMIT), 3),
+            "z": round(_num(raw.get("z")), 3),
+            "rot": round(_num(raw.get("rot"), 0, -360, 360), 2),
+            "scale": round(_num(raw.get("scale"), 1, 0.00001, 1000), 6),
+            "upright": bool(raw.get("upright")),
+            "opacity": round(_num(raw.get("opacity"), 1, 0.05, 1), 3),
             "show": raw.get("show") is not False}
 
 

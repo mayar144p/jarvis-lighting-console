@@ -133,7 +133,7 @@ export function openPlotCheck(stage, editor) {
 
 // ------------------------------------------------------------ set-up
 const STEPS = [
-  { t: "The room", d: "Start from a template, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), or trace a floor plan: a picture, PDF or DXF." },
+  { t: "The room", d: "Start from a template, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), trace a floor plan (a picture, PDF or DXF), or bring in a 3D model of the room (SketchUp's .dae, .glb, .obj, .stl)." },
   { t: "Stage and DJ", d: "Put in the stage deck and the DJ booth, then say which way round the room is: where the DJ stands and which way the crowd is." },
   { t: "Rigging", d: "Draw the trusses and pipes (two clicks, at their height), use the rigging library for frames and circles, or drop in a pod you saved." },
   { t: "Lights", d: "Drag lights from the fixture list onto a truss in the plan: they hang along it 50 cm apart. Drag them in the plan to move them; arrow keys nudge." },
@@ -150,7 +150,8 @@ export function openSetup(tools) {
   let close = null;
   const go = (fn) => () => { close(); fn(); };
   const acts = [
-    [["Start from a template…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan]],
+    [["Start from a template…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan],
+      ["3D model of the room…", tools.model]],
     [["Add the stage", tools.stage], ["Add the DJ booth", tools.booth], ["Which way round…", tools.whichWay]],
     [["Draw a truss…", tools.truss], ["Draw a pipe…", tools.pipe], ["Rigging library…", tools.rigging], ["Add…", tools.add]],
     [["Show me", tools.lights]],

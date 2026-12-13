@@ -131,6 +131,61 @@ def save_underlay(body: dict) -> dict:
     return {"id": ident, "bytes": len(data), "type": ext[1:]}
 
 
+# A 3D model of the room (Arrange -> Draw -> 3D model of the room), kept by
+# its hash like a floor plan.  glTF must have its data inside (a .glb, or a
+# .gltf with embedded buffers): a separate .bin could not come with it.
+_SHELL_TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".obj": "text/plain",
+                ".stl": "model/stl", ".dae": "model/vnd.collada+xml"}
+_SHELL_MAX = 20 * 1024 * 1024
+
+
+def _shell_dir() -> Path:
+    return config.DATA / "room_models"
+
+
+def save_shell(body: dict) -> dict:
+    raw = str(body.get("data") or "")
+    if raw.startswith("data:"):
+        raw = raw.split(",", 1)[-1]
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError(f"the model is not valid base64: {exc}") from exc
+    if not data or len(data) > _SHELL_MAX:
+        raise ValueError("a room model must be under 20 MB (export it with fewer details, or as a .glb)")
+    head = data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n")
+    if data[:4] == b"glTF":
+        ext = ".glb"
+    elif head[:1] == b"{" and b'"asset"' in data[:200000]:
+        if b'"uri"' in data and b'"uri":"data:' not in data.replace(b" ", b"") and b".bin" in data:
+            raise ValueError("this .gltf keeps its data in a separate .bin file: export a .glb (one file) instead")
+        ext = ".gltf"
+    elif b"<COLLADA" in head or (head[:5] == b"<?xml" and b"COLLADA" in data[:4096]):
+        ext = ".dae"
+    elif head[:5].lower() == b"solid" or (len(data) > 84 and len(data) == 84 + 50 * int.from_bytes(data[80:84], "little")):
+        ext = ".stl"
+    elif any(line.startswith((b"v ", b"f ", b"o ", b"g ", b"mtllib")) for line in head.splitlines()):
+        ext = ".obj"
+    else:
+        raise ValueError("a room model is a .glb / .gltf, .obj, .stl or .dae (SketchUp: File -> Export -> 3D Model -> COLLADA)")
+    ident = hashlib.sha256(data).hexdigest()[:32]
+    folder = _shell_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / (ident + ext)).write_bytes(data)
+    return {"id": ident, "bytes": len(data), "type": ext[1:]}
+
+
+def shell_path(ident: str) -> Path | None:
+    ident = "".join(ch for ch in ident if ch.isalnum())[:64]
+    if not ident:
+        return None
+    for ext in _SHELL_TYPES:
+        p = _shell_dir() / (ident + ext)
+        if p.is_file():
+            return p
+    return None
+
+
 # Show audio for the timeline, stored the same way.
 _AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
                 ".m4a": "audio/mp4", ".flac": "audio/flac"}
@@ -863,7 +918,7 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/console/save", "/api/console/load",
                          "/api/console/scan", "/api/console/ai",
                          "/api/console/generate", "/api/console/midi",
-                         "/api/console/underlay", "/api/console/audio",
+                         "/api/console/underlay", "/api/console/shell", "/api/console/audio",
                          "/api/console/autoshow", "/api/console/rdm", "/api/console/rekordbox",
                          "/api/console/look", "/api/console/room", "/api/console/sound",
                          "/api/console/media_frame", "/api/console/assistant", "/api/console/transcribe",
@@ -915,6 +970,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._console_result(eng, res)
         if route == "/api/console/underlay":
             return self._json(save_underlay(body))
+        if route == "/api/console/shell":
+            return self._json(save_shell(body))
         if route == "/api/console/audio":
             return self._json(save_audio(body))
         if route == "/api/console/look":
@@ -1636,6 +1693,19 @@ class Handler(BaseHTTPRequestHandler):
             data = path.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", _UNDERLAY_TYPES[path.suffix])
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=604800")
+            self._security_headers()
+            self.end_headers()
+            self.wfile.write(data)
+            return None
+        if route == "/api/console/shell":
+            path = shell_path(str(query.get("id", "")))
+            if not path:
+                return self._json({"error": "no such room model"}, 404)
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", _SHELL_TYPES[path.suffix])
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "public, max-age=604800")
             self._security_headers()

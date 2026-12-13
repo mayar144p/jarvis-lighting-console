@@ -161,6 +161,126 @@ async function fileToImage(file) {
   }
 }
 
+// ------------------------------------------------------------ room model
+// A 3D model of the room from SketchUp (File → Export → 3D Model →
+// COLLADA .dae), Blender, a CAD program or a scan: shown around the rig,
+// sat on the floor in the middle of the room, its units guessed.
+const SHELL_EXT = { glb: "glb", gltf: "gltf", obj: "obj", stl: "stl", dae: "dae" };
+
+function pickShellFile() {
+  const inp = h("input", { type: "file", accept: ".glb,.gltf,.obj,.stl,.dae,.skp,.dwg,.fbx,.3ds" });
+  inp.addEventListener("change", () => { if (inp.files[0]) uploadShell(inp.files[0]); });
+  inp.click();
+}
+
+const readB64 = (file) => new Promise((ok, bad) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result));
+  r.onerror = () => bad(r.error || new Error("could not read the file"));
+  r.readAsDataURL(file);
+});
+
+/** Wait until the stage has the model loaded (or failed). */
+async function shellReady(ms = 20000) {
+  const t0 = performance.now();
+  for (;;) {
+    const info = stage.shellInfo();
+    if (info && (info.ready || info.error)) return info;
+    if (performance.now() - t0 > ms) return null;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
+async function uploadShell(file) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (ext === "skp") { toast("SketchUp: File → Export → 3D Model → COLLADA (.dae), then use that file", "bad"); return; }
+  if (!SHELL_EXT[ext]) { toast("A room model is a .glb / .gltf, .obj, .stl or .dae (export it as one of those)", "bad"); return; }
+  if (file.size > 20 * 1024 * 1024) { toast("Under 20 MB, please: export it with less detail, or as a .glb", "bad"); return; }
+  toast("Reading the room model…");
+  let res;
+  try {
+    res = await post("/api/console/shell", { data: await readB64(file) });
+  } catch (err) {
+    toast(err.message || String(err), "bad");
+    return;
+  }
+  const r = await run("venue_shell", { id: res.id, type: res.type, name: file.name.replace(/\.[^.]+$/, ""), x: 0, y: 0, z: 0, rot: 0,
+    scale: 1, upright: false, opacity: 1, show: true }, {});
+  if (!r.ok) return;
+  let info = await shellReady();
+  if (!info || info.error) { toast("Could not show that model: " + ((info && info.error) || "it took too long"), "bad"); return; }
+  // its units: a room is a few metres to a couple of hundred
+  const { guessScale } = await import("/js/stage/shell.js");
+  const THREE = await import("three");
+  const raw = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(...info.raw));
+  const scale = guessScale(raw, res.type);
+  // a model much taller than it is wide was drawn Z-up (OBJ / STL often are)
+  const [sx, sy, sz] = info.raw;
+  // (a room is lower than it is long: "up" much longer than the depth was Z)
+  const upright = (res.type === "obj" || res.type === "stl") && sy > sz * 1.5 && sy >= sx * 0.5;
+  if (scale !== 1 || upright) await run("venue_shell", { scale, upright }, {});
+  info = await shellReady();
+  await fitShell("centre");
+  toPlan();
+  setTimeout(() => stage.fitRoom(), 300);
+  toast(`${file.name}: ${info.size.map((v) => v.toFixed(1)).join(" × ")} m. To move or scale it: Draw → Room model…`);
+  setTimeout(openShell, 400);
+}
+
+/** Move the model: "centre" sits it on the floor in the middle of the room;
+ *  "room" makes the room the model's size around it instead. */
+async function fitShell(how) {
+  const sh = venue().shell;
+  const info = stage.shellInfo();
+  if (!sh || !info || !info.ready) return;
+  const [x0, y0, z0] = info.min, [x1, , z1] = info.max;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  if (how === "room") {
+    const R = stage.room;
+    const [w, hgt, d] = info.size;
+    await run("venue_room", { width: +w.toFixed(2), depth: +d.toFixed(2), height: +hgt.toFixed(2), back: R.z0 }, { toast: true });
+    const back = R.z0;
+    await run("venue_shell", { x: +(sh.x + (R.cx || 0) - mx).toFixed(3), y: +(sh.y - y0).toFixed(3), z: +(sh.z + back - z0).toFixed(3) }, {});
+    return;
+  }
+  const R = stage.room;
+  const cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2;
+  await run("venue_shell", { x: +(sh.x + cx - mx).toFixed(3), y: +(sh.y - y0).toFixed(3), z: +(sh.z + cz - mz).toFixed(3) }, {});
+}
+
+/** The room model's settings: where, turned, scale, see-through, fit. */
+function openShell() {
+  const sh = venue().shell;
+  if (!sh) { pickShellFile(); return; }
+  const set = (changes) => run("venue_shell", changes, {});
+  const n = (val, key, o = {}) => num(val, (v) => set({ [key]: v }), o);
+  const info = stage.shellInfo();
+  const size = h("p.muted.small", info && info.ready ? `As placed: ${info.size.map((v) => v.toFixed(2)).join(" × ")} m (wide × high × deep).`
+    : info && info.error ? `It could not be shown: ${info.error}` : "Loading…");
+  const op = h("input", { type: "range", min: 0.1, max: 1, step: 0.05, value: sh.opacity });
+  op.addEventListener("change", () => set({ opacity: +op.value }));
+  const up = h("input", { type: "checkbox", checked: sh.upright });
+  up.addEventListener("change", () => set({ upright: up.checked }));
+  const shown = h("input", { type: "checkbox", checked: sh.show });
+  shown.addEventListener("change", () => set({ show: shown.checked }));
+  const close = modal({
+    title: `Room model: ${sh.name}`,
+    body: h("div.vi-form",
+      size,
+      h("div.vi-row", field("X", n(sh.x, "x")), field("Up", n(sh.y, "y")), field("Z", n(sh.z, "z"))),
+      h("div.vi-row", field("Rotate°", n(sh.rot, "rot", { step: 15 })), field("Scale", n(sh.scale, "scale", { step: 0.01, min: 0.00001 }))),
+      h("p.muted.small", "Scale: 1 if it was drawn in metres, 0.001 in millimetres, 0.01 in centimetres, 0.0254 in inches."),
+      field("Stand it up", up), h("p.muted.small", "Tick it if the model lies on its back (drawn with Z as up)."),
+      field("See-through", op), field("Show it", shown),
+      h("div.row-btns",
+        h("button.btn.small", { onclick: async () => { await fitShell("centre"); close(); openShell(); } }, "Centre it on the floor"),
+        h("button.btn.small", { title: "The room's width, depth and height become the model's", onclick: async () => { await fitShell("room"); close(); openShell(); } }, "Make the room its size"),
+        h("button.btn.small", { onclick: () => { close(); pickShellFile(); } }, "Another file…"),
+        h("button.btn.small.danger", { onclick: async () => { await run("venue_shell", { remove: true }, { toast: true }); close(); } }, "Remove"))),
+    foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
+  });
+}
+
 async function uploadPlan(file) {
   toast("Reading the floor plan…");
   let got;
@@ -825,6 +945,7 @@ function openDraw(btn) {
     ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
     "-",
     { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image, PDF or CAD (DXF)", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
+    { label: venue().shell ? "Room model…" : "3D model of the room…", hint: "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", run: () => (venue().shell ? openShell() : pickShellFile()) },
   ]);
 }
 
@@ -924,6 +1045,7 @@ async function openTemplates(btn) {
 function venueTools(btn) {
   return {
     templates: () => openTemplates(btn), walls: () => drawRoom(), room: () => openRoomDialog(), plan: () => $("#plan-file").click(),
+    model: () => (venue().shell ? openShell() : pickShellFile()),
     stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
     truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => addLibrary(),

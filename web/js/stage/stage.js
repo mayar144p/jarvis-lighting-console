@@ -322,6 +322,7 @@ export class Stage {
     const sig = vsig + "|" + fsig;
     if (sig === this.venueSig) return;
     this.venueSig = sig;
+    if (this._shell) this._shell.holder.removeFromParent();   // (the room model is kept, not thrown away)
     this.venueGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     releaseScreens(this.built);
     this.venueGroup.clear();
@@ -332,6 +333,7 @@ export class Stage {
     this.projectors.setRoom(built);
     this._shadowRoom++;
     this.venueGroup.add(built.group);
+    this._shellUpkeep(auto ? null : venue);
     this._wireDirty = true;
     this.room = { ...built.room };
     this.stageFront = built.stageFront;
@@ -1697,6 +1699,61 @@ export class Stage {
   }
 
   /** Shows and hides the parts of the room by layer (after every build). */
+  /** The room's 3D model (venue.shell): loaded once, put back in each
+   *  rebuilt room, placed as the venue says. */
+  _shellUpkeep(v) {
+    const s = v && v.shell;
+    if (!s || s.show === false || !this.opts.loadShell) {
+      if (this._shell) this._shell.holder.removeFromParent();
+      return;
+    }
+    const key = s.id + "." + s.type;
+    if (!this._shell || this._shell.key !== key) {
+      if (this._shell) this._shell.holder.removeFromParent();
+      const holder = new THREE.Group();
+      const inner = new THREE.Group();
+      holder.add(inner);
+      holder.userData.venueKind = "shell";
+      const sh = { key, holder, inner, ready: false, error: null };
+      this._shell = sh;
+      Promise.all([import("./shell.js"), this.opts.loadShell(s.id)])
+        .then(([m, bytes]) => m.parseShell(bytes, s.type))
+        .then((obj) => {
+          if (this._shell !== sh) return;
+          inner.add(obj);
+          sh.ready = true;
+          this._shellPlace();
+          this.applyLayers();
+          this._wireDirty = true;
+          this.dirty = true;
+          if (this.opts.onShell) this.opts.onShell(this.shellInfo());
+        })
+        .catch((e) => { sh.error = String(e && e.message || e); if (this.opts.onShell) this.opts.onShell(this.shellInfo()); });
+    }
+    this._shellSpec = s;
+    if (this.built && this.built.group) this.built.group.add(this._shell.holder);
+    this._shellPlace();
+  }
+
+  _shellPlace() {
+    const sh = this._shell, s = this._shellSpec;
+    if (!sh || !sh.ready || !s) return;
+    import("./shell.js").then((m) => { m.placeShell(sh.holder, sh.inner, s); this._wireDirty = true; this.dirty = true; });
+  }
+
+  /** The loaded room model as it is placed: its size in metres, its box,
+   *  and the size it would be at scale 1 (for the units). */
+  shellInfo() {
+    const sh = this._shell;
+    if (!sh) return null;
+    if (!sh.ready) return { ready: false, error: sh.error };
+    const box = new THREE.Box3().setFromObject(sh.inner.children[0] || sh.inner);
+    sh.holder.updateMatrixWorld(true);
+    const placed = new THREE.Box3().setFromObject(sh.holder);
+    const raw = box.getSize(new THREE.Vector3()).divideScalar(sh.holder.scale.x || 1);
+    return { ready: true, raw: raw.toArray(), min: placed.min.toArray(), max: placed.max.toArray(), size: placed.getSize(new THREE.Vector3()).toArray() };
+  }
+
   applyLayers() {
     const b = this.built;
     if (b && b.group) {
