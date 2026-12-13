@@ -167,6 +167,22 @@ async function fileToImage(file) {
 // sat on the floor in the middle of the room, its units guessed.
 const SHELL_EXT = { glb: "glb", gltf: "gltf", obj: "obj", stl: "stl", dae: "dae" };
 
+// A room from a photo or sketch: the picture goes to the Copilot, which
+// reads its sizes and builds the walls, the stage, the bar...
+const PHOTO_ASK = "Make this room from the picture: its walls, height, the stage or DJ, the bar, pillars and doors. Tell me which sizes you read and which you guessed.";
+function roomFromPhoto() {
+  const inp = h("input", { type: "file", accept: "image/*" });
+  inp.addEventListener("change", async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const m = await import("./copilot.js");
+    if (!(await m.askWithPhoto(f, PHOTO_ASK))) {
+      toast("Reading a picture needs the online AI (Settings → AI). Or trace it: Draw → Upload a floor plan.", "bad");
+    }
+  });
+  inp.click();
+}
+
 function pickShellFile() {
   const inp = h("input", { type: "file", accept: ".glb,.gltf,.obj,.stl,.dae,.skp,.dwg,.fbx,.3ds" });
   inp.addEventListener("change", () => { if (inp.files[0]) uploadShell(inp.files[0]); });
@@ -945,6 +961,7 @@ function openDraw(btn) {
     ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
     "-",
     { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image, PDF or CAD (DXF)", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
+    { label: "Room from a photo or sketch…", hint: "the Copilot reads it and builds the walls, stage, bar…", run: roomFromPhoto },
     { label: venue().shell ? "Room model…" : "3D model of the room…", hint: "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", run: () => (venue().shell ? openShell() : pickShellFile()) },
   ]);
 }
@@ -1045,7 +1062,7 @@ async function openTemplates(btn) {
 function venueTools(btn) {
   return {
     templates: () => openTemplates(btn), walls: () => drawRoom(), room: () => openRoomDialog(), plan: () => $("#plan-file").click(),
-    model: () => (venue().shell ? openShell() : pickShellFile()),
+    model: () => (venue().shell ? openShell() : pickShellFile()), photo: roomFromPhoto,
     stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
     truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => addLibrary(),

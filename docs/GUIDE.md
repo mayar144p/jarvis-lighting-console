@@ -155,6 +155,16 @@ shows in haze as a beam of its own colours, and counts in the light map.
   pillars, a balcony, a lower ceiling over part of the room, and the
   **Floor plan** (an image, a **PDF** or a CAD **DXF**). Set a picture's
   scale by clicking two points and typing the real distance, then trace it.
+* **Room from a photo or sketch** sends a picture (a floor plan, a hand
+  drawing, a photo inside the venue) to the Copilot, which reads its sizes
+  and builds the walls, the stage or DJ, the bar and pillars, then says which
+  sizes it read and which it guessed. It needs the online AI.
+* **3D model of the room** brings in a model from SketchUp (File → Export →
+  3D Model → COLLADA **.dae**), Blender or a CAD program (**.glb**, **.obj**,
+  **.stl**). It sits on the floor in the middle of the room, its units
+  guessed; **Room model…** moves, turns, scales or makes it see-through, and
+  **Make the room its size** fits the room to it. A SketchUp **.skp** or a
+  **DWG** has to be exported first (DAE, or DXF for a plan).
 * **+ Add** is one library, searched by typing: rigging (trusses, poles,
   pipes, towers, ladders, stands, bases), the stage and objects (DJ booth,
   bars, speakers, subs, pillars, LED screens, risers, tables, seating,

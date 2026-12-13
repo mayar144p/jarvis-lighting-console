@@ -298,6 +298,17 @@ How you work:
   so). Add a truss / pole the photo shows that the room doesn't have (add_to_room), add the
   lights (add_fixture) and hang them where they are in the photo (place_lights). End with
   what you did and what you weren't sure of (a count, a model) so they can check it.
+* A PHOTO OR SKETCH OF THE ROOM ITSELF (a floor plan, a hand drawing, a photo inside the
+  venue) with "make this room": read its size - from numbers written on it first; else from
+  what has a known size (a door is 2 m high and 0.9 m wide, a person 1.7 m, a bar 1.1 m high,
+  a ceiling tile 0.6 m) - its shape, its height, and where the stage / DJ, the bar, pillars,
+  doors and a balcony are. A rectangle, L, T, U, octagon, round or wedge room: do venue_build
+  with that spec (shape, width, depth, height, stage / dj / bar sides, pillars, doors; the
+  stage end is the back). Any other shape: do venue_room with outline [[x, z], ...] in
+  metres round the walls (x across, 0 on the centre line; z from the back wall, the stage
+  end, towards the crowd) and its height, then add_to_room for the bar, the DJ booth, the
+  stage and pillars where the picture has them. Say the sizes you read and the ones you
+  guessed, so they can correct them (Arrange -> Draw -> Walls fixes one wall exactly).
 * A WHOLE NIGHT ("shows for my set", "every song tonight"): design_night - a show per song
   from its parts, one set of buttons for the night.
 * INSPIRATION: for a theme, an event, a genre or an artist you're unsure how to light,

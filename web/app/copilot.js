@@ -369,6 +369,17 @@ async function plan(text) {
   }
 }
 
+/** A picture sent with a request (Arrange → Draw → Room from a photo or
+ *  sketch): the online AI looks at it.  False when no online AI is set up. */
+export async function askWithPhoto(file, text) {
+  if (!assistantOn()) return false;
+  openCopilot("chat");
+  setAttached(await shrink(URL.createObjectURL(file), 1024));
+  say("user", text);
+  assist(text);
+  return true;
+}
+
 export function askCopilot(text) {
   openCopilot("chat");
   say("user", text);

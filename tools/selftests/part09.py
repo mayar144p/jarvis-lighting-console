@@ -12957,6 +12957,13 @@ def test_room_model() -> None:
             check("...one undo step", not e.venue.get("shell"), "")
         finally:
             e.shutdown()
+    from app import assistant
+    cp = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    check("a room from a photo or sketch: the Copilot is told how to read its sizes and build it",
+          "A PHOTO OR SKETCH OF THE ROOM" in assistant.SYSTEM and "a door is 2 m high" in assistant.SYSTEM
+          and "venue_build" in assistant.SYSTEM and "export async function askWithPhoto(file, text)" in cp
+          and "Room from a photo or sketch…" in vp, "")
     st = (ROOT / "web" / "js" / "stage" / "shell.js").read_text(encoding="utf-8")
     check("the browser reads glTF, OBJ, STL and COLLADA, each face both ways round, its units guessed",
           all(k in st for k in ("GLTFLoader", "OBJLoader", "STLLoader", "ColladaLoader", "function twoSided(g)", "export function guessScale"))

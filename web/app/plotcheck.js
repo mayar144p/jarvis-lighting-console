@@ -151,7 +151,7 @@ export function openSetup(tools) {
   const go = (fn) => () => { close(); fn(); };
   const acts = [
     [["Start from a template…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan],
-      ["3D model of the room…", tools.model]],
+      ["From a photo or sketch…", tools.photo], ["3D model of the room…", tools.model]],
     [["Add the stage", tools.stage], ["Add the DJ booth", tools.booth], ["Which way round…", tools.whichWay]],
     [["Draw a truss…", tools.truss], ["Draw a pipe…", tools.pipe], ["Rigging library…", tools.rigging], ["Add…", tools.add]],
     [["Show me", tools.lights]],
