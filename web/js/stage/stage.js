@@ -1452,6 +1452,7 @@ export class Stage {
       this._plotDragging = false;
       this.controls.enabled = true;
       dom.classList.remove("plot-dragging");
+      dom.style.cursor = "";
       if (this._dragTag) this._dragTag.style.display = "none";
       if (this._dragMark) this._dragMark.visible = false;
       this._showGuides([]);
@@ -1490,6 +1491,7 @@ export class Stage {
         if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 5) return;
         d.moved = true;
         dom.classList.add("plot-dragging");
+        dom.style.cursor = "grabbing";
         try { dom.setPointerCapture(ev.pointerId); } catch { /* old browsers */ }
         // dragging a light that wasn't selected selects it
         if (!this.selected.has(d.lead.head) && this.opts.onPick) this.opts.onPick(d.lead.head, {});

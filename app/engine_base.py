@@ -138,7 +138,7 @@ READY_ERROR_WINDOW_S = 60.0
 
 # Queries: they change nothing, so they do not make clients reload.
 _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_ltc", "fx_available", "get_limits", "cue_info", "pad_info",
-                        "export_patch", "venue_info", "motion_get", "output_get",
+                        "export_patch", "venue_info", "pod_list", "motion_get", "output_get",
                         "fx_status", "ready_check", "show_versions", "show_export", "show_files", "rdm_compare",
                         "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_lights", "hue_flash",
                         "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get"})

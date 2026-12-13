@@ -147,15 +147,33 @@ shows in haze as a beam of its own colours, and counts in the light map.
   whole selection and drop it on a truss to hang the whole row.
 * An inspector gives exact numbers: position, which rig and where along it,
   hang or stand, aim; truss ends and height; object size and rotation.
-* **+ Truss**, **+ Pole** and **+ Pipe** put in rigging; **+ More** adds
-  towers, ladders, stands, floor bases and objects (a stage, DJ booth, bar,
-  speakers, subs, pillars, LED screen, risers, tables, balcony, walls,
-  performer marks).
-* **Draw room** traces the walls by clicking corners, any shape.
-  **Draw zone** draws a dance floor, bar, seating area and so on.
-* **Floor plan** uploads an image or a **PDF** of the venue's plan. Set its
-  scale by clicking two points and typing the real distance, then trace over
-  it.
+* **Draw** draws on the plan: **Walls** by clicking the corners (type a
+  length and Enter for an exact wall, lines lock square, Shift for any angle,
+  **R** rounds the next corner), walls with rounded corners, rounding the
+  corners of the room there is, a **Truss** or **Pipe** in two clicks at its
+  height, **Measure** (the distance stays on the plan), zones, doors,
+  pillars, a balcony, a lower ceiling over part of the room, and the
+  **Floor plan** (an image, a **PDF** or a CAD **DXF**). Set a picture's
+  scale by clicking two points and typing the real distance, then trace it.
+* **+ Add** is one library, searched by typing: rigging (trusses, poles,
+  pipes, towers, ladders, stands, bases), the stage and objects (DJ booth,
+  bars, speakers, subs, pillars, LED screens, risers, tables, seating,
+  marks), your saved **pods** (a truss with its lights), and under
+  **Advanced** circles and arcs of truss, the rigging library and the
+  rigging report.
+* **Venue** has **Set up step by step** (room, stage and DJ, rigging,
+  lights, check), **Check the plot** (lights outside the room, above the
+  ceiling or not hung, lights pointing into a wall, trusses too low over the
+  stage, each with **Show** and a fix), **Venue settings** (name, size,
+  floor, walls, ceiling, sky), Which way round, templates, and saving.
+* In the flat views (Top, Front, Side) drag a light to move it: it snaps to
+  wall corners, truss ends, the stage, the centre line and other lights
+  (Alt: free), and hangs on a truss it is dropped on. Arrow keys nudge 5 cm
+  (Shift: 50 cm). The round knob beside a picked truss, object or light
+  turns it (15° steps, Alt: free).
+* Save a truss with its lights as a pod (**Save as pod** in its inspector)
+  and drop it into any venue with **+ Add**. **Duplicate with lights** copies
+  a truss and the lights on it.
 
 Outside Arrange mode a click only selects, so nothing moves by accident
 during a show.

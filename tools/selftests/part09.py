@@ -2165,7 +2165,7 @@ def test_drafting() -> None:
     ed = (web / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
     vp = (web / "app" / "venuepanel.js").read_text(encoding="utf-8")
     check("the editor draws doors and balconies with two clicks, pillars one by one",
-          "TWO_CLICK = { door: 1, balcony: 1 }" in ed and 'onDrawn("pillar"' in ed, "")
+          "TWO_CLICK = { door: 1, balcony: 1," in ed and 'onDrawn("pillar"' in ed, "")
     check("Arrange -> Add has Draw a door / pillars / a balcony",
           all(f'drawDraft("{k}")' in vp for k in ("door", "pillar", "balcony")), "")
     node = _which("node")
@@ -9398,7 +9398,7 @@ def test_vis_toolbar() -> None:
         "const hull=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({visible:false}));g.add(hull);"
         "W.wireUp(g,true);const lines=box.children.find(c=>c.isLineSegments);"
         "const on={swapped:box.material!==mat,edges:lines?lines.geometry.attributes.position.count/2:0,"
-        "hidesBehind:box.material.colorWrite===false&&box.material.depthWrite!==false,hull:hull.children.length};"
+        "hidesBehind:box.material.visible!==false&&box.material.depthWrite!==false&&(box.material.colorWrite===false||box.material.isMeshBasicMaterial),hull:hull.children.length};"
         "W.wireUp(g,true);const twice=box.children.filter(c=>c.isLineSegments).length;"
         "W.wireTint(g,W.WIRE_SEL);const tint=lines.material===W.WIRE_SEL;"
         "W.wireUp(g,false);"
@@ -9922,8 +9922,8 @@ def test_curve_snap_and_shape() -> None:
     check("Arrange: snaps on the curve, no end handles on a curve's piece, the inspector says the shape changes as one",
           "curveNearest(r, p)" in ed and "if (!it.bend)" in ed and "A piece of a curve: Turn, Length and Trim change the whole shape" in vp, "")
     sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
-    check("a flat view chosen while arranging leaves Arrange first (its handles work in perspective)",
-          'document.body.classList.contains("arranging")) $("#arrange-btn").click()' in sp, "")
+    check("Arrange works in every view: a flat view keeps Arrange on, and Arrange opens on the plan",
+          "(Arrange works in every view)" in sp and 'if (stage.proj !== "top") stage.setProjection("top")' in vp, "")
 
 
 def test_mvr_curves_hangs() -> None:
@@ -10808,7 +10808,7 @@ def test_shapes_drawn_palettes_fit() -> None:
     check("the floor's DJ / back / left / right follow where the DJ is, inside the room's own outline",
           "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
     check("Which way round: the DJ at a side of the plan, or tapped, or worked out", "export function openWhichWay()" in vp
-          and 'id="vt-orient"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
+          and 'label: "Which way round…"' in vp and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
     cp = (web / "copilot.js").read_text(encoding="utf-8")
     check("the Copilot: wider (its edge sizes it), each part a card, no example chips",
           "function wireCopilotWidth()" in cp and "Techno warehouse" not in cp and ".drawer.copilot { width: var(--copilot-w," in css
@@ -12861,3 +12861,47 @@ def test_stylesheet_rules() -> None:
           not _re.search(r"(^|\})\s*\.empty\s*\{[^}]*display:\s*none", css)
           and ".fx-table-wrap .empty { display: none;" in css, "")
 
+
+
+def test_pods_and_copies() -> None:
+    """Copies of lights, a truss copied with its lights, and pods: a truss
+    with its lights saved and put into the room again, each one undo step."""
+    print("pods, duplicate with lights, copy lights")
+    from app import engine as eng
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            e.act("add_heads", query="LED PAR 4ch", qty=3, universe=1, address=1)
+            r = e.act("venue_add", item={"kind": "truss", "a": [-3, 4, 2], "b": [3, 4, 2], "name": "Front"})
+            rig = r["id"]
+            heads = [h["head_no"] for h in e.patch]
+            e.act("attach_heads", heads=heads, rig=rig)
+            r = e.act("duplicate_heads", heads=[heads[0]], dx=0.5)
+            new = [h for h in e.patch if h["head_no"] not in heads]
+            check("a light copied: a new light at the next free address, 50 cm along",
+                  r["ok"] and len(new) == 1 and new[0]["model"] == e.patch[0]["model"] and new[0]["address"] != e.patch[0]["address"], str(r.get("error")))
+            e.act("undo")
+            r = e.act("venue_duplicate", id=rig, dx=0, dz=2)
+            on = [h for h in e.patch if (h.get("mount") or {}).get("rig") == r.get("id")]
+            check("a truss duplicated with its lights", r["ok"] and len(on) == 3, str(r.get("error")))
+            e.act("undo")
+            check("...one undo takes both away", len(e.patch) == 3 and len(e.venue["rigging"]) == 1, "")
+            r = e.act("pod_save", id=rig, name="Front pod")
+            got = e.act("pod_list")
+            check("a truss saved as a pod, with its lights", r["ok"] and [p["lights"] for p in got["pods"]] == [3], str(got))
+            r = e.act("pod_insert", key=got["pods"][0]["key"], x=0, z=6)
+            it = next((x for x in e.venue["rigging"] if x["id"] == r.get("id")), None)
+            on = [h for h in e.patch if (h.get("mount") or {}).get("rig") == r.get("id")]
+            check("...put into the room again where it was asked, its lights hung on it",
+                  r["ok"] and it and abs(it["a"][2] - 6) < 0.01 and len(on) == 3, str(r.get("error")))
+            e.act("undo")
+            check("...in one undo step", len(e.patch) == 3 and len(e.venue["rigging"]) == 1, "")
+        finally:
+            e.shutdown()
+    pc = (ROOT / "web" / "app" / "plotcheck.js").read_text(encoding="utf-8")
+    check("Check the plot finds lights outside, not hung, into walls, and trusses too low over the stage",
+          all(k in pc for k in ('kind: "outside"', 'kind: "floating"', 'kind: "wall"', 'kind: "headroom"', "st.height + 2")), "")

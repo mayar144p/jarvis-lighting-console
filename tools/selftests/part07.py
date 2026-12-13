@@ -1156,8 +1156,8 @@ def test_my_venues() -> None:
     check("SFX: CO2 hold + 0.5 / 1 / 3 s shots, confetti only after a 1 s hold, haze levels",
           "HOLD TO FIRE" in fxj and "[0.5, 1, 3]" in fxj and "confettiButton" in fxj
           and "}, 1000);" in fxj and '"prog-haze"' in fxj, "")
-    check("Arrange has Venues, Room…, + Truss / + Pole / + Pipe up front",
-          all(k in html for k in ('id="vt-venues"', 'id="vt-truss"', 'id="vt-pole"', 'id="vt-pipe"', 'id="vt-room"', "Room…"))
+    check("Arrange has Draw, + Add, Rigging…, Room… and Venue up front",
+          all(k in html for k in ('id="vt-venues"', 'id="vt-draw"', 'id="vt-add"', 'id="vt-rigging"', 'id="vt-room"', "Room…"))
           and '"venue_save"' in vp and '"venue_open"' in vp, "")
 
 

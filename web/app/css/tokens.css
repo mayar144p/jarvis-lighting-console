@@ -86,6 +86,9 @@
   --go-face: #14261b;
   --on-colour: #101112;
   --black: #000;
+  /* the flat plan views (Top / Front / Side): their ground and the picked light (web/js/stage/wire.js) */
+  --plot-bg: #0c0c0d;
+  --plot-sel: #4fd0ee;
   /* a white's colour temperature, warm to cold (the Colour tab's White strip) */
   --kelvin: linear-gradient(90deg, #ff8a1f, #ffd9a8, #fff4e6, #e6f0ff, #b9d0ff);
 

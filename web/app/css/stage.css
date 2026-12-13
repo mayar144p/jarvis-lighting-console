@@ -173,17 +173,16 @@ body.arranging .stage-hud.drawn-hud { left: calc(108px * var(--ctl) + 22px); }
 .stage-tag.drawn { border-style: dashed; border-color: color-mix(in srgb, var(--blind) 70%, transparent); }
 .vis-bar .hud-btn.icon { width: calc(28px * var(--ctl)); padding: 0; }
 .vis-bar .hud-btn.toggle.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
-.stage.wire { background: #0c0c0d; }
+.stage.wire { background: var(--plot-bg); }
 .vis-select.preview { color: var(--blind); border-color: var(--blind); background: var(--blind-face); }
 
 body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 
 /* the flat views are a plot: each light's number under it, small, no box */
-.stage-tag.plot { transform: translate(-50%, 0); margin-top: 7px; padding: 0 2px; border: 0; background: none; font: 500 10px/1 var(--code); color: var(--text-3); text-shadow: 0 0 3px var(--black), 0 0 2px var(--black); pointer-events: none; }
-.stage-tag.plot.sel { color: #4fd0ee; }
+.stage-tag.plot { transform: translate(-50%, 0); margin-top: 7px; padding: 0 2px; border: 0; background: none; font: 500 var(--t-xs)/1 var(--code); color: var(--text-3); text-shadow: 0 0 3px var(--black), 0 0 2px var(--black); pointer-events: none; }
+.stage-tag.plot.sel { color: var(--plot-sel); }
 /* moving a light in a flat view: where it is going */
 .stage-dragtag { position: absolute; z-index: 3; pointer-events: none; white-space: nowrap; font: 500 var(--t-xs)/1.2 var(--code); color: var(--text); background: color-mix(in srgb, var(--black) 90%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 4px 8px; box-shadow: var(--shadow); }
-.stage canvas.plot-dragging { cursor: grabbing !important; }
 
 /* + Add: the library, searched by typing */
 .lib { display: flex; flex-direction: column; gap: var(--gap); min-height: 320px; }
@@ -207,7 +206,7 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 
 /* measurements on the plan, and the selected light's throw */
 .stage-measures { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.stage-measure { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 5px; border-radius: 3px; font: 500 10px/1.3 var(--code); color: var(--blind); background: color-mix(in srgb, var(--black) 80%, transparent); }
+.stage-measure { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 5px; border-radius: 3px; font: 500 var(--t-xs)/1.3 var(--code); color: var(--blind); background: color-mix(in srgb, var(--black) 80%, transparent); }
 .stage-measure.beam { color: var(--text); transform: translate(-50%, 8px); border: 1px solid var(--line-strong); }
 
 /* Arrange: Check the plot */
@@ -228,4 +227,3 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 .su-steps li.done::after { content: " ✓"; color: var(--lit); }
 .su-body h3 { margin: 0 0 6px; }
 .su-body p { color: var(--text-2); max-width: 52ch; }
-.stage .turning { cursor: grabbing; }

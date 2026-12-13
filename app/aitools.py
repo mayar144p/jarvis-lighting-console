@@ -35,6 +35,7 @@ MORE = (
     "unpark", "venue_add", "venue_align", "venue_array", "venue_camera", "venue_ceiling",
     "venue_info", "venue_orient", "venue_preview", "venue_rig", "venue_room", "venue_stage", "venue_update", "keep_facing",
     "fx_kill", "colour_cal_get", "fx_status", "vis_source",
+    "duplicate_heads", "venue_duplicate", "pod_list", "pod_insert",
     # the rest of the desk: everything an operator does by hand
     "beam_spot", "palette_defaults", "palette_edit", "playback_bind", "room_fit", "select_step",
     "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "tempo_phrase", "venue_underlay",
@@ -55,6 +56,7 @@ CONFIRM = {
     "restore_version": "Open an earlier version of a show",
     "venue_open": "Open a saved venue (this room is replaced)",
     "venue_save": "Save this venue",
+    "pod_save": "Save the truss and its lights as a pod",
     "set_venue": "Replace the whole room",
     "venue_build": "Build a new room",
     "venue_describe": "Make the room from the description",
