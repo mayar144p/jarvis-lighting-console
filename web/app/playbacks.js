@@ -353,16 +353,18 @@ function pressBlackout() {
 
 // The rail's Release all: how many things it would let go of - the running
 // playbacks (on every page) and the latched buttons.
+let releasedAt = -1e9;          // (a feed from before the release doesn't light it again)
 function renderRail(pbs) {
   const rel = $("#pb-relall");
   if (!rel) return;
+  if (performance.now() - releasedAt < 600) return;
   const q = (state.lite && state.lite.quick) || (state.snap && state.snap.quick) || {};
   const running = pbs.filter((pb) => pb.active).length, latched = (q.active || []).length;
   const n = running + latched;
   rel.disabled = !n;
   $("#pb-relall-n").textContent = n ? `${n} running` : "";
   const parts = [running ? `${running} playback${running === 1 ? "" : "s"}` : "", latched ? `${latched} button${latched === 1 ? "" : "s"}` : ""].filter(Boolean);
-  rel.title = n ? `Hold to release everything that is running: ${parts.join(" and ")}` : "Nothing is running";
+  rel.title = n ? `Hold (or tap twice quickly) to release everything that is running: ${parts.join(" and ")}` : "Nothing is running";
 }
 
 // The dock on Buttons: the playbacks of this page as a row of small
@@ -605,26 +607,40 @@ function wireBindings() {
 // a half-second hold (the key fills while held) - a stray tap beside
 // BLACKOUT can't drop the whole look.  From the keyboard it asks.
 function wireRelease(btn) {
-  let timer = 0, held = false, byPointer = false;
+  // One stray tap mid-show must not drop everything, so a single tap only
+  // says how: hold it (half a second) or tap it twice quickly - the second
+  // tap releases at once (tapping it fast used to do nothing at all: it
+  // only ever answered a hold, so it felt like it lagged).
+  let timer = 0, held = false, byPointer = false, lastTap = -1e9;
   const fire = () => {
+    clearTimeout(timer);
+    btn.classList.remove("holding");
+    lastTap = -1e9;
     run("playback_release_all", {}, { silentError: true });
     run("quick_release_all", {}, { silentError: true });
+    // shown at once: nothing is running now
+    releasedAt = performance.now();
+    btn.disabled = true;
+    $("#pb-relall-n").textContent = "";
     toast("Released everything that was running", "ok");
   };
   const cancel = () => { clearTimeout(timer); btn.classList.remove("holding"); };
   btn.addEventListener("pointerdown", (e) => {
     byPointer = true;
     if (btn.disabled || e.button !== 0) return;
+    const now = performance.now();
+    if (now - lastTap < 450) { held = true; fire(); return; }       // the second quick tap
+    lastTap = now;
     held = false;
     btn.classList.add("holding");
-    timer = setTimeout(() => { held = true; btn.classList.remove("holding"); fire(); }, 500);
+    timer = setTimeout(() => { held = true; fire(); }, 500);
   });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) btn.addEventListener(ev, cancel);
   btn.addEventListener("click", async () => {
     const pointer = byPointer;
     byPointer = false;
     if (held) { held = false; return; }
-    if (pointer) { toast("Hold to release everything that is running"); return; }
+    if (pointer) { toast("Hold to release everything that is running, or tap twice quickly"); return; }
     if (await confirmBox("Release all", "Release every running playback and every latched button?", { ok: "Release", danger: true })) fire();
   });
 }
