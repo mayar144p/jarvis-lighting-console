@@ -81,6 +81,7 @@ function openMenu(anchor) {
     "-",
     { label: "Sound: listen to the room…", hint: "the music plays the lights", run: () => import("./sounddialog.js").then((m) => m.openSoundDialog()) },
     { label: "Autopilot…", hint: "a cue list plays itself on the phrase", run: () => import("./autopilot.js").then((m) => m.openAutopilot()) },
+    { label: "Run by the clock…", hint: "looks, the autopilot, blackout at set times", run: () => import("./schedule.js").then((m) => m.openSchedule()) },
   ]);
 }
 

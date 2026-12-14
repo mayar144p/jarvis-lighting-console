@@ -281,6 +281,9 @@ class OutputMixin:
         self._prodj_stop()
         self._link_stop()
         self._ap_shutdown()
+        ev = self.__dict__.get("_clock_stop")
+        if ev:
+            ev.set()                        # the schedule's clock stops
         op = self.__dict__.get("ai_operator")
         if op:
             op["on"] = False                # the AI operator's loop ends

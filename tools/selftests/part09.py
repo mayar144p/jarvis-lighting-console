@@ -13305,3 +13305,127 @@ console.log(JSON.stringify({ fold: W.frameFor({ by: { program: { fold: true } } 
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
     check("folded in Program only, never with the dock over everything, and saved",
           got == {"fold": True, "foldMax": False, "foldPlay": False, "kept": True}, str(got) + r.stderr[-200:])
+
+
+def test_run_by_clock() -> None:
+    """Run by the clock (A19 2): at set times of day the desk plays what the
+    show has - a cue, a button, the autopilot, the master, blackout - once
+    each, on the days asked; a restart in the evening catches up on the last
+    look; it is kept with the show, undoable, locked with the show, and the
+    AI can't change it.  It never goes live by itself."""
+    print("Run by the clock: looks, the autopilot and blackout at set times")
+    import datetime as dt
+
+    from app import aitools, console_ai
+    from app import engine as eng
+    from app import engine_clock as ck
+    from app.engine_base import ACTIONS
+
+    for bad, why in (({"time": "25:00", "do": "cue"}, "time"), ({"time": "22:00", "do": "fire"}, "what"),
+                     ({"time": "22:00", "do": "cue", "days": []}, "day"), ({"time": "22:00", "do": "master", "level": "loud"}, "level")):
+        try:
+            ck.clean_entry(bad)
+            ok = False
+        except ValueError as exc:
+            ok = why in str(exc)
+        check(f"a bad time is refused with a plain reason ({why})", ok, str(bad))
+    e1 = ck.clean_entry({"time": "9:05", "do": "master", "level": 140, "days": [6, 5, 5, 9]})
+    check("an entry is cleaned: 09:05, the level kept to 100, the days sorted", e1["time"] == "09:05" and e1["level"] == 100
+          and e1["days"] == [5, 6], str(e1))
+    check("it reads in words", ck.describe(e1) == "09:05 weekends: master to 100%", ck.describe(e1))
+    fri = dt.datetime(2026, 12, 18, 21, 0)          # a Friday
+    check("its next time: the day it runs on", ck.next_run(e1, fri) == dt.datetime(2026, 12, 19, 9, 5), str(ck.next_run(e1, fri)))
+    check("the action is the desk's, never the AI's", "schedule" in ACTIONS and "schedule" in aitools.NEVER
+          and "schedule" in console_ai.DENY_ACTIONS, "")
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True              # (ticked by hand below)
+        try:
+            e.act("add_heads", query="LED PAR 4ch", qty=2)
+            e.act("select_all")
+            for lvl, name in ((40, "House"), (80, "Club"), (100, "Peak")):
+                e.act("set_intensity", level=lvl)
+                e.act("record_cue", playback=1, name=name)
+            e.act("clear_programmer")
+            r = e.act("schedule", add={"time": "18:00", "do": "cue", "playback": 1, "cue": 1, "name": "Doors open"})
+            check("a time is added", r.get("ok") and len(e.schedule["entries"]) == 1, str(r))
+            e.act("schedule", add={"time": "23:00", "do": "autopilot_on", "playback": 1, "days": [4, 5]})
+            e.act("schedule", add={"time": "22:00", "do": "cue", "playback": 1, "cue": 2})
+            e.act("schedule", add={"time": "03:00", "do": "blackout"})
+            pub = e.schedule_public(fri.replace(hour=17))
+            check("the screen sees the list in time order, and what is next",
+                  [x["time"] for x in pub["entries"]] == ["03:00", "18:00", "22:00", "23:00"]
+                  and pub["next"]["text"] == "18:00 every day: Doors open", str(pub["next"]))
+            check("the snapshot has it", "schedule" in e.snapshot(), "")
+            e.__dict__["_sched_caught_up"] = True         # (the desk was on all day)
+            check("before 18:00: nothing", e.clock_tick(fri.replace(hour=17, minute=59)) == [], "")
+            got = e.clock_tick(fri.replace(hour=18, minute=0, second=3))
+            pb = e.playbacks[0]
+            check("18:00: the house look goes", len(got) == 1 and pb["active"] and pb["index"] == 0, str(got))
+            check("...once (the next tick in that minute does nothing)", e.clock_tick(fri.replace(hour=18, minute=0, second=40)) == [], "")
+            e.clock_tick(fri.replace(hour=22, minute=0, second=1))
+            check("22:00: the club look", e.playbacks[0]["index"] == 1, str(e.playbacks[0]["index"]))
+            e.clock_tick(fri.replace(hour=23, minute=0, second=1))
+            check("23:00 on a Friday: the autopilot on", e.autopilot["on"], str(e.autopilot))
+            e.act("autopilot", state=False)
+            check("its last run is shown", e.schedule_public()["last"]["ok"] and "23:00" in e.schedule_public()["last"]["text"], "")
+            sat = fri + dt.timedelta(days=1)
+            e.clock_tick(sat.replace(hour=3, minute=0, second=2))
+            check("03:00: blackout", e.blackout, "")
+            e.act("blackout", state=0)
+            mon = fri + dt.timedelta(days=3)
+            e.__dict__["_sched_fired"] = {}
+            e.clock_tick(mon.replace(hour=23, minute=0, second=1))
+            check("23:00 on a Monday: not a day it runs - the autopilot stays off", not e.autopilot["on"], "")
+            check("it never goes live by itself", not e.live and e.dry_run, "")
+            # a restart at 22:30: the last look of today runs once
+            e.act("cue_go", playback=1, cue=3)
+            e.__dict__["_sched_caught_up"] = False
+            e.__dict__["_sched_fired"] = {}
+            got = e.clock_tick(fri.replace(hour=22, minute=30))
+            check("a restart at 22:30 comes back in the 22:00 look (not 18:00, not every step)",
+                  e.playbacks[0]["index"] == 1 and len(got) == 1, str(got))
+            check("...and doesn't run it again at the next tick", e.clock_tick(fri.replace(hour=22, minute=30, second=5)) == [], "")
+            # Try, Pause, off
+            rid = next(x["id"] for x in e.schedule["entries"] if x["time"] == "03:00")
+            e.act("schedule", run_now=rid)
+            check("Try: done now", e.blackout, "")
+            e.act("blackout", state=0)
+            e.act("schedule", update={"id": rid, "on": False})
+            e.__dict__["_sched_fired"] = {}
+            e.clock_tick(sat.replace(hour=3, minute=0, second=1))
+            check("a paused line doesn't run", not e.blackout, "")
+            e.act("schedule", on=False)
+            e.__dict__["_sched_fired"] = {}
+            e.clock_tick(fri.replace(hour=18, minute=0, second=1))
+            check("the whole schedule off: nothing runs", e.playbacks[0]["index"] == 1, str(e.playbacks[0]["index"]))
+            e.act("schedule", on=True)
+            # a cue that is gone: says so, the night goes on
+            e.act("schedule", add={"time": "19:00", "do": "cue", "playback": 1, "cue": 9})
+            e.__dict__["_sched_fired"] = {}
+            e.clock_tick(fri.replace(hour=19, minute=0, second=1))
+            last = e.schedule_public()["last"]
+            check("a cue that isn't there: the last run says it didn't work, nothing breaks", last and not last["ok"] and last["error"], str(last))
+            # undo, the show file, the lock
+            n = len(e.schedule["entries"])
+            e.act("undo")
+            check("adding a time is one undo", len(e.schedule["entries"]) == n - 1, str(len(e.schedule["entries"])))
+            e.act("save_show", name="clocked")
+            e.act("schedule", remove=e.schedule["entries"][0]["id"])
+            e.act("load_show", name="clocked")
+            check("kept with the show", len(e.schedule["entries"]) == n - 1 and e.schedule["on"], str(e.schedule))
+            e.act("set_lock", state="locked")
+            r = e.act("schedule", add={"time": "20:00", "do": "release"})
+            check("locked for the night: the schedule can't be changed", not r.get("ok"), str(r))
+        finally:
+            e.shutdown()
+    web = ROOT / "web"
+    check("the screen: Play's By the clock…, the tempo menu and the command box open it",
+          'id="qb-clock"' in (web / "index.html").read_text(encoding="utf-8")
+          and "openSchedule" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+          and "Run by the clock…" in (web / "app" / "tempo.js").read_text(encoding="utf-8")
+          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")

@@ -109,6 +109,7 @@ class ShowMixin:
             "osc_out": self._osc_out_saved(),
             "hue": self._hue_saved(),
             "songs": self._songs_saved(),
+            "schedule": self._schedule_saved(),
             "meta": {"master": self.master,
                      "show_file": self.show_file, **self._tempo_saved()},
         }
@@ -357,6 +358,7 @@ class ShowMixin:
         self._osc_out_load(payload.get("osc_out"))
         self._hue_load(payload.get("hue"))
         self._songs_load(payload.get("songs"))
+        self._schedule_load(payload.get("schedule"))
         boot_venue = venue_mod.normalise(payload["venue"]) if isinstance(payload.get("venue"), dict) else None
         with self._zones_from(boot_venue):
             for b in payload.get("quick") or []:
@@ -451,6 +453,7 @@ class ShowMixin:
                 "osc_out": self._osc_out_saved(),
                 "hue": self._hue_saved(),
                 "songs": self._songs_saved(),
+                "schedule": self._schedule_saved(),
                 "meta": {"master": self.master, **self._tempo_saved()},
             }
             text = json.dumps(payload, indent=2)
@@ -1005,6 +1008,7 @@ class ShowMixin:
             self._osc_out_load(payload.get("osc_out"))
             self._hue_load(payload.get("hue"))
             self._songs_load(payload.get("songs"))
+            self._schedule_load(payload.get("schedule"))
         return {"file": label, "heads": len(heads), "show_file": label,
                 "stale_heads": self._stale_heads(heads, playbacks),
                 "summary": f"loaded show {label!r} ({len(heads)} heads)"}

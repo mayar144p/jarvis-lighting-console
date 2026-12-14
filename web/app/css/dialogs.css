@@ -70,6 +70,17 @@
 .knob-in { -moz-appearance: textfield; }
 .knob-u { color: var(--text-3); font-size: var(--t-s); margin-right: 4px; }
 
+/* run by the clock (schedule.js) */
+.sched { display: grid; gap: 10px; }
+.sched-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.sched-list { display: grid; gap: 4px; }
+.sched-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); }
+.sched-row.off { opacity: .55; }
+.sched-row .grow { flex: 1; min-width: 0; }
+.sched-time { min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.sched-form { display: grid; gap: 8px; }
+.sched-extra { display: inline-flex; align-items: center; gap: 4px; }
+.sched .warn { color: var(--blind); }
 .ai-models { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .ai-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; }
 .ai-model.rec { border-color: var(--lit); background: var(--select); }

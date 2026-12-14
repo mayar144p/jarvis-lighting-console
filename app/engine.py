@@ -68,6 +68,7 @@ from app.engine_shows import ShowMixin
 from app.engine_support import HTP_ROLES
 from app import djrequests
 from app.engine_autopilot import AutopilotMixin
+from app.engine_clock import ClockMixin
 from app.engine_steps import StepsMixin
 from app.engine_desk import DeskMixin
 from app.engine_cuemodes import CueModesMixin
@@ -113,7 +114,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -309,6 +310,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             "parked": copy.deepcopy(self.__dict__.get("parked") or {}),
             "macros": copy.deepcopy(self.__dict__.get("macros") or []),
             "songs": copy.deepcopy(self.__dict__.get("songs") or []),
+            "schedule": copy.deepcopy(self._schedule_saved()),
             "moves": [dict(m, params=dict(m.get("params") or {})) for m in self.moves],
             "timeline": json.loads(json.dumps(self.timeline)),
             "mode": self.mode,
@@ -364,6 +366,8 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             self.sound_cfg = copy.deepcopy(state["sound_cfg"])
         if "macros" in state:
             self.macros = copy.deepcopy(state["macros"])
+        if "schedule" in state:
+            self.schedule = copy.deepcopy(state["schedule"])
         if "songs" in state:
             self.songs = copy.deepcopy(state["songs"])
         if "parked" in state:
@@ -1420,6 +1424,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "osc_out": self.osc_out_public(),
                 "hue": self.hue_public(),
                 "songs": self.songs_public(),
+                "schedule": self.schedule_public(),
                 "standby": self.standby_public(),
                 "moves": [dict(m) for m in self.moves],
                 "auto_groups": self._auto_groups(),

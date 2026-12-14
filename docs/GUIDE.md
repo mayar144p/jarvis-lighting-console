@@ -582,6 +582,24 @@ over the network, so songs don't start by themselves. Start one with
 **Play**, or from a Stream Deck / Companion key with the OSC message
 `/haze/song <name>`; run the autopilot for the rest.
 
+### Run by the clock
+
+*Where:* Play → By the clock… (or the tempo's menu, or type clock)
+
+For a bar or a venue with nobody at the desk: at set times of day the desk
+does something by itself. Each line is a time, the days it runs on, and one
+thing to do: **GO a cue**, **press a button**, **autopilot on / off**, the
+**master** to a level, **blackout** on / off, or **release everything**.
+For example: 18:00 every day, GO the house look; 23:00 Fri, Sat, autopilot
+on; 03:00, blackout. **Try** does a line now; **Pause** skips it until
+you turn it on again.
+
+It uses this computer's clock and is kept with the show. It plays only what
+the show has, and never goes live by itself: leave the output **Live**. If
+the desk starts in the evening (a restart at 22:30), the last thing that
+would have run today runs once, so the room comes back in the right look.
+The AI can't change the schedule.
+
 ### Turned trusses and the room map
 
 Turn a truss in Arrange and the lights on it turn with it, just as the real

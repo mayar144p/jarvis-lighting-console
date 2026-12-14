@@ -25,8 +25,9 @@ and screens that don't fit a laptop (1440x900).  In this order:
    - first-time questions (lock for tonight...) as a bar, never a dialog
      that blocks the screen;
    - Set up: one **Next step** button to what is left to do.
-2. **Timecode in** (LTC from an audio input) and **run by the clock**
-   (house look at 18:00, autopilot from 23:00, off at 03:00).
+2. **Run by the clock** (house look at 18:00, autopilot from 23:00, off at
+   03:00) - DONE 2026-12-14 (app/engine_clock.py, Play -> By the clock…).
+   (Timecode in was already there: Music -> Follow timecode, MTC and LTC.)
 3. **Import a QLC+ show** (.qxw: lights, scenes, chasers), then
    **times per light in a cue** (delay / fade fanned across the lights).
 4. **A sheet to print**: patch and plot for the house tech (print / PDF, CSV).

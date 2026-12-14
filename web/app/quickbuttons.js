@@ -1679,6 +1679,7 @@ export function initQuickButtons() {
   });
   $("#qb-release").addEventListener("click", () => run("quick_release_all"));
   $("#qb-autopilot").addEventListener("click", () => import("./autopilot.js").then((m) => m.openAutopilot()));
+  $("#qb-clock").addEventListener("click", () => import("./schedule.js").then((m) => m.openSchedule()));
   // Live: the desk on the whole monitor (the browser's full screen; Esc leaves)
   const full = $("#qb-full");
   full.addEventListener("click", () => {
