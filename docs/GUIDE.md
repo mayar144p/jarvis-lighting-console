@@ -842,6 +842,14 @@ stays a line.
   show and plays it on every selected panel, pixel for pixel. The drawing
   shows in the list below with the pictures: **On each panel** plays it
   again, **Draw** opens it to change it.
+* **PNG onto the panels…** Select the panels, pick a PNG (a logo, an icon;
+  JPG, GIF and WebP work too). It is shrunk to the panel's pixels, each pixel
+  the average of what it covers, so a logo still reads on a 5 x 5. The
+  see-through parts of a PNG are off. Choose Whole picture (black round it),
+  Fill the panel (the edges cropped) or Stretch to the panel, touch it up
+  with the brush, then **Keep and play on the panels**. Inside the drawing,
+  **Picture…** puts a picture on the frame you see: a different PNG on each
+  frame makes a slideshow or a simple animation.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
   (row by row, snaking rows, column by column, snaking columns) and which

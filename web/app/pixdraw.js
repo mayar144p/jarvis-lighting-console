@@ -56,8 +56,63 @@ const MAX_FRAMES = 8;
 const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
-/** Open the drawing editor: a grid the size of the selected panels. */
-export async function openDraw(existing = null) {
+export const FITS = [["fit", "Whole picture"], ["fill", "Fill the panel (crop the edges)"], ["stretch", "Stretch to the panel"]];
+
+/** A picture (a PNG, JPG...) as cols x rows pixels, "#rrggbb" each.  Shrunk
+ * in halves so every pixel is the average of what it covers (a logo stays a
+ * logo on a 5 x 5 panel); see-through parts are off (black). */
+export function pictureToPixels(img, cols, rows, fit = "fit") {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) throw new Error("not a picture this browser can read");
+  // where the picture goes on the panel (fit: all of it, black round it; fill: crop)
+  let sx = 0, sy = 0, sw = iw, sh = ih, dx = 0, dy = 0, dw = cols, dh = rows;
+  if (fit === "fit") {
+    const k = Math.min(cols / iw, rows / ih);
+    dw = iw * k; dh = ih * k; dx = (cols - dw) / 2; dy = (rows - dh) / 2;
+  } else if (fit === "fill") {
+    const k = Math.max(cols / iw, rows / ih);
+    sw = cols / k; sh = rows / k; sx = (iw - sw) / 2; sy = (ih - sh) / 2;
+  }
+  // halve the cut-out until it is near the panel's size, then the last step
+  let src = document.createElement("canvas");
+  src.width = Math.max(1, Math.round(sw)); src.height = Math.max(1, Math.round(sh));
+  let cx = src.getContext("2d");
+  cx.drawImage(img, sx, sy, sw, sh, 0, 0, src.width, src.height);
+  while (src.width / 2 >= Math.max(1, dw) && src.height / 2 >= Math.max(1, dh)) {
+    const half = document.createElement("canvas");
+    half.width = Math.max(1, Math.floor(src.width / 2)); half.height = Math.max(1, Math.floor(src.height / 2));
+    const hc = half.getContext("2d");
+    hc.imageSmoothingQuality = "high";
+    hc.drawImage(src, 0, 0, half.width, half.height);
+    src = half;
+  }
+  const out = document.createElement("canvas");
+  out.width = cols; out.height = rows;
+  const oc = out.getContext("2d");
+  oc.fillStyle = "#000";
+  oc.fillRect(0, 0, cols, rows);
+  oc.imageSmoothingQuality = "high";
+  oc.drawImage(src, dx, dy, dw, dh);
+  const d = oc.getImageData(0, 0, cols, rows).data;
+  const px = [];
+  for (let i = 0; i < cols * rows; i++) px.push(hex(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
+  return px;
+}
+
+async function readPicture(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error("not a picture this browser can read")); img.src = url; });
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Open the drawing editor: a grid the size of the selected panels.
+ * { pickPicture: true } opens the file picker straight away (a PNG onto the panels). */
+export async function openDraw(existing = null, { pickPicture = false } = {}) {
   const panels = selectedPanels();
   let cols = existing ? existing.cols : (panels[0] ? panels[0].cols : 8);
   let rows = existing ? existing.rows : (panels[0] ? panels[0].rows : 8);
@@ -66,6 +121,7 @@ export async function openDraw(existing = null) {
   let brush = "#ff0000";
   let fps = existing ? existing.fps : 4;
   let painting = false;
+  let picture = null, pictureName = "", fit = "fit";
 
   const board = h("div.pd-board");
   const strip = h("div.pd-frames");
@@ -100,7 +156,9 @@ export async function openDraw(existing = null) {
     const c = Math.max(1, Math.min(32, +colsIn.value || 1)), r = Math.max(1, Math.min(32, +rowsIn.value || 1));
     frames = frames.map((f) => { const out = []; for (let y = 0; y < r; y++) for (let x = 0; x < c; x++)
       out.push(x < cols && y < rows ? f[y * cols + x] : "#000000"); return out; });
-    cols = c; rows = r; drawBoard(); note();
+    cols = c; rows = r;
+    if (picture) frames[at] = pictureToPixels(picture, cols, rows, fit);
+    drawBoard(); note();
   };
   colsIn.addEventListener("change", resize);
   rowsIn.addEventListener("change", resize);
@@ -115,7 +173,24 @@ export async function openDraw(existing = null) {
     ...[[1, "1 a second"], [2, "2 a second"], [4, "4 a second"], [8, "8 a second"], [15, "15 a second"]].map(([v, l]) => h("option", { value: v }, l)));
   fpsIn.value = String(fps);
 
+  const picIn = h("input", { type: "file", accept: "image/png,image/*", hidden: true, onchange: async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      picture = await readPicture(file);
+      pictureName = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
+      frames[at] = pictureToPixels(picture, cols, rows, fit);
+      fitIn.disabled = false;
+      drawBoard();
+    } catch (err) { toast(err.message || String(err), "bad"); }
+  } });
+  const fitIn = h("select.select", { title: "How the picture goes on the panel", disabled: true,
+    onchange: (e) => { fit = e.target.value; if (picture) { frames[at] = pictureToPixels(picture, cols, rows, fit); drawBoard(); } } },
+  ...FITS.map(([v, l]) => h("option", { value: v }, l)));
   const tools = h("div.row-btns",
+    picIn, h("button.btn.small", { title: "Put a PNG (or JPG, GIF, WebP) on this frame, shrunk to the panel's pixels: then touch it up",
+      onclick: () => picIn.click() }, "Picture…"), fitIn,
     h("button.btn.small", { title: "Fill this frame with the colour", onclick: () => { frames[at].fill(brush); drawBoard(); } }, "Fill"),
     h("button.btn.small", { title: "Clear this frame to black", onclick: () => { frames[at].fill("#000000"); drawBoard(); } }, "Clear"),
     h("button.btn.small", { title: "Mirror this frame left to right", onclick: () => {
@@ -124,7 +199,7 @@ export async function openDraw(existing = null) {
       const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + ((i % cols) + 1) % cols]); drawBoard(); } }, "← Shift"));
 
   const send = async (play) => {
-    const name = existing ? existing.name : await promptBox("Keep the drawing", "Name", "Drawing");
+    const name = existing ? existing.name : await promptBox("Keep the drawing", "Name", pictureName || "Drawing");
     if (!name) return;
     // the frames side by side, top to bottom: one picture; the desk plays it frame by frame
     const w = cols, hh = rows * frames.length;
@@ -143,7 +218,7 @@ export async function openDraw(existing = null) {
     body: h("div.pd",
       h("div.row-btns", h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
       swatchRow, board, h("div.row-btns", h("span.k", "Frames"), strip, fpsIn), tools,
-      h("p.muted.small", "Drag to paint. Black is off. With more than one frame the drawing plays them in turn, on every selected panel.")),
+      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG). With more than one frame the drawing plays them in turn, on every selected panel.")),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn", { onclick: () => send(false) }, "Keep"),
       h("button.btn.primary", { onclick: () => send(true) }, "Keep and play on the panels")],
@@ -151,6 +226,7 @@ export async function openDraw(existing = null) {
   });
   paintPalette();
   drawBoard();
+  if (pickPicture) picIn.click();
 }
 
 /** Open a kept drawing again (the desk sends its pixels). */

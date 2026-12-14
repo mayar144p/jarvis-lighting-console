@@ -184,6 +184,8 @@ export function renderPix(force = false) {
     matrixBlock(() => renderPix(true)),
     h("div.pix-row", h("span.k", "Panels"),
       h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
+      h("button.btn.small", { title: "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play",
+        onclick: () => openDraw(null, { pickPicture: true }) }, "PNG onto the panels…"),
       h("button.btn.small", { title: "How the selected panel's pixels are wired: across × down, row by row or snaking", onclick: openLayout }, "Panel layout…"),
       h("span.muted.small", panelNote())),
     h("div.pix-media", ...media().map(mediaRow)),

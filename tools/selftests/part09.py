@@ -13974,6 +13974,9 @@ def test_led_panels() -> None:
     check("the screen: patterns, Draw on the panels and Panel layout in Effects -> Step & paint",
           all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("run_matrix", "set_grid", "media_get", "Draw on the panels"))
           and "matrixBlock" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
+    check("a PNG onto the panels: shrunk to their pixels (fit, fill or stretch), see-through is off, then touched up",
+          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Picture…"))
+          and "PNG onto the panels…" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
