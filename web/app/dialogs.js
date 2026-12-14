@@ -471,6 +471,7 @@ export async function openShowMenu(anchor, menuFn) {
     { label: "Paperwork…", hint: "light plot, patch sheet, rigging - print / PDF", run: () => window.open("/plot.html", "_blank") },
     { label: "Import MVR plot…", hint: "Vectorworks, Capture, grandMA3: lights patched and placed", run: importMvr },
     { label: "Export as MVR", hint: "the patch and the rigging, for other programs", run: exportMvr },
+    { label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
     "-",
     ...shows.slice(0, 8).map((name) => ({
       label: "Open " + name + (name === current ? "  (open)" : ""),
@@ -689,6 +690,49 @@ export function importMvr() {
         h("p", d.summary || d.error || ""),
         d.ok ? h("p.muted.small", "Each light has its own GDTF (with its 3D body when the file has one), its mode and its address from the plot. Undo takes the whole import back.") : null,
         list("Changed on the way", d.notes), list("Not imported", d.problems)),
+    });
+  });
+  pick.click();
+}
+
+// A QLC+ show (.qxw): the lights, every scene as a cue, each chaser as its
+// own cue list that steps by itself.  The engine does the reading.
+export function importQlc() {
+  const pick = h("input", { type: "file", accept: ".qxw,.xml", hidden: true });
+  document.body.append(pick);
+  pick.addEventListener("change", async () => {
+    const file = pick.files && pick.files[0];
+    pick.remove();
+    if (!file) return;
+    const patched = ((state.snap && state.snap.patch) || []).length;
+    let replace = false;
+    if (patched) {
+      const choice = await new Promise((done) => {
+        const close = modal({
+          title: `Open ${file.name}`,
+          body: h("div",
+            h("p", `There are ${patched} light(s) in this show already.`),
+            h("p.muted.small", "Add to this show: the QLC+ lights join yours (a QLC+ light at the same address as one of yours is taken to be that light) and its cue lists go on free playbacks. Start over: your lights and cue lists go, the QLC+ show takes their place. One Undo takes either back.")),
+          foot: [h("button.btn", { onclick: () => { close(); done(null); } }, "Cancel"), h("span.grow"),
+            h("button.btn", { onclick: () => { close(); done("add"); } }, "Add to this show"),
+            h("button.btn.primary", { onclick: () => { close(); done("new"); } }, "Start over")],
+        });
+      });
+      if (!choice) return;
+      replace = choice === "new";
+    }
+    const xml = await file.text();
+    const r = await run("import_qlc", { xml, replace });
+    if (!r.ok) return;
+    const lists = r.lists || [];
+    const notes = r.notes || [];
+    modal({
+      title: "QLC+ show opened",
+      body: h("div",
+        h("p", (r.summary || "").replace(/^from QLC\+: /, "From QLC+: ") + "."),
+        lists.length ? h("div", h("b", "Cue lists"), h("ul.small", ...lists.map((x) => h("li", `Playback ${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
+        notes.length ? h("div", h("b", "Good to know"), h("ul.small", ...notes.map((x) => h("li", x)))) : null,
+        h("p.muted.small", "QLC+ keeps no positions, so the lights stand in a row on a truss: drag them where they hang in Set up. Chasers step by themselves, with the QLC+ step times. Undo takes the whole import back.")),
     });
   });
   pick.click();

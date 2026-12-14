@@ -69,6 +69,7 @@ from app.engine_support import HTP_ROLES
 from app import djrequests
 from app.engine_autopilot import AutopilotMixin
 from app.engine_clock import ClockMixin
+from app.engine_qlc import QlcMixin
 from app.engine_steps import StepsMixin
 from app.engine_desk import DeskMixin
 from app.engine_cuemodes import CueModesMixin
@@ -114,7 +115,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,

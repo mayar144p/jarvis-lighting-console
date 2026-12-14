@@ -74,7 +74,7 @@ function paintSetup() {
     ["The lights", [
       { title: "Add the lights", status: n ? `${n} light${n > 1 ? "s" : ""} patched` : "no lights yet", ok: n > 0,
         buttons: [btn("Add lights…", lazy("./dialogs.js", "openAddDialog")), btn("Import a plot (MVR)…", lazy("./dialogs.js", "importMvr")),
-          btn("Import a patch (CSV)…", lazy("./dialogs.js", "openCsvImport"))] },
+          btn("Import a patch (CSV)…", lazy("./dialogs.js", "openCsvImport")), btn("Open a QLC+ show…", lazy("./dialogs.js", "importQlc"))] },
       { title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null,
         buttons: [btn("DMX map…", lazy("./fixtures.js", "openDmxMap")), btn("Address them all", async () => {
           if (await confirmBox("Auto-address", "Re-address every light from 1.001 with no gaps or overlaps? Undo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });

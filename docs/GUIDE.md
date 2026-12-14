@@ -1454,6 +1454,31 @@ check its mode).
 with their length in the name) and the objects as an `.mvr`, with the GDTF
 files the desk has for those lights, for other programs.
 
+## Moving over from QLC+
+
+**Show ▾ -> Open a QLC+ show…** reads a QLC+ show file (`.qxw`) and brings
+in what took the evenings:
+
+- **The lights**, at their universe and address. A light the fixture library
+  knows gets its channels named; QLC+'s generic RGB / RGBW pars are read from
+  their mode name; a generic dimmer pack becomes one light per channel, each
+  with its own fader. A light the library doesn't know comes in with plain
+  channels (the import names it: find it under **+ Add lights** and change its
+  type).
+- **Every scene** as a cue, in one cue list called "QLC+ scenes", with its
+  fade-in time.
+- **Every chaser and sequence** as its own cue list on a free playback. It
+  steps by itself with the QLC+ step times (fade and hold), and loops if it
+  looped in QLC+. A step set to wait for ever waits for **Go** here.
+
+QLC+ keeps no positions, so the lights stand in a row on a truss: drag them
+where they hang. With a show already patched you choose **Add to this show**
+(a QLC+ light at the same address as one of yours is taken to be that light)
+or **Start over** (your lights and cue lists go). What doesn't come over is
+listed: EFX, RGB matrices, the virtual console, the timeline and scripts. Make
+those again with the desk's own effects and buttons. The whole import is one
+Undo.
+
 ### Build a fixture yourself
 
 *Where:* Fixtures → + Add → Build it yourself…

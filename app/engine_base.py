@@ -698,7 +698,7 @@ ACTIONS = (
     "show_export", "show_files", "show_rename", "show_copy", "show_delete", "notice_seen",
     "backup", "backup_now", "backup_shows", "backup_restore",
     "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
-    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule",
+    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule", "import_qlc",
     "standby", "standby_take", "standby_stop", "stand_in",
     "osc_out", "osc_send", "timecode_ltc",
     "move_save", "move_play", "move_delete", "move_rename",

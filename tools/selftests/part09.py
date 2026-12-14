@@ -13429,3 +13429,114 @@ def test_run_by_clock() -> None:
           and "openSchedule" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
           and "Run by the clock…" in (web / "app" / "tempo.js").read_text(encoding="utf-8")
           and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+
+
+QLC_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="FixtureManager">
+ <Engine>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic RGB</Model><Mode>RGB</Mode><ID>0</ID><Name>Par L</Name><Universe>0</Universe><Address>0</Address><Channels>3</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic RGB</Model><Mode>RGBW</Mode><ID>1</ID><Name>Par R</Name><Universe>0</Universe><Address>3</Address><Channels>4</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic Dimmer</Model><Mode>4 Channel</Mode><ID>2</ID><Name>Pack</Name><Universe>0</Universe><Address>10</Address><Channels>4</Channels></Fixture>
+  <Fixture><Manufacturer>Nobody</Manufacturer><Model>Mystery 9000</Model><Mode>2ch</Mode><ID>3</ID><Name>Odd</Name><Universe>1</Universe><Address>0</Address><Channels>2</Channels></Fixture>
+  <Function ID="0" Type="Scene" Name="Red"><Speed FadeIn="2000" FadeOut="0" Duration="0"/><FixtureVal ID="0">0,255,1,0,2,0</FixtureVal><FixtureVal ID="1">0,255,1,0,2,0,3,0</FixtureVal><FixtureVal ID="2">0,255,2,128</FixtureVal></Function>
+  <Function ID="1" Type="Scene" Name="Blue"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Value Fixture="0" Channel="2">255</Value><Value Fixture="1" Channel="2">255</Value></Function>
+  <Function ID="2" Type="Chaser" Name="Red Blue"><Speed FadeIn="500" FadeOut="0" Duration="1500"/><RunOrder>Loop</RunOrder><SpeedModes FadeIn="Common" FadeOut="Default" Duration="Common"/><Step Number="1" FadeIn="0" Hold="0" FadeOut="0">1</Step><Step Number="0" FadeIn="0" Hold="0" FadeOut="0">0</Step></Function>
+  <Function ID="3" Type="Sequence" Name="Seq"><Speed FadeIn="0" FadeOut="0" Duration="0"/><RunOrder>SingleShot</RunOrder><SpeedModes FadeIn="PerStep" FadeOut="PerStep" Duration="PerStep"/><Sequence BoundScene="1"/><Step Number="0" FadeIn="100" Hold="4294967294" FadeOut="0" Values="3">0:0,10,1,20:1:3,200</Step></Function>
+  <Function ID="4" Type="EFX" Name="Circle"/>
+ </Engine>
+</Workspace>"""
+
+
+def test_open_qlc_show() -> None:
+    """Moving over from QLC+ (A19 3): a .qxw file's lights, scenes and
+    chasers come in - lights at their address, every scene a cue, every
+    chaser its own cue list that steps by itself with the QLC+ times.  A
+    dimmer pack is a light per channel; what doesn't come over is named;
+    "Add to this show" reuses a light at the same address; one Undo."""
+    print("Open a QLC+ show: lights, scenes and chasers")
+    from app import aitools, console_ai
+    from app import engine as eng
+    from app import engine_qlc as qlc
+    from app.engine_base import ACTIONS
+
+    show = qlc.parse(QLC_SAMPLE)
+    check("the file is read: 4 lights, 2 scenes, a chaser and a sequence",
+          len(show["fixtures"]) == 4 and len(show["scenes"]) == 2 and len(show["chasers"]) == 2, str(show)[:300])
+    check("QLC+ counts from 0: universe 1 address 4 here", show["fixtures"][1]["universe"] == 1
+          and show["fixtures"][1]["address"] == 4, str(show["fixtures"][1]))
+    check("chaser steps in their number order", [s["fn"] for s in show["chasers"][0]["steps"]] == [0, 1], "")
+    for bad, why in (("", "empty"), ("<html></html>", "not a QLC+"),
+                     ('<!DOCTYPE x [<!ENTITY a "b">]><Workspace/>', "entities")):
+        try:
+            qlc.parse(bad)
+            ok = False
+        except ValueError as exc:
+            ok = why in str(exc)
+        check(f"a wrong file is refused in words ({why})", ok, bad[:30])
+    check("the action is the desk's, never the AI's", "import_qlc" in ACTIONS and "import_qlc" in aitools.NEVER
+          and "import_qlc" in console_ai.DENY_ACTIONS, "")
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            r = e.act("import_qlc", xml=QLC_SAMPLE)
+            check("an empty show: it comes in", r.get("ok") and r["lights"] == 7, str(r))
+            by = {h["name"]: h for h in e.patch}
+            check("a generic RGBW par: red, green, blue, white from its mode",
+                  by["Par R"]["map"] == ["red", "green", "blue", "white"] and by["Par R"]["address"] == 4, str(by["Par R"]))
+            check("a dimmer pack: one light per channel", all(f"Pack {i}" in by for i in range(1, 5))
+                  and by["Pack 3"]["address"] == 13 and by["Pack 3"]["map"] == ["dimmer"], str(sorted(by)))
+            check("a light the library doesn't know: plain channels, and named",
+                  not by["Odd"]["mapped"] and any("Mystery 9000" in n for n in r["notes"]), str(r["notes"]))
+            check("what doesn't come over is named (EFX)", any("EFX" in n for n in r["notes"]), str(r["notes"]))
+            pb1, pb2, pb3 = e.playbacks[0], e.playbacks[1], e.playbacks[2]
+            red = pb1["stack"][0]
+            check("the scenes: one cue list, a cue each, with the fade-in",
+                  pb1["name"] == "QLC+ scenes" and [c["name"] for c in pb1["stack"]] == ["Red", "Blue"]
+                  and red["fade_s"] == 2.0, str(pb1["stack"])[:200])
+            pack = {h["name"]: h["head_no"] for h in e.patch}
+            check("the values: colour as it was, a dimmer as a percentage, per pack channel",
+                  red["values"][pack["Par L"]] == {"red": 255, "green": 0, "blue": 0}
+                  and red["values"][pack["Pack 1"]] == {"dimmer": 100} and red["values"][pack["Pack 3"]] == {"dimmer": 50}
+                  and pack["Pack 2"] not in red["values"], str(red["values"]))
+            check("a chaser: its own cue list that steps by itself and loops, with the common times",
+                  pb2["name"] == "Red Blue" and pb2["follow"]["on"] and pb2["follow"]["loop"]
+                  and [(c["name"], c["fade_s"], c["hold_s"]) for c in pb2["stack"]] == [("Red", 0.5, 1.0), ("Blue", 0.5, 1.0)],
+                  str(pb2["stack"])[:300])
+            seq = pb3["stack"][0]
+            check("a sequence: its scene plus the step, and a 'for ever' step waits for Go",
+                  not pb3["follow"]["loop"] and seq.get("follow_s") == 0.0 and seq["fade_s"] == 0.1
+                  and seq["values"][pack["Par L"]] == {"blue": 255, "red": 10, "green": 20}
+                  and seq["values"][pack["Par R"]] == {"blue": 255, "white": 200}, str(seq))
+            check("it plays", e.act("cue_go", playback=2).get("ok") and pb2["active"], "")
+            e.act("playback_release_all")
+            e.act("undo")
+            check("one Undo takes it all back", not e.patch and not e.playbacks[0]["stack"]
+                  and not e.playbacks[1]["stack"], str(len(e.patch)))
+            # add to a show that has the first par patched already
+            e.act("add_heads", query="LED PAR 4ch", qty=1)
+            mine = e.patch[0]
+            e.act("set_address", head=mine["head_no"], universe=1, address=1)
+            e.act("select_all")
+            e.act("set_intensity", level=50)
+            e.act("record_cue", playback=1, name="Mine")
+            r = e.act("import_qlc", xml=QLC_SAMPLE, replace=False)
+            check("add: a QLC+ light at the same address is ours", r.get("ok") and r["matched"] == 1
+                  and r["lights"] == 6 and len(e.patch) == 7, str(r))
+            check("add: our cue list stays, the QLC+ ones go on free playbacks",
+                  e.playbacks[0]["stack"][0]["name"] == "Mine" and [x["playback"] for x in r["lists"]] == [2, 3, 4], str(r["lists"]))
+            r = e.act("import_qlc", xml=QLC_SAMPLE, replace=True)
+            check("start over: our lights and cue lists go", r.get("ok") and len(e.patch) == 7
+                  and e.playbacks[0]["name"] == "QLC+ scenes" and not e.playbacks[3]["stack"], str(r))
+        finally:
+            e.shutdown()
+    web = ROOT / "web"
+    check("the screen: Show menu, Set up's lights step and the command box open it",
+          "function importQlc(" in (web / "app" / "dialogs.js").read_text(encoding="utf-8")
+          and "Open a QLC+ show…" in (web / "app" / "modehub.js").read_text(encoding="utf-8")
+          and "importQlc" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "## Moving over from QLC+" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

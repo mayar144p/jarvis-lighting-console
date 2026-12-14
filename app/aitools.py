@@ -88,7 +88,7 @@ NEVER = frozenset({
     "backup", "backup_now", "backup_shows", "backup_restore",
     "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
     "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow",
-    "schedule",                       # (what plays with nobody at the desk is the operator's)
+    "schedule", "import_qlc",         # (what plays with nobody at the desk is the operator's)
     "standby", "standby_take", "standby_stop", "stand_in",
     "set_dmx_target", "set_lock", "unlock", "set_limits", "clear_limits", "set_orient",
     "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "motion_set", "motion_test",

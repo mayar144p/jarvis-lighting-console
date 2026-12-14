@@ -28,9 +28,17 @@ and screens that don't fit a laptop (1440x900).  In this order:
 2. **Run by the clock** (house look at 18:00, autopilot from 23:00, off at
    03:00) - DONE 2026-12-14 (app/engine_clock.py, Play -> By the clock…).
    (Timecode in was already there: Music -> Follow timecode, MTC and LTC.)
-3. **Import a QLC+ show** (.qxw: lights, scenes, chasers), then
-   **times per light in a cue** (delay / fade fanned across the lights).
-4. **A sheet to print**: patch and plot for the house tech (print / PDF, CSV).
+3. **Import a QLC+ show** (.qxw: lights, scenes, chasers) DONE 2026-12-14:
+   Show -> Open a QLC+ show… (also Set up's lights step and the command
+   box). Lights at their address (generic RGB/RGBW from the mode name, a
+   dimmer pack as a light per channel), every scene a cue, every chaser /
+   sequence its own cue list that steps with the QLC+ times. EFX, RGB
+   matrices, the virtual console and the timeline are named, not brought in.
+   **Times per light in a cue** was already there (the review was wrong):
+   a cue's Delay and fan (delay_s / fan_s / fan_dir, the cue dialog).
+4. **A sheet to print**: already there (the review was wrong): Show ->
+   Paperwork… (light plot, patch sheet, rigging; print / PDF) and the
+   patch CSV export.
 5. **Ideas:** "make it look like this" (a photo of another show), a recap
    after the night, practice mode (a recorded set plays at home), safe start
    (a show fades up from black), rider check, a house show for guest

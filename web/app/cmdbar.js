@@ -51,6 +51,7 @@ const ACTIONS = [
   // every Set up step
   { t: "Import a plot (MVR)…", k: "import mvr plot vectorworks capture", run: () => lazy("./dialogs.js", "importMvr") },
   { t: "Import a patch (CSV)…", k: "import csv patch spreadsheet", run: () => lazy("./dialogs.js", "openCsvImport") },
+  { t: "Open a QLC+ show…", k: "import qlc qlcplus qxw scenes chasers move over", run: () => lazy("./dialogs.js", "importQlc") },
   { t: "DMX map…", k: "dmx map addresses clash channels universe", run: () => lazy("./fixtures.js", "openDmxMap") },
   { t: "Address them all", k: "auto address patch readdress clashes", run: () => run("auto_patch", {}, { toast: true }) },
   { t: "Arrange the room", k: "arrange room move lights place 3d", run: () => lazy("./venuepanel.js", "setArranging", true) },
