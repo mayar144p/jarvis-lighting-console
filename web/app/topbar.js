@@ -35,17 +35,26 @@ export async function goLive() {
   if (r.ok) toast("Live - sending to " + host, "ok");
 }
 
+// Stopping the output ends the night: the recap is offered as a bar.
+async function stopOutput(opts = {}) {
+  const r = await run("set_output", { state: 0 }, opts);
+  if (r.ok && r.recap) import("./recap.js").then((m) => m.offerRecap(r.recap));
+  return r;
+}
+
 function outputMenu(anchor) {
   const st = outputState();
   menu(anchor, [
     st !== "live" ? { label: "Go live…", run: goLive } : null,
-    st === "live" ? { label: "Stop sending", hint: "rig holds its last look", run: () => run("set_output", { state: 0 }) } : null,
+    st === "live" ? { label: "Stop sending", hint: "rig holds its last look", run: () => stopOutput() } : null,
     st !== "blind" ? { label: "Back to blind", hint: "safe", run: async () => {
       await run("set_dry_run", { state: true });
       toast("Blind - nothing leaves this computer");
     } } : null,
     "-",
     { label: "Blackout", run: () => run("blackout", { state: 1 }) },
+    "-",
+    { label: "The night's recap…", hint: "how long, cues, buttons, what didn't work", run: () => import("./recap.js").then((m) => m.openRecap()) },
   ]);
 }
 
@@ -294,7 +303,7 @@ export function initTopbar() {
     if (outputState() !== "live" || e.button !== 0) return;
     held = false;
     arm.classList.add("holding");
-    holdTimer = setTimeout(() => { held = true; arm.classList.remove("holding"); run("set_output", { state: 0 }, { toast: true }); }, 600);
+    holdTimer = setTimeout(() => { held = true; arm.classList.remove("holding"); stopOutput({ toast: true }); }, 600);
   });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) arm.addEventListener(ev, cancel);
   arm.addEventListener("click", async () => {
@@ -303,7 +312,7 @@ export function initTopbar() {
     if (outputState() !== "live") { if (!held) goLive(); held = false; return; }
     if (held) { held = false; return; }
     if (pointer) { toast("Hold to stop sending to the lights"); return; }
-    if (await confirmBox("Stop sending", "Stop sending DMX? The rig holds its last look.", { ok: "Stop", danger: true })) run("set_output", { state: 0 }, { toast: true });
+    if (await confirmBox("Stop sending", "Stop sending DMX? The rig holds its last look.", { ok: "Stop", danger: true })) stopOutput({ toast: true });
   });
   $("#out-state").addEventListener("click", (e) => outputMenu(e.currentTarget));
   $("#undo-btn").addEventListener("click", () => run("undo", {}, { toast: true }));

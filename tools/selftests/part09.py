@@ -13540,3 +13540,136 @@ def test_open_qlc_show() -> None:
           and "Open a QLC+ show…" in (web / "app" / "modehub.js").read_text(encoding="utf-8")
           and "importQlc" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "## Moving over from QLC+" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_safe_start() -> None:
+    """Safe start (A19 5): going live fades the rig up from black over a few
+    seconds instead of one frame; the same when a show is opened live.  Only
+    on real output (blind is never slowed), kept for this desk beside the
+    strobe limit, and the strobe limit no longer wipes it."""
+    print("Safe start: going live fades up from black")
+    from app import aitools
+    from app import engine as eng
+    from app.engine_base import ACTIONS, UNDO_EXCLUDED
+
+    check("the action is the desk's; the AI asks first", "safe_start" in ACTIONS
+          and "safe_start" in aitools.CONFIRM and "safe_start" in UNDO_EXCLUDED, "")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        old_data = config.DATA
+        config.DATA = tmp / "data"
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            check("on by default: 3 seconds", e.safe_start_s == 3.0 and e.snapshot().get("safe_start") == 3.0, "")
+            e.act("add_heads", query="LED PAR 4ch", qty=1)
+            h = e.patch[0]
+            dim = h["address"] - 1 + h["map"].index("dimmer")
+            e.act("select_all")
+            e.act("set_intensity", level=100)
+            e.act("set_output", state=1)
+            check("blind / dry run: nothing is slowed", e.__dict__.get("_ramp_t0") is None
+                  and e.build_frames()[1][dim] == 255, "")
+            e.act("set_output", state=0)
+            e.dry_run = False                     # (as real output, without a socket)
+            e._safe_start_go()
+            t0 = e.__dict__["_ramp_t0"]
+            check("real output: black at the start", e.build_frames(now=t0)[1][dim] == 0, "")
+            mid = e.build_frames(now=t0 + 1.5)[1][dim]
+            check("half way at 1.5 s", 110 <= mid <= 145, str(mid))
+            check("full after 3 s, and the ramp is done", e.build_frames(now=t0 + 3.1)[1][dim] == 255
+                  and e.__dict__.get("_ramp_t0") is None, "")
+            e.dry_run = True
+            r = e.act("safe_start", seconds=5)
+            check("set to 5 s", r.get("ok") and e.safe_start_s == 5.0, str(r))
+            check("a silly time is refused", not e.act("safe_start", seconds=60)["ok"], "")
+            e.act("strobe_limit", safe=True)
+            e2 = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s2")
+            try:
+                check("kept for this desk, and the strobe limit didn't wipe it",
+                      e2.safe_start_s == 5.0 and e2.strobe_cap > 0, f"{e2.safe_start_s} {e2.strobe_cap}")
+            finally:
+                e2.shutdown()
+            e.act("strobe_limit", hz=0)
+            e.act("safe_start", seconds=0)
+            e.dry_run = False
+            e._safe_start_go()
+            check("off: at once", e.__dict__.get("_ramp_t0") is None, "")
+            e.dry_run = True
+        finally:
+            e.shutdown()
+            config.DATA = old_data
+    check("the screen: Settings -> Output has it",
+          "function safeStartRow(" in (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### Safe start" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_night_recap() -> None:
+    """The night's recap (A19 5): while the output is live the desk counts
+    the night - cues, button presses, blackouts, what failed - and keeps it
+    when the output stops (the last 30), so the morning after shows what
+    happened.  Blind programming isn't a night; nothing counts then."""
+    print("The night's recap: what happened while live")
+    from app import aitools
+    from app import engine as eng
+    from app import engine_recap as rc
+    from app.engine_base import ACTIONS
+
+    check("the action is read-only and the AI may read it", "recap" in ACTIONS and "recap" in aitools.MORE, "")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        old_data = config.DATA
+        config.DATA = tmp / "data"
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            e.act("add_heads", query="LED PAR 4ch", qty=2)
+            e.act("select_all")
+            for lvl, name in ((40, "House"), (90, "Club")):
+                e.act("set_intensity", level=lvl)
+                e.act("record_cue", playback=1, name=name)
+            e.act("cue_go", playback=1)
+            r = e.act("recap")
+            check("before going live: no night", r.get("ok") and r["recap"] is None and r["kept"] == [], str(r)[:200])
+            e.act("set_output", state=1)
+            for n in (2, 1, 2):
+                e.act("cue_go", playback=1, cue=n)
+            e.act("cue_go", playback=1)                 # GO on the last cue: nothing went
+            e.act("blackout", state=1)
+            e.act("blackout", state=0)
+            e.act("cue_go", playback=7)                 # no cues there: fails
+            run = e.act("recap")["recap"]
+            check("while live: the night so far", run and run.get("running") and run["counts"].get("cues") == 3
+                  and run["counts"].get("blackouts") == 2, str(run)[:300])
+            check("the most played cue is named", run["top"]["cues"][0][0].startswith("PB1 cue")
+                  and run["top"]["cues"][0][1] >= 1, str(run["top"]))
+            check("what didn't work is kept with the time", len(run["errors"]) == 1
+                  and run["errors"][0]["action"] == "cue_go" and run["errors"][0]["at"], str(run["errors"]))
+            r = e.act("set_output", state=0)
+            rec = r.get("recap")
+            check("stopping keeps the night and hands it to the screen", rec and rec.get("end") and rec.get("file")
+                  and (config.DATA / "recaps" / f"{rec['file']}.json").is_file(), str(rec)[:200])
+            check("it reads in plain sentences", rec["lines"][0].startswith("Live ")
+                  and any("3 cues" in t for t in rec["lines"]) and any("didn't work" in t for t in rec["lines"]), str(rec["lines"]))
+            e.act("cue_go", playback=1)
+            r = e.act("recap")
+            check("after: the last night, and blind work doesn't count", r["recap"]["file"] == rec["file"]
+                  and r["recap"]["counts"]["cues"] == 3 and r["kept"] == [rec["file"]], str(r)[:300])
+            check("a night by name", e.act("recap", name=rec["file"])["recap"]["counts"]["cues"] == 3, "")
+            check("a name that isn't there is refused", not e.act("recap", name="nope")["ok"], "")
+            e.act("set_output", state=1)
+            check("a night where nothing happened isn't kept", e.act("set_output", state=0).get("recap") is None, "")
+        finally:
+            e.shutdown()
+            config.DATA = old_data
+    check("a hold button's release is not a press", rc._label("quick_press", "Strobe released") is None
+          and rc._label("quick_press", "Strobe fired") == "Strobe fired", "")
+    web = ROOT / "web" / "app"
+    check("the screen: a bar when the output stops, the output menu and the command box open it",
+          "offerRecap" in (web / "topbar.js").read_text(encoding="utf-8")
+          and "The night's recap…" in (web / "topbar.js").read_text(encoding="utf-8")
+          and "openRecap" in (web / "cmdbar.js").read_text(encoding="utf-8")
+          and "export async function openRecap(" in (web / "recap.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### The night's recap" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

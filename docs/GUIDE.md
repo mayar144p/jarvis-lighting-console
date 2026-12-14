@@ -600,6 +600,18 @@ the desk starts in the evening (a restart at 22:30), the last thing that
 would have run today runs once, so the room comes back in the right look.
 The AI can't change the schedule.
 
+### The night's recap
+
+*Where:* Stop sending (the output, top bar) → See the recap (also in the output's menu, or type recap)
+
+From the moment the output goes live the desk counts the night: how long it
+was live, how many cues went and button presses, the songs, blackouts, the
+busiest hour, and every thing that didn't work (a cue that wasn't there, a
+button that failed), with the time. When you stop sending, a bar at the
+bottom offers **See the recap**. The last 30 nights are kept on this
+computer; pick one from the list. **Copy as text** puts it on the clipboard
+for the venue or your notes. Closing the app while live keeps the night too.
+
 ### Turned trusses and the room map
 
 Turn a truss in Arrange and the lights on it turn with it, just as the real
@@ -1190,6 +1202,17 @@ strobe, and every light's own strobe channel, even a cue that asks for more.
 It is the usual guidance for people with photosensitive epilepsy, and many
 venues and events require it. The copilot also keeps strobes off the VIP, the
 bar, the DJ and the stage unless you ask.
+
+### Safe start
+
+*Where:* Settings → Output → Safe start
+
+When the output goes live, the lights fade up from black over 3 seconds
+instead of the whole look landing in one frame: no rig slamming on at full
+in front of a waiting room, no moving head swinging across lit. Opening a
+show while live fades up the same way. Choose 1, 3, 5 or 10 seconds, or
+**Off: at once**. Blind is never slowed (nothing goes out). Kept for this
+desk, not the show.
 
 ### A backup desk
 

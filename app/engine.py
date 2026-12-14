@@ -70,6 +70,7 @@ from app import djrequests
 from app.engine_autopilot import AutopilotMixin
 from app.engine_clock import ClockMixin
 from app.engine_qlc import QlcMixin
+from app.engine_recap import RecapMixin
 from app.engine_steps import StepsMixin
 from app.engine_desk import DeskMixin
 from app.engine_cuemodes import CueModesMixin
@@ -115,7 +116,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -190,6 +191,8 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         # the strobe safety limit, Hz (0: off): every strobe - buttons, the
         # desk's, a light's own strobe channel - no faster (engine_fxlayer)
         self.strobe_cap = self._strobe_cap_load()
+        # safe start: going live fades up from black over this long (s)
+        self.safe_start_s = self._safe_start_load()
         self.floor_lock = False
         self.autosave_path = Path(autosave_path) if autosave_path else None
         self._autosave_at = 0.0
@@ -655,6 +658,8 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         if detail:
             entry["detail"] = str(detail)[:120]
         self.history.append(entry)
+        if self.__dict__.get("_night") is not None:
+            self._night_note(entry)            # the night's recap (engine_recap)
         if len(self.history) > HISTORY_LIMIT:
             del self.history[:-HISTORY_LIMIT]
 
@@ -756,7 +761,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         both call the same function.
         """
         return merge.resolve_head(head, prog, pb_vals, fx_row,
-                                  self.master, self.blackout, over, None,
+                                  self._master_now(), self.blackout, over, None,
                                   self._gates().get(head["head_no"], 0),
                                   self._rests().get(head["head_no"]),
                                   self._darks().get(head["head_no"]))
@@ -796,7 +801,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         frames = merge.build_frames(patch, self._live_programmer(now),
                                     self._active_playbacks(now),
                                     self._fx_values(now, rig=True),
-                                    self.master, self.blackout,
+                                    self._master_now(now), self.blackout,
                                     overrides=overrides, now=now,
                                     gates=self._gates(), rests=self._rests(), darks=self._darks(),
                                     keep=kept)
@@ -819,7 +824,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         """What the tick's resolved values depend on beyond the clock.  In
         blind the wire and the 3D differ (the 3D shows the blind
         programmer), so nothing is shared then."""
-        return (self.act_rev, id(patch), self.patch_rev, self.master, self.blackout,
+        return (self.act_rev, id(patch), self.patch_rev, self._master_now(), self.blackout,
                 self.__dict__.get("_blind_live") is not None)
 
     def _raw_holds(self) -> dict:
@@ -1387,7 +1392,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "desk_strobe": {str(k): v for k, v in (self.__dict__.get("desk_strobe") or {}).items()},
                 "parked": sorted(int(k) for k in (self.__dict__.get("parked") or {})),
                 "move_spots": self._move_spots(),
-                "floor_safe": self.floor_safe, "floor_lock": self.floor_lock, "strobe_cap": self.strobe_cap,
+                "floor_safe": self.floor_safe, "floor_lock": self.floor_lock, "strobe_cap": self.strobe_cap, "safe_start": self.safe_start_s,
                 "floor_movers": len(self._floor_limits()),
                 "blackout": self.blackout,
                 "notice": self.__dict__.get("boot_notice"),

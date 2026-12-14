@@ -49,14 +49,18 @@ class OutputMixin:
         if want:
             if not self.dry_run and not confirm:
                 raise ValueError("real DMX output needs confirm:true")
+            if not self.live:
+                self._safe_start_go()
+                self._night_start()            # the night's recap starts counting
             self.live = True
             self._start_output()
             return {"live": True, "dry_run": self.dry_run,
                     "summary": "output started" +
                                (" (dry run)" if self.dry_run else " - LIVE")}
+        recap = self._night_end() if self.live else None
         self.live = False
         self._stop_output()
-        return {"live": False, "summary": "output stopped"}
+        return {"live": False, "recap": recap, "summary": "output stopped"}
 
     def _a_set_dry_run(self, state=None, confirm=False, **_):
         """Turn dry run on and off WHILE THE DESK IS RUNNING.
@@ -112,6 +116,69 @@ class OutputMixin:
         return {"blackout": self.blackout,
                 "summary": "blackout on" if self.blackout else
                            "blackout released"}
+
+    # --- safe start -------------------------------------------------------
+    # Going live used to put the whole look on the rig in one frame: forty
+    # lights slamming on at full in front of a waiting room, or a moving
+    # head swinging lit.  Now the grand master rises from black over a few
+    # seconds when the output goes live, and when a show is opened while
+    # live.  Only on real output: blind has nobody to dazzle.  Kept for
+    # this desk (safety.json, beside the strobe limit).
+    SAFE_START_DEFAULT = 3.0
+
+    def _safe_start_load(self) -> float:
+        try:
+            data = json.loads(self._strobe_cap_file().read_text(encoding="utf-8"))
+            v = data.get("safe_start_s")
+            return self.SAFE_START_DEFAULT if v is None else max(0.0, min(10.0, float(v)))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return self.SAFE_START_DEFAULT
+
+    def _safe_start_go(self) -> None:
+        if float(self.__dict__.get("safe_start_s") or 0) > 0 and not self.dry_run:
+            self.__dict__["_ramp_t0"] = time.monotonic()
+
+    def _master_now(self, now: float | None = None) -> float:
+        """The grand master as it goes out: during a safe start, rising."""
+        t0 = self.__dict__.get("_ramp_t0")
+        if t0 is None:
+            return self.master
+        now = time.monotonic() if now is None else now
+        dur = float(self.__dict__.get("safe_start_s") or 0)
+        if dur <= 0 or self.dry_run or now - t0 >= dur:
+            self.__dict__["_ramp_t0"] = None
+            return self.master
+        if now < t0:
+            return self.master                 # a frame built for another time
+        return self.master * (now - t0) / dur
+
+    def _a_safe_start(self, seconds=None, **_):
+        """How long the lights take to fade up from black when the output
+        goes live or a show opens while live (0-10 s; 0: off)."""
+        if seconds is None:
+            return {"safe_start_s": self.safe_start_s}
+        s = float(seconds)
+        if not 0 <= s <= 10:
+            raise ValueError("safe start is 0 to 10 seconds (0: off)")
+        self.safe_start_s = s
+        self._safety_save(safe_start_s=s)
+        return {"safe_start_s": s, "summary": f"going live fades up over {s:g} s" if s
+                else "safe start off: going live is instant"}
+
+    def _safety_save(self, **kv) -> None:
+        try:
+            p = self._strobe_cap_file()
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except (OSError, ValueError):
+                data = {}
+            data.update(kv)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(data), encoding="utf-8")
+        except OSError:
+            pass
 
     def _a_master(self, level=None, **_):
         if level is None:
@@ -275,6 +342,8 @@ class OutputMixin:
 
     def shutdown(self) -> None:
         """Process exit: stop the threads, optionally send blackout."""
+        if self.live:
+            self._night_end()                  # the night is kept even if the app just closes
         self.live = False
         if self.__dict__.get("vnode") is not None:
             self.vnode.stop()

@@ -105,7 +105,7 @@ UNDO_EXCLUDED = frozenset({
     "fx_arm", "fx_fire", "fx_fog", "fx_laser", "fx_kill", "fx_reload", "fx_heater",
     "fx_status", "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "colour_cal", "teach_slots",
     # the Speed master is performed live, like the grand master; so is the tempo
-    "speed_master", "floor_safe", "strobe_limit",
+    "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap",
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "tempo_phrase", "fx_beats", "fx_space", "fx_tweak",
     "step_fx_run", "highlight", "group_master", "desk_strobe",
     # a macro manages its own undo: its lines are ONE step
@@ -138,7 +138,7 @@ READY_ERROR_WINDOW_S = 60.0
 
 # Queries: they change nothing, so they do not make clients reload.
 _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_ltc", "fx_available", "get_limits", "cue_info", "pad_info",
-                        "export_patch", "venue_info", "pod_list", "motion_get", "output_get",
+                        "export_patch", "venue_info", "pod_list", "motion_get", "output_get", "recap",
                         "fx_status", "ready_check", "show_versions", "show_export", "show_files", "rdm_compare",
                         "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_lights", "hue_flash",
                         "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get"})
@@ -667,7 +667,7 @@ def _new_playback(n: int) -> dict:
 
 # Action allowlist.  Every name needs an _a_<name> method on Engine.
 ACTIONS = (
-    "add_heads", "auto_patch", "blackout", "clear_heads", "strobe_limit", "line_up_marks", "fx_height_limit", "fx_heater",
+    "add_heads", "auto_patch", "blackout", "clear_heads", "strobe_limit", "safe_start", "line_up_marks", "fx_height_limit", "fx_heater",
     "clear_programmer", "clear_attrs",
     "clear_selection", "cue_back", "cue_forward", "cue_go", "redo", "undo",
     "record_preset", "include_preset", "delete_preset", "rename_preset",
@@ -698,7 +698,7 @@ ACTIONS = (
     "show_export", "show_files", "show_rename", "show_copy", "show_delete", "notice_seen",
     "backup", "backup_now", "backup_shows", "backup_restore",
     "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
-    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule", "import_qlc",
+    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule", "import_qlc", "recap",
     "standby", "standby_take", "standby_stop", "stand_in",
     "osc_out", "osc_send", "timecode_ltc",
     "move_save", "move_play", "move_delete", "move_rename",

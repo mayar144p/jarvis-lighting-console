@@ -104,6 +104,7 @@ const OPENERS = {
   "DJ requests from a phone": lazy("./djreq.js", "openRequestsLink"),
   "What the AI has learned": lazy("./ailearning.js", "openLearning"),
   "Strobe safety": lazy("./settings.js", "openSettingsAt", "output"),
+  "Safe start": lazy("./settings.js", "openSettingsAt", "output"),
   "Connecting a rig": lazy("./settings.js", "openSettingsAt", "output"),
   "Hardware controllers": lazy("./settings.js", "openSettingsAt", "midi"),
   "Look and help": lazy("./settings.js", "openSettingsAt", "screen"),

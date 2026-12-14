@@ -343,3 +343,9 @@
 .rig-pair > .field { flex: 1; min-width: calc(110px * var(--ctl)); }
 .rig-pair > small { padding-bottom: 8px; }
 
+
+/* the night's recap */
+.recap { display: grid; gap: 6px; }
+.recap p { margin: 0; }
+.recap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 6px 0; }
+.recap-top ol { margin: 4px 0 0; padding-left: 20px; }

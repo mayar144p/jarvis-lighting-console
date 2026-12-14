@@ -254,7 +254,7 @@ export async function openSettings() {
   // one section at a time, its name down the side: output first, it is
   // what matters at a gig
   const sections = [
-    ["output", "Output", [outputSection(con), strobeSafetyRow()]],
+    ["output", "Output", [outputSection(con), strobeSafetyRow(), safeStartRow()]],
     ["venue", "Venue", [
       h("p.muted.small", auto ? "No room drawn yet: the 3D view sizes one around your lights."
         : `${v.name || "Room"}: ${room.width} × ${room.depth} m, ${room.height} m ceiling · ${(v.rigging || []).length} rigging · ${(v.zones || []).length} zones`),
@@ -367,6 +367,19 @@ function strobeSafetyRow() {
     h("label.check", box, " Strobes at most 3 flashes a second (safe for people with photosensitive epilepsy)"),
     h("p.muted.small", "Buttons, the desk's strobe and every light's own strobe channel are slowed to it - even a cue that asks for faster. "
       + "Venues and events with a strobe warning policy often require it."));
+}
+
+// Safe start: going live (or opening a show while live) fades the lights up
+// from black instead of putting the whole look on in one frame.
+function safeStartRow() {
+  const now = state.snap && state.snap.safe_start != null ? +state.snap.safe_start : 3;
+  const pick = h("select", { onchange: () => run("safe_start", { seconds: +pick.value }, { toast: true }) },
+    ...[[0, "Off: at once"], [1, "1 second"], [3, "3 seconds"], [5, "5 seconds"], [10, "10 seconds"]]
+      .map(([v, t]) => h("option", { value: v, selected: v === now }, t)));
+  return h("div.field",
+    h("h4", "Safe start"),
+    h("label", "Going live, the lights fade up from black over ", pick),
+    h("p.muted.small", "So the whole rig doesn't slam on at full in front of a waiting room. The same when you open a show while live. Blind is never slowed. Kept for this desk."));
 }
 
 function backupPanel() {

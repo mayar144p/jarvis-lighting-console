@@ -1009,6 +1009,8 @@ class ShowMixin:
             self._hue_load(payload.get("hue"))
             self._songs_load(payload.get("songs"))
             self._schedule_load(payload.get("schedule"))
+            if self.live:
+                self._safe_start_go()          # a show opened live fades up too
         return {"file": label, "heads": len(heads), "show_file": label,
                 "stale_heads": self._stale_heads(heads, playbacks),
                 "summary": f"loaded show {label!r} ({len(heads)} heads)"}

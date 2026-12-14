@@ -755,12 +755,7 @@ class FxLayerMixin:
         else:
             raise ValueError("say safe=true, hz=N or hz=0")
         self.strobe_cap = cap
-        try:
-            p = self._strobe_cap_file()
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps({"strobe_hz": cap}), encoding="utf-8")
-        except OSError:
-            pass
+        self._safety_save(strobe_hz=cap)          # (merged: safe start is kept there too)
         return {"strobe_cap": cap, "summary": f"strobes at most {cap:g} a second" if cap else "strobe limit off"}
 
     def _write_strobe_cap(self, frames: dict) -> None:
