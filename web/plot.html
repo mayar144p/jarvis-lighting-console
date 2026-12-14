@@ -35,6 +35,12 @@
   .titleblock div:first-child { border-left: 0; }
   .titleblock span { display: block; font-size: 9px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
   table { width: 100%; border-collapse: collapse; }
+  .sheet h3 { font-size: 12px; margin: 8px 0 3px; }
+  .ho-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }
+  .ho-list ol { margin: 0; padding-left: 22px; font-size: 11px; }
+  .ho-sos li { margin: 2px 0; }
+  .sw { display: inline-block; width: 9px; height: 9px; border: 1px solid #111; vertical-align: middle; }
+  .ho-notes { height: 30mm; border: 1px solid #999; }
   th, td { text-align: left; padding: 3px 5px; border-bottom: 1px solid #ddd; vertical-align: top; }
   th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); border-bottom: 1.5px solid var(--ink); }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
@@ -58,6 +64,7 @@
     <label><input type="checkbox" id="show-plot" checked> Light plot</label>
     <label><input type="checkbox" id="show-patch" checked> Patch sheet</label>
     <label><input type="checkbox" id="show-rig" checked> Rigging</label>
+    <label><input type="checkbox" id="show-handover"> Handover (for a guest operator)</label>
     <label><input type="checkbox" id="show-addr" checked> Addresses on the plot</label>
     <button id="reload">Refresh</button>
     <button class="primary" id="print">Print / Save as PDF</button>

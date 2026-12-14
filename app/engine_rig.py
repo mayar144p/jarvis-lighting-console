@@ -1257,6 +1257,45 @@ class RigMixin:
         fx = self._fixture_db(h.get("manufacturer"), h.get("model")) or {}
         return fixlib.physical(fx.get("source") or "")
 
+    _HOW = {"hold": "hold it", "latch": "press on, press off", "tap": "one press"}
+
+    def _handover(self) -> dict:
+        """The sheet for a guest operator (the house show): what each cue
+        list and button does, the times the desk runs by itself, the lock,
+        and what to do when something goes wrong."""
+        lists = []
+        for pb in self.playbacks:
+            if not pb["stack"]:
+                continue
+            f = pb.get("follow") or {}
+            lists.append({"n": pb["n"], "name": pb.get("name") or "",
+                          "steps": bool(f.get("on")), "loop": bool(f.get("loop")),
+                          "cues": [{"n": c["n"], "name": c.get("name") or f"Cue {c['n']}",
+                                    "fade": c.get("fade_s") or 0} for c in pb["stack"][:40]],
+                          "more": max(0, len(pb["stack"]) - 40)})
+        names = dict(getattr(self, "quick_names", {}) or {})
+        pages: dict[int, list] = {}
+        for b in sorted(self.quick, key=lambda x: (x["page"], x["slot"])):
+            if not b.get("label"):
+                continue
+            pages.setdefault(int(b["page"]), []).append(
+                {"slot": b["slot"], "label": b["label"], "how": self._HOW.get(b.get("mode"), ""),
+                 "colour": b.get("colour") or ""})
+        sched = []
+        try:
+            pub = self.schedule_public()
+            if pub.get("on"):
+                sched = [x["text"] for x in pub.get("entries") or [] if x.get("on", True)]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            sched = []
+        return {"lists": lists,
+                "pages": [{"page": p, "name": names.get(str(p)) or f"Page {p}", "buttons": bs}
+                          for p, bs in sorted(pages.items())],
+                "schedule": sched, "lock": getattr(self, "lock_state", "design"),
+                "has_password": bool(getattr(self, "_lock_hash", "")),
+                "strobe_cap": float(getattr(self, "strobe_cap", 0) or 0),
+                "safe_start": float(self.__dict__.get("safe_start_s") or 0)}
+
     def _a_paperwork(self, **_):
         """Everything the light plot and the patch sheet print: each light
         (number, name, type, maker / model / mode, universe.address, how many
@@ -1285,6 +1324,7 @@ class RigMixin:
         rep = riglib.report(v, self.patch, self._head_physical)
         name = self.show_file if getattr(self, "show_file", None) else ""
         return {"lights": rows, "venue": v, "rigging": rep, "show": name or "",
+                "handover": self._handover(),
                 "universes": sorted({r["universe"] for r in rows}),
                 "summary": f"{len(rows)} light(s) on {len({r['universe'] for r in rows})} universe(s)"}
 

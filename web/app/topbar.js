@@ -3,7 +3,7 @@
 import { state, on, outputState } from "./store.js";
 import { post } from "./api.js";
 import { run } from "./actions.js";
-import { $, h, menu, confirmBox, promptBox, toast } from "./ui.js";
+import { $, h, menu, modal, confirmBox, promptBox, toast } from "./ui.js";
 import { openShowMenu, openSettings, openHelp } from "./dialogs.js";
 
 // how an undo step reads in the top bar (the action's name otherwise)
@@ -126,7 +126,34 @@ function lockMenu(anchor) {
       const pw = await promptBox("Lock with a password", "Password (needed to unlock)", "", { ok: "Lock" });
       if (pw) run("set_lock", { state: "operate", password: pw }, { toast: true });
     } },
+    { label: "Hand over to a guest…", hint: "lock it and print a one-page sheet for tonight's operator", run: handOver },
   ]);
+}
+
+// The house show: a guest operator runs tonight.  Lock the desk (playing
+// only, or with the programmer to busk), a password if wanted, and print
+// the handover sheet: what each cue list and button does, and what to do
+// when something goes wrong.
+export function handOver() {
+  const how = h("select", h("option", { value: "locked" }, "Playing only: GO, faders, buttons, blackout"),
+    h("option", { value: "operate" }, "Playing and busking: the programmer too, the show can't be edited"));
+  const pw = h("input", { type: "password", placeholder: "optional", autocomplete: "new-password" });
+  const sheet = h("input", { type: "checkbox", checked: true });
+  const close = modal({
+    title: "Hand over to a guest",
+    body: h("div.field",
+      h("p", "For a guest operator or the house: the show plays, but nothing can be changed by mistake."),
+      h("label", "They can ", how),
+      h("label", "Password to unlock ", pw),
+      h("label.check", sheet, " Print the handover sheet (cue lists, buttons, what to do if something goes wrong)")),
+    foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
+      h("button.btn.primary", { onclick: async () => {
+        const r = await run("set_lock", { state: how.value, ...(pw.value ? { password: pw.value } : {}) }, { toast: true });
+        if (!r.ok) return;
+        close();
+        if (sheet.checked) window.open("/plot.html?only=handover", "_blank");
+      } }, "Lock and hand over")],
+  });
 }
 
 function renderShow() {

@@ -13673,3 +13673,51 @@ def test_night_recap() -> None:
           and "openRecap" in (web / "cmdbar.js").read_text(encoding="utf-8")
           and "export async function openRecap(" in (web / "recap.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### The night's recap" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_handover() -> None:
+    """Hand over to a guest (A19 5, the house show): the paperwork carries a
+    one-page sheet for a guest operator - each cue list and its cues, each
+    page of buttons and how to press them, the times the desk runs by
+    itself, the lock - and the sheet can still be read when the desk is
+    locked for the guest."""
+    print("Hand over to a guest: the lock and a sheet for tonight's operator")
+    from app import engine as eng
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            e.act("add_heads", query="LED PAR 4ch", qty=2)
+            e.act("select_all")
+            for lvl, name in ((40, "House"), (90, "Club")):
+                e.act("set_intensity", level=lvl)
+                e.act("record_cue", playback=1, name=name)
+            e.act("follow_set", playback=1, on=True, loop=True)
+            e.act("quick_defaults")
+            e.act("schedule", add={"time": "18:00", "do": "cue", "playback": 1, "cue": 1, "name": "Doors"})
+            e.act("set_lock", state="locked", password="guest")
+            r = e.act("paperwork")
+            ho = r.get("handover") or {}
+            check("readable while locked for the guest", r.get("ok") and ho, str(r)[:200])
+            L = (ho.get("lists") or [{}])[0]
+            check("each cue list: its name, its cues, whether it steps by itself and loops",
+                  L.get("n") == 1 and [c["name"] for c in L["cues"]] == ["House", "Club"] and L["steps"] and L["loop"], str(L))
+            b = ho["pages"][0]["buttons"][0] if ho.get("pages") else {}
+            check("each page of buttons with how to press them", b.get("label") and b.get("how") in ("hold it", "press on, press off", "one press"), str(b))
+            check("the times the desk runs by itself", any("18:00" in t for t in ho.get("schedule") or []), str(ho.get("schedule")))
+            check("the lock and that it has a password", ho.get("lock") == "locked" and ho.get("has_password"), "")
+            check("the guest can't change the show", not e.act("record_cue", playback=1)["ok"], "")
+        finally:
+            e.shutdown()
+    js = (ROOT / "web" / "plot" / "plot.js").read_text(encoding="utf-8")
+    check("the sheet: what to do when something goes wrong, the cue lists, the buttons",
+          "function handoverSheet(" in js and "If something goes wrong" in js and "only=handover" in js
+          and 'id="show-handover"' in (ROOT / "web" / "plot.html").read_text(encoding="utf-8"), "")
+    check("the screen: the lock menu and the command box open it",
+          "Hand over to a guest…" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
+          and "handOver" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### Hand over to a guest" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

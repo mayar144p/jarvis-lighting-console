@@ -612,6 +612,23 @@ bottom offers **See the recap**. The last 30 nights are kept on this
 computer; pick one from the list. **Copy as text** puts it on the clipboard
 for the venue or your notes. Closing the app while live keeps the night too.
 
+### Hand over to a guest
+
+*Where:* the lock button (top bar) → Hand over to a guest… (or type hand over)
+
+For a guest operator or the house running your show tonight. The lock button
+has three settings: **Design** (edit anything), **Operate** (play and busk
+with the programmer; the show can't be edited) and **Locked** (playing only:
+GO, faders, buttons, blackout). **Hand over to a guest…** does it in one go:
+choose playing only or playing and busking, give it a password if you like
+(needed to unlock), and leave **Print the handover sheet** ticked. The sheet
+is one page for someone who has never seen the desk: what to do when
+something goes wrong (blackout, the master, Release all, the output must say
+Live, a restart), each cue list with its cues and whether it steps by itself,
+each page of buttons with how to press them, the times the desk runs by
+itself, and a box for notes. It is also on **Show ▾ → Paperwork…** (tick
+*Handover*).
+
 ### Turned trusses and the room map
 
 Turn a truss in Arrange and the lights on it turn with it, just as the real

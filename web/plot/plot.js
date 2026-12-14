@@ -254,9 +254,50 @@ function rigSheet() {
     hx("p", { class: "meta" }, "A guide for planning: typical truss weights, the lights' own from their library files. Your rigger signs off the real loads."));
 }
 
+// The handover: one page for a guest operator (the house show) - what each
+// cue list and button does, what runs by itself, and what to do when
+// something goes wrong.  Written for someone who has never seen the desk.
+function handoverSheet() {
+  const ho = data.handover || {};
+  const lockSay = { locked: "Locked: playing only. GO, faders, buttons and blackout work; nothing can be changed.",
+    operate: "Operate: the show runs and you can busk, but the show can't be edited.",
+    design: "Not locked: everything can be changed. Lock it (the lock button in the top bar) before you leave." }[ho.lock] || "";
+  const lists = (ho.lists || []).map((L) => hx("div", { class: "ho-list" },
+    hx("h3", `Playback ${L.n}` + (L.name ? `: ${L.name}` : "")),
+    hx("p", { class: "meta" }, L.steps ? `Press GO once: it steps by itself${L.loop ? " and loops" : ""}. Release to stop it.` : "Press GO for each next cue. Release to stop it."),
+    hx("ol", ...L.cues.map((c) => hx("li", { value: c.n }, c.name, c.fade ? hx("span", { class: "meta" }, ` · ${c.fade}s fade`) : null)),
+      L.more ? hx("li", { class: "meta" }, `…and ${L.more} more`) : null)));
+  const pages = (ho.pages || []).map((P) => hx("div", { class: "ho-list" },
+    hx("h3", `Buttons · ${P.name}`),
+    hx("table", hx("tbody", ...P.buttons.map((b) => hx("tr",
+      hx("td", { class: "n" }, b.slot),
+      hx("td", b.colour ? hx("span", { class: "sw", style: `background:${b.colour}` }) : null, " ", hx("b", b.label)),
+      hx("td", { class: "meta" }, b.how)))))));
+  return hx("section", { class: "sheet", id: "sheet-handover" },
+    hx("h1", `Handover · ${data.show || "Untitled show"}`),
+    hx("p", { class: "meta" }, `For the operator tonight. Printed ${new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.`),
+    hx("h2", "If something goes wrong"),
+    hx("ul", { class: "ho-sos" },
+      hx("li", hx("b", "Everything off now: "), "BLACKOUT (beside the playbacks, or the X key). Press it again to bring the lights back."),
+      hx("li", hx("b", "Too bright / too much: "), "pull the master fader down."),
+      hx("li", hx("b", "A stuck look: "), "Release all (Play screen), then GO the house look again."),
+      hx("li", hx("b", "The lights don't answer: "), "the output in the top bar must say Live. If it says Blind or Ready, press it and Go live."),
+      hx("li", hx("b", "The desk froze: "), "close it and start it again. It opens the last show; the lights hold their look meanwhile.")),
+    hx("h2", "The desk"),
+    hx("ul", hx("li", lockSay + (ho.has_password ? " (It has a password: ask the person who set it up.)" : "")),
+      ho.safe_start ? hx("li", `Going live fades the lights up over ${ho.safe_start} seconds: that is normal.`) : null,
+      ho.strobe_cap ? hx("li", `Strobes are limited to ${ho.strobe_cap} flashes a second (venue safety).`) : null,
+      ho.schedule && ho.schedule.length ? hx("li", "The desk runs by itself at: " + ho.schedule.join("; ") + ".") : null),
+    lists.length ? hx("h2", "Cue lists") : null, hx("div", { class: "ho-cols" }, ...lists),
+    pages.length ? hx("h2", "Buttons") : null, hx("div", { class: "ho-cols" }, ...pages),
+    !lists.length && !pages.length ? hx("p", { class: "empty" }, "No cue lists or buttons in this show yet.") : null,
+    hx("p", { class: "meta" }, "Notes:"), hx("div", { class: "ho-notes" }));
+}
+
 function draw() {
   if (!data) return;
   const pages = [];
+  if ($("#show-handover").checked) pages.push(handoverSheet());
   if ($("#show-plot").checked) pages.push(plotSheet($("#show-addr").checked));
   if ($("#show-patch").checked) pages.push(patchSheet());
   if ($("#show-rig").checked) pages.push(rigSheet());
@@ -275,7 +316,12 @@ async function load() {
   }
 }
 
-for (const id of ["show-plot", "show-patch", "show-rig", "show-addr"]) $("#" + id).addEventListener("change", draw);
+// ?only=handover (Hand over to a guest…): just that sheet
+if (new URLSearchParams(location.search).get("only") === "handover") {
+  for (const id of ["show-plot", "show-patch", "show-rig"]) $("#" + id).checked = false;
+  $("#show-handover").checked = true;
+}
+for (const id of ["show-plot", "show-patch", "show-rig", "show-addr", "show-handover"]) $("#" + id).addEventListener("change", draw);
 $("#reload").addEventListener("click", load);
 $("#print").addEventListener("click", () => window.print());
 load();
