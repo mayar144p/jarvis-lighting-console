@@ -197,6 +197,14 @@ def seed_generics(db_path: Path) -> int:
          [("12ch Zone", ["Zone 1 Dimmer", "Zone 1 Red", "Zone 1 Green", "Zone 1 Blue",
                          "Zone 2 Dimmer", "Zone 2 Red", "Zone 2 Green", "Zone 2 Blue",
                          "Zone 3 Dimmer", "Zone 3 Red", "Zone 3 Green", "Zone 3 Blue"])]),
+        # LED panels and pixel bars: a colour cell per pixel, to draw on and
+        # run patterns over (a panel's cells are a grid: pixels.grid_of)
+        ("Generic", "LED Matrix 5x5 RGB",
+         [("75ch Pixel", [f"Zone {i} {c}" for i in range(1, 26) for c in ("Red", "Green", "Blue")])]),
+        ("Generic", "LED Matrix 6x6 RGB",
+         [("108ch Pixel", [f"Zone {i} {c}" for i in range(1, 37) for c in ("Red", "Green", "Blue")])]),
+        ("Generic", "Pixel Bar 16 RGB",
+         [("48ch Pixel", [f"Zone {i} {c}" for i in range(1, 17) for c in ("Red", "Green", "Blue")])]),
     ]
     added = 0
     with db(db_path) as conn:

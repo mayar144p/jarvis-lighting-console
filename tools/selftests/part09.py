@@ -13443,7 +13443,7 @@ QLC_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
   <Function ID="1" Type="Scene" Name="Blue"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Value Fixture="0" Channel="2">255</Value><Value Fixture="1" Channel="2">255</Value></Function>
   <Function ID="2" Type="Chaser" Name="Red Blue"><Speed FadeIn="500" FadeOut="0" Duration="1500"/><RunOrder>Loop</RunOrder><SpeedModes FadeIn="Common" FadeOut="Default" Duration="Common"/><Step Number="1" FadeIn="0" Hold="0" FadeOut="0">1</Step><Step Number="0" FadeIn="0" Hold="0" FadeOut="0">0</Step></Function>
   <Function ID="3" Type="Sequence" Name="Seq"><Speed FadeIn="0" FadeOut="0" Duration="0"/><RunOrder>SingleShot</RunOrder><SpeedModes FadeIn="PerStep" FadeOut="PerStep" Duration="PerStep"/><Sequence BoundScene="1"/><Step Number="0" FadeIn="100" Hold="4294967294" FadeOut="0" Values="3">0:0,10,1,20:1:3,200</Step></Function>
-  <Function ID="4" Type="EFX" Name="Circle"/>
+  <Function ID="4" Type="Script" Name="Macro"/>
  </Engine>
 </Workspace>"""
 
@@ -13492,7 +13492,7 @@ def test_open_qlc_show() -> None:
                   and by["Pack 3"]["address"] == 13 and by["Pack 3"]["map"] == ["dimmer"], str(sorted(by)))
             check("a light the library doesn't know: plain channels, and named",
                   not by["Odd"]["mapped"] and any("Mystery 9000" in n for n in r["notes"]), str(r["notes"]))
-            check("what doesn't come over is named (EFX)", any("EFX" in n for n in r["notes"]), str(r["notes"]))
+            check("what doesn't come over is named (a script)", any("1 scripts" in n for n in r["notes"]), str(r["notes"]))
             pb1, pb2, pb3 = e.playbacks[0], e.playbacks[1], e.playbacks[2]
             red = pb1["stack"][0]
             check("the scenes: one cue list, a cue each, with the fade-in",
@@ -13846,3 +13846,229 @@ console.log(JSON.stringify(mainColours(px)));
           and "openPhotoLook" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
           and "openPhotoLook" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Make it look like this (a photo)" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_led_panels() -> None:
+    """LED panels are grids, not lines: a 5 x 5 panel's pixels sit in rows
+    (wired row by row, snaking, from a corner - Panel layout), pixel
+    patterns run over them (QLC+'s RGB matrices: stripes, plasma, text...),
+    and a drawing of a few frames plays on each panel.  A button keeps a
+    pattern or a drawing like any effect."""
+    print("LED panels: grids, pixel patterns, drawing on them")
+    import base64
+    from app import aitools, config
+    from app import engine as eng
+    from app import pixels as pix
+    from app.engine_base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
+
+    for a in ("run_matrix", "set_grid", "media_get"):
+        check(f"{a} is a desk action", a in ACTIONS, "")
+    check("set_grid asks first on the AI; a pattern is a plain effect; reading a picture changes nothing",
+          "set_grid" in aitools.CONFIRM and "run_matrix" in aitools.MORE
+          and "media_get" in _READ_ONLY and "media_get" in UNDO_EXCLUDED, "")
+    g = {"cols": 3, "rows": 2, "order": "snake", "start": "tl"}
+    check("snaking rows: pixel 4 is under pixel 3", [pix.cell_xy(k, g) for k in range(1, 7)]
+          == [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)], "")
+    check("from the bottom right, column by column",
+          pix.cell_xy(1, {"cols": 3, "rows": 2, "order": "cols", "start": "br"}) == (2, 1), "")
+    check("the letters scroll: 'HI' is 5 + 1 + 5 + 1 columns", len(pix.text_columns("HI")) >= 10, "")
+    for bad in ({"effect": "lasers"}, {"effect": "stripes", "colours": ["red"]},
+                {"effect": "text", "text": "  "}, {"effect": "waves", "direction": "sideways"}):
+        try:
+            pix.clean_matrix(**bad)
+            ok = False
+        except ValueError:
+            ok = True
+        check(f"a wrong pattern is refused in words: {bad}", ok, "")
+
+    old = config.DATA
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        config.DATA = tmp
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            r = e.act("add_heads", query="LED Matrix 5x5", qty=2)
+            e.act("add_heads", query="Pixel Bar 16", qty=1)
+            p1, p2, bar = e.patch
+            check("a 5 x 5 panel is a 5 x 5 grid, a pixel bar a line",
+                  pix.grid_of(p1)["cols"] == 5 and pix.grid_of(p1)["rows"] == 5
+                  and pix.grid_of(bar)["cols"] == 16 and pix.grid_of(bar)["rows"] == 1, str(pix.grid_of(p1)))
+            us = [u for u in pix.units([p1]) if u["n"] == p1["head_no"]]
+            check("its pixels are in rows: the first five across the top, the sixth below the first",
+                  len(us) == 25 and us[5]["col"] == 0 and us[5]["row"] == 1 and abs(us[5]["x"] - us[0]["x"]) < 1e-6
+                  and us[5]["y"] < us[0]["y"], str(us[:6])[:300])
+            snap = e.snapshot()
+            check("the screen is told each light's pixel grid",
+                  snap["patch"][0]["pixgrid"]["cols"] == 5 and snap["patch"][2]["pixgrid"]["rows"] == 1, "")
+            # Panel layout
+            e.act("select_heads", heads=[p1["head_no"]])
+            bad = e.act("set_grid", cols=4, rows=4)
+            check("a layout that isn't its pixel count is refused in words", not bad["ok"] and "25" in bad["error"], str(bad))
+            r = e.act("set_grid", cols=5, rows=5, order="snake", start="bl")
+            check("wired snaking from the bottom left: pixel 1 bottom left, pixel 6 right above pixel 5",
+                  r.get("ok") and pix.grid_of(e.patch[0])["order"] == "snake"
+                  and pix.cell_xy(1, pix.grid_of(e.patch[0])) == (0, 4) and pix.cell_xy(6, pix.grid_of(e.patch[0])) == (4, 3)
+                  and "bottom left" in r["summary"], str(r))
+            e.act("undo")
+            check("Undo takes the layout back", "grid" not in e.patch[0], str(e.patch[0].get("grid")))
+            # patterns
+            e.act("select_heads", heads=[p1["head_no"], p2["head_no"]])
+            seen = {}
+            for eff in pix.MATRIX:
+                e.act("fx_clear")
+                r = e.act("run_matrix", effect=eff, colours=["#ff0000", "#000000", "#0000ff"],
+                          text="HI" if eff == "text" else "", speed=0.5)
+                t0 = time.monotonic()
+                frames = [e.build_frames(now=t0 + t) for t in (0.3, 1.1)]
+                lit = {tuple(sorted((k, bytes(v)) for k, v in f.items())) for f in frames}
+                seen[eff] = r.get("ok") and len(lit) == 2
+            check("every pattern runs and moves: " + ", ".join(pix.MATRIX), all(seen.values()), str(seen))
+            e.act("fx_clear")
+            r = e.act("run_matrix", effect="text", text="A", colours=["#ff0000", "#000000"], each=True, speed=0)
+            check("scrolling text, each panel on its own", r.get("ok") and "each panel" in r["summary"], str(r))
+            row = next(f for f in e.fx if f.get("pix") == "matrix")
+            check("it's one effect on the lights, like a gradient", row["params"]["effect"] == "text"
+                  and row["heads"] == [p1["head_no"], p2["head_no"]], str(row)[:200])
+            bad = e.act("run_matrix", effect="text", text="")
+            check("text with nothing to say is refused", not bad["ok"] and "text" in bad["error"], str(bad))
+            # a button keeps it
+            e.act("fx_clear")
+            e.act("run_matrix", effect="plasma", colours=["#00ff00", "#000000"])
+            b = e.act("quick_from_programmer", label="Plasma", on=False)
+            btn = next((x for x in e.quick if x["label"] == "Plasma"), None)
+            check("a button made from it keeps the pattern",
+                  b.get("ok") and btn and any(i["name"] == "pix:matrix" for i in btn.get("fx_list") or []), str(btn)[:300])
+            e.act("fx_clear")
+            e.act("quick_press", id=btn["id"])
+            check("pressing the button runs the pattern again",
+                  any(f.get("pix") == "matrix" and f["params"]["effect"] == "plasma" for f in e.fx), str(e.fx)[:200])
+            check("the button says what it does", "pixel pattern" in " ".join(e._button_holds_text(btn)), str(e._button_holds_text(btn)))
+            e.act("quick_press", id=btn["id"])
+            # drawing: two frames, 5 x 5, played on each panel
+            red, blue = bytes([255, 0, 0]), bytes([0, 0, 255])
+            f1 = red + bytes(3 * 24)
+            f2 = bytes(3 * 24) + blue
+            r = e.act("media_save", name="Dot", w=5, h=10, data=base64.b64encode(f1 + f2).decode(), frames=2, fps=2)
+            mid = r.get("id")
+            check("a drawing of two frames is kept with the show", r.get("ok") and "2 frames" in r["summary"]
+                  and next(m for m in e.media_public() if m["id"] == mid)["h"] == 5, str(r)[:200])
+            got = e.act("media_get", id=mid)
+            check("it can be opened again to draw on", got.get("ok") and got["frames"] == 2 and got["w"] == 5, str(got)[:200])
+            check("its frames play in turn", e._media_pixels(mid, now=100.1)[2] == f1 and e._media_pixels(mid, now=100.6)[2] == f2, "")
+            bad = e.act("media_save", name="Big", w=5, h=11, data=base64.b64encode(bytes(165)).decode(), frames=2)
+            check("frames that don't divide the picture are refused", not bad["ok"], str(bad))
+            r = e.act("run_media", id=mid, view="panel")
+            check("played on each panel", r.get("ok") and "each panel" in r["summary"], str(r))
+            out = e.build_frames(now=time.monotonic())
+            a = e.patch[0]["address"] - 1
+            on = bytes(out[1][a:a + 75])
+            check("the lights get the drawing pixel for pixel: pixel 1 red, or pixel 25 full blue",
+                  on in (bytes([255, 0, 0]) + bytes(72), bytes(72) + bytes([0, 0, 255])), str(list(on)))
+        finally:
+            e.shutdown()
+            config.DATA = old
+    web = ROOT / "web" / "app"
+    check("the screen: patterns, Draw on the panels and Panel layout in Effects -> Step & paint",
+          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("run_matrix", "set_grid", "media_get", "Draw on the panels"))
+          and "matrixBlock" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+QLC_FX_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace">
+ <Engine>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Moving Head Spot 16ch</Model><Mode>16ch Advanced</Mode><ID>0</ID><Name>Spot L</Name><Universe>0</Universe><Address>0</Address><Channels>16</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Moving Head Spot 16ch</Model><Mode>16ch Advanced</Mode><ID>1</ID><Name>Spot R</Name><Universe>0</Universe><Address>16</Address><Channels>16</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>LED Matrix 5x5 RGB</Model><Mode>75ch Pixel</Mode><ID>2</ID><Name>Panel</Name><Universe>0</Universe><Address>100</Address><Channels>75</Channels></Fixture>
+  <FixtureGroup ID="0"><Name>Panel group</Name><Size X="5" Y="5"/>%HEADS%</FixtureGroup>
+  <Function ID="0" Type="EFX" Name="Big circle"><Speed FadeIn="0" FadeOut="0" Duration="4000"/><Direction>Forward</Direction><RunOrder>Loop</RunOrder><Algorithm>Circle</Algorithm><Width>64</Width><Height>64</Height><Rotation>0</Rotation><Axis Name="X"><Offset>100</Offset><Frequency>2</Frequency><Phase>90</Phase></Axis><Axis Name="Y"><Offset>140</Offset><Frequency>3</Frequency><Phase>0</Phase></Axis><Fixture><ID>0</ID><Head>0</Head></Fixture><Fixture><ID>1</ID><Head>0</Head></Fixture><PropagationMode>Serial</PropagationMode></Function>
+  <Function ID="1" Type="EFX" Name="Box"><Speed FadeIn="0" FadeOut="0" Duration="2000"/><Algorithm>Square</Algorithm><Width>30</Width><Height>30</Height><Fixture><ID>0</ID><Head>0</Head></Fixture><Fixture><ID>1</ID><Head>0</Head></Fixture></Function>
+  <Function ID="2" Type="RGBMatrix" Name="Plasma wall"><Speed FadeIn="0" FadeOut="0" Duration="100"/><Direction>Forward</Direction><RunOrder>Loop</RunOrder><Algorithm Type="Script">Plasma</Algorithm><MonoColor>4294901760</MonoColor><EndColor>4278190335</EndColor><FixtureGroup>0</FixtureGroup></Function>
+  <Function ID="3" Type="RGBMatrix" Name="Hello"><Speed FadeIn="0" FadeOut="0" Duration="200"/><Algorithm Type="Text"><Content>HELLO</Content><Animation>Horizontal</Animation></Algorithm><MonoColor>4278255360</MonoColor><FixtureGroup>0</FixtureGroup></Function>
+  <Function ID="4" Type="RGBMatrix" Name="Logo"><Speed FadeIn="0" FadeOut="0" Duration="200"/><Algorithm Type="Image"><Filename>logo.png</Filename></Algorithm><FixtureGroup>0</FixtureGroup></Function>
+  <Function ID="5" Type="Chaser" Name="Moves"><Speed FadeIn="0" FadeOut="0" Duration="8000"/><RunOrder>Loop</RunOrder><SpeedModes FadeIn="Common" FadeOut="Common" Duration="Common"/><Step Number="0" FadeIn="0" Hold="0" FadeOut="0">0</Step><Step Number="1" FadeIn="0" Hold="0" FadeOut="0">1</Step></Function>
+ </Engine>
+</Workspace>"""
+
+
+def test_qlc_effects() -> None:
+    """QLC+'s EFX and RGB matrices come over too (A19 3): an EFX is a cue
+    that runs the movement round its centre (a square or diamond becomes a
+    movement shape), an RGB matrix a cue that runs the nearest pixel
+    pattern over its group, and the group's grid gives a panel its wiring
+    (here snaking rows).  A chaser's steps that run an EFX run it."""
+    print("Open a QLC+ show: EFX and RGB matrices")
+    from app import engine as eng
+    from app import engine_qlc as qlc
+    from app import pixels as pix
+
+    heads = []
+    for k in range(25):
+        r, c = divmod(k, 5)
+        if r % 2:
+            c = 4 - c
+        heads.append(f'<Head X="{c}" Y="{r}" Fixture="2">{k}</Head>')
+    xml = QLC_FX_SAMPLE.replace("%HEADS%", "".join(heads))
+    show = qlc.parse(xml)
+    kinds = [(x["type"], x.get("kind") or x.get("effect")) for x in show["effects"]]
+    check("the file's effects are read: a circle, a square, plasma and text",
+          kinds == [("efx", "circle"), ("efx", "shape"), ("matrix", "plasma"), ("matrix", "text")], str(kinds))
+    check("a matrix showing a picture is named, not hunted for",
+          show["left_out"].get("RGB matrices showing a picture") == 1, str(show["left_out"]))
+    check("QLC+'s colours (ARGB numbers) come as colours", show["effects"][2]["colours"] == ["#ff0000", "#0000ff"],
+          str(show["effects"][2]["colours"]))
+    check("the group: 5 x 5 with 25 heads", show["groups"][0]["cols"] == 5 and len(show["groups"][0]["heads"]) == 25, "")
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            r = e.act("import_qlc", xml=xml)
+            check("it comes in: 3 lights, 5 cue lists", r.get("ok") and r["lights"] == 3 and len(r["lists"]) == 5, str(r)[:400])
+            by = {h["name"]: h for h in e.patch}
+            panel = by["Panel"]
+            check("the panel's wiring comes from the group: snaking rows from the top left",
+                  panel.get("grid") == {"cols": 5, "rows": 5, "order": "snake", "start": "tl"}, str(panel.get("grid")))
+            check("and that is said", any("pixel layout" in n for n in r["notes"]), str(r["notes"]))
+            lists = {pb["name"]: pb for pb in e.playbacks if pb["stack"]}
+            circ = lists["Big circle"]["stack"][0]
+            item = circ["fx"][0]
+            spot = by["Spot L"]["head_no"]
+            check("the EFX: a cue running a circle on both spots, 4 s a round, one after the other (serial)",
+                  item["name"] == "circle" and sorted(item["heads"]) == sorted([spot, by["Spot R"]["head_no"]])
+                  and abs(item["params"]["speed"] - 0.25) < 1e-6 and item["params"]["spread"] == 360.0, str(item))
+            check("round the EFX's centre", circ["values"][spot].get("pan") == 100 and circ["values"][spot].get("tilt") == 140,
+                  str(circ["values"]))
+            box = lists["Box"]["stack"][0]["fx"][0]
+            shp = next((s for s in e._shapes() if s["id"] == box["params"].get("shape")), None)
+            check("a square EFX: a movement shape made for it", box["name"] == "shape" and shp and shp["name"] == "Square"
+                  and len(shp["points"]) == 4, str(box))
+            pl = lists["Plasma wall"]["stack"][0]["fx"][0]
+            check("the RGB matrix: plasma in its colours (black between) on the group's lights",
+                  pl["pix"] == "matrix" and pl["params"]["effect"] == "plasma"
+                  and pl["params"]["colours"] == ["#ff0000", "#000000", "#0000ff"] and pl["heads"] == [panel["head_no"]],
+                  str(pl))
+            txt = lists["Hello"]["stack"][0]["fx"][0]
+            check("a text matrix scrolls its words to the left", txt["params"]["effect"] == "text"
+                  and txt["params"]["text"] == "HELLO" and txt["params"]["direction"] == "left", str(txt))
+            mv = lists["Moves"]["stack"]
+            check("a chaser of EFX steps: each step runs its movement",
+                  [c["fx"][0]["name"] for c in mv] == ["circle", "shape"] and lists["Moves"]["follow"]["on"], str(mv)[:300])
+            n = lists["Plasma wall"]["n"]
+            r = e.act("cue_go", playback=n)
+            check("go: the pattern runs on the panel", r.get("ok") and any(f.get("pix") == "matrix" for f in e.fx), str(r)[:200])
+            n = lists["Big circle"]["n"]
+            r = e.act("cue_go", playback=n)
+            check("go: the spots circle", r.get("ok") and any(f.get("lib") == "circle" for f in e.fx), str(e.fx)[:300])
+            e.act("playback_release_all")
+            e.act("undo")
+            check("one Undo takes it all back, shapes too", not e.patch and not e._shapes(), str(e._shapes()))
+        finally:
+            e.shutdown()

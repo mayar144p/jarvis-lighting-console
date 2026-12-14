@@ -11,6 +11,7 @@ import { state } from "./store.js";
 import { $, h, toast, confirmBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
+import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels } from "./pixdraw.js";
 
 const SPACES = [["left-right", "Left → right"], ["right-left", "Right → left"], ["stage-out", "Stage → out"],
   ["back-in", "Out → stage"], ["up", "Bottom → top"], ["down", "Top → bottom"], ["centre-out", "Centre → out"],
@@ -132,10 +133,19 @@ function gradientBlock() {
   return h("div.pix-row", h("span.k", "Gradient"), ...swatches, more, less, space, scroll, go);
 }
 
+function panelKey() { return selectedPanels().map((p) => `${p.head_no}:${p.cols}x${p.rows}`).join(","); }
+function panelNote() {
+  const ps = selectedPanels();
+  if (!ps.length) return "No pixel panel or bar in the rig.";
+  const sizes = [...new Set(ps.map((p) => `${p.cols} × ${p.rows}`))];
+  return `${ps.length} with pixels: ${sizes.join(", ")}`;
+}
+
 function mediaRow(m) {
   const p = players.get(m.id);
   const runBtn = (view, label) => h("button.btn.small", {
-    title: view === "front" ? "Lay it over the rig as seen from the front" : "Lay it over the rig as seen from above",
+    title: view === "front" ? "Lay it over the rig as seen from the front" : view === "top" ? "Lay it over the rig as seen from above"
+      : "Every selected panel shows the whole picture",
     onclick: () => run("run_media", { id: m.id, view }, { toast: true }) }, label);
   let play = null;
   if (m.kind === "ndi") {
@@ -152,8 +162,10 @@ function mediaRow(m) {
   }
   return h("div.fx-run",
     h("b", m.name), h("small", m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
-      : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing") : `picture · ${m.w}×${m.h}`),
-    play, runBtn("front", "Front"), runBtn("top", "From above"),
+      : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing")
+      : m.frames ? `drawing · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
+    play, runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
+    m.kind === "image" && m.w <= 32 && m.h <= 32 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
     h("button.btn.small.ghost", { title: "Delete", onclick: async () => {
       if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
     } }, "×"));
@@ -162,13 +174,18 @@ function mediaRow(m) {
 export function renderPix(force = false) {
   const box = $("#pix-pane");
   if (!box) return;
-  const k = JSON.stringify([media(), [...players.keys()], grad.colours.length]);
+  const k = JSON.stringify([media(), [...players.keys()], grad.colours.length, panelKey()]);
   if (!force && k === key) return;
   key = k;
   const file = h("input", { type: "file", accept: "image/*,video/*", hidden: true,
     onchange: (e) => { addFile(e.target.files[0]); e.target.value = ""; } });
   box.replaceChildren(
     gradientBlock(),
+    matrixBlock(() => renderPix(true)),
+    h("div.pix-row", h("span.k", "Panels"),
+      h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
+      h("button.btn.small", { title: "How the selected panel's pixels are wired: across × down, row by row or snaking", onclick: openLayout }, "Panel layout…"),
+      h("span.muted.small", panelNote())),
     h("div.pix-media", ...media().map(mediaRow)),
     h("div.row-btns", file, h("button.btn.small", { onclick: () => file.click(),
       title: "A picture is kept with the show; a video plays in this browser and the lights follow it" }, "+ Picture or video…"),

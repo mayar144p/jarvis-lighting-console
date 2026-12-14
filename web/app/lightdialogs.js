@@ -252,6 +252,8 @@ export function modesEditor(draft) {
 
 // Starting points for Build it yourself: the usual layouts, to adjust
 const R = (...rows) => rows;
+const pixels = (n) => Array.from({ length: n }, (_, i) => [["Red", "red"], ["Green", "green"], ["Blue", "blue"]]
+  .map(([c, f]) => [`Zone ${i + 1} ${c}`, `zone ${i + 1} ${f}`])).flat();
 const STARTS = [
   ["empty", "Empty - I'll add every channel", "light", []],
   ["dim", "Dimmer only (1 ch)", "light", [["Dimmer", "dimmer"]]],
@@ -268,6 +270,11 @@ const STARTS = [
     ["Pan/tilt speed", "pan/tilt speed"], ["Dimmer", "dimmer"],
     ["Shutter", "shutter", R([0, 7, "Closed"], [8, 15, "Open"], [16, 255, "Strobe slow to fast"])],
     ["Red", "red"], ["Green", "green"], ["Blue", "blue"], ["White", "white"], ["Zoom", "zoom"]]],
+  // pixel panels and bars: a red, green and blue per cell (Zone 1 Red...)
+  ["px5", "LED panel 5 x 5 pixels, RGB (75 ch)", "light", pixels(25)],
+  ["px6", "LED panel 6 x 6 pixels, RGB (108 ch)", "light", pixels(36)],
+  ["px8", "LED panel 8 x 8 pixels, RGB (192 ch)", "light", pixels(64)],
+  ["pxbar", "Pixel bar, 16 cells RGB (48 ch)", "light", pixels(16)],
   ["strobe", "Strobe (2 ch)", "light", [["Dimmer", "dimmer"], ["Strobe", "strobe", R([0, 9, "No strobe"], [10, 255, "Strobe slow to fast"])]]],
   ["fog", "Fog / haze machine (1 ch)", "fog", [["Fog output", "fog output", R([0, 9, "Off"], [10, 255, "Output low to high"])]]],
   ["fx", "Confetti / CO2 / sparks (1 ch)", "confetti", [["Fire", "fx fire", R([0, 9, "Off"], [10, 255, "Fire"])]]],

@@ -17,11 +17,12 @@ import time
 
 from app import merge
 from app import pixels as pix_mod
-from app.engine_base import _fclamp
+from app.engine_base import _fclamp, _truthy
 
 # a video frame older than this is a video nobody plays any more
 FRAME_STALE_S = 2.0
 MAX_MEDIA = 24
+MAX_FRAMES = 8                   # a drawing's frames
 
 
 class PixelsMixin:
@@ -34,7 +35,9 @@ class PixelsMixin:
     def media_public(self) -> list[dict]:
         now = time.monotonic()
         live = self.__dict__.get("_media_live") or {}
-        return [{"id": k, "name": v["name"], "kind": v["kind"], "w": v.get("w"), "h": v.get("h"),
+        return [{"id": k, "name": v["name"], "kind": v["kind"], "w": v.get("w"),
+                 "h": v.get("h") // v.get("frames", 1) if v.get("h") else None,
+                 **({"frames": v["frames"]} if v.get("frames") else {}),
                  **({"source": v["source"]} if v.get("source") else {}),
                  "playing": k in live and now - live[k][3] < FRAME_STALE_S}
                 for k, v in self._media().items()]
@@ -57,6 +60,20 @@ class PixelsMixin:
         self.fx.append({"id": self._fx_seq, "pix": kind, "params": dict(params), "heads": list(nums),
                         "t0": time.monotonic(), "duration": None})
         return self._fx_seq
+
+    PIX_KINDS = ("gradient", "media", "matrix")
+
+    def _pix_run(self, kind: str, params: dict, nums: list[int]) -> dict:
+        """Run a kept painting again (a button's or an imported one), checked
+        the way its own action checks it."""
+        p = {k: v for k, v in (params or {}).items() if k not in ("heads", "group") and not str(k).startswith("_")}
+        if kind == "gradient":
+            return self._a_run_gradient(heads=nums, **p)
+        if kind == "media":
+            return self._a_run_media(id=p.get("media"), view=p.get("view", "front"), heads=nums)
+        if kind == "matrix":
+            return self._a_run_matrix(heads=nums, **p)
+        raise ValueError(f"unknown painting {kind!r}")
 
     def _a_run_gradient(self, colours=None, space="left-right", speed=0.0, beats=None,
                         heads=None, group=None, **_):
@@ -90,12 +107,14 @@ class PixelsMixin:
                 "summary": f"gradient on {len(nums)} light(s), {n} pixel(s), {space}"
                            + (" scrolling" if p["speed"] else "")}
 
-    def _a_media_save(self, name="", w=None, h=None, data=None, kind="image", id=None, source="", **_):
+    def _a_media_save(self, name="", w=None, h=None, data=None, kind="image", id=None, source="",
+                      frames=1, fps=4, **_):
         """Keep a picture with the show (the browser sends it shrunk: w x h
         RGB, base64).  kind=video keeps only its name: the screen that
         plays it sends the frames.  kind=ndi: live video from the network,
         `source` its NDI name - the desktop app receives it and sends the
-        frames, like a video."""
+        frames, like a video.  A drawing (from Draw on the panels) can have `frames`, one
+        under another in the picture, played `fps` a second."""
         kind = str(kind or "image")
         if kind not in ("image", "video", "ndi"):
             raise ValueError("kind is image, video or ndi")
@@ -110,10 +129,22 @@ class PixelsMixin:
         if kind == "ndi":
             entry["source"] = source
         if kind == "image":
-            ww, hh, raw = pix_mod.clean_media(w, h, data)
+            n = max(1, min(MAX_FRAMES, int(frames or 1)))
+            ww, hh, raw = pix_mod.clean_media(w, h, data, n)
             entry.update({"w": ww, "h": hh, "data": base64.b64encode(raw).decode("ascii")})
+            if n > 1:
+                entry.update({"frames": n, "fps": _fclamp(fps if fps not in (None, "") else 4, 0.2, 30)})
         media[ident] = entry
-        return {"id": ident, "media": self.media_public(), "summary": f"{entry['name']} kept with the show"}
+        return {"id": ident, "media": self.media_public(), "summary": f"{entry['name']} kept with the show"
+                + (f" ({entry['frames']} frames)" if entry.get("frames") else "")}
+
+    def _a_media_get(self, id=None, **_):
+        """A kept picture's pixels (to draw on it again)."""
+        m = self._media().get(str(id))
+        if not m or m.get("kind") != "image":
+            raise ValueError(f"no picture {id!r}")
+        return {"id": str(id), "name": m["name"], "w": m["w"], "h": m["h"], "data": m["data"],
+                "frames": m.get("frames", 1), "fps": m.get("fps", 4)}
 
     def _a_media_delete(self, id=None, **_):
         if str(id) not in self._media():
@@ -122,17 +153,76 @@ class PixelsMixin:
         self.fx = [f for f in self.fx if not (f.get("pix") == "media" and f["params"].get("media") == str(id))]
         return {"media": self.media_public(), "summary": "picture deleted"}
 
+    def _a_set_grid(self, heads=None, cols=None, rows=None, order="rows", start="tl",
+                    pitch=None, clear=False, **_):
+        """How an LED panel's cells are laid out: cols x rows, wired row by
+        row or snaking (or by columns), from a corner.  On the selected
+        lights (or `heads`); each must have cols x rows cells.  clear: back
+        to the guess (square for a panel, a line for a bar)."""
+        nums = [int(n) for n in heads] if heads else sorted(self.selected)
+        hs = [self._head(n) for n in nums]
+        if not hs:
+            raise ValueError("select the panels first")
+        if _truthy(clear):
+            for h in hs:
+                h.pop("grid", None)
+            self.patch_rev += 1
+            return {"heads": len(hs), "summary": f"{len(hs)} light(s): layout back to the guess"}
+        cols, rows = int(cols or 0), int(rows or 0)
+        if cols < 1 or rows < 1:
+            raise ValueError("columns and rows are 1 or more")
+        if order not in pix_mod.ORDERS:
+            raise ValueError(f"order is one of {', '.join(pix_mod.ORDERS)}")
+        if start not in pix_mod.STARTS:
+            raise ValueError("start is tl, tr, bl or br (the corner cell 1 is in)")
+        wrong = [h["head_no"] for h in hs if pix_mod.cells(h) != cols * rows]
+        if wrong:
+            have = sorted({pix_mod.cells(self._head(n)) for n in wrong})
+            raise ValueError(f"{cols} x {rows} is {cols * rows} cells; light(s) {', '.join(map(str, wrong[:6]))} "
+                             f"have {', '.join(map(str, have))}")
+        g = {"cols": cols, "rows": rows, "order": order, "start": start}
+        if pitch not in (None, ""):
+            g["pitch"] = max(0.005, min(1.0, float(pitch)))
+        for h in hs:
+            h["grid"] = dict(g)
+        self.patch_rev += 1
+        return {"heads": len(hs), "grid": g,
+                "summary": f"{len(hs)} panel(s): {cols} x {rows}, "
+                           + {"rows": "row by row", "snake": "snaking rows", "cols": "column by column",
+                              "snake_cols": "snaking columns"}[order]
+                           + ", pixel 1 at the " + {"tl": "top left", "tr": "top right", "bl": "bottom left",
+                                                    "br": "bottom right"}[start]}
+
     def _a_run_media(self, id=None, view="front", heads=None, group=None, **_):
         """Lay a picture (or a playing video) over the lights, seen from the
         front or from above: each pixel takes the colour under it."""
         if str(id) not in self._media():
             raise ValueError(f"no picture {id!r}")
         if view not in pix_mod.VIEWS:
-            raise ValueError("view is front or top")
+            raise ValueError("view is front, top or panel (each panel the whole picture)")
         nums = self._pix_heads(heads, group)
         fid = self._pix_start("media", {"media": str(id), "view": view}, nums)
         return {"fx": fid, "heads": len(nums),
-                "summary": f"{self._media()[str(id)]['name']} on {len(nums)} light(s), from the {'front' if view == 'front' else 'top'}"}
+                "summary": f"{self._media()[str(id)]['name']} on {len(nums)} light(s), "
+                           + ("each panel the whole picture" if view == "panel" else f"from the {view}")}
+
+    def _a_run_matrix(self, effect=None, colours=None, direction="right", size=None, text="",
+                      each=False, speed=0.5, beats=None, heads=None, group=None, **_):
+        """A pixel pattern over the lights (QLC+'s RGB matrices): stripes,
+        wipe, plasma, waves, sparkle, balls, circles, checker, chase or
+        scrolling text, in 1-4 colours (the second is the background).
+        Over the selected lights seen from the front, or `each` panel on
+        its own.  speed: rounds a second (or `beats` a round)."""
+        p = pix_mod.clean_matrix(effect, colours, direction, size, text, _truthy(each))
+        p["speed"] = _fclamp(speed if speed not in (None, "") else 0.5, 0.01, 8)
+        if beats not in (None, "", 0, "0", False):
+            p["beats"] = self._clean_beats(beats)
+        nums = self._pix_heads(heads, group)
+        fid = self._pix_start("matrix", p, nums)
+        n = len(pix_mod.units([h for h in self.patch if h["head_no"] in set(nums)]))
+        return {"fx": fid, "heads": len(nums),
+                "summary": f"{pix_mod.MATRIX[p['effect']].split(' (')[0].lower()} on {len(nums)} light(s), {n} pixel(s)"
+                           + (", each panel on its own" if p["each"] else "")}
 
     # -- the feed: a video's frames (not an action: 25 a second) ---------------
     def media_frame(self, id, w, h, data) -> dict:
@@ -144,7 +234,7 @@ class PixelsMixin:
             live[str(id)] = (ww, hh, raw, time.monotonic())
         return {"ok": True}
 
-    def _media_pixels(self, ident: str):
+    def _media_pixels(self, ident: str, now: float | None = None):
         live = (self.__dict__.get("_media_live") or {}).get(ident)
         if live:
             return live[0], live[1], live[2]          # the latest frame (held when it stops)
@@ -155,7 +245,13 @@ class PixelsMixin:
         got = cache.get(ident)
         if got is None or got[0] is not m:
             got = cache[ident] = (m, base64.b64decode(m["data"]))
-        return m["w"], m["h"], got[1]
+        n = int(m.get("frames") or 1)
+        if n == 1:
+            return m["w"], m["h"], got[1]
+        fh = m["h"] // n
+        k = int((time.monotonic() if now is None else now) * float(m.get("fps") or 4)) % n
+        size = m["w"] * fh * 3
+        return m["w"], fh, got[1][k * size:(k + 1) * size]
 
     # -- one frame -------------------------------------------------------------
     def _pix_units(self, row: dict) -> list[dict]:
@@ -180,6 +276,18 @@ class PixelsMixin:
                 row["_along"] = (ckey, pix_mod.along(us, p["space"]))
             pos = row["_along"][1]
             cols = [pix_mod.gradient_at(p["colours"], pix_mod.scroll(f, rounds) if p.get("speed") else f) for f in pos]
+        elif row["pix"] == "matrix":
+            each = bool(p.get("each"))
+            ckey = ("x", each, self.patch_rev, tuple(row["heads"]))
+            if row.get("_plane", (None,))[0] != ckey:
+                pts = pix_mod.panel_points(us) if each else pix_mod.plane(us, "front")
+                if each:
+                    g = next((x for x in us if x.get("rows", 1) > 1), None)
+                    size = (g["cols"], g["rows"]) if g else pix_mod.grid_size(pts)
+                else:
+                    size = pix_mod.grid_size(pts)
+                row["_plane"] = (ckey, pts, size)
+            cols = pix_mod.matrix_frame(p, row["_plane"][1], rounds, row["_plane"][2])
         else:
             got = self._media_pixels(p["media"])
             if got is None:
@@ -187,8 +295,16 @@ class PixelsMixin:
             w, h, raw = got
             ckey = ("m", p["view"], self.patch_rev, tuple(row["heads"]))
             if row.get("_plane", (None,))[0] != ckey:
-                row["_plane"] = (ckey, pix_mod.plane(us, p["view"]))
-            cols = [pix_mod.sample(w, h, raw, u, v) for u, v in row["_plane"][1]]
+                pts = pix_mod.panel_points(us) if p["view"] == "panel" else pix_mod.plane(us, p["view"])
+                row["_plane"] = (ckey, pts)
+            pts = row["_plane"][1]
+            if p["view"] == "panel":
+                # a panel's pixel centres onto the picture's: a 5 x 5 drawing
+                # lands pixel for pixel on a 5 x 5 panel, not blurred
+                def ctr(u, n):
+                    return (u * n - 0.5) / (n - 1) if n > 1 else 0.5
+                pts = [(ctr(u, w), ctr(v, h)) for u, v in pts]
+            cols = [pix_mod.sample(w, h, raw, u, v) for u, v in pts]
         for unit, (r, g, b) in zip(us, cols):
             head = by_no.get(unit["n"])
             if head is None:

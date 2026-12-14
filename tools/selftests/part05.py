@@ -768,10 +768,10 @@ def test_gdtf_share(tmp: Path) -> None:
               exc.code == "no_credentials", exc.code)
 
     # -- the library is kept to one row per model -------------------------
-    # 4 built-in generics + Widget900 + Spot400, and no duplicates from
+    # 7 built-in generics (4 lights, 3 pixel panels/bars) + Widget900 + Spot400, and no duplicates from
     # any of the re-imports above.
     check("the library holds one row per model, no duplicates",
-          fx.count(db) == 6, "count=%s" % fx.count(db))
+          fx.count(db) == 9, "count=%s" % fx.count(db))
     check("remove_model names what it removed, and is empty when there is nothing",
           fx.remove_model(db, "Acme", "Widget900") == ["Acme Widget900"] and
           fx.remove_model(db, "Acme", "Widget900") == [], "")

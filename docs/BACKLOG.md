@@ -32,8 +32,17 @@ and screens that don't fit a laptop (1440x900).  In this order:
    Show -> Open a QLC+ show… (also Set up's lights step and the command
    box). Lights at their address (generic RGB/RGBW from the mode name, a
    dimmer pack as a light per channel), every scene a cue, every chaser /
-   sequence its own cue list that steps with the QLC+ times. EFX, RGB
-   matrices, the virtual console and the timeline are named, not brought in.
+   sequence its own cue list that steps with the QLC+ times. EFX and RGB
+   matrices come too (2026-12-14, second pass): each a one-cue list running
+   the movement (a square / diamond / leaf as a movement shape) or the
+   nearest pixel pattern over its group; the group's grid gives a panel its
+   wiring. The virtual console, the timeline, scripts and picture matrices
+   are named, not brought in.
+   **LED panels** (same day): a panel is a grid (app/pixels.py grid_of,
+   set_grid / Panel layout…), pixel patterns (run_matrix: stripes, wipe,
+   plasma, waves, sparkle, balls, rings, checker, chase, scrolling text),
+   and Draw on the panels… (frames, kept as a picture, played "on each
+   panel"). Buttons and cues keep patterns and drawings.
    **Times per light in a cue** was already there (the review was wrong):
    a cue's Delay and fan (delay_s / fan_s / fan_dir, the cue dialog).
 4. **A sheet to print**: already there (the review was wrong): Show ->

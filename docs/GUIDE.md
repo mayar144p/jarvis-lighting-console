@@ -819,6 +819,42 @@ and settings are on its Laser or SFX tab.
   step effects, and GO plays them again. An effect button can run one of
   your step effects, on the beat if you like.
 
+### LED panels: patterns and drawing
+
+*Where:* Program → Effects → Step & paint
+
+An LED panel (a 5 x 5 matrix, a 6 x 6 tile) is a grid of pixels here, not a
+line: its pixels sit in rows, as you see them from the front. A pixel bar
+stays a line.
+
+* **Pattern.** Pick one: stripes, wipe, plasma, waves, sparkle, bouncing
+  balls, rings, checkerboard, a chase pixel by pixel, or **scrolling text**
+  (type the words). Up to 4 colours: the second is the background (black is
+  off). Pick which way it moves, how big and how fast (or on the beat), then
+  **Run pattern**. It runs over the selected lights as one picture across
+  them all, or tick **Each panel on its own** for the whole pattern on every
+  panel. Bars, panels and ordinary pars all take part.
+* **Draw on the panels…** Select the panels first: the drawing is their
+  size. Pick a colour, then click or drag over the squares. **Fill**,
+  **Clear**, **Mirror** and **← Shift** work on the frame you see. **+ Frame**
+  adds another frame (a copy of this one) to animate it, played
+  1 to 15 frames a second. **Keep and play on the panels** keeps it with the
+  show and plays it on every selected panel, pixel for pixel. The drawing
+  shows in the list below with the pictures: **On each panel** plays it
+  again, **Draw** opens it to change it.
+* **Panel layout…** If a pattern looks scrambled on a panel, the panel is
+  wired another way. Set how many pixels across and down, how it is wired
+  (row by row, snaking rows, column by column, snaking columns) and which
+  corner pixel 1 is in. **Test: a dot runs row by row** sends a red dot
+  across the rows: when it runs smoothly, the layout is right. **Back to the
+  guess** undoes it.
+* A cue records a pattern or a drawing like any effect, and a button made
+  from the programmer keeps it: press the button and it runs again.
+* A panel the fixture library doesn't have: build it yourself (Fixtures →
+  + Add → Build it yourself…) and start from the usual layout "LED panel
+  5 x 5", "6 x 6", "8 x 8" or "Pixel bar": one red, green and blue channel
+  per pixel.
+
 ### On the beat
 
 The tempo pill in the top bar is the desk's beat clock: tap it, type a BPM,
@@ -1551,14 +1587,25 @@ in what took the evenings:
 - **Every chaser and sequence** as its own cue list on a free playback. It
   steps by itself with the QLC+ step times (fade and hold), and loops if it
   looped in QLC+. A step set to wait for ever waits for **Go** here.
+- **Every EFX** (movement effect) as its own cue list of one cue: the
+  movement on its lights, round the EFX's centre, its size and speed, one
+  light after another if it was serial in QLC+. A circle is a circle and an
+  eight a figure eight; a line is a pan sweep or a tilt bounce; a square, a
+  diamond or a leaf becomes a movement shape (Move tab → Shapes).
+- **Every RGB matrix** as its own cue list of one cue running the nearest
+  pixel pattern (plasma, stripes, fill, balls, rings, sparkle, text...) in
+  its colours over the lights of its QLC+ group. The group also tells each
+  LED panel how its pixels are wired, and where single LEDs sit in the grid.
+  A matrix the desk has no close match for runs as stripes, and the import
+  says which.
 
 QLC+ keeps no positions, so the lights stand in a row on a truss: drag them
 where they hang. With a show already patched you choose **Add to this show**
 (a QLC+ light at the same address as one of yours is taken to be that light)
 or **Start over** (your lights and cue lists go). What doesn't come over is
-listed: EFX, RGB matrices, the virtual console, the timeline and scripts. Make
-those again with the desk's own effects and buttons. The whole import is one
-Undo.
+listed: the virtual console, the timeline, scripts and matrices that show a
+picture. Make those again with the desk's own buttons, timeline and Draw on
+the panels. The whole import is one Undo.
 
 ### Build a fixture yourself
 

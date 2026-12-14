@@ -627,8 +627,8 @@ def test_profiles(tmp: Path) -> None:
     check("install is idempotent",
           again["fixtures"] == 0 and again["modes"] == 0
           and again["skipped"] == 3, str(again))
-    check("4 generic + 3 profile fixtures in the DB",
-          fixtures.count(db) == 7, str(fixtures.count(db)))
+    check("7 generic + 3 profile fixtures in the DB",
+          fixtures.count(db) == 10, str(fixtures.count(db)))
     spot = profiles.get("CHAUVET DJ", "Intimidator Spot 260")
     check("Spot 260 present in the library", spot is not None)
     check("lookup is case-insensitive",

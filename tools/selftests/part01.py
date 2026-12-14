@@ -118,7 +118,7 @@ def test_db(tmp: Path) -> None:
     gdtf_path = tmp / "TestBrand-Beam400.gdtf"
     fixtures.import_file(db, gdtf_path)
 
-    check("generics + imported present", fixtures.count(db) == 5, str(fixtures.count(db)))
+    check("generics + imported present", fixtures.count(db) == 8, str(fixtures.count(db)))
     hits = fixtures.search(db, "beam")
     check("search by model", len(hits) == 1 and hits[0]["model"] == "Beam400", str(hits))
     hits = fixtures.search(db, "TestBrand")
@@ -127,7 +127,7 @@ def test_db(tmp: Path) -> None:
     check("get_fixture modes", len(full["modes"]) == 2, str(full["modes"]))
     summary = import_gdtf.run(db, tmp)
     check("import_directory idempotent",
-          summary["total_fixtures"] == 5, str(summary["total_fixtures"]))
+          summary["total_fixtures"] == 8, str(summary["total_fixtures"]))
     check("import_directory reports its own counts",
           summary["scanned"] == 1 and len(summary["imported"]) == 1
           and summary["errors"] == [],
@@ -142,7 +142,7 @@ def test_db(tmp: Path) -> None:
           len(bad["errors"]) == 1 and "Broken" in bad["errors"][0]["file"],
           json.dumps(bad["errors"]))
     check("the good file still imported alongside the bad one",
-          bad["scanned"] == 2 and bad["total_fixtures"] == 5,
+          bad["scanned"] == 2 and bad["total_fixtures"] == 8,
           json.dumps({k: bad[k] for k in
                       ("scanned", "total_fixtures")}))
     (tmp / "Broken-Brand-X.gdtf").unlink()

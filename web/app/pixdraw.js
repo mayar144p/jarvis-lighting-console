@@ -1,0 +1,203 @@
+// FX tab -> Paint the rig: pixel patterns (stripes, plasma, scrolling
+// text... like QLC+'s RGB matrices) and drawing on LED panels.
+// A drawing is a small picture, one square per pixel of the panel, kept with
+// the show like any picture and played on every selected panel ("each panel
+// the whole picture").  A drawing with frames plays them one after another.
+import { run } from "./actions.js";
+import { state } from "./store.js";
+import { h, modal, toast, promptBox } from "./ui.js";
+
+export const PATTERNS = [["stripes", "Stripes"], ["wipe", "Wipe"], ["plasma", "Plasma"], ["waves", "Waves"],
+  ["sparkle", "Sparkle"], ["balls", "Bouncing balls"], ["circles", "Rings"], ["checker", "Checkerboard"],
+  ["chase", "Chase (pixel by pixel)"], ["text", "Scrolling text"]];
+const DIRS = [["right", "→ Right"], ["left", "← Left"], ["up", "↑ Up"], ["down", "↓ Down"]];
+const SIZES = [["0.15", "Fine"], ["0.3", "Medium size"], ["0.6", "Big"]];
+const SPEEDS = [["0.15", "Slow"], ["0.5", "Medium speed"], ["1.5", "Fast"], ["beat", "On the beat (a bar)"]];
+
+const mx = { effect: "plasma", colours: ["#ff0040", "#000000"], direction: "right", size: "0.3",
+  speed: "0.5", text: "HELLO", each: false };
+
+/** The selected lights' panels: [{head_no, name, cols, rows}]. */
+export function selectedPanels() {
+  const sel = new Set((state.snap && state.snap.selected) || []);
+  return ((state.snap && state.snap.patch) || [])
+    .filter((p) => p.pixgrid && (!sel.size || sel.has(p.head_no)))
+    .map((p) => ({ head_no: p.head_no, name: p.name || `Light ${p.head_no}`, ...p.pixgrid }));
+}
+
+export function matrixBlock(redraw) {
+  const pick = (opts, key, title) => {
+    const s = h("select.select", { title, onchange: (e) => { mx[key] = e.target.value; if (key === "effect") redraw(); } },
+      ...opts.map(([v, l]) => h("option", { value: v }, l)));
+    s.value = mx[key];
+    return s;
+  };
+  const swatches = mx.colours.map((c, i) => h("input.pix-col", { type: "color", value: c,
+    title: i === 1 ? "The background (black: off)" : `Colour ${i + 1}`, oninput: (e) => { mx.colours[i] = e.target.value; } }));
+  const more = mx.colours.length < 4 ? h("button.chip", { title: "Another colour", onclick: () => { mx.colours.push("#2050ff"); redraw(); } }, "+") : null;
+  const less = mx.colours.length > 1 ? h("button.chip", { title: "One colour fewer", onclick: () => { mx.colours.pop(); redraw(); } }, "−") : null;
+  const text = mx.effect === "text" ? h("input.input", { value: mx.text, maxlength: 60, size: 12, placeholder: "What it says",
+    oninput: (e) => { mx.text = e.target.value; } }) : null;
+  const each = h("label.small", { title: "Every panel shows the whole pattern, instead of one pattern across them all" },
+    h("input", { type: "checkbox", checked: mx.each, onchange: (e) => { mx.each = e.target.checked; } }), " Each panel on its own");
+  const go = h("button.btn.small.primary", {
+    title: "Run this pattern over the selected lights (pixel bars and panels pixel by pixel)",
+    onclick: () => run("run_matrix", { effect: mx.effect, colours: mx.colours, direction: mx.direction, size: +mx.size,
+      text: mx.text, each: mx.each, ...(mx.speed === "beat" ? { speed: 1, beats: 4 } : { speed: +mx.speed }) }, { toast: true }),
+  }, "Run pattern");
+  return h("div.pix-row", h("span.k", "Pattern"), pick(PATTERNS, "effect", "Which pattern"), text, ...swatches, more, less,
+    pick(DIRS, "direction", "Which way it moves"), pick(SIZES, "size", "How big"), pick(SPEEDS, "speed", "How fast"), each, go);
+}
+
+// --- Draw on panels -----------------------------------------------------------
+const PALETTE = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0040ff", "#8000ff", "#ff00ff", "#ffffff", "#000000"];
+const MAX_FRAMES = 8;
+
+const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+
+/** Open the drawing editor: a grid the size of the selected panels. */
+export async function openDraw(existing = null) {
+  const panels = selectedPanels();
+  let cols = existing ? existing.cols : (panels[0] ? panels[0].cols : 8);
+  let rows = existing ? existing.rows : (panels[0] ? panels[0].rows : 8);
+  let frames = existing ? existing.frames : [new Array(cols * rows).fill("#000000")];
+  let at = 0;
+  let brush = "#ff0000";
+  let fps = existing ? existing.fps : 4;
+  let painting = false;
+
+  const board = h("div.pd-board");
+  const strip = h("div.pd-frames");
+  const colourIn = h("input.pix-col", { type: "color", value: brush, title: "Any colour", oninput: (e) => setBrush(e.target.value) });
+  const swatchRow = h("div.pd-palette");
+  const setBrush = (c) => { brush = c; colourIn.value = c; paintPalette(); };
+  const paintPalette = () => swatchRow.replaceChildren(...PALETTE.map((c) => h("button.pd-sw" + (c === brush ? ".on" : ""),
+    { style: `background:${c}`, title: c === "#000000" ? "Black (off)" : c, onclick: () => setBrush(c) })), colourIn);
+
+  const paintCell = (i) => { frames[at][i] = brush; board.children[i].style.background = brush; };
+  const drawBoard = () => {
+    board.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    board.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+    board.style.aspectRatio = `${cols} / ${rows}`;
+    board.replaceChildren(...frames[at].map((c, i) => h("div.pd-cell", { style: `background:${c}`,
+      onpointerdown: (e) => { painting = true; e.preventDefault(); if (e.target.releasePointerCapture) e.target.releasePointerCapture(e.pointerId); paintCell(i); },
+      onpointerenter: () => painting && paintCell(i) })));
+    strip.replaceChildren(...frames.map((_, k) => h("button.chip" + (k === at ? ".on" : ""),
+      { title: `Frame ${k + 1}`, onclick: () => { at = k; drawBoard(); } }, String(k + 1))),
+    frames.length < MAX_FRAMES ? h("button.chip", { title: "A new frame, a copy of this one", onclick: () => {
+      frames.splice(at + 1, 0, [...frames[at]]); at += 1; drawBoard(); } }, "+ Frame") : null,
+    frames.length > 1 ? h("button.chip", { title: "Delete this frame", onclick: () => {
+      frames.splice(at, 1); at = Math.max(0, at - 1); drawBoard(); } }, "− Frame") : null);
+  };
+  const stop = () => { painting = false; };
+  window.addEventListener("pointerup", stop);
+
+  const sizeNote = h("span.muted.small");
+  const colsIn = h("input.input", { type: "number", min: 1, max: 32, value: cols, style: "width:4.5em", title: "Pixels across" });
+  const rowsIn = h("input.input", { type: "number", min: 1, max: 32, value: rows, style: "width:4.5em", title: "Pixels down" });
+  const resize = () => {
+    const c = Math.max(1, Math.min(32, +colsIn.value || 1)), r = Math.max(1, Math.min(32, +rowsIn.value || 1));
+    frames = frames.map((f) => { const out = []; for (let y = 0; y < r; y++) for (let x = 0; x < c; x++)
+      out.push(x < cols && y < rows ? f[y * cols + x] : "#000000"); return out; });
+    cols = c; rows = r; drawBoard(); note();
+  };
+  colsIn.addEventListener("change", resize);
+  rowsIn.addEventListener("change", resize);
+  const note = () => {
+    const odd = panels.filter((p) => p.cols !== cols || p.rows !== rows);
+    sizeNote.textContent = !panels.length ? "Select the panels first to draw their size; this drawing stretches over any panel."
+      : odd.length ? `${odd.length} of the selected panels are another size: the drawing stretches to fit them.`
+      : `The size of the selected panel${panels.length > 1 ? "s" : ""} (${cols} × ${rows}).`;
+  };
+  note();
+  const fpsIn = h("select.select", { title: "How fast the frames play", onchange: (e) => { fps = +e.target.value; } },
+    ...[[1, "1 a second"], [2, "2 a second"], [4, "4 a second"], [8, "8 a second"], [15, "15 a second"]].map(([v, l]) => h("option", { value: v }, l)));
+  fpsIn.value = String(fps);
+
+  const tools = h("div.row-btns",
+    h("button.btn.small", { title: "Fill this frame with the colour", onclick: () => { frames[at].fill(brush); drawBoard(); } }, "Fill"),
+    h("button.btn.small", { title: "Clear this frame to black", onclick: () => { frames[at].fill("#000000"); drawBoard(); } }, "Clear"),
+    h("button.btn.small", { title: "Mirror this frame left to right", onclick: () => {
+      const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + (cols - 1 - (i % cols))]); drawBoard(); } }, "Mirror"),
+    h("button.btn.small", { title: "Move everything one pixel left (round the edge)", onclick: () => {
+      const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + ((i % cols) + 1) % cols]); drawBoard(); } }, "← Shift"));
+
+  const send = async (play) => {
+    const name = existing ? existing.name : await promptBox("Keep the drawing", "Name", "Drawing");
+    if (!name) return;
+    // the frames side by side, top to bottom: one picture; the desk plays it frame by frame
+    const w = cols, hh = rows * frames.length;
+    const bytes = new Uint8Array(w * hh * 3);
+    frames.forEach((f, k) => f.forEach((c, i) => { const [r, g, b] = rgb(c); const o = (k * cols * rows + i) * 3;
+      bytes[o] = r; bytes[o + 1] = g; bytes[o + 2] = b; }));
+    let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    const r = await run("media_save", { id: existing ? existing.id : undefined, name, w, h: hh, data: btoa(bin),
+      frames: frames.length, fps }, { toast: !play });
+    if (!r.ok) return;
+    if (play) await run("run_media", { id: r.id, view: "panel" }, { toast: true });
+    close();
+  };
+  const close = modal({
+    title: existing ? `Draw: ${existing.name}` : "Draw on the panels", wide: true,
+    body: h("div.pd",
+      h("div.row-btns", h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
+      swatchRow, board, h("div.row-btns", h("span.k", "Frames"), strip, fpsIn), tools,
+      h("p.muted.small", "Drag to paint. Black is off. With more than one frame the drawing plays them in turn, on every selected panel.")),
+    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
+      h("button.btn", { onclick: () => send(false) }, "Keep"),
+      h("button.btn.primary", { onclick: () => send(true) }, "Keep and play on the panels")],
+    onClose: () => window.removeEventListener("pointerup", stop),
+  });
+  paintPalette();
+  drawBoard();
+}
+
+/** Open a kept drawing again (the desk sends its pixels). */
+export async function editDrawing(m) {
+  const r = await run("media_get", { id: m.id }, { silentError: true });
+  if (!r.ok) { toast("Couldn't open that drawing", "bad"); return; }
+  const { w, h: hh, data, frames = 1, fps = 4 } = r;
+  const raw = atob(data);
+  const rows = Math.max(1, Math.floor(hh / frames));
+  const out = [];
+  for (let k = 0; k < frames; k++) {
+    const f = [];
+    for (let i = 0; i < w * rows; i++) { const o = (k * w * rows + i) * 3;
+      f.push(hex(raw.charCodeAt(o), raw.charCodeAt(o + 1), raw.charCodeAt(o + 2))); }
+    out.push(f);
+  }
+  openDraw({ id: m.id, name: m.name, cols: w, rows, frames: out, fps });
+}
+
+/** Set how a panel's pixels are wired (which pixel is number 1, row by row or snaking). */
+export function openLayout() {
+  const panels = selectedPanels();
+  if (!panels.length) { toast("Select an LED panel or pixel bar first"); return; }
+  const p = panels[0];
+  const colsIn = h("input.input", { type: "number", min: 1, max: 64, value: p.cols, style: "width:5em" });
+  const rowsIn = h("input.input", { type: "number", min: 1, max: 64, value: p.rows, style: "width:5em" });
+  const order = h("select.select", ...[["rows", "Row by row"], ["snake", "Snaking rows (back and forth)"],
+    ["cols", "Column by column"], ["snake_cols", "Snaking columns"]].map(([v, l]) => h("option", { value: v }, l)));
+  order.value = p.order || "rows";
+  const start = h("select.select", ...[["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]]
+    .map(([v, l]) => h("option", { value: v }, l)));
+  start.value = p.start || "tl";
+  const test = h("button.btn.small", { title: "A red dot runs across row by row from the top left: if it jumps about, the layout is wrong",
+    onclick: () => run("run_matrix", { effect: "chase", colours: ["#ff0000", "#000000"], speed: 0.1, each: true,
+      heads: panels.map((x) => x.head_no) }, { toast: true }) }, "Test: a dot runs row by row");
+  const close = modal({
+    title: `Panel layout: ${panels.length > 1 ? `${panels.length} lights` : p.name}`,
+    body: h("div.pd",
+      h("p.muted.small", `${p.cols * p.rows} pixels. Most panels are row by row from the top left; if a pattern looks scrambled, the panel is wired another way: try snaking.`),
+      h("div.row-btns", h("span.k", "Pixels"), colsIn, h("span", "across ×"), rowsIn, h("span", "down")),
+      h("div.row-btns", h("span.k", "Wired"), order, h("span.k", "Pixel 1 at"), start, test)),
+    foot: [h("button.btn", { onclick: async () => { const r = await run("set_grid", { heads: panels.map((x) => x.head_no), clear: true }, { toast: true }); if (r.ok) close(); } }, "Back to the guess"),
+      h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
+      h("button.btn.primary", { onclick: async () => {
+        const r = await run("set_grid", { heads: panels.map((x) => x.head_no), cols: +colsIn.value, rows: +rowsIn.value,
+          order: order.value, start: start.value }, { toast: true });
+        if (r.ok) close();
+      } }, "Set")],
+  });
+}

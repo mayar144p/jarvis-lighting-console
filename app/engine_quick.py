@@ -12,6 +12,7 @@ import time
 from app import fixture_kind
 from app import fxlib as fxlib_mod
 from app import motion as motion_mod
+from app import pixels as pix_mod
 from app.engine_base import _attr_role, _clamp, _fclamp, _hex_or_none, _truthy
 from app.engine_support import HTP_ROLES, LASER_ROLES, ROLES
 from app.merge import FX_OUTPUT_ROLES
@@ -324,6 +325,16 @@ class QuickMixin:
             if not any(f["id"] == name[5:] for f in self._steps()):
                 raise ValueError(f"no step effect {name[5:]!r}")
             p = {}
+        elif name.startswith("pix:"):
+            # a painting: a gradient, a picture or drawing, a pixel pattern
+            if name[4:] not in self.PIX_KINDS:
+                raise ValueError(f"unknown painting {name[4:]!r}")
+            p = {str(k): v for k, v in rp.items() if not str(k).startswith("_")
+                 and isinstance(v, (str, int, float, bool, list)) and k not in ("heads", "group")}
+            if name == "pix:matrix":
+                pix_mod.clean_matrix(p.get("effect"), p.get("colours"), p.get("direction", "right"),
+                                     p.get("size"), p.get("text", ""), p.get("each"))
+            return name, p
         else:
             name = name.lower()
             if name not in fxlib_mod.FX:
@@ -461,6 +472,8 @@ class QuickMixin:
                 fx_list.append({"name": "shape:" + str(p.pop("shape")), "params": p})
             elif f.get("lib") in fxlib_mod.FX:
                 fx_list.append({"name": f["lib"], "params": p})
+            elif f.get("pix") in self.PIX_KINDS:
+                fx_list.append({"name": "pix:" + f["pix"], "params": p})
             elif f.get("steps"):
                 fx_list.append({"name": "step:" + f["steps"], "params": {k: v for k, v in p.items() if k == "beats"}})
         keep = raw.get("keep") if isinstance(raw.get("keep"), (list, tuple)) else None
@@ -1058,6 +1071,8 @@ class QuickMixin:
                     elif item["name"].startswith("step:"):
                         r = self._a_step_fx_run(id=item["name"][5:], heads=run["heads"],
                                                 beats=ip.get("beats"))
+                    elif item["name"].startswith("pix:"):
+                        r = self._pix_run(item["name"][4:], ip, run["heads"])
                     else:
                         r = self._a_run_fx_named(item["name"], item.get("params") or {}, None,
                                                  run["heads"], None)
@@ -1522,6 +1537,8 @@ class QuickMixin:
         return "beam"
 
     def _fx_family(self, name: str) -> str:
+        if str(name).startswith("pix:"):
+            return "colour"             # a painting: colour, pixel by pixel
         if name in motion_mod.ALL_KINDS or name == "roam" or str(name).startswith("shape:"):
             return "position"
         grp = (fxlib_mod.FX.get(name) or {}).get("group")
@@ -1572,6 +1589,8 @@ class QuickMixin:
                 what.append("shape")
             elif n.startswith("step:"):
                 what.append("step effect")
+            elif n.startswith("pix:"):
+                what.append({"pix:gradient": "gradient", "pix:media": "picture"}.get(n, "pixel pattern"))
         if self._button_moves(btn) and not any(n == "roam" or n.startswith("shape:") or n in motion_mod.ALL_KINDS for n in names):
             what.append("movement")
         elif roles & set(self.MOVE_ROLES) and not self._button_moves(btn):
@@ -1673,6 +1692,8 @@ class QuickMixin:
                     self._a_run_shape(id=item["name"][6:], heads=nums, **ip)
                 elif item["name"].startswith("step:"):
                     self._a_step_fx_run(id=item["name"][5:], heads=nums, beats=ip.get("beats"))
+                elif item["name"].startswith("pix:"):
+                    self._pix_run(item["name"][4:], ip, nums)
                 else:
                     self._a_run_fx_named(item["name"], ip, None, nums, None)
             except ValueError:

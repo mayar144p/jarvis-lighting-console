@@ -24,6 +24,7 @@ from pathlib import Path
 
 from app import config, fixture_kind, fixtures, merge
 from app import fxlib as fxlib_mod
+from app import pixels as pix_mod
 from app import timeline as tl_mod
 from app import venue as venue_mod
 from app.artnet import ArtNetSender
@@ -1404,7 +1405,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                                for k, v in self.programmer.items()},
                     "attrs": self._touched_attrs(),
                 },
-                "patch": [dict(h, yaw=self._head_yaw(h), body=fixture_kind.describe(h), gate=self._gate_info(h), tested=self._tested(h), gobos=self._gobo_images(h), gobos2=self._gobo2_images(h), better_mode=self._better_mode(h), photo=self._photo_of(h),
+                "patch": [dict(h, yaw=self._head_yaw(h), body=fixture_kind.describe(h), gate=self._gate_info(h), tested=self._tested(h), gobos=self._gobo_images(h), gobos2=self._gobo2_images(h), better_mode=self._better_mode(h), photo=self._photo_of(h), pixgrid=pix_mod.grid_of(h) if pix_mod.cells(h) > 1 else None,
                                 span=list(self._move_span(h)) if ("pan" in h["map"] or "tilt" in h["map"]) else None)
                           for h in self.patch],
                 "patch_rev": self.patch_rev,

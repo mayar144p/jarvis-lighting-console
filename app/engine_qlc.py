@@ -11,9 +11,18 @@ This reads the .qxw file (plain XML) and brings in:
   * the scenes: one cue each, in one cue list ("QLC+ scenes").
   * the chasers and sequences: each one its own cue list, stepping by
     itself with the QLC+ step times, looping if it looped in QLC+.
+  * the EFX (movement effects): circle, eight, line, square, diamond...
+    each its own cue list of one cue that runs the movement on its
+    lights, round the EFX's centre, its size and speed.  A square,
+    diamond or leaf becomes a movement shape (Move tab -> Shapes).
+  * the RGB matrices (pixel effects on a group of LEDs): each its own cue
+    list of one cue running the nearest Haze pixel pattern (stripes,
+    plasma, fill, balls, text...) in its colours, over the group's
+    lights.  The group's grid comes too: a panel's pixel layout, and
+    where single LEDs sit in the grid.
 
-What it leaves: the virtual console, EFX, RGB matrices, scripts, shows
-(the timeline) and audio.  The result says so, so nobody hunts for them.
+What it leaves: the virtual console, scripts, shows (the timeline) and
+audio.  The result says so, so nobody hunts for them.
 
 "Add to this show" keeps the lights already here: a QLC+ light at the
 same universe and address as one of ours is taken to be that light.
@@ -25,14 +34,14 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 
+from app import pixels as pix_mod
 from app.engine_base import _new_playback
 from app.engine_support import HTP_ROLES, SLOTS
 
 # QLC+ writes 4294967294 for "infinite" (a step that waits for Go)
 _INFINITE = 0xFFFFFFF0
 _MAX_SCENES = 999
-_LEFT_OUT = {"EFX": "EFX (movement effects)", "RGBMatrix": "RGB matrices",
-             "Script": "scripts", "Show": "shows (the timeline)",
+_LEFT_OUT = {"Script": "scripts", "Show": "shows (the timeline)",
              "Audio": "audio", "Video": "video", "Collection": "collections"}
 
 
@@ -117,7 +126,7 @@ def parse(text: str) -> dict:
             "channels": chans,
         })
 
-    scenes, chasers, left_out = {}, [], {}
+    scenes, chasers, left_out, effects = {}, [], {}, []
     for fn in _kids(engine, "Function"):
         kind = fn.get("Type") or ""
         try:
@@ -176,11 +185,136 @@ def parse(text: str) -> dict:
                             "steps": steps,
                             "bound": int(seq.get("BoundScene", "-1")) if seq is not None
                             and (seq.get("BoundScene") or "").lstrip("-").isdigit() else -1})
+        elif kind == "EFX":
+            efx = _efx(fn, fn_id, name, sp)
+            if efx:
+                effects.append(efx)
+        elif kind == "RGBMatrix":
+            mx = _matrix(fn, fn_id, name, sp)
+            if mx.get("image"):
+                left_out["RGB matrices showing a picture"] = left_out.get("RGB matrices showing a picture", 0) + 1
+            else:
+                effects.append(mx)
         elif kind:
             label = _LEFT_OUT.get(kind, kind)
             left_out[label] = left_out.get(label, 0) + 1
+    groups = {}
+    for g in _kids(engine, "FixtureGroup"):
+        try:
+            gid = int(g.get("ID", _text(g, "ID", "-1")))
+        except ValueError:
+            continue
+        size = _kid(g, "Size")
+        heads = []
+        for hd in _kids(g, "Head"):
+            try:
+                heads.append((int(hd.get("X", "0")), int(hd.get("Y", "0")), int(hd.get("Fixture", "-1")),
+                              int((hd.text or "0").strip() or 0)))
+            except ValueError:
+                continue
+        groups[gid] = {"name": _text(g, "Name") or f"Group {gid + 1}", "heads": heads,
+                       "cols": int(size.get("X", "0") or 0) if size is not None else 0,
+                       "rows": int(size.get("Y", "0") or 0) if size is not None else 0}
     return {"fixtures": fixtures, "scenes": scenes, "chasers": chasers,
-            "left_out": left_out}
+            "effects": effects, "groups": groups, "left_out": left_out}
+
+
+# ---- EFX and RGB matrices --------------------------------------------------
+# QLC+'s EFX shapes -> a Haze movement (or a shape of key points)
+_EFX_KIND = {"circle": "circle", "eight": "figure_eight", "lissajous": "figure_eight"}
+_EFX_SHAPES = {
+    "square": ("Square", [[-1, 1], [1, 1], [1, -1], [-1, -1]], False),
+    "squarechoppy": ("Square", [[-1, 1], [1, 1], [1, -1], [-1, -1]], False),
+    "squaretrue": ("Square", [[-1, 1], [1, 1], [1, -1], [-1, -1]], False),
+    "diamond": ("Diamond", [[0, 1], [1, 0], [0, -1], [-1, 0]], False),
+    "leaf": ("Leaf", [[0, 1], [0.7, 0.2], [0, -1], [-0.7, 0.2]], True),
+}
+# QLC+'s matrix scripts -> the nearest Haze pattern (by a word in the name)
+_MATRIX_WORDS = (("text", "text"), ("plasma", "plasma"), ("ball", "balls"), ("circle", "circles"),
+                 ("squares from", "circles"), ("wave", "waves"), ("gradient", "waves"),
+                 ("random", "sparkle"), ("noise", "sparkle"), ("firework", "sparkle"), ("strobe", "sparkle"),
+                 ("single", "chase"), ("onebyone", "chase"), ("snake", "chase"), ("alternate", "checker"),
+                 ("checker", "checker"), ("fill", "wipe"), ("stripe", "stripes"), ("line", "stripes"),
+                 ("marquee", "stripes"))
+
+
+def _colour(value) -> str | None:
+    """QLC+'s colours are a number, ARGB: 4294901760 -> #ff0000."""
+    try:
+        v = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return "#%06x" % (v & 0xFFFFFF) if v else None
+
+
+def _efx(fn, fn_id: int, name: str, sp: dict) -> dict | None:
+    algo = _text(fn, "Algorithm", "Circle").replace(" ", "").lower()
+    try:
+        width, height = float(_text(fn, "Width", "127")), float(_text(fn, "Height", "127"))
+    except ValueError:
+        width = height = 127.0
+    centre = {}
+    for ax in _kids(fn, "Axis"):
+        try:
+            centre[(ax.get("Name") or "").upper()] = max(0, min(255, int(float(_text(ax, "Offset", "127")))))
+        except ValueError:
+            continue
+    heads = []
+    for f in _kids(fn, "Fixture"):
+        try:
+            heads.append(int(_text(f, "ID", "-1")))
+        except ValueError:
+            continue
+    if not heads:
+        return None
+    if algo in ("line", "line2"):
+        kind = "pan_sweep" if width >= height else "tilt_bounce"
+    else:
+        kind = _EFX_KIND.get(algo, "shape" if algo in _EFX_SHAPES else "circle")
+    dur = sp["Duration"]
+    return {"type": "efx", "id": fn_id, "name": name, "kind": kind, "algo": algo,
+            "near": algo not in _EFX_KIND and algo not in _EFX_SHAPES and algo not in ("line", "line2"),
+            # QLC+'s width is in DMX steps either side (127: the whole travel)
+            "size": max(1.0, min(270.0, max(width, height) * 540.0 / 255.0)),
+            "speed": max(0.005, min(2.0, 1.0 / dur)) if dur else 0.125,
+            "direction": -1.0 if _text(fn, "Direction", "Forward") == "Backward" else 1.0,
+            "spread": 0.0 if _text(fn, "PropagationMode", "Parallel") == "Parallel" else 360.0,
+            "pan": centre.get("X", 127), "tilt": centre.get("Y", 127), "fixtures": heads}
+
+
+def _matrix(fn, fn_id: int, name: str, sp: dict) -> dict:
+    algo_el = _kid(fn, "Algorithm")
+    atype = (algo_el.get("Type") or "Script") if algo_el is not None else "Script"
+    algo = ((algo_el.text or "") if algo_el is not None else "").strip()
+    text = ""
+    if atype == "Text":
+        text = _text(algo_el, "Content") or name
+    if atype == "Image":
+        return {"type": "matrix", "image": True}
+    effect = "text" if atype == "Text" else next(
+        (eff for word, eff in _MATRIX_WORDS if word in algo.lower()), "stripes")
+    colours = []
+    for tag in ("MonoColor", "StartColor", "Color", "EndColor"):
+        for c in _kids(fn, tag):
+            hx = _colour(c.text)
+            if hx and hx not in colours:
+                colours.append(hx)
+    props = {(p.get("Name") or "").lower(): (p.get("Value") or "") for p in _kids(fn, "Property")}
+    vertical = props.get("orientation", "").lower() == "vertical" or \
+        (algo_el is not None and _text(algo_el, "Animation").lower() == "vertical")
+    backward = _text(fn, "Direction", "Forward") == "Backward"
+    if effect == "text":
+        direction = ("down" if backward else "up") if vertical else ("right" if backward else "left")
+    else:
+        direction = ("up" if backward else "down") if vertical else ("left" if backward else "right")
+    try:
+        group = int(_text(fn, "FixtureGroup", "-1"))
+    except ValueError:
+        group = -1
+    return {"type": "matrix", "id": fn_id, "name": name, "effect": effect, "algo": algo or atype,
+            "near": effect == "stripes" and not any(w in algo.lower() for w in ("stripe", "line", "marquee")),
+            "text": text[:60], "colours": (colours or ["#ffffff"])[:3], "direction": direction,
+            "step_s": sp["Duration"] or 0.5, "group": group}
 
 
 class QlcMixin:
@@ -276,6 +410,95 @@ class QlcMixin:
                         out.setdefault(head["head_no"], {}).update(row)
             return out
 
+        # ---- EFX and RGB matrices: a cue that runs the effect
+        fx_cues, fx_lists, near, shapes_new, gridded = {}, [], [], [], 0
+        groups = show["groups"]
+
+        def nums_of(fids):
+            out = []
+            for fid in fids:
+                for head, _off in head_of.get(fid) or []:
+                    if head["head_no"] not in out:
+                        out.append(head["head_no"])
+            return out
+
+        by_no = {h["head_no"]: h for h in (new_heads + ([] if replace else self.patch))}
+
+        def full(nums, roles):
+            # the cue's own values: those roles of each light at `roles` level
+            out = {}
+            for n in nums:
+                head = by_no[n]
+                chans = {c: v for c, r in enumerate(head.get("map") or []) for role, v in roles.items() if r == role}
+                row = self._qlc_values(head, chans, []) if chans else {}
+                if row:
+                    out[n] = row
+            return out
+
+        # a group's grid: where each light (and each pixel of a panel) sits
+        for gid, g in groups.items():
+            per_fix: dict[int, list] = {}
+            for x, y, fid, hd in g["heads"]:
+                per_fix.setdefault(fid, []).append((hd, x, y))
+            fresh = {id(h) for h in new_heads}
+            for fid, cells in per_fix.items():
+                for head, _off in head_of.get(fid) or []:
+                    if id(head) not in fresh:
+                        continue
+                    xs, ys = [c[1] for c in cells], [c[2] for c in cells]
+                    if len(cells) > 1:
+                        layout = _grid_from(cells, pix_mod.cells(head))
+                        if layout:
+                            head["grid"] = layout
+                            gridded += 1
+                    step = 0.1 if len(cells) > 1 else 0.5
+                    cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+                    head["x"] = round((cx - (max(g["cols"], 1) - 1) / 2) * step, 2)
+                    head["y"] = round(4.0 + ((max(g["rows"], 1) - 1) / 2 - cy) * step, 2)
+                    head["z"] = 0.0
+
+        for ef in show["effects"]:
+            if ef["type"] == "efx":
+                nums = [n for n in nums_of(ef["fixtures"])
+                        if "pan" in by_no[n]["map"] or "tilt" in by_no[n]["map"]]
+                if not nums:
+                    continue
+                p = {"speed": ef["speed"], "size": round(ef["size"], 1), "direction": ef["direction"],
+                     "spread": ef["spread"]}
+                if ef["kind"] == "shape":
+                    label, pts, smooth = _EFX_SHAPES[ef["algo"]]
+                    shp = next((s for s in self._shapes() + shapes_new if s["name"] == label), None)
+                    if shp is None:
+                        shp = self._shape_clean({"name": label, "points": pts, "smooth": smooth},
+                                                "s" + __import__("os").urandom(3).hex())
+                        shapes_new.append(shp)
+                    item = {"name": "shape", "params": dict(p, shape=shp["id"], phase=0.0, arc=360.0, lock=0.0),
+                            "heads": nums}
+                else:
+                    item = {"name": ef["kind"], "params": p, "heads": nums}
+                if ef["near"]:
+                    near.append(f"{ef['name']} ({ef['algo']}: a circle)")
+                values = full(nums, {"pan": ef["pan"], "tilt": ef["tilt"]})
+            else:
+                g = groups.get(ef["group"])
+                nums = nums_of(sorted({fid for _x, _y, fid, _h in g["heads"]}, key=lambda f: min(
+                    (y, x) for x, y, ff, _h in g["heads"] if ff == f))) if g else []
+                if not nums:
+                    continue
+                n_steps = max(g["cols"], g["rows"], 1)
+                p = pix_mod.clean_matrix(ef["effect"], ef["colours"][:1] + ["#000000"] + ef["colours"][1:],
+                                         ef["direction"], None, ef["text"], False)
+                p["speed"] = round(max(0.01, min(8.0, 1.0 / (ef["step_s"] * n_steps))), 3)
+                item = {"name": "pix:matrix", "pix": "matrix", "params": p, "heads": nums,
+                        "label": "Pattern: " + p["effect"]}
+                if ef["near"]:
+                    near.append(f"{ef['name']} ({ef['algo']}: stripes)")
+                values = full(nums, {"dimmer": 255})
+            fx_cues[ef["id"]] = {"name": ef["name"], "values": values, "item": item}
+            fx_lists.append({"name": ef["name"], "loop": False, "run": False,
+                             "cues": [{"name": ef["name"], "fade_s": 0.0, "hold_s": 0.0,
+                                       "values": values, "fx": [item]}]})
+
         scenes = show["scenes"]
         scene_cues = [{"name": s["name"], "fade_s": s["fade"], "hold_s": 0.0,
                        "values": cue_values(s["values"])}
@@ -287,15 +510,21 @@ class QlcMixin:
         for ch in show["chasers"]:
             cues = []
             for n, st in enumerate(ch["steps"], start=1):
+                step_fx = None
                 if st["values"] is not None:
                     vals = cue_values(st["values"])
                     title, own = f"Step {n}", None
                 else:
                     own = scenes.get(st["fn"])
+                    step_fx = fx_cues.get(st["fn"])
+                    if own is None and step_fx is None:
+                        continue           # a step that runs another chaser
                     if own is None:
-                        continue           # a step that runs an EFX or another chaser
-                    vals = cue_values(own["values"])
-                    title = own["name"]
+                        vals = {h: dict(r) for h, r in step_fx["values"].items()}
+                        title = step_fx["name"]
+                    else:
+                        vals = cue_values(own["values"])
+                        title = own["name"]
                 if ch["kind"] == "Sequence" and ch["bound"] in scenes:
                     # a sequence's steps only hold what changed from its scene
                     base = cue_values(scenes[ch["bound"]]["values"])
@@ -312,6 +541,8 @@ class QlcMixin:
                     hold = st["hold"]
                 cue = {"name": title, "fade_s": float(fade), "hold_s": float(hold or 0.0),
                        "values": vals}
+                if step_fx is not None:
+                    cue["fx"] = [dict(step_fx["item"])]
                 if hold is None:
                     cue["follow_s"] = 0.0          # "infinite" in QLC+: waits for Go
                 elif hold <= 0 and fade <= 0:
@@ -319,6 +550,7 @@ class QlcMixin:
                 cues.append(cue)
             if cues:
                 lists.append({"name": ch["name"], "cues": cues, "loop": ch["loop"], "run": True})
+        lists += fx_lists
 
         # ---- commit
         with self.lock:
@@ -339,6 +571,8 @@ class QlcMixin:
                     self.patch = old
                     raise
                 self.patch_rev += 1
+            if shapes_new:
+                self.shapes = self._shapes() + shapes_new
             free = [pb for pb in self.playbacks if not pb["stack"] and not pb["active"]]
             made, no_room = [], []
             for cl in lists:
@@ -365,6 +599,12 @@ class QlcMixin:
                          "in those channels were left out")
         if no_room:
             notes.append(f"no free playback for: {', '.join(no_room)}")
+        if shapes_new:
+            notes.append("movement shapes made for the EFX: " + ", ".join(s["name"] for s in shapes_new))
+        if gridded:
+            notes.append(f"{gridded} LED panel(s) got their pixel layout from the QLC+ group")
+        if near:
+            notes.append("no exact match here, so the nearest: " + ", ".join(near[:6]))
         if show["left_out"]:
             notes.append("not brought in (Haze makes these its own way): "
                          + ", ".join(f"{n} {k}" for k, n in show["left_out"].items()))
@@ -372,7 +612,7 @@ class QlcMixin:
         summary = (f"from QLC+: {len(new_heads)} light(s) added"
                    + (f", {matched} matched" if matched else "")
                    + f", {len(made)} cue list(s) with {cue_total} cue(s)")
-        return {"lights": len(new_heads), "matched": matched, "lists": made,
+        return {"lights": len(new_heads), "matched": matched, "lists": made, "effects": len(fx_lists),
                 "notes": notes, "summary": summary}
 
 
@@ -386,6 +626,24 @@ def _head(no, name, f, chans, address, mapping, mapped, mode, i, count) -> dict:
             "x": round(-6.0 + 12.0 * (i + 0.5) / max(1, count), 2),
             "y": 4.0, "z": 0.0, "kind": "truss", "role": "generic",
             "curve": "linear", "map": list(mapping), "mapped": bool(mapped)}
+
+
+def _grid_from(cells: list, n: int) -> dict | None:
+    """A panel's pixel layout from where QLC+'s group puts its heads:
+    [(head, x, y)] -> {cols, rows, order, start}, or None."""
+    if len(cells) != n:
+        return None
+    x0, y0 = min(c[1] for c in cells), min(c[2] for c in cells)
+    cols, rows = max(c[1] for c in cells) - x0 + 1, max(c[2] for c in cells) - y0 + 1
+    if cols * rows != n:
+        return None
+    where = {hd + 1: (x - x0, y - y0) for hd, x, y in cells}
+    for order in pix_mod.ORDERS:
+        for start in pix_mod.STARTS:
+            g = {"cols": cols, "rows": rows, "order": order, "start": start}
+            if all(pix_mod.cell_xy(k, g) == xy for k, xy in where.items()):
+                return g
+    return None
 
 
 def _is_dimmer_pack(maker: str, model: str) -> bool:

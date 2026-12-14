@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 
 from app import merge
 
@@ -24,7 +25,7 @@ COLOUR_ROLES = ("red", "green", "blue", "white", "amber", "uv", "lime", "cyan", 
 # metres between the cells of a bar when the fixture file doesn't say
 CELL_PITCH = 0.083
 SPACES = ("left-right", "right-left", "stage-out", "back-in", "up", "down", "centre-out", "outside-in", "around")
-VIEWS = ("front", "top")
+VIEWS = ("front", "top", "panel")
 MAX_MEDIA = 96 * 96
 
 
@@ -34,9 +35,74 @@ def cells(head: dict) -> int:
     return max([reps.get(r, 0) for r in COLOUR_ROLES] + [1])
 
 
+# --- LED panels: cells in a grid -------------------------------------------
+# A bar's cells are a line; a panel's (a 5 x 5 matrix, a 6 x 6 tile) are a
+# grid, and which cell is which depends on how the panel is wired: row by
+# row, or snaking (row 1 left to right, row 2 back right to left), from a
+# corner.  The light keeps its layout in `grid` ({cols, rows, order, start,
+# pitch}); without one a matrix / panel light with a square number of cells
+# is taken to be square, and anything else a line.
+ORDERS = ("rows", "snake", "cols", "snake_cols")
+STARTS = ("tl", "tr", "bl", "br")
+GRID_PITCH = 0.1                 # metres between a panel's cells when not told
+_PANEL_KINDS = ("matrix", "wash_panel", "blinder")
+
+
+def _factor(n: int) -> tuple[int, int]:
+    """cols, rows as square as n allows (cols >= rows)."""
+    best = (n, 1)
+    for r in range(1, int(math.isqrt(n)) + 1):
+        if n % r == 0:
+            best = (n // r, r)
+    return best
+
+
+def grid_of(head: dict) -> dict:
+    """{cols, rows, order, start, pitch} of a light's cells."""
+    n = cells(head)
+    g = head.get("grid") if isinstance(head.get("grid"), dict) else None
+    if g and int(g.get("cols") or 0) * int(g.get("rows") or 0) == n:
+        return {"cols": int(g["cols"]), "rows": int(g["rows"]),
+                "order": g.get("order") if g.get("order") in ORDERS else "rows",
+                "start": g.get("start") if g.get("start") in STARTS else "tl",
+                "pitch": float(g.get("pitch") or GRID_PITCH), "set": True}
+    if n >= 4:
+        try:
+            from app import fixture_kind
+            kind = fixture_kind.describe(head).get("type")
+        except Exception:                 # noqa: BLE001 - a guess, never a failure
+            kind = ""
+        if kind in _PANEL_KINDS:
+            c, r = _factor(n)
+            if r > 1:
+                return {"cols": c, "rows": r, "order": "rows", "start": "tl", "pitch": GRID_PITCH, "set": False}
+    return {"cols": n, "rows": 1, "order": "rows", "start": "tl", "pitch": CELL_PITCH, "set": False}
+
+
+def cell_xy(k: int, g: dict) -> tuple[int, int]:
+    """Cell k (1-based, as the light is wired) -> (col, row) on the panel
+    as you look at its front, row 0 at the top."""
+    cols, rows = g["cols"], g["rows"]
+    i = k - 1
+    if g["order"] in ("cols", "snake_cols"):
+        c, r = divmod(i, rows)
+        if g["order"] == "snake_cols" and c % 2:
+            r = rows - 1 - r
+    else:
+        r, c = divmod(i, cols)
+        if g["order"] == "snake" and r % 2:
+            c = cols - 1 - c
+    if g["start"] in ("tr", "br"):
+        c = cols - 1 - c
+    if g["start"] in ("bl", "br"):
+        r = rows - 1 - r
+    return c, r
+
+
 def units(heads: list[dict]) -> list[dict]:
     """[{n, k, x, y, z}] - k is the cell (None for a one-cell light).  A
-    bar's cells run along it (its yaw), centred on where it hangs."""
+    bar's cells run along it (its yaw), centred on where it hangs; a
+    panel's are a grid facing the room (col / row / cols / rows too)."""
     out = []
     for h in heads:
         roles = h.get("map") or []
@@ -50,9 +116,14 @@ def units(heads: list[dict]) -> list[dict]:
         rot = h.get("rot") if isinstance(h.get("rot"), (list, tuple)) else [0, 0]
         yaw = math.radians(float(rot[0] or 0))
         ax, az = math.cos(yaw), -math.sin(yaw)
+        g = grid_of(h)
+        p = g["pitch"]
         for k in range(1, n + 1):
-            off = (k - (n + 1) / 2.0) * CELL_PITCH
-            out.append({"n": h["head_no"], "k": k, "x": x + ax * off, "y": y, "z": z + az * off})
+            c, r = cell_xy(k, g)
+            off = (c - (g["cols"] - 1) / 2.0) * p
+            up = ((g["rows"] - 1) / 2.0 - r) * p
+            out.append({"n": h["head_no"], "k": k, "x": x + ax * off, "y": y + up, "z": z + az * off,
+                        "col": c, "row": r, "cols": g["cols"], "rows": g["rows"]})
     return out
 
 
@@ -121,10 +192,11 @@ def scroll(pos: float, offset: float) -> float:
     return u if u <= 1.0 else 2.0 - u
 
 
-def clean_media(w, h, data: str) -> tuple[int, int, bytes]:
-    """A picture as the browser sends it: w x h RGB bytes, base64."""
-    w, h = int(w), int(h)
-    if not (1 <= w <= 96 and 1 <= h <= 96):
+def clean_media(w, h, data: str, frames: int = 1) -> tuple[int, int, bytes]:
+    """A picture as the browser sends it: w x h RGB bytes, base64.  A
+    drawing with frames has them one under another (each 1..96 high)."""
+    w, h, frames = int(w), int(h), max(1, int(frames or 1))
+    if not (1 <= w <= 96 and 1 <= h <= 96 * frames) or h % frames:
         raise ValueError("a picture is 1..96 pixels each way (the browser makes it small)")
     try:
         raw = base64.b64decode(str(data), validate=True)
@@ -149,3 +221,174 @@ def sample(w: int, h: int, raw: bytes, u: float, v: float) -> tuple[int, int, in
     a, b, c, d = px(x0, y0), px(x1, y0), px(x0, y1), px(x1, y1)
     return tuple(int(round((a[k] * (1 - fx) + b[k] * fx) * (1 - fy) + (c[k] * (1 - fx) + d[k] * fx) * fy))
                  for k in range(3))
+
+
+# --- matrix effects (as QLC+'s RGB matrices) --------------------------------
+# A pattern over a canvas of pixels: the selected lights seen from the front
+# (a panel's cells, a bar's cells, every par one pixel), or each panel on
+# its own (`each`).  t is the effect's own clock in rounds (speed, the Speed
+# master, or locked to the beat); colours are the effect's 1-4 colours (the
+# second is the background, black when not given).
+MATRIX = {
+    "stripes": "Stripes moving across",
+    "wipe": "Fill and empty, one side to the other",
+    "plasma": "Plasma (soft moving blobs)",
+    "waves": "Waves of colour",
+    "sparkle": "Sparkle (random pixels)",
+    "balls": "Bouncing balls",
+    "circles": "Rings from the centre",
+    "checker": "Checkerboard, swapping",
+    "chase": "One pixel at a time (a chase through the cells)",
+    "text": "Scrolling text",
+}
+DIRECTIONS = ("left", "right", "up", "down")
+
+# 5 x 7 letters: each is 5 columns, the low bit at the top
+_FONT = {
+    " ": (0, 0, 0, 0, 0), "!": (0, 0, 95, 0, 0), "-": (8, 8, 8, 8, 8), ".": (0, 96, 96, 0, 0),
+    ":": (0, 54, 54, 0, 0), "?": (2, 1, 81, 9, 6), "'": (0, 5, 3, 0, 0), "&": (54, 73, 85, 34, 80),
+    "0": (62, 81, 73, 69, 62), "1": (0, 66, 127, 64, 0), "2": (66, 97, 81, 73, 70), "3": (33, 65, 69, 75, 49),
+    "4": (24, 20, 18, 127, 16), "5": (39, 69, 69, 69, 57), "6": (60, 74, 73, 73, 48), "7": (1, 113, 9, 5, 3),
+    "8": (54, 73, 73, 73, 54), "9": (6, 73, 73, 41, 30),
+    "A": (126, 17, 17, 17, 126), "B": (127, 73, 73, 73, 54), "C": (62, 65, 65, 65, 34), "D": (127, 65, 65, 34, 28),
+    "E": (127, 73, 73, 73, 65), "F": (127, 9, 9, 9, 1), "G": (62, 65, 73, 73, 122), "H": (127, 8, 8, 8, 127),
+    "I": (0, 65, 127, 65, 0), "J": (32, 64, 65, 63, 1), "K": (127, 8, 20, 34, 65), "L": (127, 64, 64, 64, 64),
+    "M": (127, 2, 12, 2, 127), "N": (127, 4, 8, 16, 127), "O": (62, 65, 65, 65, 62), "P": (127, 9, 9, 9, 6),
+    "Q": (62, 65, 81, 33, 94), "R": (127, 9, 25, 41, 70), "S": (70, 73, 73, 73, 49), "T": (1, 1, 127, 1, 1),
+    "U": (63, 64, 64, 64, 63), "V": (31, 32, 64, 32, 31), "W": (63, 64, 56, 64, 63), "X": (99, 20, 8, 20, 99),
+    "Y": (7, 8, 112, 8, 7), "Z": (97, 81, 73, 69, 67),
+}
+
+
+def text_columns(text: str) -> list[int]:
+    """The text as columns of 7 bits, a blank column between letters."""
+    cols: list[int] = []
+    for ch in str(text or "").upper()[:60]:
+        cols.extend(_FONT.get(ch, _FONT["?"]))
+        cols.append(0)
+    return cols or [0]
+
+
+def _hash01(*xs) -> float:
+    h = 2166136261
+    for x in xs:
+        h = ((h ^ (int(x) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+    return h / 0xFFFFFFFF
+
+
+def _mix(a, b, f):
+    f = max(0.0, min(1.0, f))
+    return tuple(int(round(a[i] + (b[i] - a[i]) * f)) for i in range(3))
+
+
+def _dir_pos(u: float, v: float, direction: str) -> float:
+    return {"left": 1.0 - u, "right": u, "up": 1.0 - v, "down": v}.get(direction, u)
+
+
+def clean_matrix(effect, colours=None, direction="right", size=None, text="", each=False) -> dict:
+    """A matrix effect's settings, checked."""
+    effect = str(effect or "").lower()
+    if effect not in MATRIX:
+        raise ValueError(f"the pattern is one of {', '.join(MATRIX)}")
+    raw = colours if isinstance(colours, (list, tuple)) else [c for c in str(colours or "").split(",") if c.strip()]
+    hexes = []
+    for c in raw[:4]:
+        c = str(c).strip()
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+            raise ValueError(f"colours are #rrggbb, not {c!r}")
+        hexes.append(c.lower())
+    if not hexes:
+        hexes = ["#ffffff"]
+    direction = str(direction or "right")
+    if direction not in DIRECTIONS:
+        raise ValueError(f"direction is one of {', '.join(DIRECTIONS)}")
+    p = {"effect": effect, "colours": hexes, "direction": direction,
+         "size": max(0.05, min(1.0, float(size))) if size not in (None, "") else 0.3,
+         "each": bool(each)}
+    if effect == "text":
+        t = str(text or "").strip()[:60]
+        if not t:
+            raise ValueError("what should the text say?")
+        p["text"] = t
+    return p
+
+
+def panel_points(us: list[dict]) -> list[tuple[float, float]]:
+    """Each pixel's (u, v) on its OWN panel (every panel shows the whole
+    picture / pattern); a light that isn't a grid falls back to its place
+    among the rest, seen from the front."""
+    front = plane(us, "front")
+    return [((x["col"] + 0.5) / x["cols"], (x["row"] + 0.5) / x["rows"]) if "col" in x and x.get("rows", 1) > 1
+            else front[i] for i, x in enumerate(us)]
+
+
+def grid_size(pts: list[tuple[float, float]]) -> tuple[int, int]:
+    """How many distinct columns and rows the canvas has."""
+    return (max(1, len({round(u, 3) for u, _ in pts})), max(1, len({round(v, 3) for _, v in pts})))
+
+
+def matrix_frame(p: dict, pts: list[tuple[float, float]], t: float, size: tuple[int, int] | None = None) -> list[tuple[int, int, int]]:
+    """Each pixel's colour at time t (rounds)."""
+    cols = [_rgb(c) for c in p.get("colours") or ["#ffffff"]]
+    a = cols[0]
+    bg = cols[1] if len(cols) > 1 else (0, 0, 0)
+    eff, d, sz = p["effect"], p.get("direction", "right"), float(p.get("size", 0.3))
+    out = []
+    if eff == "text":
+        gc, gr = size or grid_size(pts)
+        tc = text_columns(p.get("text", ""))
+        span = len(tc) + gc
+        shift = int(t * 8) % span                  # 8 columns a round
+        for u, v in pts:
+            ci = int(min(gc - 1, u * gc))
+            ri = int(min(6, v * 7)) if gr >= 7 else int(min(6, (v * gr + 0.5) * 7 / gr))
+            x = ci + shift - gc
+            on = 0 <= x < len(tc) and (tc[x] >> ri) & 1
+            out.append(a if on else bg)
+        return out
+    gc, gr = size or grid_size(pts)
+    rank = {}
+    if eff == "chase":
+        rank = {j: n for n, j in enumerate(sorted(range(len(pts)), key=lambda j: (pts[j][1], pts[j][0])))}
+    for i, (u, v) in enumerate(pts):
+        if eff == "stripes":
+            f = (_dir_pos(u, v, d) - t) / max(sz, 0.05)
+            band = int(f // 1) % len(cols) if len(cols) > 2 else int(f // 1) % 2
+            out.append(cols[band] if len(cols) > 2 else (a if band == 0 else bg))
+        elif eff == "wipe":
+            ph = t % 2.0
+            x = _dir_pos(u, v, d)
+            out.append(a if (x <= ph if ph <= 1.0 else x > ph - 1.0) else bg)
+        elif eff == "plasma":
+            k = 2 + 6 * (1 - sz)
+            val = (math.sin(u * k + t * 2 * math.pi) + math.sin(v * k * 0.8 - t * 3.1)
+                   + math.sin((u + v) * k * 0.6 + t * 4.3) + math.sin(math.hypot(u - .5, v - .5) * k * 1.4 - t * 5)) / 8 + 0.5
+            out.append(gradient_at(p["colours"] if len(cols) > 1 else [p["colours"][0], "#000000"], val))
+        elif eff == "waves":
+            val = 0.5 + 0.5 * math.sin((_dir_pos(u, v, d) / max(sz, .05) - t) * 2 * math.pi)
+            out.append(_mix(bg, a, val))
+        elif eff == "sparkle":
+            step = int(t * 12)
+            on = _hash01(i, step) < sz * 0.5
+            out.append(cols[int(_hash01(i, step, 7) * len(cols[:1] + cols[2:])) % len(cols[:1] + cols[2:])] if on and len(cols) > 2 else (a if on else bg))
+        elif eff == "balls":
+            n = max(1, int(1 + sz * 5))
+            best = 9.0
+            for b in range(n):
+                bx = abs(((t * (0.37 + 0.23 * b) + _hash01(b, 1)) % 2.0) - 1.0)
+                by = abs(((t * (0.29 + 0.17 * b) + _hash01(b, 2)) % 2.0) - 1.0)
+                best = min(best, math.hypot((u - bx) * gc / max(gc, gr), (v - by) * gr / max(gc, gr)))
+            r = 0.5 / max(gc, gr) + 0.12
+            out.append(_mix(bg, a, 1.0 - best / r) if best < r else bg)
+        elif eff == "circles":
+            dist = math.hypot(u - 0.5, v - 0.5) * 1.4
+            out.append(a if int((dist / max(sz, 0.05)) - t * 2) % 2 == 0 else bg)
+        elif eff == "checker":
+            ci, ri = int(u * gc * sz * 2 + 1e-6), int(v * gr * sz * 2 + 1e-6)
+            out.append(a if (ci + ri + int(t * 2)) % 2 == 0 else bg)
+        elif eff == "chase":
+            cur = int(t * len(pts)) % max(1, len(pts))
+            out.append(a if rank[i] == cur else bg)
+        else:
+            out.append(a)
+    return out

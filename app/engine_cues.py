@@ -32,7 +32,8 @@ class CueMixin:
             params = {k: v for k, v in (f.get("params") or {}).items() if not k.startswith("_")}
             if f.get("pix"):
                 items.append({"name": "pix:" + f["pix"], "pix": f["pix"], "params": params, "heads": list(f["heads"]),
-                              "label": "Gradient" if f["pix"] == "gradient" else "Picture"})
+                              "label": "Gradient" if f["pix"] == "gradient" else "Picture" if f["pix"] == "media"
+                              else "Pattern: " + str(params.get("effect") or "")})
                 ids.append(f["id"])
                 continue
             if f.get("steps"):
