@@ -227,6 +227,16 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(400px * var(--ctl))); }
 body[data-bottom="buttons"] .work { --dock-def: clamp(calc(260px * var(--ctl)), 40vh, calc(480px * var(--ctl))); }
 body[data-bottom="timeline"] .work { --dock-def: clamp(calc(250px * var(--ctl)), 38vh, calc(440px * var(--ctl))); }
+/* a laptop's screen (900 px or less): the dock starts lower */
+@media (max-height: 960px) {
+  .work { --dock-def: clamp(calc(200px * var(--ctl)), 28vh, calc(400px * var(--ctl))); }
+  body[data-bottom="buttons"] .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(480px * var(--ctl))); }
+  body[data-bottom="timeline"] .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(440px * var(--ctl))); }
+}
+/* Program: the dock folded down to its tabs */
+body.dock-fold .work > .dock { height: auto; }
+body.dock-fold .work > .dock > .dock-body, body.dock-fold .work > .dock > .pb-grip { display: none; }
+#dock-fold.on .ic { transform: rotate(180deg); }
 /* Program: the corner key gives the dock the whole work area */
 body.dock-max .work > .programmer { display: none; }
 body.dock-max .work > .dock { flex: 1; height: auto; border-top: 0; }

@@ -7,6 +7,42 @@ whoever picks it up starts from the diagnosis, not from scratch.
 
 # Part A - the plan (open)
 
+## A19. Easier, and what's missing (review 2026-12-14, agreed: "do all")
+
+The review: the desk does a lot (278 actions, 10 Settings pages, 27 tabs);
+what holds it back is too many ideas to learn, words that mean two things
+and screens that don't fit a laptop (1440x900).  In this order:
+
+1. **Clean-up, no new features:**
+   - one "live": the screens are Set up / Program / **Play**; the output's
+     switch (Blind / LIVE) is the only "live";
+   - the Program screen fits 1440x900: the buttons fold away while
+     programming, the Level column's note doesn't run over its buttons,
+     the colour page isn't cut off, a light's shutter warning sits on that
+     light (patch / Beam), not above the colour wheel;
+   - one **Save**: what is on the lights, as a button, the next cue, or both;
+   - one AI box: the command box and the Copilot are one way in;
+   - first-time questions (lock for tonight...) as a bar, never a dialog
+     that blocks the screen;
+   - Set up: one **Next step** button to what is left to do.
+2. **Timecode in** (LTC from an audio input) and **run by the clock**
+   (house look at 18:00, autopilot from 23:00, off at 03:00).
+3. **Import a QLC+ show** (.qxw: lights, scenes, chasers), then
+   **times per light in a cue** (delay / fade fanned across the lights).
+4. **A sheet to print**: patch and plot for the house tech (print / PDF, CSV).
+5. **Ideas:** "make it look like this" (a photo of another show), a recap
+   after the night, practice mode (a recorded set plays at home), safe start
+   (a show fades up from black), rider check, a house show for guest
+   operators, the phone remote kept simple, the room lined up from a photo;
+   the installed app restarts into its update (Windows), a second operator.
+
+**Later (keep on the list):** languages (A14 item 1 - Swedish first).
+**Waiting on things the cloud can't do:** Ableton Link against Live, a
+real NDI source, the offline AI on the operator's PC and a vision model
+reading a real photo, the signed Mac app (an Apple account), the report
+relay (a Cloudflare account), Pro DJ Link phrases (a CDJ-3000), the last
+248 lights' gobo pictures (a GDTF Share account).
+
 ## Next, in this order (agreed 2026-09-30)
 
 1. **(DONE) Desktop only** (item A6 below): the phone / tablet features are out.

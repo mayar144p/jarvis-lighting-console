@@ -90,18 +90,18 @@ function offerTour() {
 }
 
 // ---------------------------------------------------------------- the tours
-// one per mode: what is on screen in Set up, Program and Live
+// one per mode: what is on screen in Set up, Program and Play
 const SETUP_STEPS = [
-  ["#mode-seg", "Three modes", "Set up, Program, Live: the screen arranged for each job. You are in Set up - the patch."],
+  ["#mode-seg", "Three modes", "Set up, Program, Play: the screen arranged for each job. You are in Set up - the patch."],
   [".su-patch", "The patch", "Every light: its number, maker, kind, mode, address and groups, each universe drawn under it. + Add lights finds any light in the library."],
   [".su-check", "Before the show", "What is still to do - the lights, the room, the connections, on the day - each with how it stands and its key. Its head folds it away."],
   [".su-insp", "The light picked", "Click a light in the patch: its name, mode and address, and which way it is hung."],
   ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected."],
 ];
 const LIVE_STEPS = [
-  ["#qb", "Your buttons", "The button page is the screen in Live: flashes, colours, moves, effects. The page tabs are above it."],
+  ["#qb", "Your buttons", "The button page is the screen in Play: flashes, colours, moves, effects. The page tabs are above it."],
   ["#grp-dock", "Group faders", "A fader for each group, under the buttons. Drag the strip's top edge to make it taller, or fold it away."],
-  ["#rail", "Master and blackout", "The grand master, Release all (hold it) and BLACKOUT: the same place in Program and Live."],
+  ["#rail", "Master and blackout", "The grand master, Release all (hold it) and BLACKOUT: the same place in Program and Play."],
   ["#mode-seg", "Back to programming", "Program to change looks and record cues; Set up for the room and the lights."],
 ];
 const STEPS = [
@@ -163,7 +163,7 @@ export function offerModeTour(mode) {
     localStorage.setItem("haze.toured." + mode, "1");
   } catch { return; }
   if (navigator.webdriver) return;
-  const name = { setup: "Set up", program: "Program", live: "Live" }[mode] || mode;
+  const name = { setup: "Set up", program: "Program", live: "Play" }[mode] || mode;
   toast(`First time in ${name}? Help (?) → Take the tour shows this mode in a minute.`, "", 6000);
 }
 

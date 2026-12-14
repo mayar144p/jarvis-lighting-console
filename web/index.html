@@ -68,7 +68,7 @@
     <div class="seg mode-seg" id="mode-seg" role="group" aria-label="Mode">
       <button data-mode="setup" title="Set up: the lights, the room, the connections, the checks">Set up</button>
       <button data-mode="program" title="Program: the programmer, cues, palettes, effects, buttons, timeline">Program</button>
-      <button data-mode="live" title="Live: the show running - your buttons, the group faders, what plays now">Live</button>
+      <button data-mode="live" title="Play: the show running - your buttons, the group faders, what plays now. (The lights only see it when the output is Live.)">Play</button>
     </div>
     <div class="tb-spacer"></div>
 
@@ -283,6 +283,7 @@
             <button class="btn small" id="int-out" title="Out: level 0">Out</button>
           </div>
           <div class="chip-row" id="int-gate" hidden></div>
+          <button class="chip warn open-chip" id="open-chip" hidden>⚠ may stay dark</button>
         </div>
       <div class="prog-body" id="prog-body">
         <div class="open-warn" id="open-warn" hidden></div>
@@ -481,6 +482,8 @@
           <input type="file" id="tl-audio-file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" hidden>
         </div>
         <div class="dock-tools" data-for="groups" hidden><span class="grow"></span></div>
+        <button class="btn small ghost icon" id="dock-fold" hidden aria-label="Fold the dock" aria-pressed="false">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4"/></svg></button>
         <button class="btn small ghost icon" id="dock-max" hidden aria-label="Dock over the whole work area" aria-pressed="false">
           <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9v4h4M13 7V3H9"/><path d="M3 13l4.5-4.5M13 3L8.5 7.5"/></svg></button>
       </div>
@@ -627,6 +630,7 @@
 </aside>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="hintbars" id="hintbars"></div>
 <div class="modal-root" id="modal-root"></div>
 
 <script type="module" src="/app/main.js"></script>

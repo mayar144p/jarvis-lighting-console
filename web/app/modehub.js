@@ -163,7 +163,7 @@ function paintLive() {
   const busy = playing || !!ap.on;
   const box = $("#mode-hub");
   box.classList.toggle("quiet", !busy);
-  $("#mode-hub-title").textContent = "Live";
+  $("#mode-hub-title").textContent = "Playing";
   // (drawn again only when what it says changes: its buttons stay under a finger)
   const key = JSON.stringify([busy, playing, sg.following, song && song.name, sg.deck, ap.on, ap.bars, ap.bars_left]);
   if (key === liveKey && $("#mode-hub-body").firstChild) { paintLiveNow(); return; }

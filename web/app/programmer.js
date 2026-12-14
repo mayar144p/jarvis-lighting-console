@@ -134,18 +134,26 @@ const sendIntensity = throttle((level) => {
 
 // A warning on the Level tab when a selected light's shutter "open"
 // value is unknown: the classic "it moves but gives no light".
+// In full on the Beam tab (where the shutter is); on the other tabs a small
+// chip in the Level column, so it doesn't sit over the colours or the moves.
 function renderOpenWarning() {
   const box = $("#open-warn");
   if (!box) return;
   const bad = selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);
-  box.hidden = !bad.length;
-  if (!bad.length) { box.dataset.key = ""; return; }
+  const chip = $("#open-chip");
+  if (chip) {
+    chip.hidden = !bad.length || tab === "beam";
+    chip.title = bad.length ? `${[...new Set(bad.map((x) => x.model))].join(", ")}: the desk doesn't know which value opens the shutter, so Full may leave it dark. Click to test it.` : "";
+    chip.onclick = bad.length ? () => openLightTest(bad[0]) : null;
+  }
+  box.hidden = !bad.length || tab !== "beam";
+  if (box.hidden) { box.dataset.key = ""; return; }
   const models = [...new Set(bad.map((x) => x.model))];
   if (box.dataset.key === models.join("|")) return;     // unchanged: keep the button clickable
   box.dataset.key = models.join("|");
   box.replaceChildren(h("span", `${models.join(", ")}: the desk doesn't know which value opens the shutter, so Full may leave it dark. `),
     h("button.btn.small.primary", { onclick: () => openLightTest(bad[0]) }, "Test this light"), " ",
-    h("button.btn.small", { onclick: () => showTab("beam") }, "Find it in Beam"));
+    h("button.btn.small", { onclick: () => { const b = $("#prog-body [data-role=shutter]"); if (b) b.scrollIntoView({ block: "center" }); } }, "Show the shutter"));
 }
 
 function renderGate() {
@@ -172,16 +180,19 @@ function renderGate() {
   const nums = heads.map((x) => x.head_no);
   const cls = gateOnly ? "button.btn.gate-btn" : "button.chip";
   const what = role === "shutter" ? "shutter" : "strobe channel";
-  box.replaceChildren(h("span.muted.small", gateOnly
+  // (the column is narrow: a word over the two keys, the sentence on hover)
+  const why = gateOnly
     ? `${heads.length === 1 ? "This light has" : "These lights have"} no dimmer: its ${what} turns it on and off.`
-    : `${heads.length === 1 ? "1 light has" : `${heads.length} lights have`} no dimmer - the fader dims ${heads.length === 1 ? "its" : "their"} colour. ${heads.length === 1 ? "Its" : "Their"} ${what}:`),
+    : `${heads.length === 1 ? "1 light has" : `${heads.length} lights have`} no dimmer - the fader dims ${heads.length === 1 ? "its" : "their"} colour. ${heads.length === 1 ? "Its" : "Their"} ${what}:`;
+  box.title = why;
+  box.replaceChildren(h("span.muted.small", gateOnly ? why : (role === "shutter" ? "Shutter" : "Strobe ch.")),
     h(cls + (now === "open" ? ".on" : ""), { onclick: async () => {
       const a = await get("/api/console/attributes?heads=" + nums.join(","));
       const at = (a.pages || []).flatMap((p) => p.attrs || []).find((x) => x.role === role);
       run("set_attribute", { attribute: role, value: at && at.open !== undefined ? at.open : 255, heads: nums });
-    } }, gateOnly ? "On (open)" : "Open - light on"),
+    } }, gateOnly ? "On (open)" : "Open"),
     h(cls + (now === "closed" ? ".on" : ""), { onclick: () => run("set_attribute", { attribute: role, value: 0, heads: nums }) },
-      gateOnly ? "Off (closed)" : "Closed - dark"),
+      gateOnly ? "Off (closed)" : "Closed"),
     gateOnly ? h("span.muted.small", "Strobe speeds and effects are on the Beam tab.") : null);
 }
 
@@ -799,7 +810,7 @@ function attrRow(a, heads = null) {
   const out = h("output", { title: val === null ? "" : `DMX ${Math.round(val)}` },
     val === null ? "–" : a.mixed ? "mix" : show(val));
   const clear = () => run("set_attr_range", heads ? { attribute: a.role, clear: true, heads } : { attribute: a.role, clear: true }).then(loadAttributes);
-  const row = h("div.attr" + (a.set ? ".set" : "") + (a.partial ? ".partial" : ""),
+  const row = h("div.attr" + (a.set ? ".set" : "") + (a.partial ? ".partial" : ""), { dataset: { role: a.role } },
     h("label", { title: a.partial ? `${a.role}: only ${a.heads} of the selection have it` : a.role },
       a.role === "wheel" && whitesOnly(a.slots) ? "White presets" : a.name || attrName(a.role)),
     bar, out,
@@ -1514,6 +1525,7 @@ function showTab(name) {
   renderHeader();
   renderProgCells();                               // (the tilt per head shows on Position)
   if (name === "beam" || name === "colour") loadAttributes();
+  renderOpenWarning();                             // (in full on Beam, a chip elsewhere)
   if (name === "fx") loadFx();
   if (["colour", "position", "beam"].includes(name)) renderLooks(true);   // (each family's palettes)
   if (name === "desk") { renderLooks(true); renderPools(true); }

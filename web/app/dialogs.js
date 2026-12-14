@@ -830,7 +830,7 @@ export function openHelp() {
     ["Set up", "Add your lights (Set up → Add lights), make the room (a template, sizes, or point a light at its corners), put each light where it hangs, then Line up with the real lights so the beams land where the 3D shows."],
     ["Mark the room", "Teach the room by pointing: the dance floor, the bar, and Not here on walls and the DJ - no beam goes there."],
     ["Program", "Select lights, set level, colour, position, beam; save palettes; Record cue… onto a playback (or Make a button…)."],
-    ["Live", "GO on the playbacks, the buttons page for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],
+    ["Play", "GO on the playbacks, the buttons page for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],
     ["Go live", "Everything so far is BLIND - nothing reaches the lights. When the rig is connected: Go live. Hold to stop."],
   ];
   const panes = {
@@ -859,7 +859,7 @@ export function openHelp() {
       h("button.btn", { title: "What the screen you're on is for, and how to use it", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.explainScreen()); } }, "Explain this screen"),
       h("button.btn.ghost", { title: "Questions the guide had no answer for (kept on this computer)", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.openUnanswered()); } }, "Unanswered questions"),
       h("button.btn", { title: "A minute round the mode on screen (Set up, Program or Live)", onclick: () => { closeTopModal(); startTour(); } },
-        `Take the tour (${{ setup: "Set up", live: "Live" }[document.body.dataset.mode] || "Program"})`),
+        `Take the tour (${{ setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Program"})`),
       h("button.btn", { onclick: () => import("./bugreport.js").then((m) => m.openBugReport()) }, "Report a bug…")],
   });
 }

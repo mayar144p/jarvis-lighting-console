@@ -61,6 +61,27 @@ export function toast(text, kind = "", ms = 2600) {
   t._t = setTimeout(() => t.remove(), kind === "bad" ? Math.max(ms, 5000) : ms);
 }
 
+// ------------------------------------------------------------------ bars
+// A question that can wait: a slim bar over the status bar, never a dialog
+// that blocks the screen.  One at a time (a newer one replaces it); its
+// buttons answer it, × puts it away.  `key`: the same question is one bar.
+export function hintBar(key, text, actions = [], { detail = "", kind = "" } = {}) {
+  const box = $("#hintbars");
+  if (!box) return null;
+  const close = () => bar.remove();
+  const bar = h("div.hintbar" + (kind ? "." + kind : ""), { role: "status", dataset: { key } },
+    h("div.hb-text", h("b", text), detail ? h("span.muted", " " + detail) : null),
+    h("div.hb-btns", ...actions.map((a, i) => h("button.btn.small" + (a.primary ? ".primary" : ""), {
+      onclick: () => { close(); if (a.run) a.run(); } }, a.label)),
+      h("button.icon-x", { "aria-label": "Not now", title: "Not now", onclick: close }, "×")));
+  box.replaceChildren(bar);
+  return close;
+}
+export function closeHintBar(key) {
+  const bar = document.querySelector(`#hintbars .hintbar[data-key="${key}"]`);
+  if (bar) bar.remove();
+}
+
 // ------------------------------------------------------------------ modals
 const stack = [];
 

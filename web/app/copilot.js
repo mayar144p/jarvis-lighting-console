@@ -16,7 +16,7 @@ function screenContext() {
   const names = (state.snap && state.snap.quick && state.snap.quick.names) || {};
   const pg = currentPage();
   const wins = [...document.querySelectorAll(".modal[aria-label]")].map((m) => m.getAttribute("aria-label")).filter(Boolean).slice(0, 3);
-  const out = { screen: { setup: "Set up", live: "Live" }[document.body.dataset.mode] || "Program" };
+  const out = { screen: { setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Program" };
   if (tab) out.programmer_tab = tab.textContent.trim();
   out.buttons_page = pg + (names[pg] || names[String(pg)] ? ` (${names[pg] || names[String(pg)]})` : "");
   const b = lastButton();

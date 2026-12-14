@@ -19,7 +19,7 @@ window** puts it beside the programmer instead.
 
 It is made for a desktop or laptop screen (1280 px wide and up).
 
-### Three modes: Set up, Program, Live
+### Three modes: Set up, Program, Play
 
 The switch in the top bar shows the screen for the job in hand; the timeline,
 cue lists and buttons aren't all there at once.
@@ -28,13 +28,17 @@ cue lists and buttons aren't all there at once.
 |---|---|---|
 | **Set up** | the **patch** (every light: number, name, maker, kind, mode, address, channels, groups; each universe drawn under it), **Before the show** beside it, and the selected light's name, mode, address and which way it is hung (no faders: nothing plays yet) | the patch (**+ Add lights**, **Import** a plot or CSV, **Auto-address**, **Find nodes**; ⋯: DMX map, RDM), and under it a strip for each universe in use with its **DMX map…** (every channel, light by light, and any clash); then each step with how it stands (20 lights patched · no clashes) and its key: the lights, the room (**Arrange the room**, **Line up…**, zones), the connections (**Output…**, DJ gear, Hue, a backup desk), on the day (**Venue check-in**, the **Ready check**) |
 | **Program** | the lights, the programmer and the dock | looks, cues, palettes, effects, buttons, the timeline and songs |
-| **Live** | the buttons page full size, the playbacks with GO above it, the group faders, the master | running the show: what plays now and what comes next |
+| **Play** | the buttons page full size, the playbacks with GO above it, the group faders, the master | running the show: what plays now and what comes next |
+
+**Play is not Live.** Play is a screen; **Live** is only the output (the
+switch at the top left: Blind / Live). On the Play screen with the output
+still Blind, a bar says so, with **Go live…**.
 
 A new, empty show opens in Set up; otherwise the desk opens as you left
 it. Each mode keeps how you left it: the side panel's width, the dock's
 height and the tab it was on.
 
-**Live** is the buttons page, big enough to hit in the dark (a hit holds
+**Play** is the buttons page, big enough to hit in the dark (a hit holds
 while your finger is on it), with the playbacks that hold cues and their GO
 above it. While something plays, a slim strip over them says what: the song
 (or the track on the master deck), the part it is in - *Drop 2* - with a bar
@@ -751,7 +755,7 @@ session's tempo and its place in the bar, and joins no session of its own).
   jumps between two tempos mid-mix.
 * **The phrase** (tempo menu -> *Phrase starts here* on the drop or the
   first beat of a section): the desk counts 8 bars from it (*bar 3 of 8*).
-* **Buttons on the beat** (the Buttons dock -> *On the beat* in Live; in Program, its **⋯** -> *On the beat…*: off, half beat,
+* **Buttons on the beat** (the Buttons dock -> *On the beat* in Play; in Program, its **⋯** -> *On the beat…*: off, half beat,
   beat, 2 beats, bar, 2 bars, 4 bars or the phrase). A press waits for the next one, and the tile blinks
   while it waits. Pressed just after the beat, it fires at once. A quick tap
   between beats still gives a hit on the beat. Each button can say

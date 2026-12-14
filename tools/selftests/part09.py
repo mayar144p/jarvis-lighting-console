@@ -5021,7 +5021,7 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
     bad = got["bad"]
     check("a damaged save: widths kept in range, a known mode and tab, no stray markup",
           bad["mode"] == "program" and bad["sideW"] == 620 and bad["workW"] == 220 and bad["tab"] == ""
-          and bad["by"]["program"] == {"bottom": "buttons", "max": True} and bad["by"]["live"]["bottom"] == "groups", str(bad))
+          and bad["by"]["program"] == {"bottom": "buttons", "max": True, "fold": False} and bad["by"]["live"]["bottom"] == "groups", str(bad))
     check("nothing saved: Program, the dock on Buttons", got["none"]["mode"] == "program"
           and got["none"]["by"]["program"]["bottom"] == "buttons", str(got["none"]))
     st, pr, lv = got["setup"], got["program"], got["live"]
@@ -13245,3 +13245,54 @@ def test_ai_model_list() -> None:
                 os.environ["HAZE_NO_MODEL_LIST"] = env
             localai._cat["data"] = None
             localai._load_cached()
+
+
+def test_easier_screens() -> None:
+    """The clean-up (A19 1): one "live" (the screen is Play; Live is only the
+    output), questions that can wait are bars, not dialogs; the Program
+    screen fits a laptop: the dock folds to its tabs, the Level column says
+    a word (the sentence on hover), the shutter warning sits on Beam (a chip
+    elsewhere), the quick colours shrink with their column."""
+    print("Easier: one live, bars not dialogs, the Program screen fits a laptop")
+    import re
+    import shutil
+    import subprocess
+    web = ROOT / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    ws = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
+    ui = (web / "app" / "ui.js").read_text(encoding="utf-8")
+    prog = (web / "app" / "programmer.js").read_text(encoding="utf-8")
+    css = (web / "app" / "css" / "program.css").read_text(encoding="utf-8") + (web / "app" / "css" / "shell.css").read_text(encoding="utf-8")
+    check("the screens are Set up / Program / Play (the saved name stays 'live')",
+          re.search(r'data-mode="live"[^>]*>Play</button>', html) is not None and 'MODE_NAMES = { setup: "Set up", program: "Program", live: "Play" }'
+          in (web / "app" / "wslayouts.js").read_text(encoding="utf-8"), "")
+    check("on Play with the output not live, a bar says the lights don't see it, with Go live",
+          'hintBar("blind-play"' in ws and "goLive()" in ws and "outputState()" in ws, "")
+    check("the lock is offered as a bar once the output is live - never a dialog over the show",
+          'hintBar("lock"' in ws and "choiceBox(" not in ws and "Lock the show for tonight?" in ws, "")
+    check("a bar: one at a time, its own close, kept out of the controls (over the status bar)",
+          "export function hintBar(" in ui and "box.replaceChildren(bar)" in ui and 'id="hintbars"' in html
+          and re.search(r"\.hintbars \{[^}]*bottom: calc\(var\(--status\)", (web / "app" / "css" / "parts.css").read_text(encoding="utf-8")) is not None, "")
+    check("the dock folds to its tabs in Program (kept per computer), a tab opens it again",
+          'id="dock-fold"' in html and "export function setDockFold(" in ws and "body.dock-fold .work > .dock > .dock-body" in css
+          and "setDockFold(false)" in ws, "")
+    check("a laptop's screen: the dock starts lower", "@media (max-height: 960px)" in css, "")
+    check("the Level column: a word over Open / Closed, the sentence on hover",
+          "box.title = why" in prog and '"Open"),' in prog and '"Closed"),' in prog and "Open - light on" not in prog, "")
+    check("the shutter warning: in full on Beam, a small chip elsewhere",
+          'box.hidden = !bad.length || tab !== "beam"' in prog and 'id="open-chip"' in html and "renderOpenWarning();" in prog, "")
+    check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
+    node = shutil.which("node")
+    if not node:
+        return
+    js = """
+const W = await import(process.argv[1]);
+console.log(JSON.stringify({ fold: W.frameFor({ by: { program: { fold: true } } }, "program").fold,
+  foldMax: W.frameFor({ by: { program: { fold: true, max: true } } }, "program").fold,
+  foldPlay: W.frameFor({ by: { program: { fold: true } } }, "live").fold,
+  kept: W.clean({ by: { program: { fold: 1 } } }).by.program.fold }));
+"""
+    r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "wslayouts.js").as_uri()], capture_output=True, text=True, timeout=30)
+    got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
+    check("folded in Program only, never with the dock over everything, and saved",
+          got == {"fold": True, "foldMax": False, "foldPlay": False, "kept": True}, str(got) + r.stderr[-200:])

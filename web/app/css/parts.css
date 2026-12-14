@@ -216,6 +216,12 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 .toast { max-width: min(620px, 92vw); padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); }
 .toast.ok { border-left: 2px solid var(--go); }
 .toast.bad { border-left: 2px solid var(--live); color: var(--live-ink); }
+/* a question that can wait (ui.hintBar): over the status bar, never in the way */
+.hintbars { position: fixed; z-index: 70; bottom: calc(var(--status) + 10px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; }
+.hintbar { display: flex; align-items: center; gap: 12px; max-width: min(820px, 94vw); padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); }
+.hintbar.warn { border-left-color: var(--blind); }
+.hintbar .hb-text { flex: 1; min-width: 0; }
+.hintbar .hb-btns { display: flex; align-items: center; gap: 6px; flex: none; }
 
 /* ------------------------------------------------------------------ note */
 /* something to know, across the top of the desk */

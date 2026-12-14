@@ -17,7 +17,7 @@ export const BOTTOM_NAMES = { buttons: "Buttons", faders: "Cues", timeline: "Tim
 //   live     the show running: the dock is the screen - the button page,
 //            the group faders under it, what plays now above it
 export const MODES = ["setup", "program", "live"];
-export const MODE_NAMES = { setup: "Set up", program: "Program", live: "Live" };
+export const MODE_NAMES = { setup: "Set up", program: "Program", live: "Play" };   // ("Live" is only the output)
 
 const width = (v) => { v = Math.round(+v || 0); return v ? Math.max(MIN_W, Math.min(MAX_W, v)) : 0; };
 const bottom = (v) => (BOTTOMS.includes(v) ? v : "buttons");
@@ -36,7 +36,7 @@ export function clean(raw) {
     workW: width(r.workW),
     tab: /^[a-z]{1,20}$/.test(r.tab || "") ? r.tab : "",
     by: {
-      program: { bottom: bottom(of("program").bottom), max: !!of("program").max },
+      program: { bottom: bottom(of("program").bottom), max: !!of("program").max, fold: !!of("program").fold },
       live: { bottom: bottom(of("live").bottom) },
     },
   };
@@ -49,6 +49,8 @@ export function clean(raw) {
  *    now         Live: what plays now, above the dock, only while something does
  *    dock        buttons / cues / timeline / group faders; none in Set up
  *    max         the dock has the whole work area (always in Live)
+ *    fold        Program: the dock folded down to its tabs (the programmer
+ *                gets the room - a laptop's screen)
  *    bottom      the dock's tab
  *    strip       Live: the group faders as a strip under every tab (so the
  *                dock has no Group faders tab there)
@@ -64,6 +66,6 @@ export function frameFor(saved, mode) {
     // (Set up is for patching: its patch lists the lights, and no master -
     // the X key still blacks out)
     mode: m, side: m === "program", programmer: m === "program" && !max, hub: setup, now: live,
-    dock: !setup, max, bottom: tab, strip: live, rail: !setup,
+    dock: !setup, max, fold: m === "program" && !max && !!mem.fold, bottom: tab, strip: live, rail: !setup,
   };
 }

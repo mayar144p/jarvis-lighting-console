@@ -63,6 +63,10 @@
 #int-gate.gate-only > span { color: var(--text-2); font-size: var(--t-xs); text-align: center; }
 #int-gate .gate-btn { min-height: calc(56px * var(--ctl)); font-size: var(--t-l); font-weight: 600; }
 #int-gate .gate-btn.on { background: var(--lit); color: var(--lit-ink); }
+#int-gate:not(.gate-only) > span { text-align: center; }
+#int-gate .chip { white-space: normal; text-align: center; }
+.open-chip { width: 100%; justify-content: center; white-space: normal; color: var(--blind); border-color: var(--blind); font-size: var(--t-xs); }
+.open-chip[hidden] { display: none; }
 /* (the tabs lay themselves out for the room they have: the area beside the level strip) */
 .prog-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--pad); container-type: inline-size; }
 .prog-body.disabled .tab-pane { opacity: .45; pointer-events: none; }
@@ -474,6 +478,8 @@ details.open-find > summary { cursor: pointer; padding: 4px 0; }
 .col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, .92fr); gap: 16px clamp(16px, 3cqw, 32px); align-items: start; }
 .col-pick { display: grid; gap: 12px; justify-items: stretch; }
 .col-saved, .col-quick { display: grid; align-content: start; min-width: 0; }
+/* (its parts shrink with the column: nine colours a row were cut off on a laptop) */
+.col-quick > * { min-width: 0; max-width: 100%; }
 .col-h { margin: 0 0 8px; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
 .col-quick .col-white { margin-top: 18px; }
 .col-quick .col-white[hidden] { display: none; }
