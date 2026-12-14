@@ -61,6 +61,12 @@ body[data-mode="setup"] .mode-hub-body { overflow-y: auto; padding: 0; }
 /* its head folds the steps away (remembered): the chevron, the name, how far */
 .su-check-head { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; width: 100%; padding: 14px var(--pad) 12px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
 .su-check-head:hover { background: var(--raised); }
+/* one key to what is left to do */
+.su-next { padding: 10px var(--pad); border-bottom: 1px solid var(--line); }
+.su-next.done { color: var(--go); font-size: var(--t-s); }
+.su-next-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: calc(40px * var(--ctl)); justify-content: flex-start; }
+.su-next-btn > span { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
+.su-next-btn > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .su-check-head:focus-visible { outline: 2px solid var(--lit); outline-offset: -2px; }
 .su-check-title { display: grid; flex: 1; min-width: 0; }
 .su-check-title h2 { font-size: var(--t-l); font-weight: 600; }

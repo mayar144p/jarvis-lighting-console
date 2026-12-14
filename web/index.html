@@ -78,11 +78,11 @@
     </div>
     <!-- the command line: console syntax runs, anything else goes to the AI -->
     <div class="cmd-group tb-pair" role="group" aria-label="Command line">
-      <button class="tb-btn palette-btn" id="palette-btn" title="Command line - type a command (1 thru 6 at 70) or ask in plain English">
+      <button class="tb-btn palette-btn" id="palette-btn" title="One box for the AI and the desk: ask in plain English (“warm wash, slow”) or type a command (1 thru 6 at 70)">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
-        <span>Command or ask…</span>
+        <span>Ask, or type a command…</span>
       </button>
-      <button class="tb-btn ai" id="ai-btn" title="Copilot: ask the AI to program, design a show or find what's wrong" aria-label="Copilot"><span>Copilot</span></button>
+      <button class="tb-btn ai" id="ai-btn" title="The AI's panel: the conversation so far, Build a show, Check the show. (What you type in the box beside it goes here too.)" aria-label="Copilot"><span>Copilot</span></button>
     </div>
     <div class="undo-group tb-pair" role="group" aria-label="Undo and redo">
       <button class="tb-btn icon" id="undo-btn" title="Undo" aria-label="Undo" disabled>
@@ -412,9 +412,9 @@
              takes no height from the programmer -->
         <div class="prog-in" id="prog-in" hidden></div>
         <span class="grow"></span>
-        <button class="btn" id="prog-make" title="A button (on / off) of what the selected lights do now - position, colour, beam and the movement running. It turns on and holds those lights: change them again by turning it off.">Make a button…</button>
         <button class="btn" id="prog-update" title="Update: merge the programmer into the cue that is on">Update</button>
-        <button class="btn rec" id="prog-record" title="Record what is in the programmer as a cue">Record cue…</button>
+        <!-- one Save: what is on the lights, as a button, the next cue, or both -->
+        <button class="btn rec" id="prog-record" aria-haspopup="menu" title="Save what is on the lights: as a button, as the next cue, or both">Save…</button>
         <span class="muted small prog-why" id="prog-why" aria-live="polite"></span>
       </div>
     </section>

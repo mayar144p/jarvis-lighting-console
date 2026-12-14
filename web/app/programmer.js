@@ -1076,7 +1076,6 @@ function renderProgIn() {
   const any = groups.length > 0 || mineFx.length > 0;
   $("#prog-clear").disabled = !any;
   $("#prog-record").disabled = !any;
-  $("#prog-make").disabled = !any || !hasSel();
   // Update: the cue that is on in the focused playback, by name
   const upd = $("#prog-update");
   const on = cueOn();
@@ -1090,8 +1089,8 @@ function renderProgIn() {
     : !hasSel() ? "Select the lights to make a button of them." : "";
   // (the why is the greyed button's own tooltip: a line of text under the
   // buttons that came and went moved the whole panel)
-  $("#prog-record").title = any ? "Record what is in the programmer as a cue" : why;
-  for (const b of [$("#prog-make"), $("#prog-clear")]) {
+  $("#prog-record").title = any ? "Save what is on the lights: as a button, as the next cue, or both" : why;
+  for (const b of [$("#prog-clear")]) {
     if (b.dataset.title === undefined) b.dataset.title = b.title;
     b.title = (b.id === "prog-clear" ? !any : why) ? why || b.dataset.title : b.dataset.title;
   }
@@ -1541,7 +1540,6 @@ function showTab(name) {
 function wireActs() {
   // the foot's keys get their icons (icons.js), as on a pro desk
   $("#prog-clear").prepend(icon("clear"));
-  $("#prog-make").prepend(icon("button"));
   const upd = $("#prog-update");
   upd.replaceChildren(icon("update"), h("span", "Update"));
   upd.addEventListener("click", () => {
@@ -1557,8 +1555,28 @@ function wireActs() {
     progInKey = "";
     run("clear_programmer");
   });
-  $("#prog-record").addEventListener("click", () => openCueDialog());
-  $("#prog-make").addEventListener("click", makeHoldButton);
+  $("#prog-record").addEventListener("click", (e) => saveMenu(e.currentTarget));
+}
+
+// One Save (the programmer's foot): what is on the lights - as a button (one
+// tap brings it back), as the next cue on the playback in hand, or both; a
+// cue with its options (where, fade, hold) is one more step.  The palettes
+// are made from cues and buttons by the desk itself (Make the usual...).
+function saveMenu(anchor) {
+  const pb = focusedPlayback() || 1;
+  const pbs = (state.snap && state.snap.playbacks) || [];
+  const stack = ((pbs.find((p) => p.n === pb) || {}).stack || []);
+  const next = `cue ${stack.length + 1} on PB${pb}`;
+  const nextCue = () => run("record_cue", { playback: pb }, { toast: true });
+  const noSel = !hasSel();
+  menu(anchor, [
+    { label: "As a button", hint: noSel ? "select the lights first" : "one tap brings it back, on the buttons page", disabled: noSel, run: makeHoldButton },
+    { label: "As the next cue", hint: next, run: nextCue },
+    { label: "Both: a button and the next cue", hint: noSel ? "select the lights first" : next, disabled: noSel,
+      run: async () => { const r = await nextCue(); if (r && r.ok !== false) makeHoldButton(); } },
+    "-",
+    { label: "A cue, with its options…", hint: "which playback, where, fade and hold", run: () => openCueDialog(pb) },
+  ]);
 }
 
 // Sub-tabs inside the busy tabs: Position (Point / Move / Limits), Beam

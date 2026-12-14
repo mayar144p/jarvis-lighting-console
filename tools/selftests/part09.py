@@ -2858,8 +2858,9 @@ def test_hold_button() -> None:
         finally:
             e.shutdown()
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("Make a button… sits next to Record cue… on every tab, with the held strip",
-          "Make a button…" in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and "prog-record" in pj
+    check("one Save… on every tab (a button, the next cue, both), with the held strip",
+          ">Save…</button>" in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and "prog-record" in pj
+          and "function saveMenu(" in pj and "makeHoldButton" in pj
           and "quick_from_programmer" in pj and "Turn it off" in pj, "")
 
 
@@ -13282,6 +13283,14 @@ def test_easier_screens() -> None:
     check("the shutter warning: in full on Beam, a small chip elsewhere",
           'box.hidden = !bad.length || tab !== "beam"' in prog and 'id="open-chip"' in html and "renderOpenWarning();" in prog, "")
     check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
+    check("one Save on the programmer: a button, the next cue, both, or a cue with its options",
+          'id="prog-record"' in html and ">Save…</button>" in html and 'id="prog-make"' not in html
+          and all(w in prog for w in ('"As a button"', '"As the next cue"', '"Both: a button and the next cue"', '"A cue, with its options…"')), "")
+    check("one box for the AI and commands (the Copilot beside it is its panel)",
+          "<span>Ask, or type a command…</span>" in html and "Command or ask" not in html, "")
+    setup = (web / "app" / "setupscreen.js").read_text(encoding="utf-8")
+    check("Set up: one Next step key to what is left (and Ready when it's all done)",
+          "function nextKey(" in setup and '"Next step"' in setup and "Ready: everything before the show is done" in setup, "")
     node = shutil.which("node")
     if not node:
         return

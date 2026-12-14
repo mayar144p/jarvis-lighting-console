@@ -836,7 +836,7 @@ export function openHelp() {
   const panes = {
     start: () => h("ol.help-steps", ...steps.map(([t, d]) => h("li", h("b", t), h("span", d)))),
     keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
-    cmd: () => h("div", h("p.small", "Type in the command bar (Command or ask… in the title bar): console syntax runs straight away."),
+    cmd: () => h("div", h("p.small", "Type in the command bar (Ask, or type a command… in the title bar): console syntax runs straight away."),
       h("section.help-card", rows(SYNTAX)),
       h("p.muted.small", "Anything that is not console syntax - “slow blue wash on the movers” - goes to the copilot, which shows you the plan before it touches the rig.")),
   };

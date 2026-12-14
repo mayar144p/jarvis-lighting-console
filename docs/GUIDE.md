@@ -6,9 +6,9 @@ How to use the desk. Getting it running is in the [README](../README.md)'s quick
 
 | Region | What it does |
 |---|---|
-| **Title bar** | the show's name and its menu (new, save, open, paperwork, **Check the show…**), **Blind** / **Go live…** (the output), **Arm FX** / **Kill FX**, the three modes, the tempo, the command line (**Command or ask…**), the **Copilot**, undo and redo with the last changes named, the lock, the 3D view, the phone remote, settings and help |
+| **Title bar** | the show's name and its menu (new, save, open, paperwork, **Check the show…**), **Blind** / **Go live…** (the output), **Arm FX** / **Kill FX**, the three modes, the tempo, one box for the AI and commands (**Ask, or type a command…**; the **Copilot** beside it is the AI's panel: the conversation, Build a show, Check the show), undo and redo with the last changes named, the lock, the 3D view, the phone remote, settings and help |
 | **Groups and Lights** (the side panel, left) | **Groups** at the top, each with its colour, its name and how many lights: click one to select its lights (Ctrl / Shift + click adds them or takes them out), hold it to flash them, hover it to ring them in the 3D view (double-click frames them), right-click to add the selected lights, take them out, make it exactly the selection, rename or delete it; **+** makes a group of the selection. Buttons, faders and sound links that use a group follow. **Lights** below: every light, one line each - number, kind, name, address (a run of the same light folds into one line: its numbers open it); the magnifier filters the list, **+** adds lights, **⋯** has the rest (the same type, every mover, every light with gobos, one light at a time, Highlight, the DMX map, parking, arranging, limits). **Drag** a light (or the selected lights) onto a group to put it in. At the foot, the selection: how many, **Locate**, **Group…** (make a group of them, add them to a group, take them out of one), then **All**, **None**, **Odd**, **Even**, **Left**, **Right** |
-| **Programmer** (the middle) | tabs for what the selection can actually do: **Colour** (HSV picker, swatches, hex, white temperature, wheel steps), **Position** (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), **Beam** (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), **Effects** and **Palettes** - a laser's and a special effect's own tabs too when one is selected. The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **Effects** - *Effects*, *Running* (with how many run) and *Step & paint*. Beside every tab, the **Level** bar with **Full** and **Out** under it (double-click the bar: full); under the tab, the value bar; along the foot, **Clear** with what the programmer holds beside it (*Dimmer · 3 lights ×*, *Position ×*...: **×** clears just that kind; with many kinds the counts move to the tooltip), **Make a button…**, **Update** and **Record cue…** |
+| **Programmer** (the middle) | tabs for what the selection can actually do: **Colour** (HSV picker, swatches, hex, white temperature, wheel steps), **Position** (pan/tilt pad, aim in degrees, **aim at a spot** or a performer mark, home), **Beam** (strobe speeds, gobo/prism steps, zoom/iris/frost, every attribute), **Effects** and **Palettes** - a laser's and a special effect's own tabs too when one is selected. The busy tabs come in parts, each remembered: **Position** - *Point* (aim, spots, the room map, the pad), *Move* (movements, A → B, waves), *Limits* (stay on the floor, each light's range, laser safety); **Beam** - *Quick* (one-press strobe, gobo, prism, zoom...) and *All channels*; **Effects** - *Effects*, *Running* (with how many run) and *Step & paint*. Beside every tab, the **Level** bar with **Full** and **Out** under it (double-click the bar: full); under the tab, the value bar; along the foot, **Clear** with what the programmer holds beside it (*Dimmer · 3 lights ×*, *Position ×*...: **×** clears just that kind; with many kinds the counts move to the tooltip), **Update** and **Save…** (as a button, as the next cue, or both) |
 | **The dock** (under the programmer) | **Buttons** (pages of instant buttons), **Cues** (the playbacks: a fader, GO, Flash, back and stop each, **+** for a new one, the cue list of the one in focus), **Timeline** (the show against the music) and **Group faders**; ⤢ gives it the whole middle |
 | **Master** (right) | the grand master, **Release all** (hold it, or tap it twice quickly) and **BLACKOUT**: the same place in Program and Live (Set up is for patching: the status bar says when blackout is on) |
 | **Status bar** | output target and rate, network, what is connected, feed health, last save |
@@ -432,13 +432,15 @@ a beam its gobo.
 
 ### Cues and playbacks
 
-*Where:* Programmer → Record cue…
+*Where:* Programmer → Save…
 
 A cue is a look kept on a playback (a fader); a playback holds a list of cues
 played one after another with **GO**.
 
 1. Select lights and set the look (Level, Colour, Position, FX...).
-2. **Record cue…** on the programmer bar: pick the **Playback**, then
+2. **Save…** on the programmer bar: **As the next cue** puts it at the end of
+   the playback in hand, in one tap; **Both** also makes a button of it. For
+   the options, **A cue, with its options…**: pick the **Playback**, then
    **Record new cue** (or **Merge** / **Replace** an existing one). **Fade in**
    and **Delay** set how it arrives; tick **Clear the programmer after
    recording** to start the next look clean.
@@ -666,7 +668,7 @@ are aimed right now). The desk does the gliding at the full DMX rate, so
 the real lights glide smoothly even with the page hidden or closed. Nudging
 or re-aiming the lights by hand stops a glide. Remembered on this computer.
 
-**Make a button…** (at the foot of the programmer) shows what goes in -
+**Save… → As a button** (at the foot of the programmer) shows what goes in -
 Brightness, Colour, Position / movement, Beam - each on when the
 programmer holds it for those lights.  Leave only *Colour* on for a
 colour-only button ("Colour · 4 lights" on the tile): pressed over a
@@ -861,7 +863,7 @@ title bar.
 
 ### Command bar
 
-**Command or ask…** in the title bar opens it. It searches every action and also takes desk syntax:
+**Ask, or type a command…** in the title bar opens it: one box for the AI and the desk (plain English goes to the copilot, plan first). It searches every action and also takes desk syntax:
 `1-4 red`, `1-8 at 60`, `all dimmer 40`, `1-4 pan 90`, `cue 3 go`.
 `at` (or `@`) is the level, as on other desks: `1 thru 6 at 70`,
 `3 @ full`, `1-4 at out`. `1-4 aim 90 -30` points them (pan, then

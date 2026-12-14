@@ -199,10 +199,20 @@ function paintChecklist(box, steps) {
       h("i.su-chev", { "aria-hidden": "true" }),
       h("span.su-check-title", h("h2", "Before the show"), hidden && next ? h("small", `Next: ${next.title.toLowerCase()}`) : null),
       h("span.su-check-count", `${done} of ${judged.length} done`)),
+    // one key to what is left to do (the list stays for who wants it all)
+    nextKey(next, done === judged.length),
     h("div.su-steps#su-steps", { hidden }, ...steps.map(([name, list]) => [
       h("h3.su-step-group", name),
       ...list.map((st) => stepRow(st, st === next)),
     ]).flat()));
+}
+function nextKey(next, allDone) {
+  const main = next && next.buttons.filter(Boolean)[0];
+  if (main) {
+    return h("div.su-next", h("button.btn.primary.su-next-btn", { type: "button", title: `${next.title}: ${next.status}`, onclick: main[1] },
+      h("span", "Next step"), h("b", next.title)));
+  }
+  return allDone ? h("div.su-next.done", "Ready: everything before the show is done. Go live… when the rig is connected.") : null;
 }
 const checkHidden = () => { try { return localStorage.getItem("haze.setup.checkHidden") === "1"; } catch (e) { return false; } };
 const setCheckHidden = (v) => { try { localStorage.setItem("haze.setup.checkHidden", v ? "1" : "0"); } catch (e) { /* private window */ } };
