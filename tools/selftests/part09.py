@@ -14193,3 +14193,99 @@ def test_qlc_effects() -> None:
             check("one Undo takes it all back, shapes too", not e.patch and not e._shapes(), str(e._shapes()))
         finally:
             e.shutdown()
+
+
+def test_panel_wall() -> None:
+    """Panels side by side as one bigger screen: the desk knows where each
+    pixel hangs, so a picture, a drawing or a pattern is spread across the
+    wall pixel for pixel.  Make a wall… lines the panels up edge to edge;
+    a wall turned to face a corner works too; panels that overlap or hang
+    far apart aren't taken for one screen."""
+    print("A wall of LED panels: one picture across them")
+    import base64
+    from app import aitools, config
+    from app import engine as eng
+    from app import pixels as pix
+    from app.engine_base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
+
+    check("the actions: Make a wall asks first on the AI; the wall's size is a question",
+          "panel_wall" in ACTIONS and "panel_wall" in aitools.CONFIRM and "wall_size" in _READ_ONLY
+          and "wall_size" in UNDO_EXCLUDED and "wall" in pix.VIEWS, "")
+    old = config.DATA
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        config.DATA = tmp
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            e.act("add_heads", query="LED Matrix 5x5", qty=4)
+            e.act("select_heads", heads=[1, 2, 3, 4])
+            r = e.act("wall_size")
+            check("added anywhere, they aren't a screen yet (gaps between them)", r.get("ok") and (not r["wall"] or r["gaps"]), str(r))
+            first = dict(e.patch[0])
+            before = [(h["x"], h["y"], h["z"]) for h in e.patch]
+            e.act("panel_wall", across=2)
+            e.act("undo")
+            check("Undo puts the panels back where they were", [(h["x"], h["y"], h["z"]) for h in e.patch] == before,
+                  str([(h["x"], h["y"]) for h in e.patch]))
+            r = e.act("panel_wall", across=2)
+            xs = [(h["x"], h["y"]) for h in e.patch]
+            check("Make a wall, 2 across: edge to edge (a 5 x 5 panel is 0.5 m), the first's top-left corner stays put",
+                  r.get("ok") and xs == [(first["x"], first["y"]), (first["x"] + 0.5, first["y"]),
+                                         (first["x"], first["y"] - 0.5), (first["x"] + 0.5, first["y"] - 0.5)]
+                  and "10 x 10" in r["summary"], f"{xs} {r.get('summary')}")
+            r = e.act("wall_size")
+            check("now one screen of 10 x 10 pixels, no gaps", r["wall"] and (r["cols"], r["rows"]) == (10, 10) and not r["gaps"], str(r))
+            # a 10 x 10 picture: each quarter its own colour
+            q = {(0, 0): (255, 0, 0), (1, 0): (0, 255, 0), (0, 1): (0, 0, 255), (1, 1): (255, 255, 0)}
+            raw = b"".join(bytes(q[(x // 5, y // 5)]) for y in range(10) for x in range(10))
+            m = e.act("media_save", name="Quarters", w=10, h=10, data=base64.b64encode(raw).decode())
+            r = e.act("run_media", id=m["id"], view="wall")
+            v = e._fx_values(time.monotonic())
+            got = [(v[n]["red@1"], v[n]["green@1"], v[n]["blue@1"]) for n in (1, 2, 3, 4)]
+            check("a picture across the wall: each panel shows its own quarter, pixel for pixel",
+                  r.get("ok") and "across the wall" in r["summary"] and got == [q[(0, 0)], q[(1, 0)], q[(0, 1)], q[(1, 1)]]
+                  and v[1]["red@25"] == 255 and v[4]["blue@25"] == 0, str(got))
+            e.act("fx_clear")
+            e.act("run_matrix", effect="stripes", colours=["#ff0000", "#000000"])
+            e._fx_values(time.monotonic())
+            row = next(f for f in e.fx if f.get("pix") == "matrix")
+            check("a pattern runs across the wall as one 10 x 10 screen", row["_plane"][2] == (10, 10), str(row["_plane"][2]))
+            e.act("fx_clear")
+            e.act("run_media", id=m["id"], view="panel")
+            v = e._fx_values(time.monotonic())
+            check("'On each panel' still shows the whole picture on every panel",
+                  all((v[n]["red@1"], v[n]["green@1"]) == (255, 0) and v[n]["red@25"] == 255 and v[n]["green@25"] == 255
+                      for n in (1, 2, 3, 4)), str({n: v[n]["red@25"] for n in (1, 2, 3, 4)}))
+            e.act("fx_clear")
+            # a wall turned to face a corner of the room
+            for h in e.patch:
+                h["rot"] = [45, 0]
+            e.act("panel_wall", across=4)
+            r = e.act("wall_size")
+            check("a wall turned 45 degrees: still one screen, 20 x 5", r["wall"] and (r["cols"], r["rows"]) == (20, 5) and not r["gaps"], str(r))
+            # overlapping panels are not a wall
+            for h in e.patch:
+                h["x"], h["y"], h["z"] = 0.0, 4.0, 0.0
+            e.patch_rev += 1
+            r = e.act("wall_size")
+            check("panels on top of each other aren't one screen, and it says how to fix it",
+                  r["wall"] is False and "Make a wall" in r["summary"], str(r))
+            bad = e.act("panel_wall", across=9)
+            check("more across than there are panels is refused", not bad["ok"], str(bad))
+            e.act("select_heads", heads=[])
+            e.act("add_heads", query="LED PAR 4ch", qty=1)
+            e.act("select_heads", heads=[e.patch[-1]["head_no"]])
+            bad = e.act("panel_wall", across=1)
+            check("a par isn't a panel", not bad["ok"] and "panels" in bad["error"], str(bad))
+        finally:
+            e.shutdown()
+            config.DATA = old
+    web = ROOT / "web" / "app"
+    check("the screen: Make a wall…, Across the wall, and the drawing for the whole wall",
+          "Make a wall…" in (web / "pixpanel.js").read_text(encoding="utf-8")
+          and "Across the wall" in (web / "pixpanel.js").read_text(encoding="utf-8")
+          and "The whole wall" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "Make a wall…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

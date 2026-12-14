@@ -859,6 +859,27 @@ stays a line.
   rig, from the front, from above or on each panel. Up to 64 frames are
   kept: a longer GIF keeps 64 of them at the same speed. A saved show keeps
   them moving.
+* **Panels side by side: one bigger screen.** The desk knows where every
+  pixel hangs (where each panel is in Set up, and the spacing of its
+  pixels), so a picture, a drawing or a pattern can run across several
+  panels as one screen. Select the panels and press **Make a wall…**: say
+  how many across, and the desk hangs them edge to edge, by number (the
+  lowest stays where it is, top left; the rest fill each row from there),
+  all facing the way the first one faces. Then:
+  * In the list of pictures, **Across the wall** spreads the picture over
+    the whole wall, each panel showing its own part, pixel for pixel.
+    **On each panel** still shows the whole picture on every panel.
+  * **Draw on the panels…** and **PNG onto the panels…** start at the size
+    of the whole wall (four 6 x 6 panels two by two: 12 x 12), and play it
+    across them. "Each panel" in the drawing's first menu draws one panel's
+    worth, the same on all of them.
+  * A pattern without "Each panel on its own" already runs across the wall
+    as one screen.
+  * A bigger wall holds fewer frames of a drawing or GIF; the desk thins a
+    GIF to fit, at the same speed, and says so.
+  Panels set out by hand work the same, as long as they touch: if the
+  drawing shows "Each panel" only, they are apart or overlap, and **Make a
+  wall…** lines them up. A wall turned to face a corner works too.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
   (row by row, snaking rows, column by column, snaking columns) and which

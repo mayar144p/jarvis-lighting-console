@@ -18,11 +18,14 @@ const SPEEDS = [["0.15", "Slow"], ["0.5", "Medium speed"], ["1.5", "Fast"], ["be
 const mx = { effect: "plasma", colours: ["#ff0040", "#000000"], direction: "right", size: "0.3",
   speed: "0.5", text: "HELLO", each: false };
 
-/** The selected lights' panels: [{head_no, name, cols, rows}]. */
+/** The selected lights' panels, in the order they were selected (every
+ * panel in the rig when nothing is selected): [{head_no, name, cols, rows}]. */
 export function selectedPanels() {
-  const sel = new Set((state.snap && state.snap.selected) || []);
-  return ((state.snap && state.snap.patch) || [])
-    .filter((p) => p.pixgrid && (!sel.size || sel.has(p.head_no)))
+  const patch = (state.snap && state.snap.patch) || [];
+  const sel = (state.snap && state.snap.selected) || [];
+  const byNo = new Map(patch.map((p) => [p.head_no, p]));
+  const pick = sel.length ? sel.map((n) => byNo.get(n)).filter(Boolean) : patch;
+  return pick.filter((p) => p.pixgrid)
     .map((p) => ({ head_no: p.head_no, name: p.name || `Light ${p.head_no}`, ...p.pixgrid }));
 }
 
@@ -53,6 +56,10 @@ export function matrixBlock(redraw) {
 // --- Draw on panels -----------------------------------------------------------
 const PALETTE = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0040ff", "#8000ff", "#ff00ff", "#ffffff", "#000000"];
 export const MAX_FRAMES = 64;      // the desk keeps at most this many (a longer GIF is thinned)
+const MAX_PIXELS = 64 * 64 * 64;   // ... and this many pixels, all frames together
+const MAX_SIDE_DRAW = 96;          // a drawing (a wall of panels) up to 96 pixels each way
+/** How many frames a drawing this size can have. */
+export const frameCap = (cols, rows) => Math.max(1, Math.min(MAX_FRAMES, Math.floor(MAX_PIXELS / (cols * rows))));
 
 const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -147,11 +154,19 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   let fps = existing ? existing.fps : 4;
   let delays = existing && existing.delays ? [...existing.delays] : null;   // each frame's own time (a GIF's)
   let painting = false;
-  let picture = null, gifFrames = null, pictureName = "", fit = "fit";
+  let picture = null, gifFrames = null, gifDelays = null, pictureName = "", fit = "fit";
+  // each panel the same, or one picture across the wall they make (Make a wall…)
+  let target = "panel", wallInfo = null;
   // the picture again (after a new size or fit): a GIF fills every frame, a still one the frame you see
   const applyPicture = () => {
-    if (gifFrames) { frames = gifFrames.map((c) => pictureToPixels(c, cols, rows, fit)); at = Math.min(at, frames.length - 1); }
-    else if (picture) frames[at] = pictureToPixels(picture, cols, rows, fit);
+    if (gifFrames) {
+      // a big wall holds fewer frames: thinned, same speed
+      const kept = thinFrames(gifFrames.map((c, i) => ({ c, delay: gifDelays[i] })), frameCap(cols, rows));
+      frames = kept.map((k) => pictureToPixels(k.c, cols, rows, fit));
+      delays = kept.map((k) => k.delay);
+      at = Math.min(at, frames.length - 1);
+      renderFps();
+    } else if (picture) frames[at] = pictureToPixels(picture, cols, rows, fit);
   };
 
   const board = h("div.pd-board");
@@ -172,21 +187,29 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
       onpointerenter: () => painting && paintCell(i) })));
     strip.replaceChildren(...frames.map((_, k) => h("button.chip" + (k === at ? ".on" : ""),
       { title: `Frame ${k + 1}`, onclick: () => { at = k; drawBoard(); } }, String(k + 1))),
-    frames.length < MAX_FRAMES ? h("button.chip", { title: "A new frame, a copy of this one", onclick: () => {
+    frames.length < frameCap(cols, rows) ? h("button.chip", { title: "A new frame, a copy of this one", onclick: () => {
       frames.splice(at + 1, 0, [...frames[at]]); if (delays) delays.splice(at + 1, 0, delays[at]);
+      if (gifFrames) { gifFrames = null; fitIn.disabled = true; }
       gifFrames = null; at += 1; drawBoard(); } }, "+ Frame") : null,
     frames.length > 1 ? h("button.chip", { title: "Delete this frame", onclick: () => {
       frames.splice(at, 1); if (delays) delays.splice(at, 1);
+      if (gifFrames) { gifFrames = null; fitIn.disabled = true; }
       gifFrames = null; at = Math.max(0, at - 1); drawBoard(); } }, "− Frame") : null);
   };
   const stop = () => { painting = false; };
   window.addEventListener("pointerup", stop);
 
   const sizeNote = h("span.muted.small");
-  const colsIn = h("input.input", { type: "number", min: 1, max: 32, value: cols, style: "width:4.5em", title: "Pixels across" });
-  const rowsIn = h("input.input", { type: "number", min: 1, max: 32, value: rows, style: "width:4.5em", title: "Pixels down" });
+  const colsIn = h("input.input", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: cols, style: "width:4.5em", title: "Pixels across" });
+  const rowsIn = h("input.input", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: rows, style: "width:4.5em", title: "Pixels down" });
   const resize = () => {
-    const c = Math.max(1, Math.min(32, +colsIn.value || 1)), r = Math.max(1, Math.min(32, +rowsIn.value || 1));
+    const c = Math.max(1, Math.min(MAX_SIDE_DRAW, +colsIn.value || 1)), r = Math.max(1, Math.min(MAX_SIDE_DRAW, +rowsIn.value || 1));
+    if (!gifFrames && frames.length > frameCap(c, r)) {
+      toast(`At ${c} × ${r} a drawing keeps ${frameCap(c, r)} frames: the last ones go`);
+      frames = frames.slice(0, frameCap(c, r));
+      if (delays) delays = delays.slice(0, frames.length);
+      at = Math.min(at, frames.length - 1);
+    }
     frames = frames.map((f) => { const out = []; for (let y = 0; y < r; y++) for (let x = 0; x < c; x++)
       out.push(x < cols && y < rows ? f[y * cols + x] : "#000000"); return out; });
     cols = c; rows = r;
@@ -196,12 +219,28 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   colsIn.addEventListener("change", resize);
   rowsIn.addEventListener("change", resize);
   const note = () => {
+    if (target === "wall" && wallInfo) {
+      sizeNote.textContent = cols === wallInfo.cols && rows === wallInfo.rows
+        ? `The whole wall: ${panels.length} panels, one picture ${cols} × ${rows} pixels across them.`
+        : `The wall is ${wallInfo.cols} × ${wallInfo.rows}: this drawing stretches to fit it.`;
+      return;
+    }
     const odd = panels.filter((p) => p.cols !== cols || p.rows !== rows);
     sizeNote.textContent = !panels.length ? "Select the panels first to draw their size; this drawing stretches over any panel."
       : odd.length ? `${odd.length} of the selected panels are another size: the drawing stretches to fit them.`
-      : `The size of the selected panel${panels.length > 1 ? "s" : ""} (${cols} × ${rows}).`;
+      : `The size of the selected panel${panels.length > 1 ? "s" : ""} (${cols} × ${rows})${panels.length > 1 ? ", the same on each" : ""}.`;
   };
   note();
+  const targetIn = h("select.select", { hidden: true, title: "Draw for every panel the same, or one picture across the wall the panels make",
+    onchange: (e) => setTarget(e.target.value) },
+  h("option", { value: "panel" }, "Each panel"), h("option", { value: "wall" }, "The whole wall"));
+  const setTarget = (t) => {
+    target = t;
+    targetIn.value = t;
+    const g = t === "wall" && wallInfo ? wallInfo : (panels[0] || { cols, rows });
+    if (g.cols !== cols || g.rows !== rows) { colsIn.value = g.cols; rowsIn.value = g.rows; resize(); }
+    note();
+  };
   const fpsIn = h("select.select", { title: "How fast the frames play", onchange: (e) => {
     if (e.target.value !== "own") { fps = +e.target.value; delays = null; renderFps(); } } });
   const renderFps = () => {
@@ -223,8 +262,10 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
         const drawn = frames.length > 1 || frames.some((f) => f.some((c) => c !== "#000000"));
         if (drawn && !await confirmBox("An animated GIF", `Put its ${got.frames.length} frames in place of what is drawn here?`,
           { ok: "Use the GIF" })) return;
-        gifFrames = got.frames; picture = null; delays = got.delays; at = 0;
-        if (got.thinned) toast(`The GIF has ${got.thinned} frames: ${got.frames.length} of them kept, same speed`);
+        gifFrames = got.frames; gifDelays = got.delays; picture = null; at = 0;
+        const keep = Math.min(got.frames.length, frameCap(cols, rows));
+        if (got.thinned || keep < got.frames.length)
+          toast(`The GIF has ${got.thinned || got.frames.length} frames: ${keep} of them kept at this size, same speed`);
       } else {
         picture = got.still; gifFrames = null;
       }
@@ -261,15 +302,15 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
       frames: frames.length, fps, ...(delays && delays.length === frames.length && frames.length > 1 ? { delays } : {}) },
     { toast: !play });
     if (!r.ok) return;
-    if (play) await run("run_media", { id: r.id, view: "panel" }, { toast: true });
+    if (play) await run("run_media", { id: r.id, view: target === "wall" ? "wall" : "panel" }, { toast: true });
     close();
   };
   const close = modal({
     title: existing ? `Draw: ${existing.name}` : "Draw on the panels", wide: true,
     body: h("div.pd",
-      h("div.row-btns", h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
+      h("div.row-btns", targetIn, h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
       swatchRow, board, h("div.row-btns", h("span.k", "Frames"), strip, fpsIn), tools,
-      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG or GIF). With more than one frame the drawing plays them in turn, on every selected panel. An animated GIF brings all its frames, each for its own time.")),
+      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG or GIF). With more than one frame the drawing plays them in turn: on every selected panel, or across the wall they make. An animated GIF brings all its frames, each for its own time.")),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn", { onclick: () => send(false) }, "Keep"),
       h("button.btn.primary", { onclick: () => send(true) }, "Keep and play on the panels")],
@@ -277,7 +318,17 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   });
   paintPalette();
   drawBoard();
-  if (pickPicture) picIn.click();
+  if (pickPicture) picIn.click();       // first, while the click that opened this still counts
+  // panels side by side: offer the whole wall (and start there for a new drawing)
+  if (panels.length > 1) {
+    const w = await run("wall_size", { heads: panels.map((p) => p.head_no) }, { silentError: true, quiet: true });
+    if (w.ok && w.wall && !w.gaps) {
+      wallInfo = { cols: w.cols, rows: w.rows };
+      targetIn.hidden = false;
+      const fits = !existing || (existing.cols === w.cols && existing.rows === w.rows);
+      if (fits) setTarget("wall");
+    }
+  }
 }
 
 /** Open a kept drawing again (the desk sends its pixels). */

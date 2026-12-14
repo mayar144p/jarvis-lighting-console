@@ -34,7 +34,7 @@ MORE = (
     "tempo_nudge", "tempo_sync", "tempo_tap", "timeline_clip", "timeline_set", "timeline_track",
     "unpark", "venue_add", "venue_align", "venue_array", "venue_camera", "venue_ceiling",
     "venue_info", "venue_orient", "venue_preview", "venue_rig", "venue_room", "venue_stage", "venue_update", "keep_facing",
-    "fx_kill", "colour_cal_get", "fx_status", "vis_source", "recap", "media_get",
+    "fx_kill", "colour_cal_get", "fx_status", "vis_source", "recap", "media_get", "wall_size",
     "duplicate_heads", "venue_duplicate", "pod_list", "pod_insert",
     # the rest of the desk: everything an operator does by hand
     "beam_spot", "palette_defaults", "palette_edit", "playback_bind", "room_fit", "select_step",
@@ -81,6 +81,7 @@ CONFIRM = {
     "safe_start": "Change how the lights fade up when going live",
     "rider": "Read tonight's rider",
     "set_grid": "Change how a panel's pixels are laid out",
+    "panel_wall": "Move panels side by side into one screen",
     "fx_height_limit": "Change how high a spark / flame machine may fire",
     "fx_heater": "Switch a spark machine's heater on or off",
     "show_rename": "Rename a saved show",

@@ -8,7 +8,7 @@
 import { post } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { $, h, toast, confirmBox } from "./ui.js";
+import { $, h, toast, confirmBox, promptBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
 import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels } from "./pixdraw.js";
@@ -160,6 +160,18 @@ function gradientBlock() {
   return h("div.pix-row", h("span.k", "Gradient"), ...swatches, more, less, space, scroll, go);
 }
 
+/** Panels side by side, one screen: how many across, then the desk lines them up. */
+async function makeWall() {
+  const ps = selectedPanels().sort((a, b) => a.head_no - b.head_no);
+  if (ps.length < 2) { toast("Select two or more LED panels"); return; }
+  const guess = Math.max(1, Math.round(Math.sqrt(ps.length)));
+  const across = await promptBox("Make a wall",
+    `${ps.length} panels, by number: ${ps[0].name} stays where it is, top left, and the rest fill each row from there. How many across?`,
+    String(guess), { ok: "Line them up" });
+  if (across == null || across === "") return;
+  run("panel_wall", { heads: ps.map((p) => p.head_no), across: +across }, { toast: true });
+}
+
 function panelKey() { return selectedPanels().map((p) => `${p.head_no}:${p.cols}x${p.rows}`).join(","); }
 function panelNote() {
   const ps = selectedPanels();
@@ -172,6 +184,7 @@ function mediaRow(m) {
   const p = players.get(m.id);
   const runBtn = (view, label) => h("button.btn.small", {
     title: view === "front" ? "Lay it over the rig as seen from the front" : view === "top" ? "Lay it over the rig as seen from above"
+      : view === "wall" ? "One picture across the selected panels, as they hang side by side (Make a wall… lines them up)"
       : "Every selected panel shows the whole picture",
     onclick: () => run("run_media", { id: m.id, view }, { toast: true }) }, label);
   let play = null;
@@ -191,8 +204,8 @@ function mediaRow(m) {
     h("b", m.name), h("small", m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
       : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing")
       : m.frames ? `moving · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
-    play, runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
-    m.kind === "image" && m.w <= 32 && m.h <= 32 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
+    play, runBtn("wall", "Across the wall"), runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
+    m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
     h("button.btn.small.ghost", { title: "Delete", onclick: async () => {
       if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
     } }, "×"));
@@ -213,6 +226,8 @@ export function renderPix(force = false) {
       h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
       h("button.btn.small", { title: "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play",
         onclick: () => openDraw(null, { pickPicture: true }) }, "PNG onto the panels…"),
+      h("button.btn.small", { title: "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all",
+        onclick: makeWall }, "Make a wall…"),
       h("button.btn.small", { title: "How the selected panel's pixels are wired: across × down, row by row or snaking", onclick: openLayout }, "Panel layout…"),
       h("span.muted.small", panelNote())),
     h("div.pix-media", ...media().map(mediaRow)),

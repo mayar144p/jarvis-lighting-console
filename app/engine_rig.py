@@ -344,7 +344,7 @@ class RigMixin:
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_update", "keep_facing", "venue_rig", "venue_orient",
         "venue_remove", "venue_underlay", "venue_shell",
-        "stand_in", "set_grid",
+        "stand_in", "set_grid", "panel_wall",
     })
 
     LOCK_LIBRARY = frozenset({

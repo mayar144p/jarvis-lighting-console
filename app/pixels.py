@@ -25,7 +25,7 @@ COLOUR_ROLES = ("red", "green", "blue", "white", "amber", "uv", "lime", "cyan", 
 # metres between the cells of a bar when the fixture file doesn't say
 CELL_PITCH = 0.083
 SPACES = ("left-right", "right-left", "stage-out", "back-in", "up", "down", "centre-out", "outside-in", "around")
-VIEWS = ("front", "top", "panel")
+VIEWS = ("front", "top", "panel", "wall")
 MAX_MEDIA = 96 * 96
 
 
@@ -123,7 +123,7 @@ def units(heads: list[dict]) -> list[dict]:
             off = (c - (g["cols"] - 1) / 2.0) * p
             up = ((g["rows"] - 1) / 2.0 - r) * p
             out.append({"n": h["head_no"], "k": k, "x": x + ax * off, "y": y + up, "z": z + az * off,
-                        "col": c, "row": r, "cols": g["cols"], "rows": g["rows"]})
+                        "col": c, "row": r, "cols": g["cols"], "rows": g["rows"], "pitch": p})
     return out
 
 
@@ -311,6 +311,78 @@ def clean_matrix(effect, colours=None, direction="right", size=None, text="", ea
             raise ValueError("what should the text say?")
         p["text"] = t
     return p
+
+
+# --- a video wall: panels side by side, one picture across them ---------------
+MAX_WALL = 256                    # pixels each way; past that it isn't a wall
+
+
+def wall_grid(us: list[dict]) -> tuple[list[tuple[int, int]], int, int] | None:
+    """Every pixel's (column, row) on ONE grid across the panels, as they hang
+    seen from the front (each panel's pixels where they really are, at the
+    panels' pixel spacing), and the grid's size - None if they don't line up
+    into a wall (no pixels, or too far apart to be one screen)."""
+    if not us:
+        return None
+    heads = {u["n"] for u in us}
+    pitch = min((u.get("pitch") or GRID_PITCH) for u in us)
+    # along the wall: the way the pixels spread across the floor plan (a wall
+    # turned to face a corner of the room works too), left to right as the
+    # front view goes
+    cx = sum(u["x"] for u in us) / len(us)
+    cz = sum(u["z"] for u in us) / len(us)
+    sxx = sum((u["x"] - cx) ** 2 for u in us)
+    szz = sum((u["z"] - cz) ** 2 for u in us)
+    sxz = sum((u["x"] - cx) * (u["z"] - cz) for u in us)
+    ang = 0.5 * math.atan2(2 * sxz, sxx - szz) if sxx + szz > 1e-9 else 0.0
+    dx, dz = math.cos(ang), math.sin(ang)
+    if dx < -1e-9 or (abs(dx) < 1e-9 and dz < 0):
+        dx, dz = -dx, -dz
+    s = [(u["x"] - cx) * dx + (u["z"] - cz) * dz for u in us]
+    s0 = min(s)
+    y1 = max(u["y"] for u in us)
+    cells = [(int(round((si - s0) / pitch)), int(round((y1 - u["y"]) / pitch))) for si, u in zip(s, us)]
+    w = max(c for c, _ in cells) + 1
+    h = max(r for _, r in cells) + 1
+    if w > MAX_WALL or h > MAX_WALL or (len(heads) > 1 and len(set(cells)) < len(cells)):
+        return None                    # two pixels on one spot: panels overlap, not a wall
+    return cells, w, h
+
+
+def wall_points(us: list[dict]) -> list[tuple[float, float]]:
+    """(u, v) 0..1 of each pixel's centre on the wall's one picture (the front
+    view when the lights don't make a wall)."""
+    got = wall_grid(us)
+    if got is None:
+        return plane(us, "front")
+    cells, w, h = got
+    return [((c + 0.5) / w, (r + 0.5) / h) for c, r in cells]
+
+
+def wall_layout(heads: list[dict], across: int) -> list[tuple[float, float, float]]:
+    """Where each panel goes for a wall `across` panels wide, edge to edge,
+    from where the first one hangs (its top left stays put), facing the way
+    it faces: [(x, y, z)] in the panels' order."""
+    if not heads:
+        return []
+    first = heads[0]
+    rot = first.get("rot") if isinstance(first.get("rot"), (list, tuple)) else [0, 0]
+    yaw = math.radians(float(rot[0] or 0))
+    ax, az = math.cos(yaw), -math.sin(yaw)
+    g0 = grid_of(first)
+    w = max(grid_of(h)["cols"] * grid_of(h)["pitch"] for h in heads)
+    hgt = max(grid_of(h)["rows"] * grid_of(h)["pitch"] for h in heads)
+    # the first panel's top-left corner, along the wall and up
+    left = -g0["cols"] * g0["pitch"] / 2.0
+    top = g0["rows"] * g0["pitch"] / 2.0
+    x0, y0, z0 = float(first.get("x") or 0), float(first.get("y") or 0), float(first.get("z") or 0)
+    out = []
+    for i, _h in enumerate(heads):
+        c, r = i % across, i // across
+        along = left + (c + 0.5) * w
+        up = top - (r + 0.5) * hgt
+        out.append((round(x0 + ax * along, 4), round(y0 + up, 4), round(z0 + az * along, 4)))
+    return out
 
 
 def panel_points(us: list[dict]) -> list[tuple[float, float]]:

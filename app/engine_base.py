@@ -105,7 +105,7 @@ UNDO_EXCLUDED = frozenset({
     "fx_arm", "fx_fire", "fx_fog", "fx_laser", "fx_kill", "fx_reload", "fx_heater",
     "fx_status", "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "colour_cal", "teach_slots",
     # the Speed master is performed live, like the grand master; so is the tempo
-    "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap", "media_get", "rider",
+    "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap", "media_get", "wall_size", "rider",
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "tempo_phrase", "fx_beats", "fx_space", "fx_tweak",
     "step_fx_run", "highlight", "group_master", "desk_strobe",
     # a macro manages its own undo: its lines are ONE step
@@ -138,7 +138,7 @@ READY_ERROR_WINDOW_S = 60.0
 
 # Queries: they change nothing, so they do not make clients reload.
 _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_ltc", "fx_available", "get_limits", "cue_info", "pad_info",
-                        "export_patch", "venue_info", "pod_list", "motion_get", "output_get", "recap", "media_get",
+                        "export_patch", "venue_info", "pod_list", "motion_get", "output_get", "recap", "media_get", "wall_size",
                         "fx_status", "ready_check", "show_versions", "show_export", "show_files", "rdm_compare",
                         "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_lights", "hue_flash",
                         "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get"})
@@ -712,7 +712,7 @@ ACTIONS = (
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "fx_beats", "fx_tweak",
     "sound_link", "sound_trigger", "sound_tempo", "autopilot", "autopilot_next", "fx_space",
     "step_capture", "step_fx_save", "step_fx_delete", "step_fx_run", "chase_colours", "timeline_build", "quick_quant",
-    "run_gradient", "run_media", "run_matrix", "set_grid", "media_save", "media_get", "media_delete",
+    "run_gradient", "run_media", "run_matrix", "set_grid", "panel_wall", "wall_size", "media_save", "media_get", "media_delete",
     "shape_save", "shape_delete", "run_shape", "pad_info",
     "highlight", "park", "unpark", "group_master", "desk_strobe", "keep_facing",
     "macro_save", "macro_delete", "macro_run", "osc", "timecode",

@@ -164,6 +164,50 @@ class PixelsMixin:
         self.fx = [f for f in self.fx if not (f.get("pix") == "media" and f["params"].get("media") == str(id))]
         return {"media": self.media_public(), "summary": "picture deleted"}
 
+    def _wall_heads(self, heads) -> list[dict]:
+        nums = [int(n) for n in heads] if heads else list(self.selected)
+        hs = [self._head(n) for n in nums]
+        hs = [h for h in hs if h is not None and pix_mod.cells(h) > 1]
+        if not hs:
+            raise ValueError("select the LED panels first")
+        return hs
+
+    def _a_panel_wall(self, heads=None, across=None, **_):
+        """Hang the selected panels side by side as one screen: `across`
+        panels in a row, edge to edge, in the order given (the selection's), from
+        where the first one hangs (its top-left corner stays put), all facing
+        the way it faces.  Then a picture, a drawing or a pattern can run
+        across the whole wall."""
+        hs = self._wall_heads(heads)
+        n = len(hs)
+        across = int(across) if across not in (None, "") else max(1, round(n ** 0.5))
+        if not 1 <= across <= n:
+            raise ValueError(f"across is 1 to {n} (the panels selected)")
+        rot = list(hs[0].get("rot") or [0, 0]) if isinstance(hs[0].get("rot"), (list, tuple)) else [0, 0]
+        for h, (x, y, z) in zip(hs, pix_mod.wall_layout(hs, across)):
+            h["x"], h["y"], h["z"] = x, y, z
+            h["rot"] = list(rot)
+        self.patch_rev += 1
+        down = -(-n // across)
+        got = pix_mod.wall_grid(pix_mod.units(hs))
+        size = f"one picture {got[1]} x {got[2]} pixels" if got else "panels of different sizes"
+        return {"heads": n, "across": across, "down": down,
+                **({"cols": got[1], "rows": got[2]} if got else {}),
+                "summary": f"{n} panels in a wall, {across} across x {down} down: {size}"}
+
+    def _a_wall_size(self, heads=None, **_):
+        """How big a picture the selected panels show as one wall (pixels
+        across x down), and whether they make a wall at all."""
+        hs = self._wall_heads(heads)
+        got = pix_mod.wall_grid(pix_mod.units(hs))
+        if got is None:
+            return {"wall": False, "panels": len(hs),
+                    "summary": "these panels don't make one screen: overlapping or far apart (Make a wall… lines them up)"}
+        cells, w, h = got
+        full = len(cells) == w * h
+        return {"wall": True, "cols": w, "rows": h, "panels": len(hs), "gaps": not full,
+                "summary": f"{len(hs)} panel(s) make a screen {w} x {h} pixels" + ("" if full else " (with gaps)")}
+
     def _a_set_grid(self, heads=None, cols=None, rows=None, order="rows", start="tl",
                     pitch=None, clear=False, **_):
         """How an LED panel's cells are laid out: cols x rows, wired row by
@@ -210,12 +254,13 @@ class PixelsMixin:
         if str(id) not in self._media():
             raise ValueError(f"no picture {id!r}")
         if view not in pix_mod.VIEWS:
-            raise ValueError("view is front, top or panel (each panel the whole picture)")
+            raise ValueError("view is front, top, panel (each panel the whole picture) or wall (one picture across the panels)")
         nums = self._pix_heads(heads, group)
         fid = self._pix_start("media", {"media": str(id), "view": view}, nums)
         return {"fx": fid, "heads": len(nums),
                 "summary": f"{self._media()[str(id)]['name']} on {len(nums)} light(s), "
-                           + ("each panel the whole picture" if view == "panel" else f"from the {view}")}
+                           + ("each panel the whole picture" if view == "panel"
+                              else "one picture across the wall" if view == "wall" else f"from the {view}")}
 
     def _a_run_matrix(self, effect=None, colours=None, direction="right", size=None, text="",
                       each=False, speed=0.5, beats=None, heads=None, group=None, **_):
@@ -308,9 +353,14 @@ class PixelsMixin:
             ckey = ("x", each, self.patch_rev, tuple(row["heads"]))
             if row.get("_plane", (None,))[0] != ckey:
                 pts = pix_mod.panel_points(us) if each else pix_mod.plane(us, "front")
+                wall = None if each or not all("col" in x for x in us) else pix_mod.wall_grid(us)
                 if each:
                     g = next((x for x in us if x.get("rows", 1) > 1), None)
                     size = (g["cols"], g["rows"]) if g else pix_mod.grid_size(pts)
+                elif wall:
+                    # panels side by side: one pattern across the wall, pixel for pixel
+                    cells, ww, hh = wall
+                    pts, size = [((c + 0.5) / ww, (r + 0.5) / hh) for c, r in cells], (ww, hh)
                 else:
                     size = pix_mod.grid_size(pts)
                 row["_plane"] = (ckey, pts, size)
@@ -322,12 +372,14 @@ class PixelsMixin:
             w, h, raw = got
             ckey = ("m", p["view"], self.patch_rev, tuple(row["heads"]))
             if row.get("_plane", (None,))[0] != ckey:
-                pts = pix_mod.panel_points(us) if p["view"] == "panel" else pix_mod.plane(us, p["view"])
+                pts = pix_mod.panel_points(us) if p["view"] == "panel" else pix_mod.wall_points(us) \
+                    if p["view"] == "wall" else pix_mod.plane(us, p["view"])
                 row["_plane"] = (ckey, pts)
             pts = row["_plane"][1]
-            if p["view"] == "panel":
-                # a panel's pixel centres onto the picture's: a 5 x 5 drawing
-                # lands pixel for pixel on a 5 x 5 panel, not blurred
+            if p["view"] in ("panel", "wall"):
+                # a panel's (or the wall's) pixel centres onto the picture's: a
+                # 5 x 5 drawing lands pixel for pixel on a 5 x 5 panel, a 10 x 10
+                # on a wall of four, not blurred
                 def ctr(u, n):
                     return (u * n - 0.5) / (n - 1) if n > 1 else 0.5
                 pts = [(ctr(u, w), ctr(v, h)) for u, v in pts]
