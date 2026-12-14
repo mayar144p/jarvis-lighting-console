@@ -39,11 +39,29 @@ and screens that don't fit a laptop (1440x900).  In this order:
 4. **A sheet to print**: already there (the review was wrong): Show ->
    Paperwork… (light plot, patch sheet, rigging; print / PDF) and the
    patch CSV export.
-5. **Ideas:** "make it look like this" (a photo of another show), a recap
-   after the night, practice mode (a recorded set plays at home), safe start
-   (a show fades up from black), rider check, a house show for guest
-   operators, the phone remote kept simple, the room lined up from a photo;
-   the installed app restarts into its update (Windows), a second operator.
+5. **Ideas** (2026-12-14):
+   - DONE **Safe start**: going live (or opening a show live) fades up from
+     black over 3 s (Settings -> Output; real output only).
+   - DONE **The night's recap**: counted while live, kept when the output
+     stops (last 30), offered in a bar; Copy as text.
+   - DONE **Hand over to a guest** (the house show): the lock menu locks the
+     desk and prints a one-page handover sheet (also on Paperwork).
+   - DONE **Practise at home**: the Sound window plays a recorded set and
+     the desk listens to it as to the room (124 BPM heard as 123.8).
+   - DONE **Tonight's rider**: paste a rider; plain rules find the lines
+     about the lights, quote them, offer strobe safety / disarm; the AI
+     operator is told.
+   - DONE **Make it look like this**: a photo's main colours in the browser
+     (no AI), spread across the selection; a seeing AI copies the whole look.
+     Not yet tried with a real vision model.
+   - Kept as it is: **the phone remote** is already simple (Buttons, Faders,
+     Cues, a screen lock, Blackout, Master, Release all).
+   - Open: **the room lined up from a photo** (needs a vision model and real
+     photos of a rig to get right); **the installed app restarts into its
+     update on Windows** (tools/update.py already updates a git install; an
+     installer feed needs a signed release channel); **a second operator**
+     (the desk has one programmer; two people programming at once is a
+     bigger change - two screens already share one programmer).
 
 **Later (keep on the list):** languages (A14 item 1 - Swedish first).
 **Waiting on things the cloud can't do:** Ableton Link against Live, a
