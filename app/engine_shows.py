@@ -53,9 +53,18 @@ class ShowMixin:
                     src = str(m["source"]).strip()[:120]
                     self.media[str(mid)[:16]] = {"name": str(m.get("name") or src)[:40], "kind": "ndi", "source": src}
                 else:
-                    w, h, _raw = pixels_mod.clean_media(m.get("w"), m.get("h"), m.get("data"))
-                    self.media[str(mid)[:16]] = {"name": str(m.get("name") or "picture")[:40], "kind": "image",
-                                                 "w": w, "h": h, "data": m["data"]}
+                    # a drawing or an animated GIF keeps its frames and their times
+                    n = max(1, min(64, int(m.get("frames") or 1)))
+                    w, h, _raw = pixels_mod.clean_media(m.get("w"), m.get("h"), m.get("data"), n)
+                    entry = {"name": str(m.get("name") or "picture")[:40], "kind": "image",
+                             "w": w, "h": h, "data": m["data"]}
+                    if n > 1:
+                        entry["frames"] = n
+                        entry["fps"] = max(0.2, min(30.0, float(m.get("fps") or 4)))
+                        d = m.get("delays")
+                        if isinstance(d, list) and len(d) == n:
+                            entry["delays"] = [max(0.02, min(10.0, float(x))) for x in d]
+                    self.media[str(mid)[:16]] = entry
             except (ValueError, TypeError, AttributeError, KeyError):
                 continue
 

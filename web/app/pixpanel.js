@@ -11,7 +11,9 @@ import { state } from "./store.js";
 import { $, h, toast, confirmBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
-import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels } from "./pixdraw.js";
+import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels } from "./pixdraw.js";
+
+const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 
 const SPACES = [["left-right", "Left → right"], ["right-left", "Right → left"], ["stage-out", "Stage → out"],
   ["back-in", "Out → stage"], ["up", "Bottom → top"], ["down", "Top → bottom"], ["centre-out", "Centre → out"],
@@ -47,6 +49,31 @@ async function addFile(file) {
     const r = await run("media_save", { name, kind: "video" }, { toast: true });
     if (r.ok) startVideo(r.id, file);
     return;
+  }
+  if (/gif$/i.test(file.type) || /\.gif$/i.test(file.name)) {
+    // an animated GIF keeps moving: all its frames (up to 64), each for its own time
+    try {
+      const got = await readPictureFile(file);
+      if (got.frames) {
+        const sw = got.frames[0].width, sh = got.frames[0].height, n = got.frames.length;
+        let k = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+        k = Math.min(k, Math.sqrt(MAX_ANIM_PIXELS / (sw * sh * n)));
+        const w = Math.max(1, Math.round(sw * k)), hh = Math.max(1, Math.round(sh * k));
+        const rgb = new Uint8Array(w * hh * n * 3);
+        got.frames.forEach((c, f) => pictureToPixels(c, w, hh, "stretch").forEach((px, i) => {
+          const o = (f * w * hh + i) * 3;
+          rgb[o] = parseInt(px.slice(1, 3), 16); rgb[o + 1] = parseInt(px.slice(3, 5), 16); rgb[o + 2] = parseInt(px.slice(5, 7), 16);
+        }));
+        let bin = "";
+        for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode.apply(null, rgb.subarray(i, i + 0x8000));
+        await run("media_save", { name, kind: "image", w, h: hh * n, data: btoa(bin), frames: n, delays: got.delays }, { toast: true });
+        if (got.thinned) toast(`The GIF has ${got.thinned} frames: ${n} of them kept, same speed`);
+        return;
+      }
+    } catch (e) {
+      toast(e.message || String(e), "bad");
+      return;
+    }
   }
   const url = URL.createObjectURL(file);
   try {
@@ -163,7 +190,7 @@ function mediaRow(m) {
   return h("div.fx-run",
     h("b", m.name), h("small", m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
       : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing")
-      : m.frames ? `drawing · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
+      : m.frames ? `moving · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
     play, runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
     m.kind === "image" && m.w <= 32 && m.h <= 32 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
     h("button.btn.small.ghost", { title: "Delete", onclick: async () => {

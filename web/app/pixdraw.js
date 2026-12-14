@@ -5,7 +5,8 @@
 // the whole picture").  A drawing with frames plays them one after another.
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, modal, toast, promptBox } from "./ui.js";
+import { h, modal, toast, promptBox, confirmBox } from "./ui.js";
+import { isGif, readGif, thinFrames } from "./gif.js";
 
 export const PATTERNS = [["stripes", "Stripes"], ["wipe", "Wipe"], ["plasma", "Plasma"], ["waves", "Waves"],
   ["sparkle", "Sparkle"], ["balls", "Bouncing balls"], ["circles", "Rings"], ["checker", "Checkerboard"],
@@ -51,7 +52,7 @@ export function matrixBlock(redraw) {
 
 // --- Draw on panels -----------------------------------------------------------
 const PALETTE = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0040ff", "#8000ff", "#ff00ff", "#ffffff", "#000000"];
-const MAX_FRAMES = 8;
+export const MAX_FRAMES = 64;      // the desk keeps at most this many (a longer GIF is thinned)
 
 const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -99,6 +100,30 @@ export function pictureToPixels(img, cols, rows, fit = "fit") {
   return px;
 }
 
+/** One decoded GIF frame as a canvas (something pictureToPixels can shrink). */
+export function gifFrameCanvas(gif, frame) {
+  const c = document.createElement("canvas");
+  c.width = gif.width; c.height = gif.height;
+  c.getContext("2d").putImageData(new ImageData(frame.rgba, gif.width, gif.height), 0, 0);
+  return c;
+}
+
+/** A picture file: {still} (an image) or {frames, delays} (an animated GIF,
+ * at most MAX_FRAMES frames as canvases, each with its time in seconds). */
+export async function readPictureFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (isGif(bytes)) {
+    const gif = readGif(bytes);
+    if (gif.frames.length > 1) {
+      const kept = thinFrames(gif.frames, MAX_FRAMES);
+      return { frames: kept.map((f) => gifFrameCanvas(gif, f)), delays: kept.map((f) => f.delay),
+        thinned: gif.frames.length > kept.length ? gif.frames.length : 0 };
+    }
+    return { still: gifFrameCanvas(gif, gif.frames[0]) };
+  }
+  return { still: await readPicture(file) };
+}
+
 async function readPicture(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -120,8 +145,14 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   let at = 0;
   let brush = "#ff0000";
   let fps = existing ? existing.fps : 4;
+  let delays = existing && existing.delays ? [...existing.delays] : null;   // each frame's own time (a GIF's)
   let painting = false;
-  let picture = null, pictureName = "", fit = "fit";
+  let picture = null, gifFrames = null, pictureName = "", fit = "fit";
+  // the picture again (after a new size or fit): a GIF fills every frame, a still one the frame you see
+  const applyPicture = () => {
+    if (gifFrames) { frames = gifFrames.map((c) => pictureToPixels(c, cols, rows, fit)); at = Math.min(at, frames.length - 1); }
+    else if (picture) frames[at] = pictureToPixels(picture, cols, rows, fit);
+  };
 
   const board = h("div.pd-board");
   const strip = h("div.pd-frames");
@@ -142,9 +173,11 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
     strip.replaceChildren(...frames.map((_, k) => h("button.chip" + (k === at ? ".on" : ""),
       { title: `Frame ${k + 1}`, onclick: () => { at = k; drawBoard(); } }, String(k + 1))),
     frames.length < MAX_FRAMES ? h("button.chip", { title: "A new frame, a copy of this one", onclick: () => {
-      frames.splice(at + 1, 0, [...frames[at]]); at += 1; drawBoard(); } }, "+ Frame") : null,
+      frames.splice(at + 1, 0, [...frames[at]]); if (delays) delays.splice(at + 1, 0, delays[at]);
+      gifFrames = null; at += 1; drawBoard(); } }, "+ Frame") : null,
     frames.length > 1 ? h("button.chip", { title: "Delete this frame", onclick: () => {
-      frames.splice(at, 1); at = Math.max(0, at - 1); drawBoard(); } }, "− Frame") : null);
+      frames.splice(at, 1); if (delays) delays.splice(at, 1);
+      gifFrames = null; at = Math.max(0, at - 1); drawBoard(); } }, "− Frame") : null);
   };
   const stop = () => { painting = false; };
   window.addEventListener("pointerup", stop);
@@ -157,7 +190,7 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
     frames = frames.map((f) => { const out = []; for (let y = 0; y < r; y++) for (let x = 0; x < c; x++)
       out.push(x < cols && y < rows ? f[y * cols + x] : "#000000"); return out; });
     cols = c; rows = r;
-    if (picture) frames[at] = pictureToPixels(picture, cols, rows, fit);
+    applyPicture();
     drawBoard(); note();
   };
   colsIn.addEventListener("change", resize);
@@ -169,27 +202,44 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
       : `The size of the selected panel${panels.length > 1 ? "s" : ""} (${cols} × ${rows}).`;
   };
   note();
-  const fpsIn = h("select.select", { title: "How fast the frames play", onchange: (e) => { fps = +e.target.value; } },
-    ...[[1, "1 a second"], [2, "2 a second"], [4, "4 a second"], [8, "8 a second"], [15, "15 a second"]].map(([v, l]) => h("option", { value: v }, l)));
-  fpsIn.value = String(fps);
+  const fpsIn = h("select.select", { title: "How fast the frames play", onchange: (e) => {
+    if (e.target.value !== "own") { fps = +e.target.value; delays = null; renderFps(); } } });
+  const renderFps = () => {
+    fpsIn.replaceChildren(...(delays ? [h("option", { value: "own" }, "Its own timing (the GIF's)")] : []),
+      ...[[1, "1 a second"], [2, "2 a second"], [4, "4 a second"], [8, "8 a second"], [15, "15 a second"], [25, "25 a second"]]
+        .map(([v, l]) => h("option", { value: v }, l)));
+    fpsIn.value = delays ? "own" : String(fps);
+  };
+  renderFps();
 
-  const picIn = h("input", { type: "file", accept: "image/png,image/*", hidden: true, onchange: async (e) => {
+  const picIn = h("input", { type: "file", accept: "image/png,image/gif,image/*", hidden: true, onchange: async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
     try {
-      picture = await readPicture(file);
+      const got = await readPictureFile(file);
+      if (got.frames) {
+        // an animated GIF: its frames become the drawing's, each with its own time
+        const drawn = frames.length > 1 || frames.some((f) => f.some((c) => c !== "#000000"));
+        if (drawn && !await confirmBox("An animated GIF", `Put its ${got.frames.length} frames in place of what is drawn here?`,
+          { ok: "Use the GIF" })) return;
+        gifFrames = got.frames; picture = null; delays = got.delays; at = 0;
+        if (got.thinned) toast(`The GIF has ${got.thinned} frames: ${got.frames.length} of them kept, same speed`);
+      } else {
+        picture = got.still; gifFrames = null;
+      }
       pictureName = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
-      frames[at] = pictureToPixels(picture, cols, rows, fit);
+      applyPicture();
       fitIn.disabled = false;
+      renderFps();
       drawBoard();
     } catch (err) { toast(err.message || String(err), "bad"); }
   } });
   const fitIn = h("select.select", { title: "How the picture goes on the panel", disabled: true,
-    onchange: (e) => { fit = e.target.value; if (picture) { frames[at] = pictureToPixels(picture, cols, rows, fit); drawBoard(); } } },
+    onchange: (e) => { fit = e.target.value; applyPicture(); drawBoard(); } },
   ...FITS.map(([v, l]) => h("option", { value: v }, l)));
   const tools = h("div.row-btns",
-    picIn, h("button.btn.small", { title: "Put a PNG (or JPG, GIF, WebP) on this frame, shrunk to the panel's pixels: then touch it up",
+    picIn, h("button.btn.small", { title: "Put a PNG (or JPG, WebP) on this frame, or an animated GIF on all of them, shrunk to the panel's pixels: then touch it up",
       onclick: () => picIn.click() }, "Picture…"), fitIn,
     h("button.btn.small", { title: "Fill this frame with the colour", onclick: () => { frames[at].fill(brush); drawBoard(); } }, "Fill"),
     h("button.btn.small", { title: "Clear this frame to black", onclick: () => { frames[at].fill("#000000"); drawBoard(); } }, "Clear"),
@@ -208,7 +258,8 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
       bytes[o] = r; bytes[o + 1] = g; bytes[o + 2] = b; }));
     let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
     const r = await run("media_save", { id: existing ? existing.id : undefined, name, w, h: hh, data: btoa(bin),
-      frames: frames.length, fps }, { toast: !play });
+      frames: frames.length, fps, ...(delays && delays.length === frames.length && frames.length > 1 ? { delays } : {}) },
+    { toast: !play });
     if (!r.ok) return;
     if (play) await run("run_media", { id: r.id, view: "panel" }, { toast: true });
     close();
@@ -218,7 +269,7 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
     body: h("div.pd",
       h("div.row-btns", h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
       swatchRow, board, h("div.row-btns", h("span.k", "Frames"), strip, fpsIn), tools,
-      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG). With more than one frame the drawing plays them in turn, on every selected panel.")),
+      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG or GIF). With more than one frame the drawing plays them in turn, on every selected panel. An animated GIF brings all its frames, each for its own time.")),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn", { onclick: () => send(false) }, "Keep"),
       h("button.btn.primary", { onclick: () => send(true) }, "Keep and play on the panels")],
@@ -233,7 +284,7 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
 export async function editDrawing(m) {
   const r = await run("media_get", { id: m.id }, { silentError: true });
   if (!r.ok) { toast("Couldn't open that drawing", "bad"); return; }
-  const { w, h: hh, data, frames = 1, fps = 4 } = r;
+  const { w, h: hh, data, frames = 1, fps = 4, delays = null } = r;
   const raw = atob(data);
   const rows = Math.max(1, Math.floor(hh / frames));
   const out = [];
@@ -243,7 +294,7 @@ export async function editDrawing(m) {
       f.push(hex(raw.charCodeAt(o), raw.charCodeAt(o + 1), raw.charCodeAt(o + 2))); }
     out.push(f);
   }
-  openDraw({ id: m.id, name: m.name, cols: w, rows, frames: out, fps });
+  openDraw({ id: m.id, name: m.name, cols: w, rows, frames: out, fps, delays });
 }
 
 /** Set how a panel's pixels are wired (which pixel is number 1, row by row or snaking). */

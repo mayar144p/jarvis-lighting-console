@@ -850,6 +850,15 @@ stays a line.
   with the brush, then **Keep and play on the panels**. Inside the drawing,
   **Picture…** puts a picture on the frame you see: a different PNG on each
   frame makes a slideshow or a simple animation.
+* **An animated GIF** keeps moving. Through **PNG onto the panels…** (or
+  **Picture…** in the drawing) it brings all its frames, shrunk to the
+  panels' pixels, each shown for its own time as in the GIF; the timing
+  menu says "Its own timing", or pick a steady speed instead. Touch up any
+  frame, then **Keep and play on the panels**. Through **+ Picture or
+  video…** it is kept as it is (up to 64 pixels across) and plays over the
+  rig, from the front, from above or on each panel. Up to 64 frames are
+  kept: a longer GIF keeps 64 of them at the same speed. A saved show keeps
+  them moving.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
   (row by row, snaking rows, column by column, snaking columns) and which

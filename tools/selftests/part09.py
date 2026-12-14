@@ -13960,6 +13960,30 @@ def test_led_panels() -> None:
             check("its frames play in turn", e._media_pixels(mid, now=100.1)[2] == f1 and e._media_pixels(mid, now=100.6)[2] == f2, "")
             bad = e.act("media_save", name="Big", w=5, h=11, data=base64.b64encode(bytes(165)).decode(), frames=2)
             check("frames that don't divide the picture are refused", not bad["ok"], str(bad))
+            # an animated GIF: many frames, each for its own time
+            n = 12
+            gif = b"".join(bytes([k * 20, 0, 0]) * 25 for k in range(n))
+            delays = [0.1] * 6 + [0.5] * 6
+            r = e.act("media_save", name="Spin", w=5, h=5 * n, data=base64.b64encode(gif).decode(), frames=n, delays=delays)
+            gid = r.get("id")
+            check("an animated GIF of 12 frames is kept (more than a drawing used to hold)", r.get("ok"), str(r)[:200])
+            at = lambda t: e._media_pixels(gid, now=t)[2][0] // 20
+            check("each frame plays for its own time: 0.1 s, then the slow ones 0.5 s, round again after 3.6 s",
+                  [at(t) for t in (0.05, 0.15, 0.55, 0.65, 0.85, 3.55, 3.65)] == [0, 1, 5, 6, 6, 11, 0],
+                  str([at(t) for t in (0.05, 0.15, 0.55, 0.65, 0.85, 3.55, 3.65)]))
+            check("opened again, it keeps its times", e.act("media_get", id=gid).get("delays") == delays, "")
+            bad = e.act("media_save", name="X", w=5, h=10, data=base64.b64encode(bytes(150)).decode(), frames=2, delays=[0.1])
+            check("times that don't match the frames are refused", not bad["ok"] and "times" in bad["error"], str(bad))
+            bad = e.act("media_save", name="X", w=5, h=5 * 65, data=base64.b64encode(bytes(75 * 65)).decode(), frames=65)
+            check("at most 64 frames", not bad["ok"] and "64" in bad["error"], str(bad))
+            # saved and opened again: drawings and GIFs keep moving
+            e.act("save_show", name="panels")
+            e.act("load_show", name="panels")
+            e.act("select_heads", heads=[e.patch[0]["head_no"], e.patch[1]["head_no"]])
+            mm = e._media()
+            check("after saving and opening the show: the drawing keeps its 2 frames, the GIF its 12 and their times",
+                  mm.get(mid, {}).get("frames") == 2 and mm.get(gid, {}).get("frames") == 12
+                  and mm[gid].get("delays") == delays and e._media_pixels(gid, now=0.65)[2][0] == 120, str({k: {kk: vv for kk, vv in v.items() if kk != "data"} for k, v in mm.items()}))
             r = e.act("run_media", id=mid, view="panel")
             check("played on each panel", r.get("ok") and "each panel" in r["summary"], str(r))
             out = e.build_frames(now=time.monotonic())
@@ -13977,7 +14001,101 @@ def test_led_panels() -> None:
     check("a PNG onto the panels: shrunk to their pixels (fit, fill or stretch), see-through is off, then touched up",
           all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Picture…"))
           and "PNG onto the panels…" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
-    check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
+          and "animated GIF" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+    check("a GIF from + Picture or video… keeps moving; in the drawing it brings every frame",
+          "readPictureFile" in (web / "pixpanel.js").read_text(encoding="utf-8")
+          and "delays" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+    _gif_decoder_check()
+
+
+# Two GIFs made with Pillow: 3 frames 6 x 4 (red, green, then blue with a
+# white corner drawn over it, 0.1 / 0.25 / 0.5 s), and one interlaced with a
+# see-through background, a "clear" between frames and a local colour table.
+_GIF_SMALL = ("R0lGODlhBgAEAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAABgAEAAAICwABCBxIsKDBgQEBACH5BAEZ"
+              "AAEALAAAAAAGAAQAgQD/AAAAAAAAAAAAAAgLAAEIHEiwoMGBAQEAIfkEATIAAgAsAAAAAAYABACB////AAD/AAAAAAAACAwAAQgMQLCgwYMIAwIAOw==")
+
+_GIF_SIM = r"""
+import { readGif, thinFrames, isGif } from "MODULE";
+const b64 = (s) => Uint8Array.from(Buffer.from(s, "base64"));
+const out = {};
+const g = readGif(b64("SMALL"));
+out.small = { w: g.width, h: g.height, delays: g.frames.map((f) => f.delay),
+  px: g.frames.map((f) => [Array.from(f.rgba.slice(0, 4)), Array.from(f.rgba.slice(5 * 4, 6 * 4))]) };
+const t = readGif(b64("TRICKY"));
+out.tricky = { n: t.frames.length, px: t.frames.map((f) => Array.from(f.rgba)) , w: t.width, h: t.height };
+out.thin = thinFrames([0, 1, 2, 3, 4, 5].map((n) => ({ n, delay: 0.1 })), 2).map((f) => [f.n, Math.round(f.delay * 100)]);
+out.notgif = isGif(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0]));
+try { readGif(b64("SMALL").slice(0, 40)); out.cut = "read"; } catch (e) { out.cut = String(e.message); }
+console.log(JSON.stringify(out));
+"""
+
+
+def _gif_decoder_check() -> None:
+    """The GIF reader (web/app/gif.js) under node, against what Pillow wrote."""
+    import base64
+    import io
+    import subprocess as _sp
+    from tools.selftests.common import _which
+    node = _which("node")
+    if node is None:
+        print("  skip  node not found")
+        return
+    tricky = _tricky_gif()
+    js = (_GIF_SIM.replace("MODULE", (ROOT / "web" / "app" / "gif.js").as_uri()).replace("SMALL", _GIF_SMALL)
+          .replace("TRICKY", base64.b64encode(tricky[0]).decode()))
+    proc = _sp.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=60)
+    try:
+        g = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        check("the GIF reader runs", False, proc.stderr[-400:])
+        return
+    s = g["small"]
+    check("a GIF's frames, sizes and times are read", s["w"] == 6 and s["h"] == 4 and s["delays"] == [0.1, 0.25, 0.5], str(s)[:200])
+    check("frame by frame: red, green, then blue with the white corner drawn on it",
+          s["px"] == [[[255, 0, 0, 255], [255, 0, 0, 255]], [[0, 255, 0, 255], [0, 255, 0, 255]],
+                      [[255, 255, 255, 255], [0, 0, 255, 255]]], str(s["px"]))
+    if tricky[1] is not None:
+        want = tricky[1]
+        got = g["tricky"]
+        same = got["n"] == len(want) and all(
+            [tuple(f[i * 4:i * 4 + 3]) if f[i * 4 + 3] else None for i in range(got["w"] * got["h"])] == w
+            for f, w in zip(got["px"], want))
+        check("an interlaced GIF with see-through parts and a clear between frames: every pixel as Pillow sees it", same,
+              f"{got['n']} frames")
+    check("a long GIF is thinned, keeping its speed", g["thin"] == [[0, 30], [3, 30]], str(g["thin"]))
+    check("a PNG isn't taken for a GIF; a cut-short GIF is refused in words",
+          g["notgif"] is False and "cut short" in g["cut"], f"{g['notgif']} {g['cut']}")
+
+
+def _tricky_gif():
+    """(bytes, [[(r, g, b) or None per pixel] per frame]) - None if Pillow is missing."""
+    try:
+        from PIL import Image, ImageDraw, ImageSequence
+    except ImportError:
+        return _b64_tricky(), None
+    import io
+    frames = []
+    for k in range(4):
+        im = Image.new("RGBA", (24, 18), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse((k * 4, 2, k * 4 + 10, 12), fill=(255, 40 * k, 0, 255))
+        d.rectangle((0, 14, 23, 17), fill=(0, 0, 255 - 40 * k, 255))
+        frames.append(im)
+    buf = io.BytesIO()
+    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=80, loop=0, disposal=2,
+                   interlace=True, transparency=0, optimize=False)
+    data = buf.getvalue()
+    want = []
+    for f in ImageSequence.Iterator(Image.open(io.BytesIO(data))):
+        rgba = f.convert("RGBA")
+        want.append([px[:3] if px[3] else None for px in rgba.getdata()])
+    return data, want
+
+
+def _b64_tricky() -> bytes:
+    import base64
+    return base64.b64decode(_GIF_SMALL)
 
 
 QLC_FX_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>

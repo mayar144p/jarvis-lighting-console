@@ -22,7 +22,8 @@ from app.engine_base import _fclamp, _truthy
 # a video frame older than this is a video nobody plays any more
 FRAME_STALE_S = 2.0
 MAX_MEDIA = 24
-MAX_FRAMES = 8                   # a drawing's frames
+MAX_FRAMES = 64                  # a drawing's (or an animated GIF's) frames
+MAX_PIXELS = 64 * 64 * 64        # all its frames together (about 0.8 MB)
 
 
 class PixelsMixin:
@@ -108,13 +109,14 @@ class PixelsMixin:
                            + (" scrolling" if p["speed"] else "")}
 
     def _a_media_save(self, name="", w=None, h=None, data=None, kind="image", id=None, source="",
-                      frames=1, fps=4, **_):
+                      frames=1, fps=4, delays=None, **_):
         """Keep a picture with the show (the browser sends it shrunk: w x h
         RGB, base64).  kind=video keeps only its name: the screen that
         plays it sends the frames.  kind=ndi: live video from the network,
         `source` its NDI name - the desktop app receives it and sends the
         frames, like a video.  A drawing (from Draw on the panels) can have `frames`, one
-        under another in the picture, played `fps` a second."""
+        under another in the picture, played `fps` a second - or each for
+        its own time, `delays` in seconds (an animated GIF's)."""
         kind = str(kind or "image")
         if kind not in ("image", "video", "ndi"):
             raise ValueError("kind is image, video or ndi")
@@ -129,11 +131,19 @@ class PixelsMixin:
         if kind == "ndi":
             entry["source"] = source
         if kind == "image":
-            n = max(1, min(MAX_FRAMES, int(frames or 1)))
+            n = int(frames or 1)
+            if not 1 <= n <= MAX_FRAMES:
+                raise ValueError(f"a drawing has 1 to {MAX_FRAMES} frames")
             ww, hh, raw = pix_mod.clean_media(w, h, data, n)
+            if ww * hh > MAX_PIXELS:
+                raise ValueError("too big to keep: fewer frames or a smaller picture")
             entry.update({"w": ww, "h": hh, "data": base64.b64encode(raw).decode("ascii")})
             if n > 1:
                 entry.update({"frames": n, "fps": _fclamp(fps if fps not in (None, "") else 4, 0.2, 30)})
+                if isinstance(delays, (list, tuple)) and delays:
+                    if len(delays) != n:
+                        raise ValueError(f"{n} frames need {n} times, not {len(delays)}")
+                    entry["delays"] = [round(_fclamp(d, 0.02, 10.0), 3) for d in delays]
         media[ident] = entry
         return {"id": ident, "media": self.media_public(), "summary": f"{entry['name']} kept with the show"
                 + (f" ({entry['frames']} frames)" if entry.get("frames") else "")}
@@ -144,7 +154,8 @@ class PixelsMixin:
         if not m or m.get("kind") != "image":
             raise ValueError(f"no picture {id!r}")
         return {"id": str(id), "name": m["name"], "w": m["w"], "h": m["h"], "data": m["data"],
-                "frames": m.get("frames", 1), "fps": m.get("fps", 4)}
+                "frames": m.get("frames", 1), "fps": m.get("fps", 4),
+                **({"delays": list(m["delays"])} if m.get("delays") else {})}
 
     def _a_media_delete(self, id=None, **_):
         if str(id) not in self._media():
@@ -249,7 +260,23 @@ class PixelsMixin:
         if n == 1:
             return m["w"], m["h"], got[1]
         fh = m["h"] // n
-        k = int((time.monotonic() if now is None else now) * float(m.get("fps") or 4)) % n
+        t = time.monotonic() if now is None else now
+        delays = m.get("delays")
+        if delays:
+            # each frame its own time (an animated GIF): where in the loop are we
+            cache = self.__dict__.setdefault("_media_cum", {})
+            got_cum = cache.get(ident)
+            if got_cum is None or got_cum[0] is not delays:
+                cum, s = [], 0.0
+                for d in delays:
+                    s += float(d)
+                    cum.append(s)
+                got_cum = cache[ident] = (delays, cum)
+            cum = got_cum[1]
+            at = t % cum[-1]
+            k = next((i for i, c in enumerate(cum) if at < c), n - 1)
+        else:
+            k = int(t * float(m.get("fps") or 4)) % n
         size = m["w"] * fh * 3
         return m["w"], fh, got[1][k * size:(k + 1) * size]
 
