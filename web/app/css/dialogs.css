@@ -356,3 +356,10 @@
 .rider-out h3 { margin: 6px 0; }
 .rider-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .rider-item > button { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+
+/* make it look like this (a photo) */
+.photo-look { display: grid; grid-template-columns: minmax(160px, 40%) 1fr; gap: 14px; align-items: start; }
+.photo-prev { width: 100%; border-radius: 6px; }
+.photo-sws { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.photo-sw { width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--line-strong); cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px; }
+.photo-sw span { font-size: var(--t-xs); background: var(--well); color: var(--text); border-radius: 3px; padding: 0 3px; }

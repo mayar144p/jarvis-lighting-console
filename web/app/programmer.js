@@ -486,6 +486,11 @@ function renderMarks() {
 }
 
 function wireColourMatch() {
+  const pl = $("#photo-look");
+  if (pl && !pl.dataset.wired) {
+    pl.dataset.wired = "1";
+    pl.addEventListener("click", () => import("./photolook.js").then((m) => m.openPhotoLook()));
+  }
   const b = $("#colour-match");
   if (b) b.addEventListener("click", () => import("./colourmatch.js").then((m) => m.openColourMatch()));
 }

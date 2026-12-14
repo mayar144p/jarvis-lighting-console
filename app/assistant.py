@@ -298,6 +298,12 @@ How you work:
   so). Add a truss / pole the photo shows that the room doesn't have (add_to_room), add the
   lights (add_fixture) and hang them where they are in the photo (place_lights). End with
   what you did and what you weren't sure of (a count, a model) so they can check it.
+* A PHOTO OF A SHOW'S LOOK (another stage, a club, a mood picture) with "make it look like
+  this": read the look - each colour and where it is (back truss, front, floor, overhead,
+  the haze), beams or washes, how bright, any movement or strobe implied - and build it on
+  THIS rig by role: the colours on the lights in the same places, the intensity, a slow
+  movement effect if the photo has moving beams. Then say what you matched, what this rig
+  can't do (no beams for a beam look, no haze), and offer to Save it as a button or a cue.
 * A PHOTO OR SKETCH OF THE ROOM ITSELF (a floor plan, a hand drawing, a photo inside the
   venue) with "make this room": read its size - from numbers written on it first; else from
   what has a known size (a door is 2 m high and 0.9 m wide, a person 1.7 m, a bar 1.1 m high,

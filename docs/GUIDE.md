@@ -430,6 +430,20 @@ a beam its gobo.
 4. To change it everywhere: set the new look, then right-click the palette →
    **Update from the programmer**. **Rename…** and **Delete** are there too.
 
+### Make it look like this (a photo)
+
+*Where:* Program → Colour → Look like a photo… (or type photo)
+
+Pick a photo of another show, a club you liked or a mood picture. The desk
+finds its main colours (the light in it, not the dark around it), each with
+its share of the light. Select the lights, then click a colour to put it on
+them, or **Spread them across the selected lights** (every other light, or
+every third...). Then **Save…** keeps it as a button or a cue. This works
+with no AI. With an AI that sees pictures, **Ask the AI to copy the whole
+look** sends the photo to the copilot, which reads where each colour is
+(back, front, floor), beams or washes, how bright and any movement, builds
+it on your rig and says what your rig can't do.
+
 ### Cues and playbacks
 
 *Where:* Programmer → Save…

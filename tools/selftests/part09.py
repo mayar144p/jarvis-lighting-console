@@ -13803,3 +13803,46 @@ def test_rider_check() -> None:
           and "openRider" in (app / "cmdbar.js").read_text(encoding="utf-8")
           and "export async function openRider(" in (app / "riderdialog.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Tonight's rider" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_photo_look() -> None:
+    """Make it look like this (A19 5): a photo's main colours are found in
+    the browser (no AI needed) - the light, not the dark around it, shades
+    of one colour as one - and put on or spread across the selected
+    lights; a seeing AI can copy the whole look (the copilot is told how)."""
+    print("Make it look like this: colours from a photo, or the whole look by the AI")
+    import json as _json
+    import subprocess
+    src = (ROOT / "web" / "app" / "photolook.js").read_text(encoding="utf-8")
+    fn = src[src.index("export function mainColours("):src.index("async function pixels(")].replace("export function", "function")
+    pre = src[src.index("const hex2"):src.index("/** The photo's main colours")]
+    script = pre + fn + """
+const px = [];
+const put = (r, g, b, n) => { for (let i = 0; i < n; i++) px.push(r, g, b, 255); };
+put(0, 0, 0, 600);           // the dark room
+put(20, 40, 250, 200); put(40, 70, 255, 100);     // blue, two shades
+put(250, 20, 230, 150);     // magenta
+put(200, 200, 200, 30);     // a little white
+console.log(JSON.stringify(mainColours(px)));
+"""
+    try:
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+        cols = _json.loads(out.stdout.strip() or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        cols = []
+        print("   (node:", exc, ")")
+    hexes = [c["hex"] for c in cols]
+    check("the main colours: blue first (the most light), then magenta", len(cols) >= 2
+          and hexes[0][5:7] == "ff" and hexes[1][1:3] == "ff" and hexes[1][5:7] != "00", str(cols))
+    check("two shades of blue are one colour", sum(1 for x in hexes if x[5:7] == "ff" and x[1:3] != "ff") == 1, str(cols))
+    check("the dark around the lights isn't a colour", "#000000" not in hexes, str(cols))
+    check("each colour as a light makes it (full)", all(max(int(x[i:i + 2], 16) for i in (1, 3, 5)) == 255 for x in hexes), str(hexes))
+    check("put on or spread across the selected lights", 'run("set_colour", { hex: c.hex }' in src
+          and "Spread them across the selected lights" in src, "")
+    check("a seeing AI copies the whole look, and the copilot is told how",
+          "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "assistant.py").read_text(encoding="utf-8"), "")
+    check("the screen: Program's colour tab and the command box open it",
+          'id="photo-look"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and "openPhotoLook" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+          and "openPhotoLook" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### Make it look like this (a photo)" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

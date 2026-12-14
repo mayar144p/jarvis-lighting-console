@@ -28,6 +28,7 @@ const ACTIONS = [
   { t: "Hand over to a guest…", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
   { t: "Practise with a recorded set…", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("./sounddialog.js", "openSoundDialog") },
   { t: "Tonight's rider…", k: "rider dj artist requirements no strobes haze tech rider paste", run: () => lazy("./riderdialog.js", "openRider") },
+  { t: "Look like a photo…", k: "photo picture look like this copy look colours from image mood", run: () => lazy("./photolook.js", "openPhotoLook") },
   { t: "The night's recap…", k: "recap night report summary what happened last night errors", run: () => lazy("./recap.js", "openRecap") },
   { t: "Add lights…", k: "add fixtures patch fixture library", run: () => openAddDialog() },
   { t: "Build a fixture yourself…", k: "build make create new fixture profile by hand manually custom generic channels own", run: () => lazy("./lightdialogs.js", "openFixtureBuilder") },
