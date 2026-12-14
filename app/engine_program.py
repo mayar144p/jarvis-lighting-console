@@ -739,6 +739,8 @@ class ProgrammerMixin:
         is needed.  `rig`: what the wire gets - an effect started while in
         blind (preview) runs in 3D only, so it is left out.
         """
+        if "_video_players" in self.__dict__ or any(f.get("pix") == "media" for f in self.fx):
+            self._video_tick(time.monotonic())   # (the desk's own video player, kept in step)
         if not self.fx:
             return {}
         now = time.monotonic() if now is None else now

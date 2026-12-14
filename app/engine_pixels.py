@@ -3,8 +3,10 @@ colours across the room, and a picture or a video laid over the lights.
 Pixel bars and panels count cell by cell.
 
 Pictures are kept with the show (small: the browser shrinks them to at
-most 96 x 96).  A video stays in the browser that plays it: that screen
-sends its frames here while it plays, and the lights show the latest one.
+most 96 x 96).  A video's clip is kept on this computer (the screens
+folder, so the show and its pack carry it): the desk plays it itself with
+FFmpeg (app/videoplay.py), or, without FFmpeg, a browser window plays it
+and sends its frames here.  The lights show the latest frame.
 
 Part of the Engine class (see app/engine.py): a mixin, so `self` is the
 Engine and every other part is reachable through it.
@@ -13,10 +15,12 @@ from __future__ import annotations
 
 import base64
 import os
+import threading
 import time
 
 from app import merge
 from app import pixels as pix_mod
+from app import videoplay
 from app.engine_base import _fclamp, _truthy
 
 # a video frame older than this is a video nobody plays any more
@@ -37,13 +41,102 @@ class PixelsMixin:
         now = time.monotonic()
         live = self.__dict__.get("_media_live") or {}
         want = self._media_wanted()
+        used = {f["params"].get("media") for f in self.fx if f.get("pix") == "media"}
         return [{"id": k, "name": v["name"], "kind": v["kind"], "w": v.get("w"),
                  "h": v.get("h") // v.get("frames", 1) if v.get("h") else None,
                  **({"frames": v["frames"]} if v.get("frames") else {}),
                  **({"source": v["source"]} if v.get("source") else {}),
                  "playing": k in live and now - live[k][3] < FRAME_STALE_S,
-                 **({"want": want[k]} if k in want else {})}
+                 **({"want": want[k]} if k in want else {}),
+                 **({"in_use": True} if k in used else {}),
+                 **(self._video_public(k, v) if v["kind"] == "video" else {})}
                 for k, v in self._media().items()]
+
+    # -- the desk's own video player (app/videoplay.py) -----------------------
+    def _video_public(self, k: str, v: dict) -> dict:
+        """A video: its clip, whether this computer plays it by itself (FFmpeg
+        here, and the clip kept) and why not, when it can't."""
+        if not v.get("clip"):
+            return {"desk": False, "desk_why": "the clip isn't kept on this computer: pick the file once"}
+        if not videoplay.clip_path(v["clip"]):
+            return {"clip": v["clip"], "desk": False, "desk_why": "the clip is missing from this computer: pick the file again"}
+        players = self.__dict__.get("_video_players")
+        err = players.error(k) if players else ""
+        if not videoplay.find_ffmpeg():
+            return {"clip": v["clip"], "desk": False,
+                    "desk_why": "FFmpeg isn't installed, so a window of the desk has to play it"}
+        return {"clip": v["clip"], "desk": True, **({"desk_why": err} if err else {}),
+                "desk_playing": bool(players and players.playing(k))}
+
+    def _video_frame(self, mid: str, w: int, h: int, rgb: bytes) -> None:
+        with self.lock:
+            if mid in self._media():
+                self.__dict__.setdefault("_media_live", {})[mid] = (w, h, rgb, time.monotonic())
+
+    def _video_tick(self, now: float) -> None:
+        """Keep the desk's players in step with the effects (a few times a
+        second, from the frame builder): a video starts when an effect plays
+        it, changes size with the panels, stops with the effect."""
+        if now - self.__dict__.get("_video_at", -1.0) < 0.3:
+            return
+        self._video_at = now
+        players = self.__dict__.get("_video_players")
+        media = self.__dict__.get("media") or {}
+        wanted: dict[str, tuple] = {}
+        for f in self.fx:
+            if f.get("pix") != "media":
+                continue
+            mid = f["params"].get("media")
+            m = media.get(mid)
+            if not m or m.get("kind") != "video" or not m.get("clip") or "_target" not in f:
+                continue                    # (not yet laid out: next time, at the right size)
+            path = videoplay.clip_path(m["clip"])
+            if not path:
+                continue
+            t = f.get("_target")
+            w, h, fit = t if t else (videoplay.FREE_SIZE + ("stretch",))
+            if mid not in wanted or w * h > wanted[mid][1] * wanted[mid][2]:
+                wanted[mid] = (path, w, h, fit)
+        if not wanted and not players:
+            return
+        if players is None:
+            players = self._video_players = videoplay.Players(self._video_frame)
+        players.sync(wanted)
+        if wanted:
+            self._video_keeper()
+
+    def _video_keeper(self) -> None:
+        """A video plays with no window open and the desk not live (nothing
+        else building frames): this keeps the players in step meanwhile, and
+        ends itself once no video has played for a while."""
+        t = self.__dict__.get("_video_keep")
+        if t is not None and t.is_alive():
+            return
+        stop = self.__dict__.setdefault("_video_keep_stop", threading.Event())
+
+        def keep() -> None:
+            idle = 0.0
+            while not stop.wait(0.3):
+                now = time.monotonic()
+                players = self.__dict__.get("_video_players")
+                busy = any(f.get("pix") == "media" for f in self.fx) or bool(players and players.live)
+                idle = 0.0 if busy else idle + 0.3
+                if idle > 5.0:
+                    return
+                if now - self.__dict__.get("_video_at", -1.0) > 0.6:
+                    with self.lock:
+                        self._fx_values(now)      # (what the frame builder does: the players follow it)
+
+        t = self._video_keep = threading.Thread(target=keep, name="haze-video-keeper", daemon=True)
+        t.start()
+
+    def _video_stop_all(self) -> None:
+        ev = self.__dict__.get("_video_keep_stop")
+        if ev:
+            ev.set()
+        players = self.__dict__.get("_video_players")
+        if players:
+            players.stop_all()
 
     def _media_wanted(self) -> dict:
         """For each video playing on panels or a wall: the size and fit its
@@ -76,6 +169,8 @@ class PixelsMixin:
         self._fx_seq += 1
         self.fx.append({"id": self._fx_seq, "pix": kind, "params": dict(params), "heads": list(nums),
                         "t0": time.monotonic(), "duration": None})
+        if kind == "media":
+            self._video_keeper()
         return self._fx_seq
 
     PIX_KINDS = ("gradient", "media", "matrix")
@@ -125,14 +220,16 @@ class PixelsMixin:
                            + (" scrolling" if p["speed"] else "")}
 
     def _a_media_save(self, name="", w=None, h=None, data=None, kind="image", id=None, source="",
-                      frames=1, fps=4, delays=None, **_):
+                      frames=1, fps=4, delays=None, clip=None, **_):
         """Keep a picture with the show (the browser sends it shrunk: w x h
         RGB, base64).  kind=video keeps only its name: the screen that
         plays it sends the frames.  kind=ndi: live video from the network,
         `source` its NDI name - the desktop app receives it and sends the
         frames, like a video.  A drawing (from Draw on the panels) can have `frames`, one
         under another in the picture, played `fps` a second - or each for
-        its own time, `delays` in seconds (an animated GIF's)."""
+        its own time, `delays` in seconds (an animated GIF's).  A video's
+        `clip`: the id of its file, sent to the desk first (kept on this
+        computer, so the show plays it after opening it again)."""
         kind = str(kind or "image")
         if kind not in ("image", "video", "ndi"):
             raise ValueError("kind is image, video or ndi")
@@ -146,6 +243,10 @@ class PixelsMixin:
         entry = {"name": str(name or source or kind).strip()[:40] or kind, "kind": kind}
         if kind == "ndi":
             entry["source"] = source
+        if kind == "video" and clip:
+            if not videoplay.clip_path(clip):
+                raise ValueError("that clip isn't on this computer: send the file again")
+            entry["clip"] = "".join(ch for ch in str(clip) if ch.isalnum())[:64]
         if kind == "image":
             n = int(frames or 1)
             if not 1 <= n <= MAX_FRAMES:

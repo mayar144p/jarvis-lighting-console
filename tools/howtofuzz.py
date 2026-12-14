@@ -89,7 +89,8 @@ TOPICS: list[tuple[str, list[str]]] = [
                      "my led matrix looks scrambled", "animate a drawing on the panels",
                      "make a video wall out of my led panels", "spread one picture across several panels",
                      "put a gif on my led panels", "play a video across my led wall",
-                     "play an mp4 video on my led panels"]),
+                     "play an mp4 video on my led panels",
+                     "keep the video playing on the panels with the window closed"]),
     (r"Moving over from QLC", ["open my qlc+ show", "import a qlc file", "bring my efx over from qlc"]),
 ]
 TEMPLATES = [

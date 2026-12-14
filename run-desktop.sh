@@ -36,6 +36,10 @@ has python3 || install "Python 3" python "python3" "python3" "python" \
     || { echo "Python 3 couldn't be installed - get it from https://www.python.org and run this again." >&2; exit 1; }
 # Git keeps the desk up to date; it runs without it, so a failed install doesn't stop it
 has git || install "Git" git git git git || echo "Git wasn't installed: the desk runs, but won't update itself." >&2
+# FFmpeg lets the desk play videos on the LED panels by itself (no window has
+# to stay open); without it a window plays them, so a failed install doesn't stop it
+has ffmpeg || install "FFmpeg" ffmpeg ffmpeg ffmpeg-free ffmpeg \
+    || echo "FFmpeg wasn't installed: videos on the panels play while a desk window is open." >&2
 
 cd desktop || exit 1
 if [ ! -d node_modules/electron ]; then

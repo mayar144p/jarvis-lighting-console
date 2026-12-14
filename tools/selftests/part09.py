@@ -13918,7 +13918,7 @@ def test_led_panels() -> None:
             e.act("select_heads", heads=[p1["head_no"], p2["head_no"]])
             seen = {}
             for eff in pix.MATRIX:
-                e.act("fx_clear")
+                e.act("stop_fx")
                 r = e.act("run_matrix", effect=eff, colours=["#ff0000", "#000000", "#0000ff"],
                           text="HI" if eff == "text" else "", speed=0.5)
                 t0 = time.monotonic()
@@ -13926,7 +13926,7 @@ def test_led_panels() -> None:
                 lit = {tuple(sorted((k, bytes(v)) for k, v in f.items())) for f in frames}
                 seen[eff] = r.get("ok") and len(lit) == 2
             check("every pattern runs and moves: " + ", ".join(pix.MATRIX), all(seen.values()), str(seen))
-            e.act("fx_clear")
+            e.act("stop_fx")
             r = e.act("run_matrix", effect="text", text="A", colours=["#ff0000", "#000000"], each=True, speed=0)
             check("scrolling text, each panel on its own", r.get("ok") and "each panel" in r["summary"], str(r))
             row = next(f for f in e.fx if f.get("pix") == "matrix")
@@ -13935,13 +13935,13 @@ def test_led_panels() -> None:
             bad = e.act("run_matrix", effect="text", text="")
             check("text with nothing to say is refused", not bad["ok"] and "text" in bad["error"], str(bad))
             # a button keeps it
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_matrix", effect="plasma", colours=["#00ff00", "#000000"])
             b = e.act("quick_from_programmer", label="Plasma", on=False)
             btn = next((x for x in e.quick if x["label"] == "Plasma"), None)
             check("a button made from it keeps the pattern",
                   b.get("ok") and btn and any(i["name"] == "pix:matrix" for i in btn.get("fx_list") or []), str(btn)[:300])
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("quick_press", id=btn["id"])
             check("pressing the button runs the pattern again",
                   any(f.get("pix") == "matrix" and f["params"]["effect"] == "plasma" for f in e.fx), str(e.fx)[:200])
@@ -14248,18 +14248,18 @@ def test_panel_wall() -> None:
             check("a picture across the wall: each panel shows its own quarter, pixel for pixel",
                   r.get("ok") and "across the wall" in r["summary"] and got == [q[(0, 0)], q[(1, 0)], q[(0, 1)], q[(1, 1)]]
                   and v[1]["red@25"] == 255 and v[4]["blue@25"] == 0, str(got))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_matrix", effect="stripes", colours=["#ff0000", "#000000"])
             e._fx_values(time.monotonic())
             row = next(f for f in e.fx if f.get("pix") == "matrix")
             check("a pattern runs across the wall as one 10 x 10 screen", row["_plane"][2] == (10, 10), str(row["_plane"][2]))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_media", id=m["id"], view="panel")
             v = e._fx_values(time.monotonic())
             check("'On each panel' still shows the whole picture on every panel",
                   all((v[n]["red@1"], v[n]["green@1"]) == (255, 0) and v[n]["red@25"] == 255 and v[n]["green@25"] == 255
                       for n in (1, 2, 3, 4)), str({n: v[n]["red@25"] for n in (1, 2, 3, 4)}))
-            e.act("fx_clear")
+            e.act("stop_fx")
             # a wall turned to face a corner of the room
             for h in e.patch:
                 h["rot"] = [45, 0]
@@ -14345,23 +14345,23 @@ def test_video_wall() -> None:
             v = frame(40, 20, (255, 0, 0), (0, 0, 255))
             check("a frame of another shape fills the wall too (top and bottom cropped)",
                   first_px(v) == [(255, 0), (255, 0), (0, 255), (0, 255)], str(first_px(v)))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_media", id=mid, view="wall")
             v = frame(10, 10, (255, 0, 0), (0, 0, 255))
             check("Whole picture: a square frame on a long wall, black bars at the ends",
                   (v[1]["red@1"], v[1]["blue@1"]) == (0, 0) and (v[4]["red@25"], v[4]["blue@25"]) == (0, 0)
                   and v[2]["red@5"] == 255 and v[3]["blue@1"] == 255, str(first_px(v)))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_media", id=mid, view="wall", fit="stretch")
             v = frame(20, 20, (255, 0, 0), (0, 0, 255))
             check("Stretch: squashed across the whole wall, no bars",
                   first_px(v) == [(255, 0), (255, 0), (0, 255), (0, 255)], str(first_px(v)))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_media", id=mid, view="panel", fit="fill")
             e._fx_values(time.monotonic())
             want = next(x for x in e.media_public() if x["id"] == mid).get("want")
             check("on each panel: frames the size of one panel", want == {"w": 5, "h": 5, "fit": "fill"}, str(want))
-            e.act("fx_clear")
+            e.act("stop_fx")
             e.act("run_media", id=mid, view="front")
             e._fx_values(time.monotonic())
             check("seen from the front: no size asked, the frame is laid over the rig as before",
@@ -14375,3 +14375,105 @@ def test_video_wall() -> None:
           "Video onto the panels…" in pp and "Fill (crop the edges)" in pp and "frameFor" in pp
           and "export function shrinkTo" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "Video onto the panels…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_desk_video() -> None:
+    """Videos save with the show, and the desk plays them by itself: the clip
+    is kept on this computer (with the stage screens' clips, so a show pack
+    carries it), and FFmpeg plays it at the wall's size - no window needs to
+    stay open.  Without FFmpeg a window plays the desk's copy, nothing to
+    pick again."""
+    print("Videos saved with the show, played by the desk itself")
+    import os
+    import shutil
+    import subprocess
+    from app import engine as eng
+    from app import showpack, videoplay
+
+    check("FFmpeg's picture steps: fill crops, whole picture pads, stretch squashes, 25 a second",
+          "crop=20:5" in videoplay._filter(20, 5, "fill") and "pad=20:5" in videoplay._filter(20, 5, "fit")
+          and "force_original" not in videoplay._filter(20, 5, "stretch") and "fps=25" in videoplay._filter(20, 5, "fill"), "")
+    old, old_env = config.DATA, os.environ.get("HAZE_FFMPEG")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        config.DATA = tmp
+        (tmp / "screens").mkdir()
+        exe = shutil.which("ffmpeg")
+        clip = "c0ffee" * 5 + "ab"
+        if exe:
+            # a little clip: red on the left half, blue on the right
+            subprocess.run([exe, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=32x18:d=2", "-f", "lavfi",
+                            "-i", "color=c=blue:s=32x18:d=2", "-filter_complex", "hstack", "-c:v", "mpeg4", "-q:v", "2",
+                            str(tmp / "screens" / f"{clip}.mp4")], check=True, timeout=60)
+        else:
+            (tmp / "screens" / f"{clip}.mp4").write_bytes(b"\0\0\0\x18ftypmp42" + bytes(64))
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        os.environ["HAZE_FFMPEG"] = "off"
+        videoplay.forget()
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            e.act("add_heads", query="LED Matrix 5x5", qty=4)
+            e.act("select_heads", heads=[1, 2, 3, 4])
+            e.act("panel_wall", across=4)
+            bad = e.act("media_save", name="Gone", kind="video", clip="feedbeef")
+            check("a clip that isn't on this computer is refused in words", not bad["ok"] and "send the file" in bad["error"], str(bad))
+            r = e.act("media_save", name="Halves", kind="video", clip=clip)
+            mid = r["id"]
+            m = next(x for x in r["media"] if x["id"] == mid)
+            check("without FFmpeg: kept, and the screen says a window plays it (from the desk's copy)",
+                  r.get("ok") and m["clip"] == clip and m["desk"] is False and "FFmpeg" in m["desk_why"], str(m))
+            e.act("save_show", name="Vid")
+            saved = json.loads((tmp / "s" / "Vid.json").read_text(encoding="utf-8"))
+            check("the saved show keeps the clip", saved["media"][mid].get("clip") == clip, str(saved["media"]))
+            check("a show pack (Save everything to a file) carries the clip",
+                  any(p.name.startswith(clip) for _f, p in showpack._files(json.dumps(saved))), "")
+            e.act("media_delete", id=mid)
+            e.act("load_show", name="Vid")
+            m = next((x for x in e.media_public() if x["id"] == mid), {})
+            check("opened again: the video and its clip are back", m.get("clip") == clip and m.get("kind") == "video", str(m))
+            if exe:
+                os.environ.pop("HAZE_FFMPEG", None)
+                videoplay.forget()
+                m = next(x for x in e.media_public() if x["id"] == mid)
+                check("with FFmpeg: the desk plays it by itself", m["desk"] is True and not m.get("desk_why"), str(m))
+                e.act("select_heads", heads=[1, 2, 3, 4])
+                e.act("run_media", id=mid, view="wall", fit="fill")
+                # nothing calls the frame builder here (no window, not live): the desk's own keeper does
+                live, t_end = None, time.monotonic() + 8
+                while time.monotonic() < t_end:
+                    live = (e.__dict__.get("_media_live") or {}).get(mid)
+                    if live:
+                        break
+                    time.sleep(0.1)
+                check("frames come from the desk's player, shaped for the wall: 20 x 5",
+                      live is not None and live[:2] == (20, 5), str(live and live[:2]))
+                with e.lock:
+                    v = e._fx_values(time.monotonic())
+                px = [(v[n]["red@1"] > 200, v[n]["blue@1"] > 200) for n in (1, 2, 3, 4)]
+                check("the left two panels red, the right two blue", px == [(True, False), (True, False), (False, True), (False, True)], str(px))
+                m = next(x for x in e.media_public() if x["id"] == mid)
+                check("the screen says the desk plays it", m.get("desk_playing") and m.get("in_use"), str(m))
+                e.act("stop_fx")
+                t_end = time.monotonic() + 5
+                while time.monotonic() < t_end and e._video_players.live:
+                    time.sleep(0.1)
+                check("the effect stopped: the player stops too", not e._video_players.live, "")
+            else:
+                check("FFmpeg isn't on this computer: the playing part is skipped", True, "")
+        finally:
+            e.shutdown()
+            config.DATA = old
+            if old_env is None:
+                os.environ.pop("HAZE_FFMPEG", None)
+            else:
+                os.environ["HAZE_FFMPEG"] = old_env
+            videoplay.forget()
+    pp = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
+    check("the screen: the file goes to the desk once; the desk plays it, or this window from the desk's copy",
+          "uploadClip" in pp and "keepVideo" in pp and "clipUrl" in pp and "the desk plays it" in pp and "Pick the file…" in pp, "")
+    check("the desktop app's start-up installs FFmpeg (Windows, Mac, Linux), and goes on without it",
+          "Gyan.FFmpeg" in (ROOT / "run-desktop.bat").read_text(encoding="utf-8")
+          and "ffmpeg" in (ROOT / "run-desktop.sh").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "FFmpeg" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

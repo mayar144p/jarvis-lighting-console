@@ -48,7 +48,11 @@ class ShowMixin:
         for mid, m in (payload.get("media") or {}).items() if isinstance(payload.get("media"), dict) else []:
             try:
                 if m.get("kind") == "video":
-                    self.media[str(mid)[:16]] = {"name": str(m.get("name") or "video")[:40], "kind": "video"}
+                    entry = {"name": str(m.get("name") or "video")[:40], "kind": "video"}
+                    clip = "".join(ch for ch in str(m.get("clip") or "") if ch.isalnum())[:64]
+                    if clip:
+                        entry["clip"] = clip        # (its file, kept on this computer: missing is said on screen)
+                    self.media[str(mid)[:16]] = entry
                 elif m.get("kind") == "ndi" and str(m.get("source") or "").strip():
                     src = str(m["source"]).strip()[:120]
                     self.media[str(mid)[:16]] = {"name": str(m.get("name") or src)[:40], "kind": "ndi", "source": src}

@@ -10,6 +10,7 @@ cd /d "%~dp0"
 call :need_node || goto failed
 call :need_python || goto failed
 call :need_git
+call :need_ffmpeg
 
 cd /d "%~dp0desktop"
 if exist "node_modules\electron\dist\electron.exe" goto ready
@@ -99,6 +100,19 @@ echo Git isn't installed - installing it (once)...
 call :winget Git.Git "Git" https://git-scm.com/download/win || exit /b 0
 call :refresh_path
 if exist "%ProgramFiles%\Git\cmd\git.exe" set "PATH=%ProgramFiles%\Git\cmd;%PATH%"
+exit /b 0
+
+rem FFmpeg lets the desk play videos on the LED panels by itself (no window
+rem has to stay open); without it a window plays them, so a failed install
+rem doesn't stop the desk - and no download page opens for it
+:need_ffmpeg
+where ffmpeg >nul 2>nul && exit /b 0
+if exist "%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe" exit /b 0
+where winget >nul 2>nul || exit /b 0
+echo FFmpeg isn't installed - installing it (once, for videos on the LED panels)...
+winget install --exact --id Gyan.FFmpeg --silent --accept-source-agreements --accept-package-agreements
+if errorlevel 1 echo FFmpeg wasn't installed: videos on the panels play while a desk window is open.
+call :refresh_path
 exit /b 0
 
 rem :winget <id> <name> <download page> [extra winget arguments]

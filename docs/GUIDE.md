@@ -881,16 +881,31 @@ stays a line.
   drawing shows "Each panel" only, they are apart or overlap, and **Make a
   wall…** lines them up. A wall turned to face a corner works too.
 * **Video onto the panels…** Select the panels (or the wall), pick a video
-  file (MP4 or WebM). It starts playing straight away: across the wall
-  when the panels are side by side, otherwise on each panel. The video
-  plays in this browser, and the desk takes each frame, shrunk to exactly
-  the wall's pixels (20 x 5 for four 5 x 5 panels in a row), so every
-  pixel shows its own part of the picture. Keep this window open while it
-  plays. In the list of pictures, the menu beside a video says what
-  happens when its shape isn't the wall's: **Fill (crop the edges)**, the
-  usual for video, fills every pixel; **Whole picture** shows all of it
-  with black bars; **Stretch** squashes it to fit. A saved show keeps the
-  video's name: after opening the show again, pick the file once more.
+  file (MP4, WebM or MOV, up to 500 MB). It starts playing straight away:
+  across the wall when the panels are side by side, otherwise on each
+  panel. Each frame is shrunk to exactly the wall's pixels (20 x 5 for four
+  5 x 5 panels in a row), so every pixel shows its own part of the picture.
+  In the list of pictures, the menu beside a video says what happens when
+  its shape isn't the wall's: **Fill (crop the edges)**, the usual for
+  video, fills every pixel; **Whole picture** shows all of it with black
+  bars; **Stretch** squashes it to fit.
+  * **It saves with the show.** The file is sent to the desk once and
+    kept on its computer, with the stage screens' clips. Open the show
+    again and the video is there: press **Across the wall** (or a button
+    that plays it) and it runs. **Save everything to a file…** takes the
+    video along to another computer.
+  * **The desk plays it by itself.** With FFmpeg (a free video program)
+    on the desk's computer, no window has to stay open: close the desk,
+    use other programs, turn the screen off, and the video keeps playing
+    on the panels, looped, at its own speed. The list says "the desk
+    plays it". Opening Haze with run-desktop installs FFmpeg the first
+    time; otherwise install it once yourself (Windows: `winget install
+    Gyan.FFmpeg`; Mac: `brew install ffmpeg`; Linux: your package
+    manager's `ffmpeg`), and the desk finds it within a minute.
+  * Without FFmpeg, the list says so, and a desk window plays the video
+    from the desk's copy (no file to pick again); keep one window open
+    while it plays. A video saved before this (kept by name only) shows
+    **Pick the file…**: pick it once and it is kept from then on.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
   (row by row, snaking rows, column by column, snaking columns) and which

@@ -361,6 +361,7 @@ class OutputMixin:
             ev.set()
         self._osc_stop()
         self._hue_stop()
+        self._video_stop_all()
         self._standby_stop_thread()
         try:
             self._autosave(force=True)     # never lose the last edit

@@ -1,11 +1,13 @@
 // FX tab -> Paint the rig: a gradient of colours across the room, and a
 // picture or a video laid over the lights.  Pixel bars and panels count
 // cell by cell.  A picture is shrunk here (at most 64 pixels each way) and
-// kept with the show; a video stays in this browser: while it plays here,
-// its frames go to the desk and the lights follow.  An NDI source (live
-// video from the network, the desktop app) is kept by name and sent the
-// same way while this screen uses it.
-import { post } from "./api.js";
+// kept with the show.  A video's file is sent to the desk once and kept
+// there with the show: the desk plays it by itself (with FFmpeg), so no
+// window needs to stay open; without FFmpeg this browser plays it from the
+// desk and sends its frames.  An NDI source (live video from the network,
+// the desktop app) is kept by name and sent the same way while this screen
+// uses it.
+import { post, token } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { $, h, toast, confirmBox, promptBox } from "./ui.js";
@@ -58,14 +60,49 @@ function frameFor(id, src, sw, sh, canvas) {
   return { w: want.w, h: want.h, data: btoa(bin) };
 }
 
+/** A video file to the desk, once: kept on that computer with the show (the
+ * same store as the stage screens' clips).  Its id, or null (said why). */
+async function uploadClip(file) {
+  toast(`Sending ${file.name} to the desk…`, "", 2000);
+  try {
+    const t = token();
+    const r = await fetch("/api/console/screen_media", { method: "POST", body: file,
+      headers: { "Content-Type": "application/x-haze-upload", ...(t ? { "X-Haze-Token": t } : {}) } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.id) throw new Error(d.error || `the upload failed (${r.status})`);
+    if (d.kind !== "clip") throw new Error("that isn't a video the desk can play (MP4, WebM or MOV)");
+    return d.id;
+  } catch (e) {
+    toast(`The video wasn't kept: ${e.message || e}`, "bad", 6000);
+    return null;
+  }
+}
+
+/** Keep a video (a new one, or the file for one kept by name only): its file
+ * goes to the desk, then the desk plays it - or, without FFmpeg there, this
+ * browser does.  The media id, or null. */
+async function keepVideo(file, id = null) {
+  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
+  const clip = await uploadClip(file);
+  if (!clip) return null;
+  const old = id && media().find((m) => m.id === id);
+  const r = await run("media_save", { name: old ? old.name : name, kind: "video", clip, ...(id ? { id } : {}) }, { toast: !id });
+  if (!r.ok) return null;
+  const m = (r.media || []).find((x) => x.id === r.id);
+  if (m && !m.desk) startVideo(r.id, clipUrl(clip));
+  else stopVideo(r.id);
+  return r.id;
+}
+
+const clipUrl = (clip) => "/api/console/screen_media?id=" + encodeURIComponent(clip);
+
 async function addFile(file) {
   if (!file) return;
-  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
   if (file.type.startsWith("video/")) {
-    const r = await run("media_save", { name, kind: "video" }, { toast: true });
-    if (r.ok) startVideo(r.id, file);
+    await keepVideo(file);
     return;
   }
+  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
   if (/gif$/i.test(file.type) || /\.gif$/i.test(file.name)) {
     // an animated GIF keeps moving: all its frames (up to 64), each for its own time
     try {
@@ -104,13 +141,16 @@ async function addFile(file) {
   }
 }
 
-function startVideo(id, file) {
+/** This browser plays a video (a file picked here, or the desk's copy by its
+ * address) and sends its frames to the desk. */
+function startVideo(id, src) {
   stopVideo(id);
-  const url = URL.createObjectURL(file);
+  const own = typeof src !== "string";
+  const url = own ? URL.createObjectURL(src) : src;
   const video = h("video", { src: url, muted: true, loop: true, playsInline: true });
   video.muted = true;
   const canvas = document.createElement("canvas");
-  const p = { video, url, canvas, timer: 0, busy: false };
+  const p = { video, url: own ? url : null, canvas, timer: 0, busy: false };
   players.set(id, p);
   video.play().catch((e) => toast("The video won't play: " + (e.message || e), "bad"));
   p.timer = setInterval(async () => {
@@ -217,16 +257,23 @@ function mediaRow(m) {
       : h("button.btn.small", { title: ndiHere ? `Take ${m.source} from the network here; the lights follow it` : NDI_HOWTO,
         disabled: !ndiHere, onclick: () => startNdi(m.id, m.source) }, "▶ Use here");
   } else if (m.kind === "video") {
-    if (p) play = h("button.btn.small", { onclick: () => stopVideo(m.id) }, "■ Stop here");
-    else {
+    if (m.desk) play = null;                               // (the desk plays it: nothing to do here)
+    else if (p) play = h("button.btn.small", { onclick: () => stopVideo(m.id) }, "■ Stop here");
+    else if (m.clip && !/missing/.test(m.desk_why || "")) {
+      play = h("button.btn.small", { title: "Play the desk's copy in this browser; the lights follow it while this window is open",
+        onclick: () => startVideo(m.id, clipUrl(m.clip)) }, "▶ Play here");
+    } else {
       const pick = h("input", { type: "file", accept: "video/*", hidden: true,
-        onchange: (e) => e.target.files[0] && startVideo(m.id, e.target.files[0]) });
-      play = h("span", pick, h("button.btn.small", { title: "The video plays in this browser and the lights follow it: pick the file", onclick: () => pick.click() }, "▶ Play here…"));
+        onchange: (e) => e.target.files[0] && keepVideo(e.target.files[0], m.id) });
+      play = h("span", pick, h("button.btn.small", { title: "Pick the video file once: the desk keeps it with the show", onclick: () => pick.click() }, "Pick the file…"));
     }
   }
+  const vidNote = m.kind !== "video" ? ""
+    : m.desk ? (m.in_use ? "video · the desk plays it" : "video · the desk plays it when an effect runs it")
+    : p ? "video · playing in this window" : (m.playing ? "video · playing in a window" : "video · not playing");
   return h("div.fx-run",
-    h("b", m.name), h("small", m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
-      : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing")
+    h("b", m.name), h("small", { title: m.desk_why || "" }, m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
+      : m.kind === "video" ? vidNote + (m.desk_why ? ` · ${m.desk_why}` : "")
       : m.frames ? `moving · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
     play, fitIn, runBtn("wall", "Across the wall"), runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
     m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
@@ -235,22 +282,20 @@ function mediaRow(m) {
     } }, "×"));
 }
 
-/** A video file straight onto the panels: kept by name, played here, and run
- * across the wall the selected panels make (each panel on its own when they
- * aren't side by side), filling it. */
+/** A video file straight onto the panels: kept with the show (its file on the
+ * desk), played by the desk, and run across the wall the selected panels make
+ * (each panel on its own when they aren't side by side), filling it. */
 async function videoOntoPanels(file) {
   if (!file) return;
   const ps = selectedPanels();
   if (!ps.length) { toast("Select the LED panels first"); return; }
-  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
-  const r = await run("media_save", { name, kind: "video" }, { toast: false });
-  if (!r.ok) return;
-  fits.set(r.id, "fill");
-  startVideo(r.id, file);
+  const id = await keepVideo(file);
+  if (!id) return;
+  fits.set(id, "fill");
   const heads = ps.map((x) => x.head_no);
   const w = ps.length > 1 ? await run("wall_size", { heads }, { silentError: true, quiet: true }) : null;
   const wall = !!(w && w.ok && w.wall && !w.gaps);
-  await run("run_media", { id: r.id, view: wall ? "wall" : "panel", fit: "fill", heads }, { toast: true });
+  await run("run_media", { id, view: wall ? "wall" : "panel", fit: "fill", heads }, { toast: true });
   if (ps.length > 1 && !wall) toast("The panels aren't side by side, so the video plays on each one: Make a wall… lines them up", "", 6000);
 }
 
@@ -259,6 +304,15 @@ export function renderPix(force = false) {
   if (!box) return;
   const videoIn = h("input", { type: "file", accept: "video/*", hidden: true,
     onchange: (e) => { videoOntoPanels(e.target.files[0]); e.target.value = ""; } });
+  // the desk plays a video itself when it can: this window stands back; when
+  // it can't, a running effect's video plays here from the desk's copy (so a
+  // reopened show moves again with no file to pick)
+  for (const m of media()) {
+    if (m.kind !== "video") continue;
+    const p = players.get(m.id);
+    if (m.desk && p) stopVideo(m.id);
+    else if (!m.desk && !p && m.in_use && m.clip && !/missing/.test(m.desk_why || "")) startVideo(m.id, clipUrl(m.clip));
+  }
   const k = JSON.stringify([media(), [...players.keys()], grad.colours.length, panelKey()]);
   if (!force && k === key) return;
   key = k;
@@ -279,7 +333,7 @@ export function renderPix(force = false) {
       h("span.muted.small", panelNote())),
     h("div.pix-media", ...media().map(mediaRow)),
     h("div.row-btns", file, h("button.btn.small", { onclick: () => file.click(),
-      title: "A picture is kept with the show; a video plays in this browser and the lights follow it" }, "+ Picture or video…"),
+      title: "A picture or a video, kept with the show (the desk plays a video by itself)" }, "+ Picture or video…"),
       h("button.btn.small", { onclick: addNdi, title: ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..."
         : "NDI works in the Haze desktop app" }, "+ NDI source…")),
     h("p.muted.small", "Pixel bars and panels count cell by cell. Bring the lights up first: this paints colour, not brightness."));
