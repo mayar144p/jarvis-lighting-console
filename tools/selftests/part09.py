@@ -13721,3 +13721,24 @@ def test_handover() -> None:
           "Hand over to a guest…" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
           and "handOver" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Hand over to a guest" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_practice_mode() -> None:
+    """Practise at home (A19 5): a recorded set plays out of the computer
+    and the desk listens to it as it would the room - the same analysis and
+    feed as the microphone, so beats, drops, links and triggers all run.
+    (Played and heard at 123.8 BPM from a 124 BPM test track in a browser
+    when this was built; here the wiring is checked.)"""
+    print("Practise at home: the desk listens to a recorded set")
+    app = ROOT / "web" / "app"
+    sin = (app / "soundin.js").read_text(encoding="utf-8")
+    dlg = (app / "sounddialog.js").read_text(encoding="utf-8")
+    check("a file is listened to through the same analysis as the microphone",
+          "export async function practiseWith(" in sin and "createMediaElementSource" in sin
+          and "attach(null, el)" in sin, "")
+    check("...and heard as well (out of the speakers)", "src.connect(ctx.destination)" in sin, "")
+    check("the desk is told it's a practice track", '"a practice track"' in sin, "")
+    check("Stop listening stops the track too", "if (track) { track.pause();" in sin, "")
+    check("the sound window offers it, with Pause and Stop",
+          "Practise with a recorded set…" in dlg and "practiceRow(draw)" in dlg and '"Pause"' in dlg, "")
+    check("the guide tells it", "### Practise at home" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

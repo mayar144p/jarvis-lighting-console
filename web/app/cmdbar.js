@@ -26,6 +26,7 @@ const ACTIONS = [
   { t: "Go live… (send to the lights)", k: "go live output send lights on dmx start", run: () => import("./topbar.js").then((m) => m.goLive()) },
   { t: "Back to blind (stop sending)", k: "blind stop output sending back offline", run: () => run("set_output", { state: 0 }, { toast: true }).then((r) => r.recap && lazy("./recap.js", "offerRecap", r.recap)) },
   { t: "Hand over to a guest…", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
+  { t: "Practise with a recorded set…", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("./sounddialog.js", "openSoundDialog") },
   { t: "The night's recap…", k: "recap night report summary what happened last night errors", run: () => lazy("./recap.js", "openRecap") },
   { t: "Add lights…", k: "add fixtures patch fixture library", run: () => openAddDialog() },
   { t: "Build a fixture yourself…", k: "build make create new fixture profile by hand manually custom generic channels own", run: () => lazy("./lightdialogs.js", "openFixtureBuilder") },

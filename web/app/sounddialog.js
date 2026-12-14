@@ -6,7 +6,7 @@
 import { run } from "./actions.js";
 import { state, on, selected } from "./store.js";
 import { h, modal, toast } from "./ui.js";
-import { listening, startListening, stopListening, soundSupported, onSound, listInputs, chosenInput, chooseInput, inputLabel } from "./soundin.js";
+import { listening, startListening, stopListening, soundSupported, onSound, listInputs, chosenInput, chooseInput, inputLabel, practiseWith, practising } from "./soundin.js";
 
 const SOURCES = [["level", "Loudness"], ["bass", "Bass"], ["mid", "Mids"], ["high", "Highs"], ["beat", "The beat (a pulse)"]];
 const EVENTS = [["beat", "each beat"], ["bar", "each bar (the 1)"], ["drop", "a drop"]];
@@ -65,6 +65,40 @@ function triggerRow(tr) {
   [ev, every, btn].forEach((c) => c.addEventListener("change", save));
   return h("div.snd-row", h("span.muted.small", "On"), ev, h("span.muted.small", "every"), every, h("span.muted.small", "press"), btn,
     h("button.btn.small.ghost", { title: "Remove", onclick: () => run("sound_trigger", { id: tr.id, remove: true }) }, "×"));
+}
+
+// Practice at home: a recorded set (an MP3 of a DJ set, a mix) plays out
+// of this computer and the desk listens to it as it would the room - so the
+// beat, the drops, the links and the triggers all run, on the 3D, in blind.
+function practiceRow(redraw) {
+  const row = h("div.snd-practice");
+  const pick = h("input", { type: "file", accept: "audio/*", hidden: true });
+  pick.addEventListener("change", async () => {
+    const f = pick.files && pick.files[0];
+    pick.value = "";
+    if (!f) return;
+    try { await practiseWith(f); } catch (e) { toast(e.message || String(e), "bad"); }
+    paint(); redraw();
+  });
+  const paint = () => {
+    const p = practising();
+    row.replaceChildren(pick, ...(p
+      ? [h("span", "Practising with ", h("b", p.name)),
+        h("button.btn.small", { onclick: () => { if (p.audio.paused) p.audio.play(); else p.audio.pause(); paint(); } }, p.audio.paused ? "Play" : "Pause"),
+        h("button.btn.small", { onclick: () => { stopListening(); paint(); redraw(); } }, "Stop")]
+      : [h("button.btn.small", { onclick: () => pick.click(), title: "A recorded set or a mix plays on this computer and the desk listens to it as it would the room: beats, drops, links and triggers. Stay in Blind and watch the 3D." }, "Practise with a recorded set…"),
+        h("span.muted.small", "at home: the desk listens to a track instead of the room")]));
+  };
+  paint();
+  // the track can end or be stopped elsewhere (Stop listening): follow it
+  let was = "";
+  const t = setInterval(() => {
+    if (!row.isConnected) { clearInterval(t); return; }
+    const p = practising();
+    const now = p ? p.name + (p.audio.paused ? "|p" : "") : "";
+    if (now !== was) { was = now; paint(); }
+  }, 1000);
+  return row;
 }
 
 export function openSoundDialog() {
@@ -132,6 +166,7 @@ export function openSoundDialog() {
   const body = h("div.snd",
     h("div.row-btns", toggle, status),
     h("label.snd-k.snd-in", "Input", input),
+    practiceRow(draw),
     h("div.snd-meters", ...meters.map((m) => m.el), h("div.snd-bpm", beat, bpm)),
     h("label.check", tempoBox, h("span", "The room's beat sets the tempo (when no MIDI clock or CDJ does)")),
     h("h3", "Links: the sound moves…"),

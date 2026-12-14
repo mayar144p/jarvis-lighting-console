@@ -815,6 +815,17 @@ session's tempo and its place in the bar, and joins no session of its own).
   as well as their speed and the brightness: loud is the effect as made,
   quiet shrinks the movements and the dimmer effects' depth.
 
+### Practise at home
+
+*Where:* Sound: listen to the room… (the tempo's menu) → Practise with a recorded set…
+
+No club, no DJ? Pick a recorded set or a mix (an MP3, WAV or other audio
+file). It plays out of this computer and the desk listens to it exactly as
+it would listen to the room: the beat and the tempo, the drops, your sound
+links and triggers, the autopilot. Stay **Blind** and watch the 3D, and
+practise your buttons and cues against real music. **Pause** and **Stop**
+are beside the track's name; the track loops until you stop it.
+
 ### Shows
 
 The show name in the top bar opens the **show menu**: New show (a template
