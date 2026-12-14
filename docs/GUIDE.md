@@ -612,6 +612,22 @@ bottom offers **See the recap**. The last 30 nights are kept on this
 computer; pick one from the list. **Copy as text** puts it on the clipboard
 for the venue or your notes. Closing the app while live keeps the night too.
 
+### Tonight's rider
+
+*Where:* Set up → On the day → Read the rider… (or type rider)
+
+Paste the DJ's or the artist's rider (all of it: hotel, drinks and all) and
+press **Read it**. The desk picks out the lines about the lights and says
+what each means here, quoting the rider: no strobes, no haze or fog, no
+lasers, no CO2 or confetti, keep the booth dark or light the DJ, colours
+to use or avoid, a dark and moody room, a blackout at the start, filming,
+visuals on a screen, lights in time with the music. Where the desk has a
+setting for it there is a button: **Turn on strobe safety**, **Disarm the
+effects**. Nothing changes until you press one. The AI operator is told
+the rider too, for tonight. It is kept until you **Clear tonight's rider**
+or restart, never in the show. From a PDF: open it, select all, copy and
+paste.
+
 ### Hand over to a guest
 
 *Where:* the lock button (top bar) → Hand over to a guest… (or type hand over)

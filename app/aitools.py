@@ -79,6 +79,7 @@ CONFIRM = {
     "show_delete": "Delete a saved show",
     "strobe_limit": "Change the strobe safety limit",
     "safe_start": "Change how the lights fade up when going live",
+    "rider": "Read tonight's rider",
     "fx_height_limit": "Change how high a spark / flame machine may fire",
     "fx_heater": "Switch a spark machine's heater on or off",
     "show_rename": "Rename a saved show",

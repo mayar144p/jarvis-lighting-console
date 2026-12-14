@@ -13742,3 +13742,64 @@ def test_practice_mode() -> None:
     check("the sound window offers it, with Pause and Stop",
           "Practise with a recorded set…" in dlg and "practiceRow(draw)" in dlg and '"Pause"' in dlg, "")
     check("the guide tells it", "### Practise at home" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+RIDER_SAMPLE = """HOSPITALITY: 6 bottles of water, vegan food. A taxi at 04:00.
+LIGHTING
+- Please NO strobes at all, the artist is photosensitive.
+- No haze or smoke machines.
+- Keep the booth dark, no lights in the DJ's face.
+- Warm colours only, no blue.
+- The set will be filmed for YouTube.
+- No CO2 or confetti please.
+Hotel: 2 rooms, lights out by 10."""
+
+
+def test_rider_check() -> None:
+    """Tonight's rider (A19 5): the lines of a rider about the lights are
+    found by plain rules (offline), each said in the desk's words with the
+    rider's own line, a button where the desk has the setting, and the AI
+    operator is told; kept for tonight, never in the show."""
+    print("Tonight's rider: what it asks of the lights")
+    from app import ai_operator, aitools
+    from app import engine as eng
+    from app import rider
+    from app.engine_base import ACTIONS
+
+    found = rider.read(RIDER_SAMPLE)
+    topics = [f["topic"] for f in found]
+    check("the lines about the lights are found", {"strobe", "haze", "booth", "colour", "camera", "sfx"} <= set(topics), str(topics))
+    check("...and not the hotel's lights or the room's darkness from 'the booth dark'", "dark" not in topics, str(topics))
+    by = {f["topic"]: f for f in found}
+    check("no strobes: the strobe safety button", by["strobe"].get("fix", {}).get("action") == "strobe_limit"
+          and "photosensitive" in by["strobe"]["line"], str(by["strobe"]))
+    check("no CO2: disarm the effects", by["sfx"]["fix"] == {"action": "fx_arm", "params": {"state": False}, "label": "Disarm the effects"}, str(by["sfx"]))
+    check("strobes welcome is not read as no strobes", rider.read("Strobes are welcome on the drops!")[0]["say"] == "Strobes are welcome.",
+          str(rider.read("Strobes are welcome on the drops!")))
+    check("a rider with nothing for the lights: nothing", rider.read("Two bottles of vodka. Towels. A taxi at 4.") == [], "")
+    check("the AI's brief quotes the rider (so 'no blue' isn't lost)", "no blue" in rider.brief(found), rider.brief(found))
+    check("the action: the AI asks first", "rider" in ACTIONS and "rider" in aitools.CONFIRM, "")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            r = e.act("rider", text=RIDER_SAMPLE)
+            check("read and kept for tonight", r.get("ok") and e.rider and len(r["found"]) == len(found)
+                  and e.snapshot().get("rider") is True, str(r)[:200])
+            check("nothing changed by reading it", not e.strobe_cap, "")
+            st = ai_operator._state(e) if hasattr(ai_operator, "_state") else None
+            sysmsg = ai_operator._system(e, st or {"brief": ""})
+            check("the AI operator is told", "Tonight's rider:" in sysmsg and "photosensitive" in sysmsg, "")
+            check("an empty paste says so", not e.act("rider", text="  ")["ok"], "")
+            e.act("rider", clear=True)
+            check("cleared", e.__dict__.get("rider") is None and e.snapshot().get("rider") is False, "")
+        finally:
+            e.shutdown()
+    app = ROOT / "web" / "app"
+    check("the screen: Set up's On the day and the command box open it",
+          "openRider" in (app / "modehub.js").read_text(encoding="utf-8")
+          and "openRider" in (app / "cmdbar.js").read_text(encoding="utf-8")
+          and "export async function openRider(" in (app / "riderdialog.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "### Tonight's rider" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

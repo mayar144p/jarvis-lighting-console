@@ -174,7 +174,8 @@ def _brief_text(st: dict) -> str:
 
 def _system(eng, st: dict) -> str:
     ref = "\n".join(f"    {a}({', '.join(assistant.ALLOWED[a])})" for a in sorted(assistant.ALLOWED))
-    text = SYSTEM.format(brief=_brief_text(st), actions=ref,
+    rider = (eng.__dict__.get("rider") or {}).get("brief")
+    text = SYSTEM.format(brief=_brief_text(st) + (f" Tonight's rider: {rider}" if rider else ""), actions=ref,
                          colours=", ".join(n for n, _h in assistant.showdesign.COLOR_NAMES[:24]),
                          effects=", ".join(sorted(console_ai.fxlib.FX)))
     mem = assistant.notes()

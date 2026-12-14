@@ -105,7 +105,7 @@ UNDO_EXCLUDED = frozenset({
     "fx_arm", "fx_fire", "fx_fog", "fx_laser", "fx_kill", "fx_reload", "fx_heater",
     "fx_status", "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "colour_cal", "teach_slots",
     # the Speed master is performed live, like the grand master; so is the tempo
-    "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap",
+    "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap", "rider",
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "tempo_phrase", "fx_beats", "fx_space", "fx_tweak",
     "step_fx_run", "highlight", "group_master", "desk_strobe",
     # a macro manages its own undo: its lines are ONE step
@@ -698,7 +698,7 @@ ACTIONS = (
     "show_export", "show_files", "show_rename", "show_copy", "show_delete", "notice_seen",
     "backup", "backup_now", "backup_shows", "backup_restore",
     "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
-    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule", "import_qlc", "recap",
+    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow", "schedule", "import_qlc", "recap", "rider",
     "standby", "standby_take", "standby_stop", "stand_in",
     "osc_out", "osc_send", "timecode_ltc",
     "move_save", "move_play", "move_delete", "move_rename",
