@@ -14289,3 +14289,89 @@ def test_panel_wall() -> None:
           and "Across the wall" in (web / "pixpanel.js").read_text(encoding="utf-8")
           and "The whole wall" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "Make a wall…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_video_wall() -> None:
+    """A video across a wall of panels: the desk tells the browser the wall's
+    size, the browser shrinks each frame to exactly that, and every pixel of
+    every panel takes its own part of the picture.  Fill crops the edges,
+    Whole picture leaves black bars, Stretch squashes it."""
+    print("Video across the LED panel wall")
+    import base64
+    from app import config
+    from app import engine as eng
+    from app import pixels as pix
+
+    check("the sizes: a 20 x 5 wall is sent 20 x 5; a huge wall is capped, same shape",
+          pix.shaped_size(20, 5) == (20, 5) and pix.shaped_size(200, 100) == (96, 48), str(pix.shaped_size(200, 100)))
+    check("fit leaves bars, fill crops, stretch is as it was",
+          pix.fit_uv(0.1, 0.5, 20, 10, 20, 5, "fit") is None
+          and pix.fit_uv(0.1, 0.1, 20, 10, 20, 5, "fill") == (0.1, 0.3)
+          and pix.fit_uv(0.3, 0.7, 20, 10, 20, 5, "stretch") == (0.3, 0.7), "")
+    old = config.DATA
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        config.DATA = tmp
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            e.act("add_heads", query="LED Matrix 5x5", qty=4)
+            e.act("select_heads", heads=[1, 2, 3, 4])
+            e.act("panel_wall", across=4)
+            m = e.act("media_save", name="Clip", kind="video")
+            check("a video is kept by name (the file stays on this computer)", m.get("ok") and m.get("id"), str(m))
+            mid = m["id"]
+            bad = e.act("run_media", id=mid, view="wall", fit="zoom")
+            check("a fit it doesn't know is refused in words", not bad["ok"] and "crop" in bad["error"], str(bad))
+            r = e.act("run_media", id=mid, view="wall", fit="fill")
+            e._fx_values(time.monotonic())
+            want = next(x for x in e.media_public() if x["id"] == mid).get("want")
+            check("before the first frame it already asks for frames 20 x 5, filling the wall",
+                  r.get("ok") and want == {"w": 20, "h": 5, "fit": "fill"}, str(want))
+
+            def frame(w, h, left, right):
+                raw = b"".join(bytes(left if x < w // 2 else right) for y in range(h) for x in range(w))
+                e.media_frame(mid, w, h, base64.b64encode(raw).decode())
+                return e._fx_values(time.monotonic())
+
+            def first_px(v):
+                return [(v[n]["red@1"], v[n]["blue@1"]) for n in (1, 2, 3, 4)]
+
+            v = frame(20, 5, (255, 0, 0), (0, 0, 255))
+            check("a 20 x 5 frame, red then blue: the left two panels red, the right two blue",
+                  first_px(v) == [(255, 0), (255, 0), (0, 255), (0, 255)], str(first_px(v)))
+            v = frame(40, 20, (255, 0, 0), (0, 0, 255))
+            check("a frame of another shape fills the wall too (top and bottom cropped)",
+                  first_px(v) == [(255, 0), (255, 0), (0, 255), (0, 255)], str(first_px(v)))
+            e.act("fx_clear")
+            e.act("run_media", id=mid, view="wall")
+            v = frame(10, 10, (255, 0, 0), (0, 0, 255))
+            check("Whole picture: a square frame on a long wall, black bars at the ends",
+                  (v[1]["red@1"], v[1]["blue@1"]) == (0, 0) and (v[4]["red@25"], v[4]["blue@25"]) == (0, 0)
+                  and v[2]["red@5"] == 255 and v[3]["blue@1"] == 255, str(first_px(v)))
+            e.act("fx_clear")
+            e.act("run_media", id=mid, view="wall", fit="stretch")
+            v = frame(20, 20, (255, 0, 0), (0, 0, 255))
+            check("Stretch: squashed across the whole wall, no bars",
+                  first_px(v) == [(255, 0), (255, 0), (0, 255), (0, 255)], str(first_px(v)))
+            e.act("fx_clear")
+            e.act("run_media", id=mid, view="panel", fit="fill")
+            e._fx_values(time.monotonic())
+            want = next(x for x in e.media_public() if x["id"] == mid).get("want")
+            check("on each panel: frames the size of one panel", want == {"w": 5, "h": 5, "fit": "fill"}, str(want))
+            e.act("fx_clear")
+            e.act("run_media", id=mid, view="front")
+            e._fx_values(time.monotonic())
+            check("seen from the front: no size asked, the frame is laid over the rig as before",
+                  "want" not in next(x for x in e.media_public() if x["id"] == mid), "")
+        finally:
+            e.shutdown()
+            config.DATA = old
+    web = ROOT / "web" / "app"
+    pp = (web / "pixpanel.js").read_text(encoding="utf-8")
+    check("the screen: Video onto the panels…, the fit choice, frames shrunk to the size asked",
+          "Video onto the panels…" in pp and "Fill (crop the edges)" in pp and "frameFor" in pp
+          and "export function shrinkTo" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+    check("the guide tells it", "Video onto the panels…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

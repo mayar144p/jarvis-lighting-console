@@ -70,7 +70,15 @@ export const FITS = [["fit", "Whole picture"], ["fill", "Fill the panel (crop th
  * in halves so every pixel is the average of what it covers (a logo stays a
  * logo on a 5 x 5 panel); see-through parts are off (black). */
 export function pictureToPixels(img, cols, rows, fit = "fit") {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const d = shrinkTo(img, cols, rows, fit);
+  const px = [];
+  for (let i = 0; i < cols * rows; i++) px.push(hex(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
+  return px;
+}
+
+/** The same, as RGBA bytes (a video's frames, 25 a second: no strings). */
+export function shrinkTo(img, cols, rows, fit = "fit") {
+  const iw = img.videoWidth || img.naturalWidth || img.width, ih = img.videoHeight || img.naturalHeight || img.height;
   if (!iw || !ih) throw new Error("not a picture this browser can read");
   // where the picture goes on the panel (fit: all of it, black round it; fill: crop)
   let sx = 0, sy = 0, sw = iw, sh = ih, dx = 0, dy = 0, dw = cols, dh = rows;
@@ -101,10 +109,7 @@ export function pictureToPixels(img, cols, rows, fit = "fit") {
   oc.fillRect(0, 0, cols, rows);
   oc.imageSmoothingQuality = "high";
   oc.drawImage(src, dx, dy, dw, dh);
-  const d = oc.getImageData(0, 0, cols, rows).data;
-  const px = [];
-  for (let i = 0; i < cols * rows; i++) px.push(hex(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
-  return px;
+  return oc.getImageData(0, 0, cols, rows).data;
 }
 
 /** One decoded GIF frame as a canvas (something pictureToPixels can shrink). */

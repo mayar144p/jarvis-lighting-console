@@ -11,7 +11,7 @@ import { state } from "./store.js";
 import { $, h, toast, confirmBox, promptBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
-import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels } from "./pixdraw.js";
+import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
 
 const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 
@@ -40,6 +40,22 @@ function grab(src, sw, sh, canvas) {
   let bin = "";
   for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode.apply(null, rgb.subarray(i, i + 0x8000));
   return { w, h: h2, data: btoa(bin) };
+}
+
+/** A frame of a playing video (or NDI) for the desk.  When it plays on panels
+ * or across a wall, the desk says the size (the wall's pixels) and fit it
+ * wants: the frame is shrunk to exactly that, each pixel the average of what
+ * it covers, so it lands pixel for pixel.  Otherwise up to 64 pixels across. */
+function frameFor(id, src, sw, sh, canvas) {
+  const m = media().find((x) => x.id === id);
+  const want = m && m.want;
+  if (!want) return grab(src, sw, sh, canvas);
+  const d = shrinkTo(src, want.w, want.h, want.fit);
+  const rgb = new Uint8Array(want.w * want.h * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
+  let bin = "";
+  for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode.apply(null, rgb.subarray(i, i + 0x8000));
+  return { w: want.w, h: want.h, data: btoa(bin) };
 }
 
 async function addFile(file) {
@@ -100,7 +116,7 @@ function startVideo(id, file) {
   p.timer = setInterval(async () => {
     if (p.busy || video.readyState < 2 || !video.videoWidth) return;
     p.busy = true;
-    try { await post("/api/console/media_frame", { id, ...grab(video, video.videoWidth, video.videoHeight, canvas) }); } catch (e) { /* the next one */ }
+    try { await post("/api/console/media_frame", { id, ...frameFor(id, video, video.videoWidth, video.videoHeight, canvas) }); } catch (e) { /* the next one */ }
     p.busy = false;
   }, 40);
   renderPix(true);
@@ -130,7 +146,7 @@ function startNdi(id, source) {
     if (p.busy || feed.frames === p.seen) return;
     p.seen = feed.frames;
     p.busy = true;
-    try { await post("/api/console/media_frame", { id, ...grab(feed.canvas, feed.canvas.width, feed.canvas.height, canvas) }); } catch (e) { /* the next one */ }
+    try { await post("/api/console/media_frame", { id, ...frameFor(id, feed.canvas, feed.canvas.width, feed.canvas.height, canvas) }); } catch (e) { /* the next one */ }
     p.busy = false;
   }, 40);
   renderPix(true);
@@ -180,13 +196,21 @@ function panelNote() {
   return `${ps.length} with pixels: ${sizes.join(", ")}`;
 }
 
+// how each picture / video fills a panel or a wall of another shape (kept while the page is open)
+const fits = new Map();
+const fitOf = (m) => fits.get(m.id) || (m.kind === "image" ? "fit" : "fill");
+const FIT_OPTS = [["fill", "Fill (crop the edges)"], ["fit", "Whole picture"], ["stretch", "Stretch"]];
+
 function mediaRow(m) {
   const p = players.get(m.id);
   const runBtn = (view, label) => h("button.btn.small", {
     title: view === "front" ? "Lay it over the rig as seen from the front" : view === "top" ? "Lay it over the rig as seen from above"
       : view === "wall" ? "One picture across the selected panels, as they hang side by side (Make a wall… lines them up)"
       : "Every selected panel shows the whole picture",
-    onclick: () => run("run_media", { id: m.id, view }, { toast: true }) }, label);
+    onclick: () => run("run_media", { id: m.id, view, ...(view === "wall" || view === "panel" ? { fit: fitOf(m) } : {}) }, { toast: true }) }, label);
+  const fitIn = h("select.select", { title: "On the panels or the wall, when its shape is another: fill it (the edges cropped), show the whole picture (black bars) or stretch it",
+    onchange: (e) => fits.set(m.id, e.target.value) }, ...FIT_OPTS.map(([v, l]) => h("option", { value: v }, l)));
+  fitIn.value = fitOf(m);
   let play = null;
   if (m.kind === "ndi") {
     play = p ? h("button.btn.small", { onclick: () => stopVideo(m.id) }, "■ Stop here")
@@ -204,16 +228,37 @@ function mediaRow(m) {
     h("b", m.name), h("small", m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
       : m.kind === "video" ? (m.playing ? "video · playing" : "video · not playing")
       : m.frames ? `moving · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
-    play, runBtn("wall", "Across the wall"), runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
+    play, fitIn, runBtn("wall", "Across the wall"), runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
     m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
     h("button.btn.small.ghost", { title: "Delete", onclick: async () => {
       if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
     } }, "×"));
 }
 
+/** A video file straight onto the panels: kept by name, played here, and run
+ * across the wall the selected panels make (each panel on its own when they
+ * aren't side by side), filling it. */
+async function videoOntoPanels(file) {
+  if (!file) return;
+  const ps = selectedPanels();
+  if (!ps.length) { toast("Select the LED panels first"); return; }
+  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
+  const r = await run("media_save", { name, kind: "video" }, { toast: false });
+  if (!r.ok) return;
+  fits.set(r.id, "fill");
+  startVideo(r.id, file);
+  const heads = ps.map((x) => x.head_no);
+  const w = ps.length > 1 ? await run("wall_size", { heads }, { silentError: true, quiet: true }) : null;
+  const wall = !!(w && w.ok && w.wall && !w.gaps);
+  await run("run_media", { id: r.id, view: wall ? "wall" : "panel", fit: "fill", heads }, { toast: true });
+  if (ps.length > 1 && !wall) toast("The panels aren't side by side, so the video plays on each one: Make a wall… lines them up", "", 6000);
+}
+
 export function renderPix(force = false) {
   const box = $("#pix-pane");
   if (!box) return;
+  const videoIn = h("input", { type: "file", accept: "video/*", hidden: true,
+    onchange: (e) => { videoOntoPanels(e.target.files[0]); e.target.value = ""; } });
   const k = JSON.stringify([media(), [...players.keys()], grad.colours.length, panelKey()]);
   if (!force && k === key) return;
   key = k;
@@ -226,6 +271,8 @@ export function renderPix(force = false) {
       h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
       h("button.btn.small", { title: "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play",
         onclick: () => openDraw(null, { pickPicture: true }) }, "PNG onto the panels…"),
+      videoIn, h("button.btn.small", { title: "Play a video file across the wall the selected panels make (or on each panel), filling it",
+        onclick: () => videoIn.click() }, "Video onto the panels…"),
       h("button.btn.small", { title: "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all",
         onclick: makeWall }, "Make a wall…"),
       h("button.btn.small", { title: "How the selected panel's pixels are wired: across × down, row by row or snaking", onclick: openLayout }, "Panel layout…"),

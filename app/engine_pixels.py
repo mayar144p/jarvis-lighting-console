@@ -36,12 +36,28 @@ class PixelsMixin:
     def media_public(self) -> list[dict]:
         now = time.monotonic()
         live = self.__dict__.get("_media_live") or {}
+        want = self._media_wanted()
         return [{"id": k, "name": v["name"], "kind": v["kind"], "w": v.get("w"),
                  "h": v.get("h") // v.get("frames", 1) if v.get("h") else None,
                  **({"frames": v["frames"]} if v.get("frames") else {}),
                  **({"source": v["source"]} if v.get("source") else {}),
-                 "playing": k in live and now - live[k][3] < FRAME_STALE_S}
+                 "playing": k in live and now - live[k][3] < FRAME_STALE_S,
+                 **({"want": want[k]} if k in want else {})}
                 for k, v in self._media().items()]
+
+    def _media_wanted(self) -> dict:
+        """For each video playing on panels or a wall: the size and fit its
+        frames should be sent at, so they land pixel for pixel (the largest
+        when it plays in several places)."""
+        out = {}
+        for f in self.fx:
+            if f.get("pix") != "media" or not f.get("_target"):
+                continue
+            w, h, fit = f["_target"]
+            mid = f["params"].get("media")
+            if mid not in out or w * h > out[mid]["w"] * out[mid]["h"]:
+                out[mid] = {"w": w, "h": h, "fit": fit}
+        return out
 
     # -- actions --------------------------------------------------------------
     def _pix_heads(self, heads, group) -> list[int]:
@@ -248,15 +264,24 @@ class PixelsMixin:
                            + ", pixel 1 at the " + {"tl": "top left", "tr": "top right", "bl": "bottom left",
                                                     "br": "bottom right"}[start]}
 
-    def _a_run_media(self, id=None, view="front", heads=None, group=None, **_):
+    def _a_run_media(self, id=None, view="front", heads=None, group=None, fit="fit", **_):
         """Lay a picture (or a playing video) over the lights, seen from the
-        front or from above: each pixel takes the colour under it."""
+        front or from above: each pixel takes the colour under it.  On each
+        panel or across the wall, `fit` says what happens when the shapes
+        differ: fit (all of it, black bars), fill (the edges cropped) or
+        stretch."""
         if str(id) not in self._media():
             raise ValueError(f"no picture {id!r}")
         if view not in pix_mod.VIEWS:
             raise ValueError("view is front, top, panel (each panel the whole picture) or wall (one picture across the panels)")
+        fit = str(fit or "fit")
+        if fit not in pix_mod.FITS:
+            raise ValueError("fit is fit (the whole picture), fill (crop the edges) or stretch")
         nums = self._pix_heads(heads, group)
-        fid = self._pix_start("media", {"media": str(id), "view": view}, nums)
+        params = {"media": str(id), "view": view}
+        if view in ("panel", "wall") and fit != "fit":
+            params["fit"] = fit
+        fid = self._pix_start("media", params, nums)
         return {"fx": fid, "heads": len(nums),
                 "summary": f"{self._media()[str(id)]['name']} on {len(nums)} light(s), "
                            + ("each panel the whole picture" if view == "panel"
@@ -366,24 +391,41 @@ class PixelsMixin:
                 row["_plane"] = (ckey, pts, size)
             cols = pix_mod.matrix_frame(p, row["_plane"][1], rounds, row["_plane"][2])
         else:
-            got = self._media_pixels(p["media"])
-            if got is None:
-                return
-            w, h, raw = got
             ckey = ("m", p["view"], self.patch_rev, tuple(row["heads"]))
             if row.get("_plane", (None,))[0] != ckey:
                 pts = pix_mod.panel_points(us) if p["view"] == "panel" else pix_mod.wall_points(us) \
                     if p["view"] == "wall" else pix_mod.plane(us, p["view"])
-                row["_plane"] = (ckey, pts)
-            pts = row["_plane"][1]
-            if p["view"] in ("panel", "wall"):
-                # a panel's (or the wall's) pixel centres onto the picture's: a
-                # 5 x 5 drawing lands pixel for pixel on a 5 x 5 panel, a 10 x 10
-                # on a wall of four, not blurred
+                # the screen each pixel belongs to (cols x rows): the wall's, or its own panel's
+                if p["view"] == "wall":
+                    got_w = pix_mod.wall_grid(us)
+                    size = (got_w[1], got_w[2]) if got_w else pix_mod.grid_size(pts)
+                    screens = [size] * len(pts)
+                elif p["view"] == "panel":
+                    screens = [(x.get("cols", 1), x.get("rows", 1)) for x in us]
+                    size = max(screens, key=lambda s: s[0] * s[1]) if screens else (1, 1)
+                else:
+                    screens, size = None, None
+                row["_plane"] = (ckey, pts, screens)
+                # a video playing here sends its frames shaped for this screen
+                row["_target"] = (pix_mod.shaped_size(*size) + (p.get("fit", "fit"),)) if size else None
+            pts, screens = row["_plane"][1], row["_plane"][2]
+            got = self._media_pixels(p["media"])      # (a video before its first frame: nothing yet)
+            if got is None:
+                return
+            w, h, raw = got
+            if screens:
+                # each pixel's centre onto the picture, the picture fitted (or
+                # filling, or stretched) to its screen: a 5 x 5 drawing lands
+                # pixel for pixel on a 5 x 5 panel, a 10 x 10 on a wall of four
                 def ctr(u, n):
                     return (u * n - 0.5) / (n - 1) if n > 1 else 0.5
-                pts = [(ctr(u, w), ctr(v, h)) for u, v in pts]
-            cols = [pix_mod.sample(w, h, raw, u, v) for u, v in pts]
+                fit = p.get("fit", "fit")
+                cols = []
+                for (u, v), (tw, th) in zip(pts, screens):
+                    at = pix_mod.fit_uv(u, v, w, h, tw, th, fit)
+                    cols.append((0, 0, 0) if at is None else pix_mod.sample(w, h, raw, ctr(at[0], w), ctr(at[1], h)))
+            else:
+                cols = [pix_mod.sample(w, h, raw, u, v) for u, v in pts]
         for unit, (r, g, b) in zip(us, cols):
             head = by_no.get(unit["n"])
             if head is None:

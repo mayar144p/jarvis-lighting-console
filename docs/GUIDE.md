@@ -880,6 +880,17 @@ stays a line.
   Panels set out by hand work the same, as long as they touch: if the
   drawing shows "Each panel" only, they are apart or overlap, and **Make a
   wall…** lines them up. A wall turned to face a corner works too.
+* **Video onto the panels…** Select the panels (or the wall), pick a video
+  file (MP4 or WebM). It starts playing straight away: across the wall
+  when the panels are side by side, otherwise on each panel. The video
+  plays in this browser, and the desk takes each frame, shrunk to exactly
+  the wall's pixels (20 x 5 for four 5 x 5 panels in a row), so every
+  pixel shows its own part of the picture. Keep this window open while it
+  plays. In the list of pictures, the menu beside a video says what
+  happens when its shape isn't the wall's: **Fill (crop the edges)**, the
+  usual for video, fills every pixel; **Whole picture** shows all of it
+  with black bars; **Stretch** squashes it to fit. A saved show keeps the
+  video's name: after opening the show again, pick the file once more.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
   (row by row, snaking rows, column by column, snaking columns) and which

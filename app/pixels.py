@@ -207,6 +207,37 @@ def clean_media(w, h, data: str, frames: int = 1) -> tuple[int, int, bytes]:
     return w, h, raw
 
 
+FITS = ("fit", "fill", "stretch")
+MAX_SHAPED = 96                   # a video frame sent for a wall: at most this each way
+
+
+def fit_uv(u: float, v: float, pw: int, ph: int, tw: int, th: int, fit: str) -> tuple[float, float] | None:
+    """(u, v) on a tw x th screen (a wall, a panel) -> where to look on a
+    pw x ph picture: "fit" shows all of it (black bars where the shapes
+    differ: None there), "fill" covers the screen (the edges cropped),
+    "stretch" squashes it to the screen."""
+    if fit == "stretch" or pw * th == ph * tw:
+        return u, v
+    pa, ta = pw / ph, tw / th
+    wider = pa > ta
+    if fit == "fill":
+        wider = not wider
+    if wider:                              # the picture's height is scaled
+        v = (v - 0.5) * (pa / ta) + 0.5
+    else:
+        u = (u - 0.5) * (ta / pa) + 0.5
+    if fit == "fit" and not (0.0 <= u <= 1.0 and 0.0 <= v <= 1.0):
+        return None
+    return u, v
+
+
+def shaped_size(tw: int, th: int) -> tuple[int, int]:
+    """The size a playing video's frames are sent at for a tw x th screen:
+    its pixels, at most MAX_SHAPED each way (same shape)."""
+    k = min(1.0, MAX_SHAPED / max(tw, th, 1))
+    return max(1, int(round(tw * k))), max(1, int(round(th * k)))
+
+
 def sample(w: int, h: int, raw: bytes, u: float, v: float) -> tuple[int, int, int]:
     """The colour under (u, v), blended between the four nearest pixels."""
     x = max(0.0, min(1.0, u)) * (w - 1)
