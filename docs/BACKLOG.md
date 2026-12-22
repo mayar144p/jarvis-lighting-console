@@ -7,6 +7,62 @@ whoever picks it up starts from the diagnosis, not from scratch.
 
 # Part A - the plan (open)
 
+## A20. UI/UX review (2026-12-22): what is wrong on screen - OPEN
+
+Found by running the desk (club night template and the 20-light test rig)
+at 1280x720, 1440x900 and 1920x1080, with no AI key.  Nothing here is
+fixed yet.
+
+**Six faults, in this order:**
+
+1. **BLACKOUT can't be reached while a dialog is open.** `.modal-scrim`
+   (parts.css) and `.cmdbar-scrim` (copilot.css) lie over the rail, and the
+   keyboard shortcuts are off (shortcuts.js), so there is no other way.
+   There is also no Blackout in Set up or in the 3D's own window.  The rail's
+   Blackout should sit above every scrim, on every screen.
+2. **"red" + Enter + Enter in the command box clears the venue.** `candidates()`
+   (cmdbar.js) matches any keyword that *starts* with the word, so "red" finds
+   "redesign"; then `resetVenue()` (venuepanel.js) has "Clear, keep the walls"
+   as its primary, focused button.  14 things went, Undo brought them back.
+   A destructive action must never be the first hit on a loose match, and
+   Cancel should have the focus.  The box also doesn't know colours, palettes,
+   looks or effects ("strobe" offers Tonight's rider first).
+3. **Position -> Point is cut off on a laptop.** `.prog-body` is
+   `overflow: hidden` there (program.css): at 1440 the Tilt field, Mirror and
+   every second position palette can't be reached; at 1280 the right arrow
+   goes too.  Fine at 1920.
+4. **Notices cover the controls in Play.** `.hintbars` (parts.css) lies over
+   the group faders and the Copilot's Hold to talk, and over Settings.  The
+   Blind notice shows twice at once (`.hintbars` and helpmode.js's
+   `.stuck-hint`).
+5. **The offline Copilot drops words silently.** "make it blue and slow" plans
+   only the colour and never says "slow" was left out, nor which lights it is
+   for.  (Its header also says "On this computer" with no offline AI
+   installed.)
+6. **Small:** the API key and Model fields in Settings -> AI are 19 px high
+   (`flex: 1` in a column field, dialogs.css `.ai-panel input`); Arrange's hint
+   names W, E and Del, which are off (venuepanel.js, stagepanel.js).
+
+**Smaller, for the redesign:**
+
+- Level's Full / Out move by up to 52 px between the programmer's tabs.
+- One white means both "on" and "press me" (Position: Dance floor / Start
+  roaming).
+- One thing, several names: Cues / Playback 1 / PB1 / Fader 1, while P1-P4 are
+  pages; lights / heads / fixtures; Level / Dimmer / Intensity.
+- Two padlocks in Play that do different things; Release all beside Release
+  buttons.
+- The desk's buttons don't say HOLD or ON / OFF; the phone remote's do.
+- The button editor in the dock has about one row of room at 1440x900.
+- The lights' "more" menu runs the full height of a 900 px screen.
+- Move shows four rows all called "Spin" on a Sharpy Plus.
+- The template's own palettes read "A High-Energy Cl..." five times.
+- The 3D is off in the main window; the switch is far down Settings -> Screen.
+- "Drop" in the club template is close to all white in the 3D at the exposure
+  it starts at (seen without a graphics card - check on a real one).
+- Set up: each next step has two buttons that do the same.
+- Texts for developers on screen: "DMX_HOST in .env".
+
 ## A19. Easier, and what's missing (review 2026-12-14, agreed: "do all")
 
 The review: the desk does a lot (278 actions, 10 Settings pages, 27 tabs);
