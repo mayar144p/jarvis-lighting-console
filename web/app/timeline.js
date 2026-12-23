@@ -12,17 +12,20 @@ import { hasExtra } from "./extras.js";
 import { timecodeItems } from "./timecode.js";
 import { groupColour, GROUP_TINTS } from "./groupcolour.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { rigThumb } from "./rigthumb.js";
+import { peekAlong } from "./peek.js";
 
 const LANE_H = 46;
-const KINDS = [["cue", "Cue track", "GO a playback's cues at set times"],
-  ["button", "Button track", "Hold quick buttons (flashes, strobes, bumps)"],
-  ["fx", "Effect track", "Run effects on a group or type"],
-  ["level", "Level track", "Automate a cue list's fader or the grand master"]];
+const KINDS = [["cue", "Cues", "a cue list's cues, each at its moment"],
+  ["button", "Buttons", "flashes, strobes and hits, held as long as you draw them"],
+  ["fx", "Effects", "an effect on a group or a kind of light, for as long as you draw it"],
+  ["level", "Level", "a cue list's fader or the master, up and down along the song"]];
 const FX = [["rainbow", "Rainbow"], ["circle", "Circle"], ["figure_eight", "Figure 8"], ["pan_sweep", "Pan sweep"],
   ["breathe", "Breathe"], ["dimmer_chase", "Dimmer chase"], ["sparks", "Sparks"]];
 const TARGETS = [["all", "All lights"], ["spot", "Moving spots"], ["beam", "Beams"], ["wash", "Washes"], ["par", "PARs"], ["bar", "Bars"]];
 
 let pxs = 24;                         // pixels per second
+let fitted = true;                    // the whole song in sight, until zoomed by hand
 let snap = "beat";
 let transport = { playing: false, pos: 0, length: 120, loop: false };
 let stamp = 0;                        // performance.now() of the last transport
@@ -68,7 +71,7 @@ function trackColour(tr, i) {
   return gi >= 0 ? groupColour(groups[gi], gi) : GROUP_TINTS[i % GROUP_TINTS.length];
 }
 const KIND_LINE = { cue: (tr) => `Cues, list ${tr.playback}`, button: () => "Button presses", fx: () => "Effects",
-  level: (tr) => (tr.target === "master" ? "Level, the master" : `Level, ${String(tr.target || "").toUpperCase()}`) };
+  level: (tr) => (tr.target === "master" ? "Level, the master" : `Level, cue list ${String(tr.target || "").replace("pb", "")}`) };
 
 function trackMenu(anchor, tr) {
   menu(anchor, [
@@ -88,14 +91,29 @@ function pos() {
 }
 
 // ------------------------------------------------------------ drawing
+/** Zoom about the playhead (or the middle, when it is out of sight). */
+function zoom(to) {
+  const sc = $("#tl-scroll"), head = pos() * pxs - sc.scrollLeft;
+  const x = head > 0 && head < sc.clientWidth ? head : sc.clientWidth / 2, t = (sc.scrollLeft + x) / pxs;
+  fitted = false;
+  pxs = Math.max(2, Math.min(240, to));
+  docSig = ""; render();
+  sc.scrollLeft = t * pxs - x;
+}
+function fit() {
+  const w = $("#tl-scroll").clientWidth;
+  if (w > 100) pxs = Math.max(2, Math.min(60, (w - 24) / Math.max(1, doc().length)));
+}
+
 function render() {
+  if (fitted) fit();
   const d = doc();
   const sig = JSON.stringify([d, pxs]);
   $("#tl-len").textContent = fmt(d.length);
   $("#tl-loop").classList.toggle("on", !!d.loop);
   if (sig === docSig) return;
   docSig = sig;
-  const width = Math.max(600, Math.ceil(d.length * pxs) + 40);
+  const width = Math.max(600, Math.ceil(d.length * pxs) + (fitted ? 20 : 40));
   const canvas = $("#tl-canvas");
   canvas.style.width = width + "px";
   // the lanes' faint lines fall on the bars the ruler names
@@ -109,11 +127,17 @@ function render() {
       h("button.icon-x", { title: "Remove the audio", onclick: () => run("timeline_set", { clear_audio: true }) }, "×")));
     lanes.push(h("div.tl-lane.audio-lane", h("canvas.wave", { width, height: LANE_H })));
   }
+  // the light itself, along the song
+  if (d.tracks.some((tr) => tr.clips.length)) {
+    heads.push(h("div.tl-head.light-head", h("div.tl-head-text", h("b", "The light"), h("small", "Every light, highest first"))));
+    lanes.push(lightLane());
+    askColours();
+  }
   // each track: its colour down the edge, its name, what it plays, Mute, ⋯
   d.tracks.forEach((tr, i) => {
     const colour = trackColour(tr, i);
     const bare = String(tr.name || "").replace(/^Auto · /, "");
-    heads.push(h("div.tl-head" + (tr.mute ? ".muted" : ""), { dataset: { track: tr.id }, style: `--k:${colour}` },
+    heads.push(h("div.tl-head" + (tr.mute ? ".muted" : ""), { dataset: { track: tr.id, kind: tr.kind }, style: `--k:${colour}` },
       h("div.tl-head-text", h("b", { title: tr.name.startsWith("Auto · ") ? `${bare} (made by the show builder)` : bare }, bare),
         h("small", (KIND_LINE[tr.kind] || (() => ""))(tr))),
       h("button.tl-mute" + (tr.mute ? ".on" : ""), { type: "button", "aria-pressed": String(!!tr.mute),
@@ -127,11 +151,103 @@ function render() {
   const hint = $("#tl-hint");
   const clips = d.tracks.some((tr) => tr.clips.length);
   hint.hidden = clips || !d.tracks.length;
-  hint.textContent = "Double-click a lane to add · drag a clip to move it, its edge to resize · right-click to edit · Alt: no snap";
+  hint.textContent = "Double-click a track to add · drag a clip to move it, its edge to resize · right-click to edit · Alt: no snap";
   drawStart(d);
+  $("#tl").classList.toggle("has-parts", !!(d.markers || []).length);
   drawRuler(width);
   drawWave();
+  drawLight();
   drawHead();
+}
+
+// ------------------------------------------------------------ the light
+// What every light does along the song, worked out by the desk on a copy of
+// itself (app/engine_peek.py song_colours): a row a light, the highest hung
+// first, its colour from left to right.  The pointer on it shows that moment
+// on the live picture; a click puts the playhead there.
+let light = { v: "", rows: 0, cols: 0, dt: 1, rgb: "" }, lightCv = null, lightTimer = 0, lightAsk = 0;
+
+function askColours(ms = 350) {
+  clearTimeout(lightTimer);
+  lightTimer = setTimeout(async () => {
+    const mine = ++lightAsk;
+    let more = true;
+    while (more && visible && mine === lightAsk) {
+      let r;
+      try { r = await post("/api/console/song_colours", { v: light.v, have: light.rows ? light.rgb.length / 6 / light.rows : 0 }); } catch (e) { return; }
+      if (mine !== lightAsk) return;
+      if (r.v !== light.v || r.start === 0) light = { v: r.v, rows: r.rows, cols: r.cols, dt: r.dt || 1, rgb: r.rgb };
+      else if (r.rgb) light.rgb += r.rgb;
+      else if (!r.more) return;                       // (nothing new)
+      lightCv = null;
+      more = r.more;
+      drawLight();
+      drawWave();
+    }
+  }, ms);
+}
+
+// the colours, a dot a light and moment: stretched over the lane
+function lightPicture() {
+  if (lightCv || !light.rows || !light.rgb) return lightCv;
+  lightCv = document.createElement("canvas");
+  lightCv.width = light.cols; lightCv.height = light.rows;
+  const g = lightCv.getContext("2d"), im = g.createImageData(light.cols, light.rows), n = light.rgb.length / 6;
+  for (let i = 0; i < n; i++) {
+    const v = parseInt(light.rgb.substr(i * 6, 6), 16), at = ((i % light.rows) * light.cols + Math.floor(i / light.rows)) * 4;
+    im.data[at] = v >> 16; im.data[at + 1] = v >> 8 & 255; im.data[at + 2] = v & 255; im.data[at + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  return lightCv;
+}
+
+function lightLane() {
+  const cv = h("canvas.tl-light", { "aria-hidden": "true" });
+  const el = h("div.tl-lane.light-lane", { title: "Click to go there" }, cv);
+  const at = (e) => Math.max(0, Math.min(doc().length, (e.clientX - el.getBoundingClientRect().left) / pxs));
+  el.dataset.peek = JSON.stringify({ at: 0 });
+  el.addEventListener("pointermove", (e) => { if (!e.buttons) peekAlong(el, { at: +at(e).toFixed(2) }); });
+  el.addEventListener("click", (e) => {
+    const t = snapT(at(e), e.altKey);
+    transport = { ...transport, pos: t }; stamp = performance.now(); drawHead();
+    run("timeline_seek", { t });
+  });
+  return el;
+}
+
+function drawLight() {
+  const cv = $("#tl-lanes .tl-light"), pic = lightPicture();
+  if (!cv) return;
+  const w = Math.round(doc().length * pxs), hh = cv.clientHeight || 60, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = w + "px";
+  cv.width = Math.min(8192, w); cv.height = hh * dpr;
+  const g = cv.getContext("2d");
+  if (!pic) return;
+  // soft from one moment to the next, sharp from one light to the next
+  const wide = document.createElement("canvas");
+  wide.width = cv.width; wide.height = light.rows;
+  wide.getContext("2d").drawImage(pic, 0, 0, light.cols, light.rows, 0, 0, cv.width, light.rows);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(wide, 0, 0, cv.width, cv.height);
+  // a hair between the rows, so each light can be told from the next
+  const row = cv.height / light.rows;
+  if (row >= 3 * dpr) {
+    g.fillStyle = cssVar("--base");
+    for (let i = 1; i < light.rows; i++) g.fillRect(0, Math.round(i * row), cv.width, Math.max(1, dpr * 0.75));
+  }
+}
+
+/** The colour most of the light has at `t`, or null: the music is drawn in it. */
+function lightAt(t) {
+  if (!light.rows || !light.rgb) return null;
+  const i = Math.floor(t / light.dt) * light.rows * 6;
+  if (i < 0 || i + light.rows * 6 > light.rgb.length) return null;
+  let r = 0, g = 0, b = 0;
+  for (let k = i; k < i + light.rows * 6; k += 6) { const v = parseInt(light.rgb.substr(k, 6), 16); r += v >> 16; g += v >> 8 & 255; b += v & 255; }
+  const top = Math.max(r, g, b) / light.rows;
+  if (top < 6) return null;
+  const up = Math.max(1, 150 / top) / light.rows;                  // (a dim moment is still seen)
+  return `rgb(${[r, g, b].map((x) => Math.min(255, Math.round(x * up))).join(" ")})`;
 }
 
 function lane(tr, width, colour) {
@@ -166,7 +282,7 @@ function lane(tr, width, colour) {
       el.appendChild(dot);
     }
   } else {
-    for (const c of tr.clips) el.appendChild(clipEl(tr, c));
+    tr.clips.forEach((c, i) => el.appendChild(clipEl(tr, c, tr.clips[i + 1])));
   }
   el.addEventListener("dblclick", (e) => {
     if (e.target !== el && !e.target.closest("svg")) return;
@@ -205,18 +321,34 @@ function clipLabel(tr, c) {
   return "";
 }
 
-function clipEl(tr, c) {
-  const span = c.dur !== undefined;
-  const el = h("div.tl-clip." + tr.kind + (selectedClip === c.id ? ".sel" : "") + (span ? "" : ".point"), {
+// what a clip looks like, when it has a picture: a cue (up to the next one)
+// or a button
+function clipPic(tr, c) {
+  if (tr.kind === "cue" && c.cue !== "next") return { cue: c.cue, playback: tr.playback };
+  if (tr.kind === "button") return { button: c.button };
+  return null;
+}
+
+function clipEl(tr, c, after) {
+  const span = c.dur !== undefined, pic = clipPic(tr, c);
+  // a cue stands until the next one on its track
+  const until = tr.kind === "cue" ? ((after ? after.t : doc().length) - c.t) * pxs : 0;
+  const wide = Math.max(until, (c.dur || 0) * pxs);
+  const el = h("div.tl-clip." + tr.kind + (selectedClip === c.id ? ".sel" : "") + (span ? (wide < 30 ? ".thin" : "") : ".point"), {
     title: `${clipLabel(tr, c)} · ${fmt(c.t)}${span ? " for " + c.dur.toFixed(2) + " s" : ""}\nDrag to move · right-click for options`,
     dataset: { clip: c.id },
-  }, h("span", clipLabel(tr, c)));
+  }, pic && wide > 60 ? rigThumb(pic, wide > 230 ? ".by" : ".over") : null, h("span", clipLabel(tr, c)));
+  if (pic) el.dataset.peek = JSON.stringify(pic);
   el.style.left = c.t * pxs + "px";
+  if (until) el.style.width = Math.max(10, until - 1) + "px";
   if (span) {
     el.style.width = Math.max(6, c.dur * pxs) + "px";
-    const grip = h("i.grip");
-    el.appendChild(grip);
-    dragClip(grip, tr, c, "dur");
+    // (a short hit is moved here; its length is changed zoomed in, or in Edit)
+    if (wide >= 18) {
+      const grip = h("i.grip");
+      el.appendChild(grip);
+      dragClip(grip, tr, c, "dur");
+    }
   }
   dragClip(el, tr, c, "t");
   el.addEventListener("contextmenu", (e) => {
@@ -293,7 +425,7 @@ function drawRuler(width) {
   const cv = $("#tl-ruler");
   const head = $(".tl-head.ruler-head");
   const H = Math.max(18, Math.round(head ? head.getBoundingClientRect().height : 30) || 30);
-  const k = H / 30, dpr = window.devicePixelRatio || 1;
+  const k = H / ((doc().markers || []).length ? 50 : 30), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(width * dpr);
   cv.height = Math.round(H * dpr);
   cv.style.width = width + "px";             // (its height is the head's, in CSS: they line up whenever it is drawn)
@@ -304,13 +436,15 @@ function drawRuler(width) {
   const ink = { bar: cssVar("--text-2"), time: cssVar("--text-3"), major: cssVar("--line-strong"), minor: cssVar("--line"), mark: cssVar("--blind") };
   const d = doc();
   const barS = beat() * 4, barPx = barS * pxs, every = barsEvery();
-  const mid = Math.round(H / 2 + 4 * k);
+  const parts = [...(d.markers || [])].sort((a, b) => a.t - b.t);
+  const low = parts.length ? Math.round(H * 20 / 50) : 0, top = H - low;     // the song's parts, under the bars
+  const mid = Math.round(top / 2 + 4 * k);
   for (let i = 0; i * barS <= d.length + 1e-6; i++) {
     const x = Math.round(i * barPx) + 0.5;
     const major = i % every === 0;
     if (!major && barPx < 8) continue;
     g.strokeStyle = major ? ink.major : ink.minor;
-    g.beginPath(); g.moveTo(x, major ? 0 : H - 5 * k); g.lineTo(x, H); g.stroke();
+    g.beginPath(); g.moveTo(x, major ? 0 : top - 5 * k); g.lineTo(x, top); g.stroke();
     if (!major) continue;
     const num = String(i + 1);
     g.font = `500 ${Math.round(12 * k)}px ${font}`;
@@ -321,13 +455,19 @@ function drawRuler(width) {
     g.fillStyle = ink.time;
     g.fillText(fmt(i * barS).replace(/\.0$/, ""), x + 6 + w + 7 * k, mid);
   }
-  g.font = `500 ${Math.round(11 * k)}px ${font}`;
-  for (const m of d.markers || []) {
-    const x = m.t * pxs;
+  g.font = `600 ${Math.round(12 * k)}px ${font}`;
+  parts.forEach((m, i) => {
+    const x = m.t * pxs, w = Math.max(3, (parts[i + 1] ? parts[i + 1].t : d.length) * pxs - x - 1);
+    g.fillStyle = cssVar("--raised");
+    g.fillRect(x, top, w, low);
     g.fillStyle = ink.mark;
-    g.fillRect(x, 0, 2, H);
-    g.fillText(m.name, x + 4, H - 3 * k);
-  }
+    g.fillRect(x, top, 2, low);
+    g.save();
+    g.beginPath(); g.rect(x, top, w - 2, low); g.clip();
+    g.fillStyle = cssVar("--text");
+    g.fillText(m.name, x + 8, top + low / 2 + 4 * k);
+    g.restore();
+  });
 }
 
 function drawWave() {
@@ -337,7 +477,8 @@ function drawWave() {
   const g = cv.getContext("2d");
   const W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
-  g.fillStyle = cssVar("--text-3");
+  const grey = cssVar("--text-3");
+  let ink = grey, inkFor = -1;
   const off = d.audio.offset || 0;
   for (let x = 0; x < W; x++) {
     const t0 = x / pxs - off, t1 = (x + 1) / pxs - off;
@@ -346,6 +487,8 @@ function drawWave() {
     let peak = 0;
     for (let i = i0; i < i1; i++) peak = Math.max(peak, audio.peaks[i]);
     const hh = Math.max(1, peak * (H - 4));
+    // the music in the colour of the light on it
+    if (Math.floor(x / pxs / light.dt) !== inkFor) { inkFor = Math.floor(x / pxs / light.dt); ink = lightAt(x / pxs) || grey; g.fillStyle = ink; }
     g.fillRect(x, (H - hh) / 2, 1, hh);
   }
 }
@@ -401,23 +544,28 @@ function drawStart(d) {
 }
 
 // ------------------------------------------------------------ editing
+const lists = () => ((state.snap && state.snap.playbacks) || []);
+const listLabel = (p) => p.name || `Cue list ${p.n}`;
 function addTrackMenu(btn) {
   menu(btn, [
-    ...KINDS.map(([k, l, hint]) => ({ label: l, hint, run: () => addTrack(k) })),
+    ...KINDS.map(([k, l, hint]) => ({ label: l + (k === "cue" || k === "level" ? "…" : ""), hint, run: () => addTrack(k, btn) })),
     "-",
     ...fromLists(),
   ]);
 }
 
-async function addTrack(kind) {
+function addTrack(kind, btn) {
+  const add = (fields) => run("timeline_track", { kind, ...fields });
   if (kind === "cue") {
-    const n = await promptBox("Cue track", "Which cue list does this track GO? (1-10)", "1");
-    if (n) run("timeline_track", { kind, playback: +n || 1, name: `Cue list ${+n || 1}` });
+    const full = lists().filter((p) => (p.stack || []).length);
+    if (!full.length) { toast("No cue list has cues yet. Record one on the Cues page first."); return; }
+    if (full.length === 1) { add({ playback: full[0].n, name: listLabel(full[0]) }); return; }
+    menu(btn, full.map((p) => ({ label: listLabel(p), hint: `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}`, run: () => add({ playback: p.n, name: listLabel(p) }) })));
   } else if (kind === "level") {
-    const target = await promptBox("Level track", "Automate which fader? (type pb1…pb10, or master)", "master");
-    if (target) run("timeline_track", { kind, target: target.trim().toLowerCase(), name: target.trim().toLowerCase() === "master" ? "Grand master" : target.toUpperCase() });
+    menu(btn, [{ label: "The master", hint: "everything, up and down together", run: () => add({ target: "master", name: "Grand master" }) }, "-",
+      ...lists().filter((p) => (p.stack || []).length).map((p) => ({ label: listLabel(p), hint: "its fader", run: () => add({ target: `pb${p.n}`, name: listLabel(p) }) }))]);
   } else {
-    run("timeline_track", { kind, name: kind === "button" ? "Hits" : "Effects" });
+    add({ name: kind === "button" ? "Hits" : "Effects" });
   }
 }
 
@@ -651,8 +799,10 @@ export function initTimeline() {
   $("#tl-tc").addEventListener("click", (e) => menu(e.currentTarget, timecodeItems()));
   $("#tl-loop").addEventListener("click", () => run("timeline_set", { loop: !doc().loop }));
   $("#tl-snap").addEventListener("change", (e) => { snap = e.target.value; });
-  $("#tl-zoom-in").addEventListener("click", () => { pxs = Math.min(240, pxs * 1.5); docSig = ""; render(); });
-  $("#tl-zoom-out").addEventListener("click", () => { pxs = Math.max(2, pxs / 1.5); docSig = ""; render(); });
+  $("#tl-zoom-in").addEventListener("click", () => zoom(pxs * 1.5));
+  $("#tl-zoom-out").addEventListener("click", () => zoom(pxs / 1.5));
+  $("#tl-fit").addEventListener("click", () => { fitted = true; docSig = ""; render(); });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (visible && fitted) render(); }).observe($("#tl-scroll"));
   $("#tl-length").addEventListener("click", async () => {
     const v = await promptBox("Timeline length", "Length in seconds", String(doc().length));
     if (v) run("timeline_set", { length: +v || doc().length });
@@ -731,8 +881,7 @@ function wireLanes() {
   $("#tl-scroll").addEventListener("wheel", (e) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      pxs = Math.max(2, Math.min(240, pxs * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-      docSig = ""; render();
+      zoom(pxs * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
     }
   }, { passive: false });
   document.addEventListener("keydown", (e) => {
@@ -753,5 +902,7 @@ function wireLanes() {
     if (visible) render();
   });
   on("lite", (l) => onTransport(l.timeline));
+  // (a cue or a button changed: what the tracks play looks different)
+  on("action", ({ action, res }) => { if (visible && res && res.ok !== false && doc().tracks.length && !/^timeline_(play|pause|stop|seek)|^select|^cue_go/.test(action)) askColours(700); });
   requestAnimationFrame(loop);
 }

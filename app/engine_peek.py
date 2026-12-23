@@ -1,12 +1,14 @@
 """Seeing a cue, a saved look or a button without playing it.
 
-Two questions the screens ask, both answered on a copy of the desk's state
+Three questions the screens ask, all answered on a copy of the desk's state
 (`_stand_in`) so nothing that reaches the lights is ever touched:
 
 - `peek`: what the whole rig would look like if this were played now - the
   live picture and the 3D show it while the pointer rests on it.
 - `look_pics`: what each cue, look, button or palette is by itself, for the
   small pictures on them.
+- `song_colours`: what every light does along the whole timeline, for the
+  strip of colour over its tracks; `peek` {"at": seconds} is one moment of it.
 
 The desk's lock is held only while the copy is taken: the DMX never waits
 for a picture.
@@ -30,6 +32,10 @@ PIC_BUDGET_S = 0.25             # at most this long on pictures per question; th
 PIC_MAX = 200                   # pictures asked for at once
 PIC_COLOURS = 8                  # moments looked at to show an effect that turns all lights one colour after another
 PIC_CELLS = 12                  # heads of one light on a picture
+SONG_COLS = 480                 # moments of the timeline in its colours, at most
+SONG_COL_S = 0.125              # ...and not closer together than this
+SONG_ROWS = 40                  # rows of lights in them; a bigger rig shares rows
+SONG_BUDGET_S = 0.2             # at most this long on them per question; the screen asks on
 
 # the steps of a Copilot plan that are a look on the lights: played on the copy for its picture
 # (the others - cues, the master, buttons, the timeline - are left out of it)
@@ -233,12 +239,21 @@ class PeekMixin:
         light, as the 3D's feed gives it) and, while something in it moves,
         `steps`: what changes every `dt` seconds, to play over and over.
         `alone`: only it, without what is on now (a small picture)."""
-        s = self._stand_in(bare=bool((what or {}).get("alone")))
-        touched, name = self._peek_apply(s, dict(what or {}))
-        lit = self._peek_light_up(s, touched, what)
+        what = dict(what or {})
+        if what.get("at") is not None:                  # a moment of the timeline
+            s = self._song_stand_in()
+            t = max(0.0, min(float(what["at"]), float(self.timeline["length"])))
+            for at in sorted({c["t"] for tr in s.timeline["tracks"] if tr["kind"] in ("cue", "button")
+                              for c in tr["clips"] if c["t"] <= t} | {t}):
+                s._song_step(at)
+            touched, name, lit = {h["head_no"] for h in s.patch}, f"{int(t // 60)}:{int(t % 60):02d}", []
+        else:
+            s = self._stand_in(bare=bool(what.get("alone")))
+            touched, name = self._peek_apply(s, what)
+            lit = self._peek_light_up(s, touched, what)
         s.blackout = False
         s.master = s.master or 100
-        now = time.monotonic()
+        now = s._clock() if what.get("at") is not None else time.monotonic()
         rows = s._looks(now)
         steps: list[list] = []
         if s.fx:
@@ -255,6 +270,102 @@ class PeekMixin:
                 steps.append(step)
         return {"name": name, "rows": rows, "steps": steps, "dt": round(PEEK_SECONDS / (len(steps) + 1), 4) if steps else 0,
                 "lights": sorted(touched), "lit": lit}
+
+    # ------------------------------------------------------------------
+    # the timeline in colours
+    # ------------------------------------------------------------------
+    def _song_stand_in(self):
+        """A copy of the desk to play the timeline on, by a clock of its own:
+        nothing else running, and nothing a cue does besides its look."""
+        s = self._stand_in(bare=True)
+        base = time.monotonic()
+        at = [0.0]
+        nothing = lambda *_a, **_k: None  # noqa: E731
+        s.tl = {"playing": False, "pos": 0.0, "pos0": 0.0, "t0": base, "last": -1e-6, "spans": {}, "rate": 1.0}
+        s._clock = lambda: base + at[0]
+        s._run_cue_actions = lambda *_a, **_k: []          # (OSC, macros, the timeline itself)
+        s._ensure_tl_thread = s._ensure_follow_thread = s._sync_follow_thread = nothing
+        known: set = set()
+
+        def step(t: float) -> None:
+            at[0] = t
+            s._tl_fire(s.tl["last"], t)
+            s._tl_spans(t)
+            s._tl_levels(t)
+            s._tick_follow(base + t)
+            s.tl["last"] = s.tl["pos"] = t
+            # what has just started counts its time from the desk's own clock: from `t`
+            for f in s.fx:
+                if f["id"] not in known:
+                    known.add(f["id"])
+                    if f.get("t0"):
+                        f["t0"] += t
+            for k, r in s.quick_active.items():
+                if (k, id(r)) not in known:
+                    known.add((k, id(r)))
+                    for x in ("since", "until"):
+                        if r.get(x):
+                            r[x] += t
+        s._song_step = step
+        return s
+
+    def _song_rows(self) -> list[list[int]]:
+        """The lights as rows, as the rig hangs: the highest first, each
+        height from left to right.  A big rig shares rows."""
+        lights = [h for h in self.patch if self._head_class(h) == "light"]
+        lights.sort(key=lambda h: (-round(float(h.get("y") or 0) * 2), float(h.get("x") or 0), h["head_no"]))
+        per = max(1, -(-len(lights) // SONG_ROWS))
+        return [[h["head_no"] for h in lights[i:i + per]] for i in range(0, len(lights), per)]
+
+    def song_colours(self, v: str = "", have: int = 0) -> dict:
+        """What every light does along the timeline: `rgb` is a column of
+        `rows` colours (6 hex digits each, as bright as the light is) per
+        `dt` seconds, from column `start` on.  The screen says which version
+        it has and how many columns of it; `more`: ask on."""
+        tl = self.timeline
+        if not any(tr["clips"] for tr in tl["tracks"]) or not self.patch:
+            return {"v": "", "rows": 0, "cols": 0, "start": 0, "rgb": "", "more": False}
+        with self.lock:
+            now_v = hashlib.sha1(repr((self.patch_rev, self.groups, self.moves, self._steps(), self._shapes(), self.quick, self.presets,
+                                       self.palettes, tl["tracks"], tl["length"], tl["bpm"],
+                                       [(pb["n"], pb["stack"], pb.get("tracking"), pb.get("mib"), (pb.get("follow") or {}).get("on"))
+                                        for pb in self.playbacks if pb["stack"]])).encode()).hexdigest()[:10]
+            lock = self.__dict__.setdefault("_song_lock", threading.Lock())
+        with lock:
+            job = self.__dict__.get("_song_job")
+            if not job or job["v"] != now_v:
+                n = int(max(1, min(SONG_COLS, float(tl["length"]) / SONG_COL_S)))
+                dt = float(tl["length"]) / n
+                # a hit shorter than a column is still seen: the column is looked at while it is on
+                look = [(i + 0.5) * dt for i in range(n)]
+                for tr in tl["tracks"]:
+                    for c in tr["clips"] if tr["kind"] in ("button", "fx") and not tr["mute"] else []:
+                        if c.get("dur") and c["dur"] < dt * 1.5 and c["t"] < tl["length"]:
+                            look[min(n - 1, int(c["t"] / dt))] = c["t"] + min(c["dur"] / 2, 0.04)
+                s = self._song_stand_in()
+                job = self.__dict__["_song_job"] = {"v": now_v, "s": s, "rows": s._song_rows(), "look": look, "dt": dt, "cols": []}
+            s, cols, look = job["s"], job["cols"], job["look"]
+            t0 = time.monotonic()
+            while len(cols) < len(look) and time.monotonic() - t0 < SONG_BUDGET_S:
+                s._song_step(look[len(cols)])
+                on = {r["n"]: r for r in s._looks(s._clock())}
+                cols.append("".join(self._song_cell([on[n] for n in row if n in on]) for row in job["rows"]))
+            if len(cols) == len(look):
+                job["s"] = None                       # (done: the copy of the desk can go)
+            start = int(have) if v == now_v and 0 <= int(have or 0) <= len(cols) else 0
+            return {"v": now_v, "rows": len(job["rows"]), "cols": len(look), "dt": round(job["dt"], 5), "start": start,
+                    "rgb": "".join(cols[start:]), "more": len(cols) < len(look)}
+
+    @staticmethod
+    def _song_cell(rows: list[dict]) -> str:
+        """The colour of a light (or the few that share a row), as bright as
+        it is: a dim one still shows its colour."""
+        rgb = [0.0, 0.0, 0.0]
+        for r in rows:
+            k = max(0.0, min(1.0, r["a"])) ** 0.6 / len(rows)
+            for i in range(3):
+                rgb[i] += int(r["hex"][1 + 2 * i:3 + 2 * i], 16) * k
+        return "%02x%02x%02x" % tuple(int(x) for x in rgb)
 
     # ------------------------------------------------------------------
     # the small pictures

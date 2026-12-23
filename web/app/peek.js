@@ -39,6 +39,16 @@ function start(what) {
   }).catch(() => { ask = null; endPeek(); });             // (nothing to show for it: the live lights stay)
 }
 
+/** The pointer moved along something that is a line of moments (the light
+ *  along the song): what is under it now, at most every so often. */
+let movedAt = 0, moveTimer = 0;
+export function peekAlong(node, what) {
+  node.dataset.peek = JSON.stringify(what);
+  if (el !== node || !state.peek || peekOff()) return;          // (it rests first, as on anything else)
+  clearTimeout(moveTimer);
+  moveTimer = setTimeout(() => { movedAt = performance.now(); if (el === node) start(what); }, Math.max(0, 70 - (performance.now() - movedAt)));
+}
+
 /** Back to the live lights. */
 export function endPeek() {
   clearTimeout(timer);

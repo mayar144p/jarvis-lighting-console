@@ -97,85 +97,89 @@ function followState(c) {
   return c.follow_s > 0 ? "auto" : "wait";
 }
 
-// Fade, hold and auto-follow wait as proportional segments, scaled to the
-// longest cue in the list so short and long shows both read.
-function cueTimeline(c, longest) {
-  const f = Math.max(0, +(c.fade_s || 0));
-  const hd = Math.max(0, +(c.hold_s || 0));
-  const mode = followState(c);
-  const w = mode === "auto" ? c.follow_s : 0;
-  const seg = (cls, secs, title) => secs > 0
-    ? h("i." + cls, { title, style: { width: (secs / longest) * 100 + "%" } }) : null;
-  const how = mode === "auto" ? `auto after ${w}s` : mode === "wait" ? "waits for GO" : "as the list is set";
-  return h("div.cue-tl." + mode, { title: `fade ${f}s · hold ${hd}s · ${how}` },
-    seg("seg-fade", f, `fade ${f}s`), seg("seg-hold", hd, `hold ${hd}s`), seg("seg-follow", w, how));
+// The cue in time, to the scale of the longest one in the list: its fade as
+// a ramp, then how long it stands before the next comes by itself.  (That
+// wait counts from the start of the cue, as the desk does, fade included.)
+const lasts = (pb, c) => (onItsOwn(pb, c) ? waitsFor(pb, c) : +c.fade_s || 0);
+function cueTimeline(pb, c, longest) {
+  const all = lasts(pb, c), f = Math.min(+c.fade_s || 0, all);
+  const part = (cls, secs, title) => (secs > 0 ? h("i." + cls, { title, style: { width: (secs / longest) * 100 + "%" } }) : null);
+  return all ? h("div.cue-tl", part("seg-fade", f, `Fades in over ${c.fade_s} s`), part("seg-follow", all - f, `The next cue starts ${all} s after this one`)) : null;
 }
 
-function followCell(n, c, refresh) {
-  const mode = followState(c);
-  const sel = h("select.select.small", { title: "What happens after this cue" },
-    h("option", { value: "inherit" }, "As the list"), h("option", { value: "wait" }, "Waits for GO"),
-    h("option", { value: "auto" }, "By itself after"));
-  sel.value = mode;
-  const secs = h("input.num", { type: "number", min: 0, step: 0.5, title: "Seconds before the next cue runs",
-    value: mode === "auto" ? c.follow_s : "", placeholder: "s", disabled: mode !== "auto" });
-  const send = () => {
-    const follow = sel.value === "inherit" ? null : sel.value === "wait" ? 0 : Math.max(0.1, +secs.value || 2);
-    run("edit_cue", { playback: n, cue: c.n, follow }).then(refresh);
-  };
-  sel.addEventListener("change", () => {
-    secs.disabled = sel.value !== "auto";
-    secs.hidden = secs.disabled;
-    if (sel.value === "auto" && !secs.value) secs.value = 2;
-    send();
+// after this cue: GO, or the next one by itself.  (The list has to be playing
+// by itself for that: setting it on one cue switches the list to it and
+// leaves the others waiting for GO, as they were.)
+const onItsOwn = (pb, c) => !!(pb.follow || {}).on && followState(c) !== "wait";
+const waitsFor = (pb, c) => (c.follow_s > 0 ? c.follow_s : +(pb.follow || {}).delay || +c.hold_s || 2);
+const firstWait = (pb, c) => +(pb.follow || {}).delay || +c.hold_s || (+c.fade_s || 0) + 2;   // when it is switched on here
+function followCell(n, pb, c, refresh) {
+  const auto = onItsOwn(pb, c);
+  const sel = h("select.select", { "aria-label": `After cue ${c.n}` },
+    h("option", { value: "wait" }, "Waits for GO"), h("option", { value: "auto" }, "Next by itself after"));
+  sel.value = auto ? "auto" : "wait";
+  const secs = seconds(waitsFor(pb, c), `Seconds from the start of cue ${c.n} to the next cue`, (v) => run("edit_cue", { playback: n, cue: c.n, follow: Math.max(0.1, v) }).then(refresh));
+  secs.hidden = !auto;
+  sel.addEventListener("change", async () => {
+    if (sel.value === "auto" && !(pb.follow || {}).on) {
+      for (const x of pb.stack) if (x.n !== c.n && followState(x) !== "wait") await run("edit_cue", { playback: n, cue: x.n, follow: 0 });
+      await run("follow_set", { playback: n, on: true });
+    }
+    await run("edit_cue", { playback: n, cue: c.n, follow: sel.value === "wait" ? 0 : firstWait(pb, c) });
+    refresh();
   });
-  secs.addEventListener("change", send);
-  secs.hidden = mode !== "auto";
-  return h("div.row-btns.cue-then", sel, secs);
+  return h("div.cue-then", sel, secs);
 }
 
-// A cue's own fade per part ("colour snaps, movers glide 4 s"): the chip
-// shows how many parts are timed, the menu sets one.
+// a number of seconds, with its unit
+function seconds(value, label, set) {
+  const f = h("input.num", { type: "number", min: 0, step: 0.5, value: +(+value).toFixed(2), "aria-label": label, title: label });
+  f.addEventListener("change", () => set(Math.max(0, +f.value || 0)));
+  f.addEventListener("focus", () => f.select());
+  return h("label.cue-secs", f, h("i", "s"));
+}
+
+// Settings few cues need: they sit in the cue's ⋯ menu, and on the cue itself
+// as a line of words once they are set (press it to change them).
+
+// a fade of its own per part ("colour snaps, movers glide 4 s")
 const PARTS = [["intensity", "Level"], ["colour", "Colour"], ["position", "Position"], ["beam", "Beam"]];
 function partTimes(n, c, refresh) {
   const t = c.times || {};
-  const set = Object.keys(t).length;
-  return h("button.chip.cue-parts" + (set ? ".on" : ""), {
-    title: set ? PARTS.filter(([k]) => k in t).map(([k, l]) => `${l} ${t[k]} s`).join(" · ")
-      : "Give level, colour, position or beam a fade of its own",
-    onclick: (e) => menu(e.currentTarget, PARTS.map(([k, l]) => ({
-      label: `${l}: ${k in t ? t[k] + " s" : `same as the cue (${c.fade_s ?? 0} s)`}`,
+  return {
+    said: PARTS.filter(([k]) => k in t).map(([k, l]) => `${l} in ${t[k]} s`).join(", "),
+    items: PARTS.map(([k, l]) => ({
+      label: `${l}: ${k in t ? t[k] + " s" : `with the cue (${c.fade_s ?? 0} s)`}`,
       run: async () => {
-        const v = await promptBox(`${l} fade`, "Seconds (empty = same as the cue)", k in t ? String(t[k]) : "", { ok: "Set" });
+        const v = await promptBox(`${l} fade`, "Seconds (empty = with the cue)", k in t ? String(t[k]) : "", { ok: "Set" });
         if (v === null) return;
         run("edit_cue", { playback: n, cue: c.n, times: { [k]: v.trim() === "" ? null : +v } }).then(refresh);
       },
-    }))),
-  }, set ? `${set} part${set > 1 ? "s" : ""} timed` : "By part");
+    })),
+  };
 }
 
-// A cue's delay (it waits before fading) and fan (the lights start one
-// after another, across the stage) - as on a pro desk
+// a delay (it waits before fading) and a fan (the lights start one after
+// another, across the stage)
 const FAN_DIRS = [["left", "Left to right"], ["right", "Right to left"], ["centre", "Middle out"], ["edges", "Edges in"]];
 function delayFan(n, c, refresh) {
-  const on = (+c.delay_s || 0) > 0 || (+c.fan_s || 0) > 0;
-  const dir = (FAN_DIRS.find(([k]) => k === c.fan_dir) || FAN_DIRS[0])[1];
-  return h("button.chip.cue-parts" + (on ? ".on" : ""), {
-    title: on ? `Delay ${c.delay_s || 0} s · fan ${c.fan_s || 0} s, ${dir.toLowerCase()}` : "Wait before it fades, or start the lights one after another",
-    onclick: (e) => menu(e.currentTarget, [
-      { label: `Delay: ${c.delay_s || 0} s`, hint: "it waits this long after GO", run: async () => {
-        const v = await promptBox("Delay", "Seconds it waits after GO before fading", String(c.delay_s || 0), { ok: "Set" });
+  const dir = (FAN_DIRS.find(([k]) => k === c.fan_dir) || FAN_DIRS[0])[1].toLowerCase();
+  return {
+    said: [c.delay_s ? `Starts ${c.delay_s} s after GO` : "", c.fan_s ? `Light by light over ${c.fan_s} s, ${dir}` : ""].filter(Boolean).join(", "),
+    items: [
+      { label: `Start after: ${c.delay_s || 0} s`, hint: "it waits this long after GO", run: async () => {
+        const v = await promptBox("Start later", "Seconds it waits after GO before fading", String(c.delay_s || 0), { ok: "Set" });
         if (v !== null) run("edit_cue", { playback: n, cue: c.n, delay: +v || 0 }).then(refresh);
       } },
-      { label: `Fan: ${c.fan_s || 0} s`, hint: "the last light starts this much after the first", run: async () => {
-        const v = await promptBox("Fan", "Seconds between the first light starting and the last (0 = all together)", String(c.fan_s || 0), { ok: "Set" });
+      { label: `Light by light over: ${c.fan_s || 0} s`, hint: "the last light starts this much after the first", run: async () => {
+        const v = await promptBox("Light by light", "Seconds between the first light starting and the last (0 = all together)", String(c.fan_s || 0), { ok: "Set" });
         if (v !== null) run("edit_cue", { playback: n, cue: c.n, fan: +v || 0 }).then(refresh);
       } },
       "-",
       ...FAN_DIRS.map(([k, l]) => ({ label: (k === (c.fan_dir || "left") ? "✓ " : "  ") + l,
         run: () => run("edit_cue", { playback: n, cue: c.n, fan_dir: k }).then(refresh) })),
-    ]),
-  }, icon(c.fan_s && !c.delay_s ? "fan" : "delay"), on ? `${c.delay_s ? `wait ${c.delay_s}s ` : ""}${c.fan_s ? `fan ${c.fan_s}s` : ""}`.trim() : "Delay, fan");
+    ],
+  };
 }
 
 const CUE_ACTS = [
@@ -233,43 +237,49 @@ export function cueEditor(n) {
   const render = () => {
     const pb = list();
     const stack = pb.stack || [];
-    const longest = Math.max(1, ...stack.map((c) =>
-      (+c.fade_s || 0) + (+c.hold_s || 0) + (c.follow_s > 0 ? c.follow_s : 0)));
+    const longest = Math.max(1, ...stack.map((c) => lasts(pb, c)));
+    const now = pb.index, next = now >= 0 && now + 1 < stack.length ? now + 1 : now >= 0 && (pb.follow || {}).loop ? 0 : -1;
     const rows = stack.map((c, i) => {
-      const nm = h("input", { type: "text", value: c.name || "", placeholder: `Cue ${c.n}` });
-      const fd = h("input.num", { type: "number", min: 0, step: 0.5, value: c.fade_s ?? 0 });
-      const hd = h("input.num", { type: "number", min: 0, step: 0.5, value: c.hold_s ?? 0 });
+      const nm = h("input", { type: "text", value: c.name || "", placeholder: `Cue ${c.n}`, "aria-label": `The name of cue ${c.n}` });
       nm.addEventListener("change", () => run("rename_cue", { playback: n, cue: c.n, name: nm.value }));
-      fd.addEventListener("change", () => run("edit_cue", { playback: n, cue: c.n, fade: +fd.value }).then(refresh));
-      hd.addEventListener("change", () => run("edit_cue", { playback: n, cue: c.n, hold: +hd.value }).then(refresh));
-      const tr = h("tr" + (i === pb.index ? ".sel" : ""), { draggable: "true", dataset: { peek: JSON.stringify({ cue: c.n, playback: n }) } },
-        h("td.mono.cue-grip", { title: i === pb.index ? "Playing now - drag to reorder" : "Drag to reorder" },
-          h("span.cue-grip-h", i === pb.index ? "▶" : "⋮⋮"), " ", c.n, c.block ? h("span.chip", { title: "Block: starts afresh" }, "B") : null,
-          (c.actions || []).length ? h("span.chip", { title: c.actions.map((a) => a.action).join(", ") }, "▶" + c.actions.length) : null),
-        h("td.cue-pic", rigThumb({ cue: c.n, playback: n })), h("td", nm, cueTimeline(c, longest),
-          (c.fx || []).length ? h("div.cue-fx", { title: "Effects this cue runs (they stop at the next cue or on release)" },
-            "⚡ " + c.fx.join(", ")) : null),
-        h("td", h("div.cue-fadecell", fd, partTimes(n, c, () => refresh()))), h("td", delayFan(n, c, () => refresh())), h("td", hd),
-        h("td", followCell(n, c, () => refresh())),
+      const parts = partTimes(n, c, () => refresh()), late = delayFan(n, c, () => refresh()), acts = (c.actions || []).length;
+      // what is set on this cue and not on most: said, and pressed to change
+      const said = (text, items) => h("button.cue-said", { type: "button", onclick: (e) => (typeof items === "function" ? items() : menu(e.currentTarget, items)) }, text);
+      const more = [
+        (c.fx || []).length ? h("span.cue-fx", { title: "Effects this cue runs: they stop at the next cue" }, icon("bolt"), c.fx.join(", ")) : null,
+        parts.said ? said(parts.said, parts.items) : null,
+        late.said ? said(late.said, late.items) : null,
+        acts ? said(`Also does ${acts} thing${acts > 1 ? "s" : ""}: ${c.actions.map((a) => ((CUE_ACTS.find((d) => d[0] === a.action) || [0, a.action])[1]).toLowerCase()).join(", ")}`, () => openCueActions(n, c, refresh)) : null,
+        onItsOwn(pb, c) && waitsFor(pb, c) < (+c.fade_s || 0) ? h("span.warn", "The next cue comes before this one has faded in") : null,
+        c.block ? h("span", { title: "Nothing carries on from the cues before it" }, "Starts afresh") : null].filter(Boolean);
+      const tr = h("tr" + (i === now ? ".sel" : i === next ? ".next" : ""), { draggable: "true", dataset: { peek: JSON.stringify({ cue: c.n, playback: n }) } },
+        h("td.cue-grip", { title: "Drag to move it" }, h("span.cue-grip-h", { "aria-hidden": "true" }, "⋮⋮"), h("b", c.n),
+          i === now ? h("small", "On now") : i === next ? h("small", "Next") : null),
+        h("td.cue-pic", rigThumb({ cue: c.n, playback: n })),
+        h("td.cue-name", nm, more.length ? h("div.cue-more", ...more) : null, cueTimeline(pb, c, longest)),
+        h("td", seconds(c.fade_s ?? 0, `Seconds cue ${c.n} fades in`, (v) => run("edit_cue", { playback: n, cue: c.n, fade: v }).then(refresh))),
+        h("td", followCell(n, pb, c, () => refresh())),
         h("td", h("div.row-btns",
-          h("button.btn.small", { title: "Go to this cue", onclick: () => run("cue_go", { playback: n, cue: c.n }) }, "Go"),
-          // everything else about the cue in one menu (drag the ⋮⋮ to move it)
-          h("button.btn.small.ghost.icon", { title: "Update, move, insert, delete…", "aria-label": `Cue ${c.n} options`, onclick: (e) => menu(e.currentTarget, [
-            { label: "Merge the programmer into it", hint: "adds the changes, keeps the rest", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge" }, { toast: true }) },
+          h("button.btn", { type: "button", title: "Play this cue now", onclick: () => run("cue_go", { playback: n, cue: c.n }) }, "Go"),
+          // everything else about the cue in one menu
+          h("button.btn.ghost.icon", { type: "button", title: "Change, move, time it, delete…", "aria-label": `Cue ${c.n} options`, onclick: (e) => { const at = e.currentTarget; menu(at, [
+            { label: "Add the programmer to it", hint: "the changes go in, the rest stays", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge" }, { toast: true }) },
             { label: "Replace it with the programmer", hint: "exactly what the programmer holds", run: () => run("record_cue", { playback: n, cue: c.n, mode: "replace" }, { toast: true }) },
             { label: "Record a new cue before it", run: () => run("record_cue", { playback: n, cue: c.n, mode: "insert" }, { toast: true }) },
-            { label: "Merge, cue only", hint: "tracking: the change stops at this cue", disabled: !pb.tracking, run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge", cue_only: true }, { toast: true }) },
+            { label: "Edit it unseen…", hint: "in the 3D only: the real lights keep what they have", run: () => run("blind", { playback: n, cue: c.n }, { toast: true }) },
+            "-",
+            { label: "Fade its parts apart…", hint: "colour at once, movement in 4 s", run: () => menu(at, parts.items) },
+            { label: "Start later, or light by light…", hint: "a wait after GO, or a run across the stage", run: () => menu(at, late.items) },
+            { label: "Do something else with it…", hint: "press a button, start the timeline, set the tempo", run: () => openCueActions(n, c, refresh) },
+            ...(pb.tracking ? [
+              { label: "Add the programmer, this cue only", hint: "the change doesn't carry on into the next cues", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge", cue_only: true }, { toast: true }) },
+              { label: (c.block ? "✓ " : "") + "Start afresh here", hint: "nothing carries on from the cues before", run: () => run("cue_set", { playback: n, cue: c.n, block: !c.block }, { toast: true }).then(refresh) }] : []),
             "-",
             { label: "Move up", disabled: i === 0, run: () => run("move_cue", { playback: n, cue: c.n, to: c.n - 1 }).then(refresh) },
             { label: "Move down", disabled: i === stack.length - 1, run: () => run("move_cue", { playback: n, cue: c.n, to: c.n + 1 }).then(refresh) },
-            { label: "Insert an empty cue below", run: () => run("insert_cue", { playback: n, at: c.n + 1 }).then(refresh) },
-            "-",
-            { label: "Preview edit…", hint: "edit it in 3D only - the rig doesn't see", run: () => run("blind", { playback: n, cue: c.n }, { toast: true }) },
-            { label: (c.block ? "✓ " : "") + "Block", hint: "tracking: start afresh here", disabled: !pb.tracking, run: () => run("cue_set", { playback: n, cue: c.n, block: !c.block }, { toast: true }).then(refresh) },
-            { label: `Actions… ${(c.actions || []).length ? "(" + c.actions.length + ")" : ""}`, hint: "buttons, macros, other lists, timeline, tempo", run: () => openCueActions(n, c, refresh) },
-            "-",
+            { label: "Add an empty cue below", run: () => run("insert_cue", { playback: n, at: c.n + 1 }).then(refresh) },
             { label: "Delete", danger: true, hint: "Undo brings it back", run: () => run("delete_cue", { playback: n, cue: c.n }).then(refresh) },
-          ]) }, "⋯"))));
+          ]); } }, "⋯"))));
       // drag a row onto another to move the cue there
       tr.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(c.n)); tr.classList.add("dragging"); });
       tr.addEventListener("dragend", () => tr.classList.remove("dragging"));
@@ -283,21 +293,24 @@ export function cueEditor(n) {
       });
       return tr;
     });
-    const f = pb.follow || {}, delay = f.delay;
-    const mode = (label, on, title, params, action = "playback_mode") => h("button.chip" + (on ? ".on" : ""), { type: "button", "aria-pressed": String(!!on), title,
-      onclick: () => run(action, { playback: n, ...params }, { toast: true }).then(refresh) }, label);
+    const f = pb.follow || {};
+    const set = (params, action = "playback_mode") => run(action, { playback: n, ...params }, { toast: true }).then(refresh);
+    const mode = (label, on, title, fn) => h("button.chip" + (on ? ".on" : ""), { type: "button", "aria-pressed": String(!!on), title, onclick: fn }, label);
+    // two few lists need: in ⋯, and in sight once they are on
+    const track = [ "Carry on from the cues before", pb.tracking, "A cue holds only what it changes, the rest carries on (tracking). Off: each cue is the whole look.", () => set({ tracking: !pb.tracking }) ];
+    const dark = [ "Move while dark", pb.mib, "Lights that are dark now and on in the next cue go to their place unseen (move in black)", () => set({ mib: !pb.mib }) ];
     const own = h("input.cl-name", { type: "text", value: pb.name || "", placeholder: `Cue list ${n}`, maxlength: 40, "aria-label": "The name of this cue list", title: "Its name: click to change it" });
     own.addEventListener("change", () => run("playback_mode", { playback: n, name: own.value.trim() }, { toast: true }));
     return h("div.cl",
       h("div.cl-head", own, h("span.cl-count", `${stack.length} cue${stack.length === 1 ? "" : "s"}`),
         h("div.cl-modes",
-          mode("Auto-follow", f.on, `Each cue starts the next one${delay ? ` after ${delay} s` : ""}, without GO`, { on: !f.on }, "follow_set"),
-          mode("Loop", f.loop, "After the last cue, the first again", { loop: !f.loop }, "follow_set"),
-          mode("Tracking", pb.tracking, "On: a cue holds only what it changes, the rest carries on from the cues before. Off (cue only): each cue is the whole look.", { tracking: !pb.tracking }),
-          mode("Move in black", pb.mib, "Lights that are dark now and on in the next cue move there while they are dark", { mib: !pb.mib })),
+          mode("Plays by itself", f.on, "Each cue starts the next one, without GO, after the time beside it", () => set({ on: !f.on }, "follow_set")),
+          mode("Loops", f.loop, "After the last cue, the first again", () => set({ loop: !f.loop }, "follow_set")),
+          ...[track, dark].filter((x) => x[1]).map((x) => mode(...x)),
+          h("button.btn.ghost.icon", { type: "button", title: "More about how it plays", "aria-label": "More about how this list plays", onclick: (e) => menu(e.currentTarget,
+            [track, dark].map(([label, on, hint, fn]) => ({ label: (on ? "✓ " : "") + label, hint, run: fn }))) }, "⋯")),
         h("button.btn.primary", { type: "button", title: "What the programmer holds, as a cue in this list", onclick: () => openCueDialog(n) }, "Record a cue…")),
-      rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th", "No."), h("th.cue-pic", "Look"), h("th", "Name"), h("th", icon("fadein"), " Fade, s"), h("th", "Delay"), h("th", icon("delay"), " Hold, s"),
-        h("th", { title: "As the list: by itself if the list is on Auto-follow, else it waits for GO" }, "Then the next cue"), h("th", ""))),
+      rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th.cue-grip", "Cue"), h("th.cue-pic", "Look"), h("th", "Name"), h("th", "Fades in"), h("th", "Then"), h("th", ""))),
         h("tbody", ...rows)))
         : h("div.cl-none", h("b", "No cues in this list yet"),
           h("span.muted", "Make a look in Program, then record it here. GO plays the cues one after another."),
@@ -314,12 +327,14 @@ export function cueEditor(n) {
     const now = body.querySelector(".cl-table");
     if (now) now.scrollTop = y;
   };
-  const off = on("snapshot", () => {
-    if (!document.body.contains(body)) { if (seen) off(); return; }
+  // (the short reports say which cue is on: a list that plays by itself moves on between the full ones)
+  const again = () => {
+    if (!document.body.contains(body)) { if (seen) offs.forEach((f) => f()); return; }
     seen = true;
     if (body.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
     if (sig() !== last) refresh();
-  });
+  };
+  const offs = [on("snapshot", again), on("lite", again)];
   return body;
 }
 

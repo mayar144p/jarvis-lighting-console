@@ -27,7 +27,7 @@ body.rig-away .rig-fold .ic { transform: rotate(180deg); }
 /* where it is: the pages you build and play on; not with no lights, nor where
    the 3D is on screen already */
 .rig { display: none; }
-body:is([data-page="program"], [data-page="cues"], [data-page="buttons"], [data-page="play"]):not(.no-rig) .rig { display: block; }
+body:is([data-page="program"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="play"]):not(.no-rig) .rig { display: block; }
 :root.has3d body:is([data-page="program"], [data-page="play"]) .rig, :root[data-window="stage"] .rig { display: none; }
 /* on Play it is the show: taller */
 body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 24vh, calc(360px * var(--ctl))); }
@@ -53,8 +53,6 @@ body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 24vh, c
 .qbtn[data-secs]:has(> .qrig).on::after { display: block; background: var(--glow, var(--lit)); opacity: 1; }
 .qrig ~ small { position: relative; width: 100%; padding: 0 8px 5px; background: var(--scrim); color: var(--text-2); }
 /* in a cue list */
-.cue-table .cue-pic { width: calc(118px * var(--ctl)); padding-block: 3px; }
-.cue-pic .rig-thumb { width: calc(108px * var(--ctl)); height: calc(50px * var(--ctl)); border-radius: var(--r-s); }
 .pb-cue-pic { width: calc(64px * var(--ctl)); height: calc(30px * var(--ctl)); }
 .pb-cue-pic .rig-thumb { border-radius: var(--r-s); }
 .pb-cues-list li:has(.pb-cue-pic) { grid-template-columns: 20px auto 1fr auto; }

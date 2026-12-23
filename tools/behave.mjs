@@ -120,6 +120,40 @@ if (opened) {
   check("New chat starts again from the suggestions", (await p.locator("#ai-suggest .ai-look").count()) >= 3 && (await p.locator(".plan-card").count()) === 0, "");
 }
 
+// -- Cues: a cue that goes on by itself, the others still wait for GO -------
+console.log("Cues");
+await act("select_heads", { heads: [3, 4] }); await act("set_intensity", { level: 40 }); await act("record_cue", { playback: 1, name: "Second" });
+await act("clear_programmer");
+await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("cues"))); await sleep(900);
+const pb1 = async () => ((await snap()).playbacks || []).find((x) => x.n === 1);
+await p.locator(".cue-then select").first().selectOption("auto"); await sleep(900);
+{ const l = await pb1(), last = l.stack.length - 1;
+  check("'Next by itself after' on one cue: the list plays by itself, the other cues still wait for GO", l.follow.on && l.stack[0].follow_s > 0 && l.stack[last].follow_s === 0,
+    JSON.stringify(l.stack.map((x) => x.follow_s)));
+  await act("edit_cue", { playback: 1, cue: 1, follow: 1 }); await act("cue_go", { playback: 1, cue: 1 }); await sleep(500);
+  const on = () => p.locator(".cue-table tr.sel .cue-grip b").innerText().catch(() => "");
+  const a = await on(); await sleep(1500);
+  check("...and the page shows which cue is on as it moves on by itself", a === "1" && (await on()) === "2", `${a} -> ${await on()}`);
+  await act("edit_cue", { playback: 1, cue: 1, fade: 4 }); await sleep(500);
+  check("a next cue that comes before this one has faded in is said", /before this one has faded in/.test(await p.locator(".cue-table").innerText()), "");
+  await act("playback_release", { playback: 1 }); await act("follow_set", { playback: 1, on: false }); await act("edit_cue", { playback: 1, cue: 1, fade: 0 }); }
+
+// -- the timeline: the light along the song -----------------------------------
+console.log("Timeline");
+{ const tr = (await act("timeline_track", { kind: "cue", playback: 1 })).id;
+  await act("timeline_set", { length: 30 });
+  await act("timeline_clip", { track: tr, t: 0, cue: 1 }); await act("timeline_clip", { track: tr, t: 15, cue: 2 });
+  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("timeline"))); await sleep(2200);
+  const lit = await p.evaluate(() => { const c = document.querySelector(".tl-light"); if (!c) return 0; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n / (d.length / 4); });
+  check("the light along the song is drawn", lit > 0.1, String(lit));
+  check("...the whole song is in sight, each cue as long as it stands", await p.evaluate(() => { const s = document.querySelector("#tl-scroll"), w = [...document.querySelectorAll(".tl-clip.cue")].map((x) => x.offsetWidth); return s.scrollWidth <= s.clientWidth + 1 && w.length === 2 && Math.abs(w[0] - w[1]) < 6; }), "");
+  const bx = await p.locator(".light-lane").boundingBox(), before = await fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, s.playbacks.map((x) => x.active)]));
+  await p.mouse.move(bx.x + bx.width * 0.7, bx.y + 20); await sleep(900);
+  const peek = await p.evaluate(() => import("/app/store.js").then((m) => m.state.peek && m.state.peek.name));
+  check("...resting on it shows that moment on the picture of the rig, and the lights don't change", /^0:2\d$/.test(peek || "")
+    && before === await fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, s.playbacks.map((x) => x.active)])), String(peek));
+  await p.mouse.move(5, 5); await act("timeline_track", { id: tr, remove: true }); }
+
 // -- Check the show: the Checklist finds what is wrong, each with its key ------
 console.log("Check the show");
 await p.evaluate(() => import("/app/showcheck.js").then((m) => m.openShowCheck())); await sleep(1500);

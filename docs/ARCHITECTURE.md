@@ -157,7 +157,8 @@ leaves by the default route only.
 | `/api/console/stream` | GET | live server-sent events (below) |
 | `/api/console/ai` | POST | copilot: plan, or apply previewed `steps` |
 | `/api/console/generate` | POST | show concepts from a brief |
-| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` or `{ask}` for a Copilot plan); changes nothing |
+| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` `{at}` seconds into the timeline, or `{ask}` for a Copilot plan); changes nothing |
+| `/api/console/song_colours` | POST | the light of the whole timeline as colours, a column per moment and a row per height the lights hang at (`{v, have}`: only the parts not worked out yet); changes nothing |
 | `/api/console/look_pics` | POST | the small pictures: `{want: {key: what}, have: {key: v}}` → those that changed |
 | `/api/console/scan`, `/patch`, `/save`, `/load`, `/import_show`, `/midi`, `/look` | POST | rig and show operations |
 | `/api/gdtf/*` | GET/POST | GDTF Share login, search, download, geometry and models |

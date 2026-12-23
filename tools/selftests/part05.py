@@ -76,15 +76,16 @@ def test_web_app() -> None:
                 bad.append(f"{m.name}: {spec}")
     check("every module import resolves to a file that ships", not bad, str(bad))
 
-    # Show building: per-cue follow is tri-state (null inherits, 0 waits,
-    # seconds auto-run), and the cue list and keys must be able to say all three.
+    # Show building: a cue waits for GO or the next one comes by itself after
+    # some seconds (null in the show file: as the list does), said in words,
+    # and the keys must be able to say the same.
     dlg = dialogs_js()
     keys = (web / "app" / "keys.js").read_text(encoding="utf-8")
-    check("the cue list edits follow as inherit / wait / auto",
-          'sel.value === "inherit" ? null : sel.value === "wait" ? 0' in dlg
-          and 'run("edit_cue", { playback: n, cue: c.n, follow })' in dlg, "")
-    check("the cue list draws a fade / hold / follow timeline per cue",
-          all(f'"seg-{k}"' in dlg for k in ("fade", "hold", "follow")), "")
+    check("the cue list edits what comes after a cue: waits for GO, or the next by itself after so many seconds",
+          'run("edit_cue", { playback: n, cue: c.n, follow: sel.value === "wait" ? 0 : firstWait(pb, c) })' in dlg
+          and '"Waits for GO"' in dlg and '"Next by itself after"' in dlg and 'followState(c) !== "wait"' in dlg, "")
+    check("the cue list draws a cue's fade and the wait after it",
+          all(f'"seg-{k}"' in dlg for k in ("fade", "follow")), "")
     check("a cue can be inserted from the list and the keyboard",
           'run("insert_cue"' in dlg and 'run("insert_cue"' in keys, "")
     check("O overwrites and D deletes the cue the playback is on",

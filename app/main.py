@@ -925,7 +925,8 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/console/autoshow", "/api/console/rdm", "/api/console/rekordbox",
                          "/api/console/look", "/api/console/room", "/api/console/sound",
                          "/api/console/media_frame", "/api/console/assistant", "/api/console/transcribe",
-                         "/api/console/requests", "/api/console/peek", "/api/console/look_pics"):
+                         "/api/console/requests", "/api/console/peek", "/api/console/look_pics",
+                         "/api/console/song_colours"):
                 return self._console_post(route, body, query)
         except ValueError as exc:
             # "can't do that" said back (a show needs the AI, nothing patched):
@@ -976,6 +977,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(eng.peek(body))
         if route == "/api/console/look_pics":
             return self._json(eng.look_pics(body.get("want") or {}, body.get("have") or {}))
+        if route == "/api/console/song_colours":
+            return self._json(eng.song_colours(str(body.get("v") or ""), int(body.get("have") or 0)))
         if route == "/api/console/underlay":
             return self._json(save_underlay(body))
         if route == "/api/console/shell":

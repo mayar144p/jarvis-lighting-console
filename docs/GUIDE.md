@@ -671,8 +671,23 @@ until the next cue when the list moves on by itself.
 3. Raise the list's fader and press **GO** for each next cue; **Release**
    lets it go.
 4. To change a cue: open it, change the look, and **Update** on the
-   programmer bar. Cues can be dragged to reorder, inserted (**Insert before**)
-   and deleted; Undo brings any of it back.
+   programmer bar. Cues can be dragged to reorder, and everything else about
+   one is in its **⋯**; Undo brings any of it back.
+5. **Fades in** is how long the cue takes to come. **Then** says what comes
+   after: it **Waits for GO**, or the **Next by itself after** some seconds,
+   counted from the start of the cue. The strip under its name draws both. The desk
+   says so when the next cue would come before this one has faded in.
+
+For the few cues that need more, in the cue's **⋯**: **Fade its parts apart…**
+(colour at once, movement in 4 s), **Start later, or light by light…** (a wait
+after GO, or a run across the stage) and **Do something else with it…** (press a
+button, start the timeline). What is set shows in words under the cue's name;
+press it to change it.
+
+For the whole list: **Plays by itself** and **Loops** are at the top, and in the
+**⋯** beside them **Carry on from the cues before** (tracking: a cue holds only
+what it changes) and **Move while dark** (move in black: the lights go to their
+place unseen, before the cue that needs them there).
 
 ### Effects
 
@@ -713,20 +728,28 @@ An empty timeline offers three ways to start: **Add music…**, **Use a cue
 list…** (every cue in a row, timed by its fades) or **Build a show…** (the
 Copilot makes one). Then the show runs against the music:
 
-* **Tracks.** *Cue* tracks GO a cue list to a cue at a time. *Button* tracks
-  hold a quick button for a clip's length, such as strobe hits on the beat.
-  *Effect* tracks run an effect on a group or type. *Level* tracks automate a
-  cue list's fader or the grand master with keyframes.
-* **Music…** Add an MP3, WAV, OGG, FLAC or M4A; its waveform is drawn under the
-  tracks. The tempo: click *Bars at 120 BPM* over the track names to type
-  it, or **Music… → Tap the tempo** (tap along) or **Find the tempo in the
-  music**. The ruler names the bars with their time (*17 · 0:32*); there is
-  snap (beat, bar, seconds, off; Alt for free), markers, zoom (− / + or
-  Ctrl+wheel) and loop. Each track has its colour down its edge (an effect
-  track its group's), **Mute** and **⋯** (rename, delete).
-* **Editing.** Double-click a lane to add a clip. Drag a clip to move it and
-  its edge to resize it; right-click to edit, duplicate or delete. **+ Track**
-  adds a track; **+ Track → Cue list from PB1** lays an existing cue list out in time.
+* **The light.** The first row is what your lights do along the song: a line
+  for each light, the highest hung at the top, in its own colour from left to
+  right. Rest the pointer on it and the picture of your rig shows that moment;
+  click it to go there. The desk works it out from the tracks, so it changes
+  as you work, and the real lights don't.
+* **Tracks.** **+ Track** adds one. **Cues** plays a cue list's cues, each
+  shown as its picture up to the next one. **Buttons** holds one of your buttons
+  for as long as you draw it, such as strobe hits on the beat. **Effects** runs
+  an effect on a group or a kind of light. **Level** moves a cue list's fader or
+  the master along the song. Under them, **Cues from** lays a cue list out in
+  time in one go.
+* **Music…** Add an MP3, WAV, OGG, FLAC or M4A; its waveform is drawn over the
+  tracks, in the colour of the light at each moment. The tempo: click *Bars at
+  120 BPM* over the track names to type it, or **Music… → Tap the tempo** (tap
+  along) or **Find the tempo in the music**. The ruler names the bars with
+  their time (*17 · 0:32*) and, under them, the song's parts; there is snap
+  (beat, bar, seconds, off; Alt for free), markers and loop. It opens with the
+  whole song in sight: − and + (or Ctrl+wheel) zoom, **Fit** goes back. Each
+  track has its colour down its edge (an effect track its group's), **Mute**
+  and **⋯** (rename, delete).
+* **Editing.** Double-click a track to add to it. Drag a clip to move it and
+  its edge to resize it; right-click to edit, duplicate or delete.
 * **Timecode.** **Connect → Something else… → Timecode** makes the timeline
   follow the show's own clock (a **Timecode** key shows on the timeline's bar while it does): *MIDI timecode (MTC)* from
   the desk's MIDI input, or *audio timecode (LTC)* - a timecode track into the

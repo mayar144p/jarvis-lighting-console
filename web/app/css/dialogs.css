@@ -84,13 +84,6 @@
 .chan-table { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
 .chan-table th, .chan-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 .chan-table th { color: var(--text-3); font-size: var(--t-xs); font-weight: 500; }
-.cue-tl { display: flex; height: 4px; margin-top: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
-.cue-tl i { display: block; min-width: 2px; height: 100%; }
-.cue-tl .seg-fade { background: var(--s-blue); }
-.cue-tl .seg-hold { background: var(--text-3); }
-.cue-tl .seg-follow { background: var(--lit); }
-.cue-tl.auto { box-shadow: 0 0 0 1px var(--lit); }
-.cue-tl.inherit { opacity: .6; }
 .chan-table select.small { padding: 2px 4px; font-size: var(--t-s); }
 .chan-table td.mono { font-family: var(--font); }
 .chan-table .raw { color: var(--blind); }
@@ -101,23 +94,6 @@
 .chan-table tr[draggable="true"] { cursor: grab; }
 .chan-table tr.dragging { opacity: .45; }
 .chan-table tr.drop td { box-shadow: inset 0 2px 0 var(--lit); }
-.cue-grip { color: var(--text-3); white-space: nowrap; }
-.cue-table td { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
-.cue-table tbody tr { border-bottom: 1px solid var(--line); transition: background .12s; }
-.cue-table tbody tr:hover { background: color-mix(in srgb, var(--hover) 45%, transparent); }
-.cue-table tbody tr.sel { background: var(--select); box-shadow: inset 3px 0 0 var(--lit); }
-.cue-table tbody tr.sel .cue-grip { color: var(--lit); font-weight: 700; }
-.cue-table .cue-grip-h { display: inline-block; width: 1.2em; cursor: grab; }
-.cue-table input { background: transparent; border-color: transparent; }
-.cue-table tr:hover input, .cue-table input:focus { background: var(--base); border-color: var(--line-strong); }
-.cue-table input[type="text"] { font-weight: 600; }
-.cue-table th { vertical-align: middle; }
-.cue-table th svg { width: 13px; height: 13px; vertical-align: -2px; }
-.cue-fx { font-size: var(--t-xs); color: var(--lit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-.cue-parts { margin-left: 4px; font-size: var(--t-xs); padding: 2px 6px; }
-.cue-fadecell { display: flex; align-items: center; gap: 4px; }
-.cue-fadecell .cue-parts { margin-left: 0; display: inline-flex; align-items: center; gap: 4px; height: var(--h-s); }
-.cue-fadecell .cue-parts svg { width: 13px; height: 13px; }
 
 .cm-row { display: grid; grid-template-columns: 70px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; }
 

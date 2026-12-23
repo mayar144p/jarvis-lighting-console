@@ -430,6 +430,14 @@ const STEPS = [
     const b = await store();
     if (!b.peek) throw new Error("the pointer rests on a cue: no preview in the live picture");
     if (b.prog !== a.prog) throw new Error("a preview changed the programmer"); }],
+  // the timeline with something on it: its light, a picture on each cue, the tracks' menus
+  ["60h-timeline", async (p) => { await closeAll(p); const act = (a, q) => p.evaluate(([a, q]) => import("/app/actions.js").then((m) => m.run(a, q)).then((r) => r.result || r), [a, q]);
+    await act("timeline_set", { length: 60, markers: [{ t: 0, name: "Intro" }, { t: 30, name: "Drop" }] });
+    const id = (await act("timeline_track", { kind: "cue", playback: 1 })).id;
+    await act("timeline_clip", { track: id, t: 0, cue: 1 }); await act("timeline_clip", { track: id, t: 30, cue: 1 });
+    await act("timeline_track", { kind: "level", target: "master", name: "Grand master" });
+    await p.click('#nav [data-page="timeline"]'); await p.waitForTimeout(1800);
+    if (!(await p.locator(".tl-light").count())) throw new Error("no light along the song"); }],
   ["61-gig-live", async (p) => { await closeAll(p); await p.click('#nav [data-page="play"]'); await p.waitForTimeout(600); await closeAll(p); }],
   ["62-stage-full", async (p) => { await closeAll(p); await p.click("#fullscreen-btn"); await p.waitForTimeout(600); }],
   ["63-end", async (p) => {

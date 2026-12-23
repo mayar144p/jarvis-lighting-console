@@ -108,6 +108,36 @@ def test_peek() -> None:
             again = e.look_pics(want, have)["pics"]
             check("a cue recorded over: that picture alone comes again", list(again) == ["a"] and again["a"]["heads"][0][2] == "#ffff00", str(again)[:200])
 
+            # the timeline in colours: what every light does along the song, on a copy
+            check("an empty timeline has no colours", e.song_colours()["cols"] == 0, "")
+            e.act("clear_programmer")
+            e.act("select_heads", heads=[1, 2, 3, 4]); e.act("set_intensity", level=100); e.act("set_colour", hex="#0000ff")
+            blue_cue = e.act("record_cue", playback=1, name="Blue")["cue"]
+            e.act("cue_set", playback=1, cue=blue_cue, actions=[{"action": "timeline_stop", "args": {}}])
+            e.act("clear_programmer"); e.act("clear_selection")
+            e.act("timeline_set", length=40)
+            tr = e.act("timeline_track", kind="cue", playback=1)["id"]
+            e.act("timeline_clip", track=tr, t=0, cue=1); e.act("timeline_clip", track=tr, t=20, cue=blue_cue)
+            hit = e.act("timeline_track", kind="button")["id"]
+            e.act("timeline_clip", track=hit, t=30.01, dur=0.05, button=ids["Green"])
+            was, sent = desk() + str(e.tl), frame()
+            song = e.song_colours()
+            while song["more"]:
+                nxt = e.song_colours(song["v"], len(song["rgb"]) // (6 * song["rows"]))
+                song = {**nxt, "rgb": song["rgb"] + nxt["rgb"]}
+            row, wide = [r[0] for r in e._song_stand_in()._song_rows()].index(1), 6 * song["rows"]
+            at = lambda t: song["rgb"][int(t / song["dt"]) * wide + row * 6:][:6]  # noqa: E731
+            check("the timeline in colours: a column for every moment of the song", len(song["rgb"]) == song["cols"] * wide and song["cols"] > 200, str(song["cols"]))
+            check("...the light is yellow in the first cue and blue in the second", at(10) == "ffff00" and at(26) == "0000ff", f"{at(10)} {at(26)}")
+            check("...a hit shorter than a column is still in it", at(30.01) == "00ff00" and at(31) == "0000ff", f"{at(30.01)} {at(31)}")
+            check("...and the desk, its lights and its timeline are as they were", desk() + str(e.tl) == was and frame() == sent, "")
+            check("...asked again with nothing changed: nothing sent", e.song_colours(song["v"], song["cols"])["rgb"] == "", "")
+            now_at = e.peek({"at": 26})
+            check("a moment of the timeline can be looked at", now_at["name"] == "0:26" and next(r for r in now_at["rows"] if r["n"] == 1)["hex"] == "#0000ff"
+                  and desk() + str(e.tl) == was, str(now_at["rows"])[:200])
+            e.act("timeline_track", id=hit, mute=True)
+            check("a track muted: the colours are worked out anew", e.song_colours()["v"] != song["v"], "")
+
             # one speed for all the lights: the picture shows the colours it goes through
             e.act("quick_set", page=1, slot=4, button={"kind": "fx", "label": "Rainbow", "fx": "rainbow", "target": {"all": True}})
             rid = next(b["id"] for b in e.quick if b["label"] == "Rainbow")
