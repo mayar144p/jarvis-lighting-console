@@ -429,7 +429,7 @@ function sameSelection(head) {
 
 // Change the fixture type of patched lights: their number, place,
 // groups, cues and looks stay; the address stays if the new one fits.
-function openChangeType(heads) {
+export function openChangeType(heads) {
   const search = h("input.input", { type: "search", placeholder: "Search your installed fixtures…" });
   const list = h("div.ct-list");
   const note = h("p.muted.small", heads.length > 1 ? `${heads.length} lights will change.` : "");

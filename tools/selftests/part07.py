@@ -348,7 +348,7 @@ def test_ready_versions() -> None:
             r = e.act("ready_check")
             texts = " ".join(i["text"] for i in r["items"])
             check("unsaved show, no cues and blind output are flagged", "never been saved" in texts
-                  and "No cues" in texts and "BLIND" in texts, texts)
+                  and "nothing to play" in texts and "is blind" in texts, texts)
             undo_n = len(e._undo)
             check("the check changes nothing", len(e._undo) == undo_n, "")
             e.act("save_show", name="gig")

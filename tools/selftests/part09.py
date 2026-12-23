@@ -8254,11 +8254,17 @@ def test_b6_layouts() -> None:
             e.act("add_heads", query="Moving Head Spot 16ch", qty=1)
             r = e.act("ready_check")
             dos = {i.get("do") for i in r["items"]}
-            check("...record a cue, save, go live, stay on the floor", {"record", "save", "output"} <= dos, str(dos))
+            check("...record a cue, save, go live, stay on the floor", {"record", "save", "go_live"} <= dos, str(dos))
         finally:
             e.shutdown()
-    dj = (web / "dialogs.js").read_text(encoding="utf-8")
-    check("...the screen turns them into buttons", "const DO = {" in dj and "fixBtn" in dj and "Check again" in dj, "")
+    sc = (web / "showcheck.js").read_text(encoding="utf-8")
+    from app import doctor as _doc
+    dos = set(re.findall(r'do="(\w+)"', Path(_doc.__file__).read_text(encoding="utf-8")
+                         + (Path(_doc.__file__).parent / "showreview.py").read_text(encoding="utf-8")))
+    check("...the Checklist turns each into a key", dos and all(re.search(rf"^  {d}: \[", sc, re.M) for d in dos), str(dos))
+    check("...in one place: the menu, the box at the top and the check-in all lead there",
+          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("dialogs.js", "cmdbar.js", "checkin.js"))
+          and "doctor" not in (web / "copilot.js").read_text(encoding="utf-8"), "")
 
 
 
@@ -11043,7 +11049,7 @@ def test_shapes_drawn_palettes_fit() -> None:
     cp = (web / "copilot.js").read_text(encoding="utf-8")
     check("the Copilot: wider (its edge sizes it), each part a card, no example chips",
           "function wireCopilotWidth()" in cp and "Techno warehouse" not in cp and ".drawer.copilot { width: var(--copilot-w," in css
-          and 'class="autoshow cp-card"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
+          and 'class="autoshow cp-card' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
 
 
 def test_fx_own_colours() -> None:
@@ -11231,7 +11237,7 @@ def test_show_review() -> None:
             check("a cue with beams on the bar is caught", any("bar look" in t and "Bar" in t for t in texts), str(texts))
             check("...and the dance-floor cue is not (no false alarm)", not any("(floor)" in t for t in texts), str(texts))
             items = e.act("ready_check")["items"]
-            gone = next((i for i in items if "no longer patched" in i["text"]), None)
+            gone = next((i for i in items if "no longer in the show" in i["text"]), None)
             check("a button on lights that are gone, with a one-tap fix",
                   gone and gone.get("act", {}).get("action") == "quick_set", str(gone))
             check("a GO with no cues behind it", any("which has no cues" in t for t in texts), "")

@@ -1,5 +1,6 @@
 // The copilot drawer: plain English -> a plan you can read -> apply as one
-// undoable edit.  Also: design a show from a brief, and diagnose the rig.
+// undoable edit, with a picture of the rig as it would look.  Also: design a
+// show from a brief.
 import { get, post, act } from "./api.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
@@ -8,6 +9,8 @@ import { aiModes, setAiMode } from "./aisettings.js";
 import { stagePanel } from "./view3d.js";
 import { currentPage, lastButton } from "./quickbuttons.js";
 import { guideCard, replyView } from "./guidecard.js";
+import { rigThumb, lookThumb, playThumb } from "./rigthumb.js";
+import { icon } from "./icons.js";
 
 // What the operator is looking at, for "this button", "this page", "here":
 // the screen, the tab, the buttons page, the last button touched, open windows
@@ -27,23 +30,40 @@ function screenContext() {
 
 const history = [];            // [{role, content}] for follow-ups ("warmer")
 
+// a step in words: [what it does, its colours, the lights it is for]
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+function targetWords(step) {
+  const t = String(step.target || "auto"), n = ((state.snap && state.snap.selected) || []).length;
+  if (/^(auto|selection|selected)$/.test(t)) return n ? `the ${n} picked` : "all lights";
+  if (/^(all|everyone|everything|rig)$/.test(t)) return "all lights";
+  if (t === "type movers") return "moving lights";
+  const g = t.match(/^group (\d+)/);
+  if (g) return (((state.snap && state.snap.groups) || []).find((x) => x.n === +g[1]) || { name: t }).name;
+  return t.replace(/^type /, "").replace(/^heads /, "light ").replace(/^rig /, "").replace(/^playback /, "cue list ").replace(/^programmer$/, "");
+}
 function label(step) {
   const a = { ...(step.attributes || {}), ...(step.fx || {}), ...(step.timing || {}) };
-  const tgt = step.target && step.target !== "auto" ? ` → ${step.target}` : "";
+  const p = a.params || {}, to = targetWords(step), fade = a.fade ? ` over ${a.fade} s` : "";
   switch (step.action) {
-    case "set_intensity": return `Intensity ${a.level}%${a.fade ? ` over ${a.fade}s` : ""}${tgt}`;
-    case "set_colour": return `Colour ${a.hex || a.colour}${tgt}`;
-    case "set_position": return `Aim pan ${a.pan ?? "–"} tilt ${a.tilt ?? "–"}${tgt}`;
-    case "set_attribute": return `${a.attribute} ${a.value}${tgt}`;
-    case "run_fx": return `Effect ${a.name || `${a.kind || "sine"} ${a.attribute || ""}`}${a.speed ? ` @ ${a.speed} Hz` : ""}${tgt}`;
-    case "blackout": return a.state ? "Blackout" : "Release blackout";
-    case "add_heads": return `Add ${a.qty || 1} × ${a.query || "fixture"}`;
-    case "record_cue": return `Record cue${a.name ? ` “${a.name}”` : ""} in cue list ${a.playback || 1}`;
-    case "cue_go": return `GO${a.playback ? ` cue list ${a.playback}` : ""}`;
-    case "quick_defaults": return `Make ${a.count || "a page of"} ${a.focus ? a.focus + " " : ""}buttons${a.page ? ` on page ${a.page}` : ""}`;
-    case "timeline_build": return `${a.bars || 16}-bar build-up on the timeline${a.start != null ? ` at ${a.start} s` : ` before the ${a.before || "drop"}`}`;
-    case "chase_colours": return `Chase ${(a.colours || []).join(" / ")}${a.beats ? `, ${a.beats} beat(s) a step` : ""}${a.section ? ` during the ${a.section}` : " now"}${a.rig ? ` → ${a.rig}` : tgt}`;
-    default: return step.action.replace(/_/g, " ") + tgt;
+    case "set_intensity": return [`Level ${a.level}%${fade}`, [], to];
+    case "set_colour": return [`Colour${fade}`, [a.hex || a.colour], to];
+    case "set_position": return [`Aim, pan ${a.pan ?? "as it is"}, tilt ${a.tilt ?? "as it is"}`, [], to];
+    case "set_attribute": return [`${cap(String(a.attribute))} ${a.value}`, [], to];
+    case "run_fx": return [`${cap(String(a.name || `${a.attribute || ""} ${a.kind || "wave"}`).replace(/_/g, " ").trim())}${p.speed || a.speed ? `, ${(p.speed || a.speed) < 0.6 ? "slow" : (p.speed || a.speed) > 2 ? "fast" : `${p.speed || a.speed} times a second`}` : ""}`, p.colours || [], to];
+    case "stop_fx": return ["Stop the effects", [], ""];
+    case "roam": return [`Roam over the ${(a.zones || ["dance floor"]).join(", ").replace("dancefloor", "dance floor")}`, [], to];
+    case "locate": return ["Full up and centred", [], to];
+    case "clear_programmer": return ["Clear what is in the programmer", [], ""];
+    case "blackout": return [a.state ? "Blackout" : "Release blackout", [], ""];
+    case "master": return [`Master to ${a.level}%`, [], ""];
+    case "playback_level": return [`Cue list ${a.playback} to ${a.level}%`, [], ""];
+    case "add_heads": return [`Add ${a.qty || 1} × ${a.query || "light"}`, [], ""];
+    case "record_cue": return [`Record cue${a.name ? ` “${a.name}”` : ""}`, [], `cue list ${a.playback || 1}`];
+    case "cue_go": return ["GO", [], a.playback ? `cue list ${a.playback}` : ""];
+    case "quick_defaults": return [`Make ${a.count || "a page of"} ${a.focus ? a.focus + " " : ""}buttons${a.page ? ` on page ${a.page}` : ""}`, [], ""];
+    case "timeline_build": return [`${a.bars || 16}-bar build-up on the timeline${a.start != null ? ` at ${a.start} s` : ` before the ${a.before || "drop"}`}`, [], ""];
+    case "chase_colours": return [`Chase${a.beats ? `, ${a.beats} beat${a.beats === 1 ? "" : "s"} a step` : ""}${a.section ? `, in the ${a.section}` : ""}`, a.colours || [], a.rig || to];
+    default: return [cap(step.action.replace(/_/g, " ")), [], to];
   }
 }
 
@@ -60,11 +80,13 @@ function say(kind, text, extra) {
   const box = h("div.msg." + kind, text);
   if (extra) box.append(extra);
   log.append(box);
-  log.scrollTop = log.scrollHeight;
+  // a long answer is read from its top (the question stays over it)
+  const asked = [...log.querySelectorAll(".msg.user")].pop();
+  const over = box.offsetHeight > log.clientHeight - 60;
+  log.scrollTop = over ? log.scrollTop + (asked || box).getBoundingClientRect().top - log.getBoundingClientRect().top : log.scrollHeight;
   if (kind === "user") {
     talked = true;                              // (the conversation has started: the suggestions go)
-    const sug = $("#ai-suggest");
-    if (sug) sug.replaceChildren();
+    renderSuggest();
   }
   return box;
 }
@@ -76,14 +98,25 @@ const LIVE_ALWAYS = new Set(["cue_go", "cue_back", "cue_forward", "playback_leve
 function planView(plan, onApply) {
   const steps = plan.steps || [];
   if (!steps.length) return null;
-  const list = h("div.plan", ...steps.map((s, i) => h("div.plan-step", h("span.n", i + 1), label(s))));
+  const list = h("div.plan", ...steps.map((s, i) => {
+    const [what, colours, to] = label(s);
+    return h("div.plan-step", h("span.n", i + 1), h("span.plan-what", what, ...colours.map((x) => h("i.plan-sw", { style: { background: x } }))), to ? h("span.plan-to", to) : null);
+  }));
+  // your rig as it would look, moving when the plan moves; the pointer on it
+  // shows it on the big picture too (peek.js)
+  const pic = rigThumb({ steps }, ".plan-pic");
+  pic.dataset.peek = JSON.stringify({ steps });
+  let still = () => {};
+  requestAnimationFrame(() => { still = playThumb(pic, { steps }); });
   const apply = h("button.btn.primary.small", "Apply");
   const preview = h("button.btn.small.plan-preview", {
     title: "Run it in the 3D view only - the real lights keep what they have until you press Keep",
   }, "Preview in 3D");
   const discard = h("button.btn.small", "Discard");
+  discard.classList.add("ghost");
   const bar = h("div.plan-actions", apply, preview, discard);
   const mark = (res) => {
+    still();
     const runs = (res && res.steps_run) || [];
     [...list.children].forEach((row, i) => row.classList.add(runs[i] ? (runs[i].ok ? "ok" : "bad") : "bad"));
   };
@@ -91,7 +124,7 @@ function planView(plan, onApply) {
     apply.disabled = preview.disabled = discard.disabled = true;
     const res = await onApply();
     mark(res);
-    bar.replaceChildren(h("span.muted.small", res && res.ok ? "Applied - Undo takes all of it back." : `Nothing changed: ${(res && res.error) || "failed"}`));
+    bar.replaceChildren(h("span.muted.small", res && res.ok ? "Applied. Undo takes all of it back." : `Nothing changed: ${(res && res.error) || "failed"}`));
   });
   preview.addEventListener("click", async () => {
     if (state.snap && state.snap.blind && state.snap.blind.on) { toast("Already in preview - Apply runs it in 3D only"); return; }
@@ -123,8 +156,8 @@ function planView(plan, onApply) {
     bar.replaceChildren(h("span.small.plan-previewing", "Previewing in 3D only - the real lights haven't changed."
       + (live ? ` (${live} step(s) - cues, blackout, master, timeline - went live anyway.)` : "")), keep, drop);
   });
-  discard.addEventListener("click", () => bar.replaceChildren(h("span.muted.small", "Discarded.")));
-  return h("div", list, bar);
+  discard.addEventListener("click", () => { still(); bar.replaceChildren(h("span.muted.small", "Discarded.")); });
+  return h("div.plan-card", pic, list, bar);
 }
 
 // ---------------------------------------------------------- the assistant
@@ -141,7 +174,8 @@ let attached = null;           // a photo to match (data URL), for the next mess
 function showAi(st) {
   const ai = (st && st.ai) || {};
   const mode = { online: "Online", local: "Local", auto: "Auto" }[ai.mode] || "";
-  $("#ai-status").textContent = st && st.llm_configured ? `${st.model}${mode ? " · " + mode : ""} ▾` : "No AI connected ▾";
+  const on2 = !!(st && st.llm_configured);
+  $("#ai-status").replaceChildren(h("span.lamp" + (on2 ? ".go" : "")), h("span", on2 ? `${st.model}${mode ? " · " + mode : ""}` : "No AI: short requests only"), icon("caret"));
 }
 
 // no AI set up (or the key was refused): the desk's own offline planner
@@ -205,7 +239,6 @@ function setAttached(url) {
 async function assist(text) {
   const btn = $("#ai-send");
   btn.disabled = true;
-  btn.textContent = "…";
   const t0 = performance.now();
   const thinking = say("bot", "Working…");
   // live: what it's doing now, the steps done so far, and Stop
@@ -315,7 +348,7 @@ async function assist(text) {
     }
     if (r.guide_card) {
       // it looked it up: the guide's own steps, one tap away
-      const det = h("details.gc-from", h("summary.muted.small", `📖 From the guide: ${r.guide_card.topic}`));
+      const det = h("details.gc-from", h("summary.muted.small", `From the guide: ${r.guide_card.topic}`));
       det.addEventListener("toggle", () => { if (det.open && det.children.length < 2) det.append(guideCard(r.guide_card, [], askAbout, text)); }, { once: false });
       extra.prepend(det);
     }
@@ -323,7 +356,6 @@ async function assist(text) {
     const box = say("bot", "", replyView(r.reply || (r.question ? "" : "Done.")));
     box.classList.add("has-card");
     box.append(extra);
-    box.prepend(h("span.src", "AI"));
   } catch (err) {
     clearInterval(tick);
     thinking.remove();
@@ -332,7 +364,6 @@ async function assist(text) {
     clearInterval(tick);
     thinking.remove();
     btn.disabled = false;
-    btn.textContent = "Send";
   }
 }
 
@@ -345,7 +376,6 @@ async function plan(text) {
   const offline = !assistantOn();
   const btn = $("#ai-send");
   btn.disabled = true;
-  btn.textContent = "…";
   const thinking = say("bot", "Planning…");
   try {
     const d = await post("/api/console/ai", { message: text, offline, history: history.slice(-8) });
@@ -355,19 +385,22 @@ async function plan(text) {
     if (r.source === "guide") {
       // a how-to question: the guide's own steps, laid out - nothing to apply
       const view = r.glossary
-        ? h("div.guide-card", h("div.gc-head", h("span.gc-badge", "📖 Word"), h("span.gc-topic", r.glossary.term)), h("p.gc-summary", r.glossary.text))
+        ? h("div.guide-card", h("h3.gc-topic", r.glossary.term), h("p.gc-summary", r.glossary.text))
         : r.guide ? guideCard(r.guide, r.also || [], askAbout, text) : replyView(r.reply || "");
       const box = say("bot", "", view);
       box.classList.add("has-card");
       return;
     }
-    const src = h("span.src", r.source === "llm" ? "AI" : "OFFLINE");
     const view = planView(r, async () => {
       const a = await post("/api/console/ai", { steps: r.steps, reply: r.reply, apply: true });
       return (a.result && a.result.run) || { ok: false, error: "no result" };
     });
-    const box = say("bot", r.reply || "Here is the plan.", view);
-    box.firstChild.after(src);
+    // (made by the desk itself: the card says its steps already, so only
+    // what it could not do is said over it)
+    const words = r.source === "llm" || !(r.steps || []).length ? r.reply || "Here is the plan."
+      : ["On your rig it would look like this.", ...(String(r.reply).match(/I left out .*$/) || [])].join(" ");
+    const box = say("bot", words, view);
+    if (view) box.classList.add("has-card");
     if (r.note) box.append(h("div.muted.small", r.note));
     if (r.answer) box.append(h("div", { style: { marginTop: "6px" } }, r.answer));
   } catch (err) {
@@ -375,7 +408,6 @@ async function plan(text) {
     say("bot", "Could not plan that: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Plan";
   }
 }
 
@@ -397,33 +429,46 @@ export function askCopilot(text) {
   plan(text);
 }
 
-// (the example chips are gone - the box says what to type)
 // What it can do, and what to ask next - for this desk as it is now (no
 // lights yet: add some; no room: draw it; no show: design one...).  Shown
 // until the conversation starts; a tap puts the words in the box.
 // (the welcome line isn't the conversation: the suggestions stay until
 // something is asked - they used to vanish before they were ever seen)
 let talked = false;
+let sugKey = "";
 function renderSuggest() {
   const box = $("#ai-suggest");
   if (!box) return;
-  if (talked) { box.replaceChildren(); return; }
-  const s = state.snap || {};
-  const lights = (s.patch || []).length;
+  box.closest(".ctab").classList.toggle("talked", talked);
+  $("#ai-new").hidden = !talked;
+  const s = state.snap || {}, ai = assistantOn();
+  const lights = (s.patch || []).length, movers = (s.patch || []).some((x) => (x.map || []).includes("pan"));
   const zones = ((s.venue || {}).zones || []).length;
   const shows = (s.playbacks || []).some((p) => (p.stack || []).length) || ((s.quick || {}).buttons || []).length > 12;
+  const key = JSON.stringify([talked, ai, !!lights, movers, !!zones, shows]);
+  if (key === sugKey && (talked || box.firstChild)) return;          // (its pictures stay)
+  sugKey = key;
+  if (talked) { box.replaceChildren(); return; }
+  // looks, each as a picture of this rig: [what is asked, what its picture shows]
+  const looks = !lights ? [] : ai ? [["Warm and calm for the speeches", "everything warm white at 60%"], ["The drop needs to hit harder", "chase red and white fast across the rig"],
+    ["Slow purple movement on the dance floor", movers ? "movers circle slowly in purple" : "breathe in purple across the rig"], ["Rainbow across the rig", "rainbow across the rig"]]
+    : [["Everything warm white at 60%"], ["Chase red and white across the rig"], [movers ? "Movers circle slowly in blue" : "Pars breathe in blue"], ["Rainbow across the rig"]];
   const asks = [];
-  if (!lights) asks.push("Add 4 moving heads and 8 LED PARs on the truss", "Here's a photo of my rig - set it up");
-  if (lights && !zones) asks.push("Draw the dance floor, the VIP, the bar and the DJ booth");
-  if (lights && !shows) asks.push("Design me a Halloween show", "Only buttons for tonight, no cues or timeline");
-  if (shows) asks.push("Run the show to the music", "Christmas with the same programming as this show", "Check the show before doors");
-  if (lights) asks.push("Warm wash on the VIP, slow movement on the dance floor", "The drop needs to hit harder", "Calm and warm for the speeches");
-  asks.push("What can you do?");
+  if (!lights) asks.push(["bulb", ai ? "Add 4 moving heads and 8 LED PARs on the truss" : "Add 8 LED PARs"], ...(ai ? [["camera", "Here's a photo of my rig, set it up"]] : [["bulb", "Add 4 moving heads"]]));
+  if (ai && lights && !zones) asks.push(["cube", "Draw the dance floor, the VIP, the bar and the DJ booth"]);
+  if (ai && lights) asks.push(...(shows ? [["music", "Run the show to the music"], ["update", "Christmas with the same programming as this show"], ["warn", "Check the show before doors"]]
+    : [["music", "Design me a Halloween show"], ["button", "Only buttons for tonight, no cues or timeline"]]));
+  if (!ai && lights) asks.push(["button", "Make 8 colour buttons"]);
+  asks.push(...(ai ? (lights ? [] : [["help", "What can you do?"]]) : [["help", "How do I record a cue?"], ["help", "How do I match the lights to the real room?"]]));
   const pick = (t) => { const ta = $("#ai-text"); ta.value = t; ta.focus(); };
   box.replaceChildren(
-    h("div.ai-can.muted.small", "I can run the whole desk: design shows and buttons, set up the rig and the room, aim, colour and move lights, "
-      + "look things up online, check the show before doors - and I ask when something's unclear. Big jobs: I show the plan first."),
-    ...asks.slice(0, 6).map((t) => h("button.chip", { type: "button", onclick: () => pick(t) }, t)));
+    h("div.ai-can", h("h3", "What should the lights do?"),
+      h("p", ai ? "I can run the whole desk: looks, shows and buttons, the rig and the room, or an answer. You see a big job as a plan first, and one Undo takes it back."
+        : "Say it in a few plain words. You see it on your rig before anything changes, and one Undo takes it back.")),
+    looks.length ? h("div.ai-looks", ...looks.map(([t, pic]) => h("button.ai-look", { type: "button", onclick: () => pick(t) }, rigThumb({ ask: pic || t }), h("span", t)))) : null,
+    h("div.ai-asks", ...asks.map(([ic, t]) => h("button.ai-ask", { type: "button", onclick: () => pick(t) }, icon(ic), h("span", t))),
+      ai ? null : h("button.ai-ask.set", { type: "button", onclick: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
+        icon("talk"), h("span", "Set up an AI: it designs whole shows, reads a photo of your rig and talks with you…"))));
 }
 
 // ---------------------------------------------------------- show design
@@ -443,14 +488,14 @@ async function design() {
       h("ol", ...(c.cues || []).slice(0, 6).map((q) => h("li", `${q.name || "cue"}${q.fade_s !== undefined ? ` · ${q.fade_s}s` : ""}`))),
       h("button.btn.primary.small", {
         onclick: async () => {
-          if (!(await confirmBox("Load concept", `Load “${c.name}” as a cue list on PB1? It replaces the cues on PB1. Nothing plays until you press GO.`, { ok: "Load" }))) return;
+          if (!(await confirmBox("Load this idea", `Load “${c.name}” in cue list 1? It replaces the cues there. Nothing plays until you press GO.`, { ok: "Load" }))) return;
           const res = await post("/api/console/import_show", { concept: c, playback: 1, name: c.name }).catch((e) => ({ error: e.message }));
           const rr = res.result || {};
           if (res.error || !rr.ok) toast(res.error || rr.error || "failed", "bad");
-          else toast(rr.summary || "Loaded on PB1 - press GO", "ok");
+          else toast(rr.summary || "Loaded in cue list 1: press GO", "ok");
         },
-      }, "Load on PB1"))));
-    if (!concepts.length) box.replaceChildren(h("p.muted", "No concepts came back - try a fuller description."));
+      }, "Load in cue list 1"))));
+    if (!concepts.length) box.replaceChildren(h("p.muted", "No ideas came back: describe the event a little more."));
     if (r.design && r.design.assumptions && r.design.assumptions.length) {
       box.prepend(h("p.muted.small", r.design.assumptions.join(" · ")));
     }
@@ -473,19 +518,28 @@ function fillPlaybacks() {
   sel.replaceChildren(...list.map((p) => {
     const n = (p.stack || p.cues || []).length || p.count || 0;
     const name = p.name && !/^(PB|Playback) ?\d+$/i.test(p.name) ? ` "${p.name}"` : "";
-    return h("option", { value: String(p.n) }, `Fader ${p.n}${name} - ${n ? `${n} cue${n > 1 ? "s" : ""}, replaced` : "empty"}`);
+    return h("option", { value: String(p.n) }, `List ${p.n}${name}: ${n ? `replaces ${n} cue${n > 1 ? "s" : ""}` : "empty"}`);
   }));
   const firstEmpty = list.find((p) => !((p.stack || p.cues || []).length || p.count));
   sel.value = keep && list.some((p) => String(p.n) === keep) ? keep : String((firstEmpty || list[0]).n);
 }
 
+// the song's shape: a block per part, as long as it lasts, as high as its
+// energy, in the colours the lights have in it
 function sectionBar(sections) {
   return h("div.auto-bar", ...sections.map((s) => {
-    const seg = h("i", { title: `${s.name} · ${s.start.toFixed(0)}-${s.end.toFixed(0)} s` }, s.name);
-    seg.style.flexGrow = String(Math.max(0.5, s.end - s.start));
-    seg.style.background = `hsl(${220 - s.energy * 220}, 70%, ${28 + s.energy * 22}%)`;
-    return seg;
+    const cols = [...new Set((s.looks || []).filter((lk) => lk.intensity > 0).sort((x, y) => y.intensity - x.intensity).map((lk) => lk.colour).filter(Boolean))].slice(0, 3);
+    return h("div.auto-part", { title: `${s.name} · ${s.start.toFixed(0)}-${s.end.toFixed(0)} s`, style: { flexGrow: String(Math.max(0.5, s.end - s.start)) } },
+      h("i", { style: { height: `${Math.round(18 + s.energy * 82)}%`, background: cols.length > 1 ? `linear-gradient(90deg, ${cols.join(", ")})` : cols[0] || "var(--text-3)" } }),
+      h("span", s.name));
   }));
+}
+
+/** A part of a designed show as a picture of the rig. */
+function sectionPic(sec, groups, cls = "") {
+  const by = new Map();
+  for (const lk of sec.looks || []) for (const n of (groups[lk.group] || {}).heads || []) by.set(n, [n, (+lk.intensity || 0) / 100, lk.colour || "#ffffff"]);
+  return lookThumb([...by.values()], cls);
 }
 
 async function autoshow() {
@@ -505,12 +559,15 @@ async function autoshow() {
 function showTakes(r) {
   const box = $("#auto-plan");
   const bpm = (r.analysis && r.analysis.bpm) || 120;
-  box.replaceChildren(h("p.muted.small", "Three takes on it - open one to see it whole, then build it."),
+  box.replaceChildren(h("p.muted.small", "Three ways to do it. Open one to see it whole, then build it."),
     h("div.auto-takes", ...r.designs.map((d, i) => {
       let t = 0;
-      const rough = d.sections.map((s) => { const start = t; t += s.bars * 240 / bpm; return { name: s.name, start, end: t, energy: s.energy }; });
+      const rough = d.sections.map((s) => { const start = t; t += s.bars * 240 / bpm; return { name: s.name, start, end: t, energy: s.energy, looks: s.looks }; });
       return h("div.auto-take",
         h("div.auto-take-head", h("b", String.fromCharCode(65 + i)), h("span", d.take || d.name)),
+        // its calm, its middle and its biggest part
+        h("div.auto-pics", ...[...new Set([0, Math.floor((d.sections.length - 1) / 2), d.sections.length - 1])].map((k) => [...d.sections].sort((x, y) => x.energy - y.energy)[k])
+          .map((x) => h("figure", sectionPic(x, (r.analysis && r.analysis.groups) || {}), h("figcaption", x.name)))),
         h("div.sw", ...(d.palette || []).map((c) => h("i", { style: { background: c }, title: c }))),
         sectionBar(rough),
         h("span.muted.small", `${d.sections.length} parts · ${d.sections.reduce((n, s) => n + s.hits.length, 0)} hits`),
@@ -541,7 +598,7 @@ function showPlan(r, ask = "") {
   const bpm = (r.analysis && r.analysis.bpm) || 120;
   const spb = 240 / bpm;
   let t = 0;
-  const rough = autoDesign.sections.map((s) => { const start = t; t += s.bars * spb; return { name: s.name, start, end: t, energy: s.energy }; });
+  const rough = autoDesign.sections.map((s) => { const start = t; t += s.bars * spb; return { name: s.name, start, end: t, energy: s.energy, looks: s.looks }; });
   const by = r.source === "llm" ? "the AI" : "the desk's own designer";
   box.replaceChildren(...[
     h("div.auto-head", h("b", autoDesign.name), h("span.muted.small", ask ? `changed by ${by}` : `designed by ${by}`),
@@ -549,7 +606,7 @@ function showPlan(r, ask = "") {
     r.note ? h("p.muted.small", r.note) : null,
     ask ? h("p.small", `“${ask}”: ${r.summary || ""} - the rest stays as it is.`) : null,
     sectionBar(rough),
-    h("ol.auto-sections", ...autoDesign.sections.map((s) => h("li" + (changed.has(s.name) ? ".changed" : ""),
+    h("ol.auto-sections", ...autoDesign.sections.map((s) => h("li" + (changed.has(s.name) ? ".changed" : ""), sectionPic(s, groups),
       h("b", s.name), h("span.muted.small", ` ${s.bars} bars · energy ${Math.round(s.energy * 100)}%`),
       changed.has(s.name) ? h("span.auto-changed", "changed") : null,
       h("ul", ...s.looks.map((lk) => h("li",
@@ -557,7 +614,7 @@ function showPlan(r, ask = "") {
         `${(groups[lk.group] || {}).name || lk.group}: ${lk.intensity}%`
         + (lk.aim ? ` → ${lk.aim.replace("_", " ")}` : "") + (lk.fx ? ` · ${lk.fx.replace("_", " ")}` : "")
         + (lk.gobo ? " · gobo" : "") + (lk.zoom ? ` · ${lk.zoom}` : ""))),
-        ...s.hits.map((hit) => h("li.hit", `${hit.kind} ${(groups[hit.group] || {}).name || hit.group} every ${hit.every}`
+        ...s.hits.map((hit) => h("li.hit", `${cap(hit.kind)} on ${(groups[hit.group] || {}).name || hit.group} every ${hit.every}`
           + (hit.last_bars ? ` in the last ${hit.last_bars} bars` : ""))))))),
     h("div.row-btns",
       h("button.btn.primary", { onclick: async () => {
@@ -589,10 +646,6 @@ function showPlan(r, ask = "") {
   ].filter(Boolean));
 }
 
-// -------------------------------------------------------------- check
-// The Check the show tab: the same check as the Show menu's, in the drawer
-const diagnose = () => import("./dialogs.js").then((m) => m.renderShowCheck($("#doctor")));
-
 export function openCopilot(tab = "chat") {
   $("#copilot").classList.remove("hidden");
   document.body.classList.add("cop-open");                  // its column (shell.css)
@@ -602,7 +655,6 @@ export function openCopilot(tab = "chat") {
   $$("#copilot .ctab").forEach((p) => { p.hidden = p.dataset.cpane !== tab; });
   renderSuggest();
   if (tab === "chat") setTimeout(() => $("#ai-text").focus(), 20);
-  if (tab === "doctor") diagnose();
 }
 
 export function closeCopilot() {
@@ -647,15 +699,24 @@ export function initCopilot() {
     if (assistantOn()) assist(text); else plan(text);
   });
   $("#ai-attach").addEventListener("click", () => $("#ai-photo").click());
-  $("#ai-requests").addEventListener("click", () => import("./djreq.js").then((m) => m.openRequestsLink()));
+  $("#ai-attach").append(icon("camera"));
+  $("#ai-see").after(icon("eye"));
+  $("#ai-send").append(icon("send"));
+  $("#ai-new").append(icon("newchat"));
+  $("#ai-more").addEventListener("click", (e) => menu(e.currentTarget, [
+    { label: "Let it run the lights…", hint: "it changes them live with the music; touch the desk to take over", disabled: !assistantOn(),
+      run: () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); } },
+    { label: "DJ requests…", hint: "a link for the DJ or the host to ask for things from their phone", disabled: !assistantOn(), run: () => import("./djreq.js").then((m) => m.openRequestsLink()) },
+    { label: "What I've learned", hint: "how you like things: see, keep, forget or pause it", run: showMemory },
+  ]));
   // talk with it, live (online AI): it hears, answers out loud, and has the
   // desk do what's asked; what was said goes in the conversation
   let stopTalk = null;
   const talkBtn = $("#ai-talk");
   if (talkBtn) talkBtn.addEventListener("click", async () => {
-    if (stopTalk) { stopTalk(); stopTalk = null; talkBtn.classList.remove("on"); talkBtn.textContent = "🗣 Talk"; return; }
+    if (stopTalk) { stopTalk(); stopTalk = null; talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); return; }
     if (!assistantOn()) { toast("Talking needs the online AI (Settings -> AI)", "bad"); return; }
-    talkBtn.classList.add("on"); talkBtn.textContent = "■ Stop talking";
+    talkBtn.classList.add("on"); talkBtn.textContent = "Stop talking";
     const status = say("bot", "Connecting…");
     try {
       const m = await import("./voicelive.js");
@@ -664,11 +725,11 @@ export function initCopilot() {
         heard: (t) => say("user", t),
         said: (t) => say("bot", t),
         did: (t) => { if (t) say("bot", "✓ " + t); },
-        error: (t) => { say("bot", "The talk stopped: " + t); talkBtn.classList.remove("on"); talkBtn.textContent = "🗣 Talk"; stopTalk = null; },
+        error: (t) => { say("bot", "The talk stopped: " + t); talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); stopTalk = null; },
       });
     } catch (e) {
-      status.firstChild.textContent = "Couldn't start talking: " + e.message + " - hold 🎙 to speak one request instead.";
-      talkBtn.classList.remove("on"); talkBtn.textContent = "🗣 Talk"; stopTalk = null;
+      status.firstChild.textContent = "Couldn't start talking: " + e.message + ". Hold the microphone key to say one request instead.";
+      talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); stopTalk = null;
     }
   });
   // hold to talk: the words go in as if typed, and are sent
@@ -695,18 +756,23 @@ export function initCopilot() {
     talked = false;
     renderSuggest();
   });
-  $("#ai-memory").addEventListener("click", showMemory);
-  $("#ai-operator").addEventListener("click", () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); });
-  const syncTools = () => { $("#ai-tools").hidden = !assistantOn(); $("#ai-send").textContent = assistantOn() ? "Send" : "Plan it"; };
+  const syncTools = () => {
+    const ai = assistantOn();
+    $("#ai-tools").hidden = $("#ai-talk").hidden = !ai;
+    $("#design-noai").hidden = ai;
+    $('[data-cpane="design"]').classList.toggle("no-ai", !ai);
+    for (const x of document.querySelectorAll("#copilot .needs-ai button, #copilot .needs-ai textarea")) x.disabled = !ai;
+    renderSuggest();
+  };
   $("#ai-text").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ai-form").requestSubmit(); }
   });
   $("#design-btn").addEventListener("click", design);
   $("#auto-btn").addEventListener("click", autoshow);
   $("#auto-ask-form").addEventListener("submit", (e) => { e.preventDefault(); changeShow(); });
-  $("#auto-styles").replaceChildren();
-  $("#doctor-btn").addEventListener("click", diagnose);
-  on("snapshot", () => { if (copilotOpen()) renderSuggest(); fillPlaybacks(); });
+  $("#design-ai").addEventListener("click", () => import("./settings.js").then((m) => m.openSettingsAt("ai")));
+  let hadAi = null;
+  on("snapshot", () => { if (hadAi !== assistantOn()) { hadAi = assistantOn(); showAi(state.status); syncTools(); } if (copilotOpen()) renderSuggest(); fillPlaybacks(); });
   fillPlaybacks();
   const st = state.status;
   showAi(st);
@@ -729,7 +795,4 @@ export function initCopilot() {
     ]);
   });
   syncTools();
-  say("bot", assistantOn()
-    ? "Tell me what you want - a look, a feeling (\"the drop needs to hit harder\"), or a question about the show. I'll work the desk, check the real lights, and show it in 3D first; one Undo takes it back."
-    : "Tell me the look you want in plain words. I'll show you the plan first - nothing touches the rig until you press Apply, and one Undo takes it back.");
 }

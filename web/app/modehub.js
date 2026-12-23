@@ -117,15 +117,13 @@ function paintSetup() {
           btn("Backups…", lazy("./settings.js", "openSettingsAt", "backup"))] }] },
     { name: "On the day", steps: [
       { title: "Venue check-in", status: "the lights found here against the show", ok: null,
-        buttons: [btn("Check in…", lazy("./checkin.js", "openCheckin"))] },
-      { title: "Tonight's rider", status: (snap().rider ? "read: the AI follows it too" : "what the DJ's rider asks of the lights"), ok: null, optional: true,
-        buttons: [btn("Read the rider…", lazy("./riderdialog.js", "openRider"))] },
-      { title: "Ready check", status: "the show checked before doors", ok: null,
-        buttons: [btn("Run", lazy("./dialogs.js", "openShowCheck")), btn("Test a light…", () => {
+        buttons: [btn("Check in…", lazy("./checkin.js", "openCheckin")), btn("Test a light…", () => {
           const sel = new Set(snap().selected || []);              // (the selection when pressed)
           const hd = patch().find((x) => sel.has(x.head_no)) || patch()[0];
           if (hd) import("./lightdialogs.js").then((m) => m.openLightTest(hd));
-        })] }] },
+        })] },
+      { title: "Tonight's rider", status: (snap().rider ? "read: the AI follows it too" : "what the DJ's rider asks of the lights"), ok: null, optional: true,
+        buttons: [btn("Read the rider…", lazy("./riderdialog.js", "openRider"))] }] },
   ];
   const box = $("#mode-hub-body");
   // (another page was here: its parts go)

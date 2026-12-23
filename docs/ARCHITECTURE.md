@@ -142,8 +142,10 @@ leaves by the default route only.
   designer, and is validated against the rig. `compile_calls` turns it into
   engine actions (groups, one cue per section, quick buttons, a timeline
   document) applied through `act_batch` as one undo step.
-* `doctor.py` inspects the show and returns findings, each with a severity
-  and, where possible, an action that fixes it.
+* `doctor.py` looks over the rig, the room, the show and the output;
+  `showreview.py` judges the design. `ready_check` returns both as one list,
+  each with a level and what puts it right: `act` (an action) or `do` (a key
+  of `FIXES` in `web/app/showcheck.js`, which draws them on the Checklist).
 
 ## HTTP API
 
@@ -155,9 +157,8 @@ leaves by the default route only.
 | `/api/console/stream` | GET | live server-sent events (below) |
 | `/api/console/ai` | POST | copilot: plan, or apply previewed `steps` |
 | `/api/console/generate` | POST | show concepts from a brief |
-| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`); changes nothing |
+| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` or `{ask}` for a Copilot plan); changes nothing |
 | `/api/console/look_pics` | POST | the small pictures: `{want: {key: what}, have: {key: v}}` → those that changed |
-| `/api/console/doctor` | GET | show health findings |
 | `/api/console/scan`, `/patch`, `/save`, `/load`, `/import_show`, `/midi`, `/look` | POST | rig and show operations |
 | `/api/gdtf/*` | GET/POST | GDTF Share login, search, download, geometry and models |
 | `/api/console/underlay`, `/api/console/audio` | POST/GET | floor-plan images and timeline audio, stored by content hash |

@@ -59,7 +59,10 @@ check("first the crosses, each with how far it is from the wall and the stage", 
   && /m from the (left|right) wall/.test(await p.locator(".mr-mark").first().innerText()), await p.locator(".mr-side").innerText().catch(() => "no window"));
 { // a cross dragged on the plan is measured anew
   const where = async () => p.locator(".mr-mark").first().innerText();
-  const w0 = await where(), bx = await p.locator('.mp [data-mark="0"] .mp-hit').boundingBox();
+  const w0 = await where();
+  // (the plan is drawn again when the desk reports: ask until it stands still)
+  let bx = null;
+  for (let i = 0; i < 20 && !bx; i++) { bx = await p.locator('.mp [data-mark="0"] .mp-hit').boundingBox().catch(() => null); if (!bx) await sleep(150); }
   await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down();
   await p.mouse.move(bx.x + bx.width / 2 + 40, bx.y + bx.height / 2 + 30, { steps: 4 }); await p.mouse.up(); await sleep(700);
   check("...a cross dragged somewhere free is measured anew", (await where()) !== w0, w0);
@@ -95,13 +98,36 @@ await sleep(800);
 const opened = await p.locator("#ai-suggest").count();
 if (opened) {
   const sug = await p.locator("#ai-suggest").innerText().catch(() => "");
-  check("it opens with what it can do and suggestions for this desk", /I can run the whole desk/.test(sug) && (await p.locator("#ai-suggest .chip").count()) >= 3, sug.slice(0, 120));
-  await p.locator("#ai-suggest .chip").first().click();
+  check("it opens with what it can do and suggestions for this desk", /What should the lights do/.test(sug) && (await p.locator("#ai-suggest .ai-look .rig-thumb").count()) >= 3 && (await p.locator("#ai-suggest .ai-ask").count()) >= 2, sug.slice(0, 120));
+  await p.locator("#ai-suggest .ai-look").first().click();
   check("a suggestion tapped is put in the box, not sent", ((await p.locator("#ai-text").inputValue()) || "").length > 5, "");
   const pb = await p.locator("#auto-pb option").allInnerTexts();
   check("'Put its cues on' says which faders are empty and which would be replaced",
-    pb.some((t) => /Fader 1 .*replaced/.test(t)) && pb.some((t) => /empty/.test(t)), pb.slice(0, 3).join(" | "));
+    pb.some((t) => /List 1.*replaces/.test(t)) && pb.some((t) => /empty/.test(t)), pb.slice(0, 3).join(" | "));
+  // a request without an AI: the rig as it would look, nothing changed until Apply
+  const held = () => fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, (s.fx || []).length]));
+  const was = await held();
+  await p.locator("#ai-text").fill("everything red at 40%"); await p.locator("#ai-send").click();
+  await p.waitForSelector(".plan-card", { timeout: 8000 }).catch(() => {});
+  const steps = await p.locator(".plan-card .plan-step").allInnerTexts();
+  check("a plan is shown as a picture of the rig and its steps, with the colour and the lights it is for", steps.length === 2 && /all lights/.test(steps.join(" "))
+    && (await p.locator(".plan-card .plan-pic").count()) === 1 && (await p.locator(".plan-card .plan-sw").count()) === 1, steps.join(" | "));
+  check("...and nothing changes before Apply", (await held()) === was, "");
+  await p.locator(".plan-card button", { hasText: "Apply" }).click(); await sleep(700);
+  check("...Apply does it", (await held()) !== was, "");
+  await act("undo");
+  await p.locator("#ai-new").click(); await sleep(300);
+  check("New chat starts again from the suggestions", (await p.locator("#ai-suggest .ai-look").count()) >= 3 && (await p.locator(".plan-card").count()) === 0, "");
 }
+
+// -- Check the show: the Checklist finds what is wrong, each with its key ------
+console.log("Check the show");
+await p.evaluate(() => import("/app/showcheck.js").then((m) => m.openShowCheck())); await sleep(1500);
+const found = await p.locator("#ck-found").innerText().catch(() => "");
+check("Check the show opens the Checklist with what the desk found", /to put right/i.test(found) && !/DMX_HOST|\(s\)|playback/i.test(found), found.slice(0, 200));
+const noKey = await p.locator("#ck-found .ck-items > .ck-item:not(.info)").evaluateAll((els) => els.filter((x) => !x.querySelector(".btn")).map((x) => x.innerText.split("\n")[0]));
+check("...each with a key that puts it right", !noKey.length, noKey.join(" | "));
+await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await sleep(400);
 
 // -- the problems list: click one to see it in full, with its fix --------------
 console.log("Problems");
@@ -139,6 +165,7 @@ check("a newer Haze shows by the name", /Haze 9\.9\.0 is out/.test(await p.locat
 
 // -- talking with the copilot (Google's side stood in for) ----------------------
 console.log("Talking with the copilot");
+check("Talk and the photo are offered only once there is an AI to use them", !(await p.locator("#ai-talk").isVisible()) && !(await p.locator("#ai-attach").isVisible()), "");
 await p.route("**/api/console/assistant", async (route) => {
   const b = JSON.parse(route.request().postData() || "{}");
   if (b.live_voice) return route.fulfill({ json: { ok: true, ws: "wss://stand-in.invalid/live", setup: { setup: { model: "models/x" } } } });
@@ -163,7 +190,7 @@ await p.evaluate(() => {
     }
     close() { this.readyState = 3; }
   };
-  return import("/app/store.js").then((s) => { if (s.state.status) s.state.status.llm_configured = true; });
+  return import("/app/store.js").then((s) => { if (s.state.status) s.state.status.llm_configured = true; s.emit("snapshot", s.state.snap); });
 });
 await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot()));
 await p.locator("#ai-talk").click(); await sleep(2500);

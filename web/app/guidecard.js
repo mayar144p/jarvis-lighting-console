@@ -1,10 +1,10 @@
 // How-to answers, laid out to read at a glance (the copilot's "how do I...?"):
 //
-//   [📖 GUIDE]  Lining up a venue
+//   Lining up a venue
 //   What it's for, in one line
-//   Where:  Set up › Match the real room…        <- the real buttons
+//   Set up › Match the real room…                <- the real buttons
 //   ▓▓▓▓░░░░░░  2 of 5 done
-//   ① Build the room roughly          [✓]
+//   ① Build the room roughly                     <- tap the number: done
 //      Settings › Venue … the text, with **names** as button chips
 //   ② ...                              (4 shown, "Show all 5 steps")
 //   See also: (Fixture library) (The room the lights know)
@@ -13,6 +13,7 @@
 // screen now (or says it isn't).  Steps tick off as you do them, and the bar
 // shows how far you are.  Nothing here changes the rig.
 import { h, toast, modal } from "./ui.js";
+import { icon } from "./icons.js";
 import { get, post } from "./api.js";
 
 const SHOWN = 4;
@@ -82,7 +83,7 @@ export function findOnScreen(name) {
 
 export function pointAt(name) {
   const el = findOnScreen(name);
-  if (!el) { toast(`“${name}” isn't on the screen right now - the path above says where it is`, "", 4000); return; }
+  if (!el) { toast(`“${name}” isn't on the screen right now: the path at the top says where it is`, "", 4000); return; }
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
   el.classList.remove("gc-pulse");
   void el.offsetWidth;                      // restart the pulse
@@ -112,6 +113,7 @@ const OPENERS = {
   "The AI assistant": lazy("./copilot.js", "openCopilot"),
   "Talking with the copilot": lazy("./copilot.js", "openCopilot"),
   "Keyboard": lazy("./dialogs.js", "openHelp"),
+  "Check the show": lazy("./showcheck.js", "openShowCheck"),
   "Venue check-in": lazy("./checkin.js", "openCheckin"),
   "A light show per song": lazy("./songs.js", "openSongs"),
 };
@@ -139,13 +141,12 @@ export function guideCard(card, also = [], ask = null, question = "") {
   };
   const items = steps.map((s, i) => {
     const tick = h("input", { type: "checkbox", "aria-label": `Step ${i + 1} done`,
-      onchange: () => { if (tick.checked) done.add(i); else done.delete(i); li.classList.toggle("done", tick.checked); paint(); } });
+      onchange: () => { if (tick.checked) done.add(i); else done.delete(i); li.classList.toggle("done", tick.checked); li.querySelector(".gc-n").textContent = tick.checked ? "✓" : String(i + 1); paint(); } });
     const li = h("li.gc-step" + (i >= SHOWN ? ".more" : ""),
-      h("span.gc-n", { "aria-hidden": "true" }, String(i + 1)),
+      h("label.gc-tick", { title: "Tap when it is done" }, tick, h("span.gc-n", { "aria-hidden": "true" }, String(i + 1))),
       h("div.gc-body",
         s.title ? h("div.gc-title", ...richText(s.title, seen)) : null,
-        s.text ? h("div.gc-text", ...richText(s.text, seen)) : null),
-      h("label.gc-tick", { title: "Done" }, tick));
+        s.text ? h("div.gc-text", ...richText(s.text, seen)) : null));
     return li;
   });
   const list = h("ol.gc-steps", ...items);
@@ -154,24 +155,24 @@ export function guideCard(card, also = [], ask = null, question = "") {
   } }, `Show all ${steps.length} steps`) : null;
   const open = openerFor(card);
   const notThis = question ? h("button.btn.small.ghost.gc-notthis", { type: "button", title: "Keeps the question so the guide can be filled in",
-    onclick: () => { post("/api/howto", { not_this: question }).catch(() => {}); notThis.replaceWith(h("span.muted.small", "Noted - thanks.")); } },
+    onclick: () => { post("/api/howto", { not_this: question }).catch(() => {}); notThis.replaceWith(h("span.muted.small", "Noted, thanks.")); } },
   "Not what I asked") : null;
   const actions = h("div.gc-actions",
     open ? h("button.btn.small.primary", { type: "button", onclick: () => { try { open(); } catch (e) { toast(e.message, "bad"); } } }, "Open it for me") : null,
-    steps.length ? h("button.btn.small", { type: "button", onclick: () => startCoach(card) }, "▶ Show me step by step") : null,
+    steps.length ? h("button.btn.small", { type: "button", onclick: () => startCoach(card) }, icon("play"), "Show me step by step") : null,
     notThis);
   return h("div.guide-card",
-    h("div.gc-head", h("span.gc-badge", "📖 Guide"), h("span.gc-topic", card.topic || "")),
-    (card.unsure || []).length ? h("p.gc-unsure", `The guide doesn't mention “${card.unsure.join("”, “")}” - this is the nearest topic it has. `
+    h("h3.gc-topic", card.topic || ""),
+    (card.unsure || []).length ? h("p.gc-unsure", `The guide doesn't mention “${card.unsure.join("”, “")}”: this is the nearest topic it has. `
       + "The question is kept so the guide can be filled in.") : null,
     card.summary ? h("p.gc-summary", ...richText(card.summary, seen)) : null,
-    (card.where || []).length ? h("div.gc-where", h("span.gc-k", "Where"),
+    (card.where || []).length ? h("nav.gc-where", { "aria-label": "Where it is" },
       ...card.where.flatMap((w, i) => [i ? h("span.gc-sep", { "aria-hidden": "true" }, "›") : null, uiName(w)]).filter(Boolean)) : null,
     steps.length > 1 ? h("div.gc-progress", bar, count) : null,
     steps.length ? list : null,
     more,
-    (card.notes || []).length ? h("div.gc-notes", ...card.notes.map((n) => h("p", ...richText(n, seen)))) : null,
     actions,
+    (card.notes || []).length ? h("details.gc-notes", h("summary", "More about it"), ...card.notes.map((n) => h("p", ...richText(n, seen)))) : null,
     also.length ? h("div.gc-also", h("span.gc-k", "See also"),
       ...also.map((t) => h("button.chip", { type: "button", onclick: () => ask && ask(`how do I use ${t}`) }, t))) : null);
 }
@@ -211,12 +212,12 @@ export async function openGuide(question) {
   const d = await get("/api/howto?q=" + encodeURIComponent(question)).catch(() => ({}));
   let body;
   if (d.glossary) {
-    body = h("div.guide-card", h("div.gc-head", h("span.gc-badge", "📖 Word"), h("span.gc-topic", d.glossary.term)),
+    body = h("div.guide-card", h("h3.gc-topic", d.glossary.term),
       h("p.gc-summary", d.glossary.text));
   } else if (d.found && d.card) {
     body = guideCard(d.card, d.also || [], (q) => { closeIt(); openGuide(q); }, question);
   } else {
-    body = h("div.guide-card", h("div.gc-head", h("span.gc-badge", "📖 Guide"), h("span.gc-topic", "Not in the guide yet")),
+    body = h("div.guide-card", h("h3.gc-topic", "Not in the guide yet"),
       h("p.gc-summary", "That question is kept (on this computer) so the guide can be filled in. Topics it covers:"),
       h("div.gc-also", ...(d.also || []).slice(0, 10).map((t) => h("button.chip", { type: "button", onclick: () => { closeIt(); openGuide(`how do I use ${t}`); } }, t))));
   }
@@ -245,12 +246,12 @@ export function startCoach(card) {
     const target = [...names, ...where].map((n) => findOnScreen(n)).find(Boolean);
     const seen = new Set();
     box.replaceChildren(
-      h("div.coach-head", h("span.gc-badge", `Step ${i + 1} of ${steps.length}`), h("span.coach-topic", card.topic),
+      h("div.coach-head", h("b.coach-n", `Step ${i + 1} of ${steps.length}`), h("span.coach-topic", card.topic),
         h("button.btn.small.ghost.coach-x", { type: "button", "aria-label": "Stop", onclick: stopCoach }, "✕")),
       h("div.gc-bar", h("i", { style: { width: `${(100 * i) / steps.length}%` } })),
       s.title ? h("div.gc-title", ...richText(s.title, seen)) : null,
       s.text ? h("div.gc-text", ...richText(s.text, seen)) : null,
-      h("div.coach-hint.muted.small", target ? "The lit button is the next thing to press - pressing it moves on." : "Do this step, then Next."),
+      h("div.coach-hint.muted.small", target ? "Press the lit button: it moves on by itself." : "Do this step, then Next."),
       h("div.coach-btns",
         h("button.btn.small", { type: "button", disabled: i === 0, onclick: () => { i--; paint(); } }, "Back"),
         i < steps.length - 1

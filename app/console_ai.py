@@ -250,8 +250,8 @@ Answer with ONE JSON object:
   steps   0-10 steps, each {{"target", "action", "attributes", "fx", "timing"}}
 
 target: "auto" (the selection if there is one, else everything), "all",
-  "selection", "group N", "heads 1-4" or "heads 1,3,5", "type movers",
-  "type pars", "rig <name>" (the lights hanging on that truss / pipe,
+  "selection", "group N", "heads 1-4" or "heads 1,3,5", "type movers"
+  (or spots, washes, beams, pars, bars, blinders), "rig <name>" (the lights hanging on that truss / pipe,
   e.g. "rig back truss"), "playback N", or "programmer".
 action: exactly one of
 {_param_ref()}
@@ -334,7 +334,7 @@ def _is_value(key: str, value) -> bool:
         if key == "fixtures" and all(isinstance(v, dict) for v in value):
             return all(_is_value(k, v) for v in value for k, v in v.items())
     if isinstance(value, dict) and key == "params":
-        return all(isinstance(v, (int, float, str, bool)) for v in value.values())
+        return all(isinstance(v, (int, float, str, bool)) or k == "colours" and _is_value("", v) for k, v in value.items())
     return False
 
 
@@ -495,7 +495,7 @@ def _fallback(text: str) -> dict:
                 or re.match(r"\s*" + nums + r"\s+(?=[a-z])", low))
     add_words = re.search(r"\b(?:add|patch|put|hang|rig)\s+\d+", low)
     kind_hit = None if add_words else re.search(
-        r"\b(movers?|moving\s+heads?|spots?|washes|pars?|bars?)\b", low)
+        r"\b(movers?|moving\s+heads?|spots?|washes|beams|blinders|pars?|bars?)\b", low)
     rig_hit = None if add_words else re.search(
         r"\b(?:the\s+)?((?:(?:back|rear|front|mid|middle|upstage|downstage|left|right|side|centre|center|top|floor)\s+)+"
         r"(?:truss|pipe|bar|tower|ladder)|(?:truss|pipe|tower|ladder)\s*\d+)\b", low) or (None if add_words else re.search(
@@ -509,8 +509,8 @@ def _fallback(text: str) -> dict:
         target = "rig " + rig_hit.group(1).strip()
     elif kind_hit:
         word = kind_hit.group(1)
-        target = ("type movers" if word.startswith(("mover", "moving", "spot"))
-                  else "type pars")
+        target = "type " + ("movers" if word.startswith(("mover", "moving"))
+                            else "washes" if word == "washes" else word.rstrip("s") + "s")
     elif re.search(r"\b(everything|all|the rig|whole rig|everybody)\b", low):
         target = "all"
     elif re.search(r"\b(selection|selected heads?)\b", low):
@@ -766,6 +766,9 @@ def _fallback(text: str) -> dict:
         named("pan_sweep")
     elif re.search(r"\b(pulse|breathe|breathing|throb)\b", low):
         named("breathe")
+        if len(distinct) > 1:                   # breathing from one colour to the next
+            steps[-1]["fx"].setdefault("params", {})["colours"] = distinct[:8]
+            steps[:] = [s for s in steps if s["action"] != "set_colour"]
     elif re.search(r"\b(chase|swipe|build)\b", low):
         named("dimmer_chase")
     elif re.search(r"\b(strobe|blink|blinker)\b", low):
@@ -779,18 +782,21 @@ def _fallback(text: str) -> dict:
 
     # --- reply ------------------------------------------------------------
     if steps:
-        labels = "; ".join(_label(s) for s in steps)
-        reply = f"Compiled {len(steps)} step(s): {labels}."
+        labels = ", then ".join(_label(s) for s in steps)
+        reply = f"{labels[:1].upper()}{labels[1:]}."
         if any(s["target"] == "auto" and s["action"] in _ON_LIGHTS for s in steps):
             reply += " On the lights you picked, or all of them if you picked none."
+        if len(distinct) > 1 and any(s["action"] == "set_colour" for s in steps):
+            more = " and ".join(showdesign._name_of(hx).lower() for hx in distinct[1:])
+            reply += f" I left out {more}: ask for a chase or a breathe to go from one colour to the next."
         left = _left_out(low, steps)
         if left:
             reply += (" I left out " + " and ".join(f"“{w}”" for w in left) + ": without an AI I know it only "
                       "with something it belongs to, like “circle slowly” or “60%”.")
     else:
-        reply = ("I could not compile that offline. Try: 'blackout', 'everything "
-                 "to 70%', 'red on 1-4', 'movers circle slowly', 'rainbow across "
-                 "the rig', 'stop effects', 'go', 'add 4 pars'.")
+        reply = ("I didn't understand that. Without an AI I know short, plain requests: “red on 1-4”, "
+                 "“everything to 70%”, “movers circle slowly”, “rainbow across the rig”, “stop effects”, "
+                 "“add 4 pars”.")
     return {"reply": reply, "steps": steps}
 
 
@@ -819,9 +825,10 @@ def _label(row: dict) -> str:
     if action == "blackout":
         return "blackout " + ("off" if at.get("state") == 0 else "on")
     if action == "set_intensity":
-        return f"intensity {at.get('level')}%"
+        return f"level {at.get('level')}%"
     if action == "set_colour":
-        return f"colour {at.get('hex') or at.get('colour')}"
+        hx = _colour_hex(at.get("hex") or at.get("colour"))
+        return f"colour {showdesign._name_of(hx).lower() if hx else at.get('colour')}"
     if action == "run_fx":
         fx = row.get("fx") or {}
         if fx.get("name"):
@@ -858,6 +865,18 @@ def _head_numbers(target: str) -> list[int]:
     rest = re.sub(r"\d+\s*-\s*\d+", " ", target)
     out.update(int(x) for x in re.findall(r"\d+", rest))
     return sorted(out)
+
+
+# "the washes": the lights that are one (none of them there: resolve() falls
+# back to the moving lights, or the fixed ones)
+_KIND_TYPES = {"spot": ("moving_spot", "moving_hybrid"), "wash": ("moving_wash",), "beam": ("moving_beam",),
+               "par": ("par", "par_can"), "bar": ("bar", "tube", "matrix"), "blinder": ("blinder",)}
+
+
+def _of_kind(patch: list[dict], target: str) -> list[int]:
+    from . import fixture_kind
+    types = next((t for word, t in _KIND_TYPES.items() if word in target), ())
+    return sorted(h["head_no"] for h in patch if types and fixture_kind.describe(h)["type"] in types)
 
 
 def resolve(steps: list[dict], eng=None) -> list[dict]:
@@ -915,11 +934,11 @@ def resolve(steps: list[dict], eng=None) -> list[dict]:
                 else:
                     select = ("select_heads", {"heads": nums})
         elif target.startswith("type"):
-            movers = "mover" in target or "spot" in target or "moving" in target
+            movers = any(w in target for w in ("mover", "spot", "moving", "beam"))
             if action in SELECTION_ACTIONS:
                 if eng is not None:
-                    hits = sorted(h["head_no"] for h in eng.patch
-                                  if ("pan" in (h.get("map") or [])) == movers)
+                    hits = _of_kind(eng.patch, target) or sorted(
+                        h["head_no"] for h in eng.patch if ("pan" in (h.get("map") or [])) == movers)
                     if not hits:
                         raise ValueError(
                             f"step {idx}: no {'moving heads' if movers else 'fixed fixtures'}"

@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlparse
 # Works both as `python app/main.py` and `python -m app.main`.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import (artnet, autoshow, showkit, rekordbox, bugreport, config, console_ai, dmxin, doctor, fixlib, localai, manual,  # noqa: E402
+from app import (artnet, autoshow, showkit, rekordbox, bugreport, config, console_ai, dmxin, fixlib, localai, manual,  # noqa: E402
                  fixture_kind, fixtures, gdtf_geom, gdtfshare, llm, midi, mvr, profiles, rdm, roomshape, streamdeck)
 from app import engine as engine_mod  # noqa: E402
 from app.engine_support import channel_role  # noqa: E402
@@ -1560,8 +1560,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self._engine().capabilities(heads))
         if route == "/api/console/stream":
             return self._stream()
-        if route == "/api/console/doctor":
-            return self._json(doctor.examine(self._engine()))
         if route == "/api/console/look":
             # Per-tick light feed; `since` is a hint, unknown seq returns a full snapshot.
             try:

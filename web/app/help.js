@@ -29,7 +29,7 @@ const HELP = {
   "cmd-input": "Console syntax (1 thru 4 @ 50) runs at once; anything else goes to the copilot.",
   "ai-send": "Send to the copilot: it shows the plan in 3D before anything changes.",
   "auto-btn": "Design a whole show for this rig, on the timeline.",
-  "design-btn": "Three show concepts to choose from.", "doctor-btn": "Check the rig, patch and output for problems.",
+  "design-btn": "Three show concepts to choose from.",
   "gm-fader": "Grand master: every light's level, last in line.",
   "bo-btn": "Blackout: everything off at once.",
 };

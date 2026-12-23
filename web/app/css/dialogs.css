@@ -171,24 +171,7 @@
 
 .rec-fades { display: flex; gap: 4px; margin-top: 4px; }
 .rec-fades .chip { padding: 1px 8px; font-size: var(--t-xs); }
-/* Check the show: a line saying how it stands, then Before doors and In
-   the show - a row per thing, its mark (✓ ! ✕ i), what it is, the fix */
-.ready { display: grid; gap: 6px; min-width: min(520px, 90vw); }
-
-.ready-head { margin: 0 0 2px; font-weight: 600; }
-.ready-head.ok { color: var(--go); }
-.ready-head.warn { color: var(--blind); }
-.ready-head.bad { color: var(--live-ink); }
-.ready .check-h { margin: 12px 0 2px; color: var(--text-3); font-size: var(--t-s); font-weight: 500; }
-.ready-row { display: grid; grid-template-columns: calc(22px * var(--ctl)) minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border-radius: var(--r); background: var(--raised); }
-.ready-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
-.ready-detail { margin: 0; color: var(--text-2); font-size: var(--t-s); }
-.ready-row .btn { background: var(--hover); }
-.ready-row .btn:hover { background: var(--pressed); }
 .ready-ic { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--t-s); background: var(--pressed); color: var(--text); }
-.ready-row.ok .ready-ic { background: var(--go-face); color: var(--go); }
-.ready-row.warn .ready-ic { background: var(--blind); color: var(--lit-ink); }
-.ready-row.bad .ready-ic { background: var(--live); color: var(--text); }
 .rdm { display: grid; gap: 8px; }
 .rdm-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; }
 .rdm-row.ok .ready-ic { background: var(--go); color: var(--text); }

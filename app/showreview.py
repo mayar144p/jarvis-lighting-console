@@ -80,24 +80,24 @@ def items(eng) -> list[dict]:
         name = f"Button “{b['label']}” (page {b['page']})"
         clear = {"action": "quick_set", "params": {"page": b["page"], "slot": b["slot"], "clear": True}}
         if t.get("heads") and not any(n in by for n in t["heads"]):
-            add("bad", f"{name} works on lights that are no longer patched.", act=clear)
+            add("bad", f"{name} works on lights that are no longer in the show.", act=clear)
             continue
         if t.get("group") is not None and int(t["group"]) not in groups:
             add("bad", f"{name} works on a group that is gone.", act=clear)
             continue
         if b["kind"] == "go" and not stacks.get(int(b.get("playback") or 1)):
-            add("warn", f"{name}: GO on playback {b.get('playback') or 1}, which has no cues.", act=clear)
+            add("warn", f"{name} is GO for cue list {b.get('playback') or 1}, which has no cues.", act=clear)
         if b["kind"] in ("strobe", "flash") and t.get("heads") and set(t["heads"]) & gentle_heads \
                 and set(t["heads"]) <= gentle_heads:
-            add("warn", f"{name} strobes / flashes the VIP's, the bar's or the DJ's own lights.")
+            add("warn", f"{name} strobes or flashes the lights of the VIP, the bar or the DJ.")
         if b["kind"] == "fx" and b.get("fx") == "roam":
             zs = (b.get("params") or {}).get("zones") or []
             bad = [zones[z]["name"] for z in zs if z in zones and zones[z]["kind"] in roomsense.NO_ROAM]
             if bad:
-                add("bad", f"{name} roams over the {', '.join(bad)} - the desk won't (the DJ's eyes, the bar staff).",
+                add("bad", f"{name} moves beams over the {', '.join(bad)}, which the desk refuses: it would blind the people there.",
                     act=clear)
     # -- effects ---------------------------------------------------------------
     if float(getattr(eng, "fx_armed_until", 0) or 0) > 0:
-        add("warn", "Special effects and lasers are ARMED before doors - disarm until the moment.",
+        add("warn", "Arm FX is on, so confetti, CO2, sparks and lasers can fire. Switch it off until you need them.",
             act={"action": "fx_arm", "params": {"state": False}})
     return out

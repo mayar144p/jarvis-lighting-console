@@ -31,6 +31,11 @@ PIC_MAX = 200                   # pictures asked for at once
 PIC_COLOURS = 8                  # moments looked at to show an effect that turns all lights one colour after another
 PIC_CELLS = 12                  # heads of one light on a picture
 
+# the steps of a Copilot plan that are a look on the lights: played on the copy for its picture
+# (the others - cues, the master, buttons, the timeline - are left out of it)
+PLAN_LOOKS = {"set_colour", "set_intensity", "set_position", "set_attribute", "run_fx", "roam", "chase_colours", "locate",
+              "stop_fx", "clear_programmer", "clear_selection", "select_all", "select_group", "select_heads", "select_query"}
+
 # what the operator has on now, that a picture of a cue by itself leaves out
 _BARE = ("highlight", "parked", "desk_strobe", "fader_vals", "sound_cfg", "_blind_live", "own_strobe",
          "_test_raw", "_motion_saved")
@@ -147,15 +152,41 @@ class PeekMixin:
             s.programmer, s.fx = {}, []
             played, name = starters.play(s, str(what["starter"]))
             touched |= played
+        elif what.get("steps") or what.get("ask"):
+            from app import console_ai
+            before = {n: dict(r) for n, r in s.programmer.items()}
+            s.selected = list(self.selected)
+            did = 0
+            for call in console_ai.resolve(self._ask_steps(what), s):
+                if call["action"] not in PLAN_LOOKS or call["params"].get("section"):
+                    continue
+                before_sel = list(s.selected)
+                getattr(s, "_a_" + call["action"])(**call["params"])
+                did += not call["action"].startswith(("select", "clear"))
+                if call["action"] in ("set_colour", "set_intensity", "set_position", "set_attribute", "locate"):
+                    touched |= set(before_sel)
+            if not did:
+                raise ValueError("nothing in that plan shows on the lights")
+            touched |= {n for n, row in s.programmer.items() if before.get(n) != row}
+            name = str(what.get("ask") or "The plan")
         elif what.get("fx"):
             r = s._a_run_fx(name=what["fx"], params=what.get("params") or {})
             name = str(r.get("label") or r.get("name") or what["fx"])
         else:
-            raise ValueError("say what to show: a cue, a look, a button, a palette, a starter look or an effect")
+            raise ValueError("say what to show: a cue, a look, a button, a palette, a starter look, a plan or an effect")
         for f in s.fx:
             if f["id"] not in fx_before:
                 touched |= set(f.get("heads") or [])
         return touched, name
+
+    @staticmethod
+    def _ask_steps(what: dict) -> list[dict]:
+        """The Copilot's plan to look at: its steps, or the words the desk
+        makes them of by itself (no AI is asked for a picture)."""
+        from app import console_ai
+        raw = {"reply": "", "steps": what["steps"]} if isinstance(what.get("steps"), list) \
+            else console_ai._fallback(str(what.get("ask") or "")[:300])
+        return console_ai._validate(raw)["steps"]
 
     def _peek_light_up(self, s, touched: set[int], what: dict) -> list[int]:
         """Something that only sets a colour, a place or a pattern shows
@@ -239,6 +270,8 @@ class PeekMixin:
             return p and (p.get("values"), p.get("fx"), p.get("head_list"), p.get("types"), p.get("each"))
         if what.get("starter"):
             return (str(what["starter"]), self.venue)
+        if what.get("steps") or what.get("ask"):
+            return (what.get("steps") or what["ask"], self.selected, self.venue)
         if what.get("button"):
             b = next((b for b in self.quick if b["id"] == what["button"]), None)
             return b if b and b["kind"] in self.LIGHT_KINDS else None
@@ -304,7 +337,11 @@ class PeekMixin:
         s._frame_patch = lambda: mine
         # (an effect: a moment into it, where it has spread through the lights)
         now = time.monotonic()
-        rows = s._looks(now + (0.85 if s.fx else 0.0))
+        # (a strobe or a chase just then in its dark part: a little later)
+        for at in (0.85, 0.9, 1.0, 1.15, 1.4) if s.fx else (0.0,):
+            rows = s._looks(now + at)
+            if any(r["a"] > 0.02 for r in rows):
+                break
         lit = [r for r in rows if r["a"] > 0.02]
         if s.fx and len(lit) > 1 and len({r["hex"] for r in lit}) == 1:
             # all the lights go through the colours together (a rainbow): the

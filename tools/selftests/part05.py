@@ -215,21 +215,31 @@ def test_web_app() -> None:
     fixtures.seed_generics(db)
     e = eng_mod.Engine(db_path=db, dry_run=True, show_dir=tmpd / "shows")
     rep = doctor.examine(e)
-    check("an empty rig is an error the doctor names",
-          rep["errors"] == 1 and "Nothing is patched" in rep["findings"][0]["title"],
-          json.dumps(rep)[:200])
+    check("an empty rig is a fault the check names",
+          rep[0]["level"] == "bad" and "No lights yet" in rep[0]["title"], json.dumps(rep)[:200])
     e.act("add_heads", query="LED PAR", qty=2, universe=3, address=1)
     rep = doctor.examine(e)
-    fixes = [f.get("fix", {}).get("action") for f in rep["findings"]]
+    fixes = [f.get("act", {}).get("action") for f in rep]
     check("skipped universes are found, with the fix the desk can run",
-          any("unused" in f["title"] for f in rep["findings"])
+          any("unused" in f["title"] for f in rep)
           and "auto_patch" in fixes, json.dumps(rep)[:300])
     check("every suggested fix is a real engine action",
           all(a in eng_mod.ACTIONS for a in fixes if a), str(fixes))
     e.act("auto_patch")
     rep = doctor.examine(e)
     check("and once packed, that finding is gone",
-          not any("unused" in f["title"] for f in rep["findings"]), "")
+          not any("unused" in f["title"] for f in rep), "")
+    # said by someone who runs lights, not by the file it is set in
+    words = json.dumps(rep) + (ROOT / "app" / "showreview.py").read_text(encoding="utf-8").split("def items")[1]
+    check("a finding names no settings file, and nothing in brackets like (s)",
+          "DMX_HOST" not in (ROOT / "app" / "doctor.py").read_text(encoding="utf-8")
+          and not re.search(r"\\w\\(s\\)", words), "")
+    # sending to this same computer: the output it really has, not the setting it began with
+    e.act("set_dmx_target", mode="node", host="127.0.0.1")
+    check("an output that only reaches this computer is a fault, with the place to change it",
+          any(f["level"] == "bad" and f.get("do") == "output" for f in doctor.examine(e)), "")
+    e.act("set_dmx_target", mode="node", host="2.0.0.12")
+    check("...and pointed at a node it is not", not any(f["level"] == "bad" and f.get("do") == "output" for f in doctor.examine(e)), "")
     e.shutdown()
 
 
@@ -309,6 +319,27 @@ def test_hardening(tmp: Path) -> None:
     check("'movers to 50%' targets the moving heads",
           steps("movers to 50%") == [("type movers", "set_intensity")],
           str(steps("movers to 50%")))
+    # a kind of light by its name; none of that kind there: moving or not
+    e.act("add_heads", query="moving head wash", qty=2)
+    e.act("add_heads", query="Moving Head Spot 16ch", qty=2)
+    washes, spots = [[h["head_no"] for h in e.patch if w in h["model"].lower()] for w in ("wash", "spot")]
+    picked = lambda text: next((c["params"].get("heads") for c in console_ai.resolve(console_ai.plan(text, offline=True)["steps"], e)  # noqa: E731
+                                if c["action"] == "select_heads"), None)
+    check("'the washes' are the wash lights, 'the spots' the spots", washes and picked("washes blue") == washes and picked("spots blue") == spots,
+          f"{washes} {picked('washes blue')} {spots} {picked('spots blue')}")
+    r = console_ai.plan("breathe in deep blue and purple", offline=True)
+    check("a breathe between two colours keeps both", len(((r["steps"][0].get("fx") or {}).get("params") or {}).get("colours") or []) == 2, str(r))
+    r = console_ai.plan("pars red and blue", offline=True)
+    check("...and a colour it could not use is named", "I left out blue" in r["reply"], r["reply"])
+    # the picture of a plan: the lights as they would be, the desk untouched
+    held = json.dumps([e.programmer, e.fx, e.selected], default=str)
+    pics = e.look_pics({"a": {"ask": "washes blue"}, "b": {"steps": [{"target": "all", "action": "set_colour", "attributes": {"hex": "#ff0000"}},
+                                                                       {"target": "all", "action": "set_intensity", "attributes": {"level": 50}}]},
+                        "c": {"ask": "go"}, "d": {"steps": [{"target": "auto", "action": "cue_go", "attributes": {"playback": 1}}]}})["pics"]
+    check("a plan has a picture of the rig with it on", {h[0] for h in pics["a"]["heads"] if len(h) > 1} == set(washes)
+          and len(pics["b"]["heads"]) >= len(e.patch) - 1 and abs(pics["b"]["heads"][0][1] - 0.5) < 0.02, str(pics)[:300])
+    check("...one with nothing to see on the lights has none", not pics.get("c") and not pics.get("d"), "")
+    check("...and making them changes nothing", held == json.dumps([e.programmer, e.fx, e.selected], default=str), "")
     check("'zoom 40' sets the zoom attribute",
           steps("zoom 40") == [("auto", "set_attribute")],
           str(steps("zoom 40")))

@@ -1,5 +1,6 @@
 // Set up's other pages, drawn from the same steps (modehub.js):
-//   Checklist  everything before the show, in order, and the next thing to do
+//   Checklist  everything before the show, in order, the next thing to do,
+//              and what the desk found wrong by itself (showcheck.js)
 //   Room       the room from above with every light on it, and beside it the
 //              room's own steps - its shape, lining up, the zones
 //   Connect    what the desk talks to: how each stands, and beside the list
@@ -11,6 +12,7 @@ import { plotView } from "./plot.js";
 import { HAS_3D, open3d } from "./view3d.js";
 import { connectedControllers } from "./controllers.js";
 import { tempoLine } from "./modehub.js";
+import { foundBox, lookAgain } from "./showcheck.js";
 import { addExtra, hasExtra } from "./extras.js";
 import { timecodeLine, timecodeOn } from "./timecode.js";
 
@@ -48,7 +50,7 @@ const sign = (groups) => JSON.stringify(groups.map((g) => [g.name, g.steps.map((
 function paintChecklist(box, groups) {
   // (drawn again only when a step changes: its keys stay under the pointer)
   const key = sign(groups);
-  if (box.dataset.key === key && box.firstChild) return;
+  if (box.dataset.key === key && box.firstChild) { lookAgain(box.querySelector("#ck-found")); return; }
   box.dataset.key = key;
   const all = groups.flatMap((g) => g.steps);
   const judged = all.filter((st) => st.ok !== null && !st.optional);
@@ -62,11 +64,13 @@ function paintChecklist(box, groups) {
         h("div.ck-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": judged.length, "aria-valuenow": done, "aria-label": "How much is done" },
           h("i", { style: { width: `${judged.length ? (100 * done) / judged.length : 0}%` } })))),
     nextStep(next, done === judged.length),
+    all[0].ok ? foundBox() : null,
     h("div.ck-groups", ...groups.map((g) => h("section.ck-group", { "aria-label": g.name },
       h("div.ck-group-head", h("h3", g.name),
         g.page ? h("button.link", { type: "button", onclick: toPage(g.page) }, `Open ${{ lights: "Lights", room: "Room", connect: "Connect", cues: "Cues" }[g.page]}`) : null),
       ...g.steps.map((st) => stepRow(st, { next: st === next })))))));
   box.scrollTop = at;
+  if (box.querySelector("#ck-found")) lookAgain(box.querySelector("#ck-found"), true);
 }
 // the one thing to do now, and its key
 function nextStep(next, allDone) {

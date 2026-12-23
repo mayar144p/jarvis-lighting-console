@@ -223,7 +223,7 @@ no("misc", "detachable windows for a dual-monitor setup", "not implemented")
 yes("misc", "undo / redo that names the edit", "_undo_public labels")
 yes("misc", "command line", "run_command")
 yes("misc", "context help", "? overlay + `?` in the command line")
-yes("misc", "audit of overlaps / wasted universes", "app/doctor.py (Copilot → Diagnose)")
+yes("misc", "audit of overlaps / wasted universes", "app/doctor.py (Set up → Checklist)")
 
 e.shutdown()
 

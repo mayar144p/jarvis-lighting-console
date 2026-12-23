@@ -111,6 +111,28 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .ck-next-text small { color: var(--text-2); font-size: var(--t-s); }
 .ck-next .btn { height: calc(40px * var(--ctl)); padding: 0 18px; }
 .ck-next.done { box-shadow: inset 3px 0 var(--go); }
+/* what the desk found: the whole width, a line per thing, its lights and its key */
+.ck-found .ck-group-head h3 { font-size: var(--t-l); }
+.ck-found.clear .ck-group-head { justify-content: flex-start; align-items: center; gap: 14px; }
+.ck-found.clear .ck-group-head span { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); }
+.ck-found .ck-group-head svg { color: var(--go); }
+.ck-looking { margin: 0; color: var(--text-2); }
+.ck-items { display: grid; margin: 0; padding: 0; list-style: none; }
+.ck-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: calc(14px * var(--ctl)) 0; border-bottom: 1px solid var(--line); }
+.ck-item-text { display: grid; gap: 3px; min-width: 0; }
+.ck-item-text > b { font-weight: 600; }
+.ck-item-text p { margin: 0; max-width: 78ch; color: var(--text-2); font-size: var(--t-s); line-height: 1.5; }
+.ck-item-keys { display: flex; flex-direction: row-reverse; gap: 8px; align-self: center; }
+.ck-kinds { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(310px * var(--ctl)), 1fr)); gap: 8px; margin-top: 8px; }
+.ck-kind { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 8px 6px 6px; border-radius: var(--r-float); background: var(--panel); }
+.ck-kind .ck-pic { flex: none; width: calc(44px * var(--ctl)); height: calc(44px * var(--ctl)); }
+.ck-kind-name { display: grid; flex: 1; min-width: 0; padding: 4px 2px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ck-kind-name b, .ck-kind-name small { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.ck-kind-name small { color: var(--text-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.ck-kind-name:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.ck-kind .btn { background: var(--hover); }
+.ck-more summary { padding: calc(12px * var(--ctl)) 0; color: var(--text-2); font-size: var(--t-s); cursor: pointer; }
+.ck-more summary:hover { color: var(--text); }
 .ck-groups { columns: 2 calc(400px * var(--ctl)); column-gap: calc(40px * var(--ctl)); }
 .ck-group { break-inside: avoid; padding-bottom: calc(22px * var(--ctl)); }
 .ck-group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line-strong); }
@@ -125,7 +147,9 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-tag { padding: 2px 8px; border-radius: 999px; background: var(--select); color: var(--lit); font-size: var(--t-xs); font-weight: 600; }
 .su-mark { display: grid; place-items: center; flex: none; width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--t-xs); font-style: normal; font-weight: 700; }
 .su-mark.ok { background: var(--go); box-shadow: none; color: var(--lit-ink); }
-.su-mark.todo { background: var(--blind); box-shadow: none; color: var(--lit-ink); }
+.su-mark.bad { background: var(--live); box-shadow: none; color: var(--text); }
+.su-mark.info { color: var(--text-2); }
+.su-mark.warn, .su-mark.todo { background: var(--blind); box-shadow: none; color: var(--lit-ink); }
 
 /* -------------------------------------------------------------- the Room */
 .rm { display: grid; grid-template-columns: minmax(0, 1fr) calc(340px * var(--ctl)); height: 100%; min-height: 0; }

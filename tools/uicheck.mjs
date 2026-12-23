@@ -380,13 +380,13 @@ const STEPS = [
   ["35-cmdbar", async (p) => { await closeAll(p); await p.click("#palette-btn"); await p.waitForTimeout(400); await p.keyboard.type("red"); await p.waitForTimeout(500); }],
   ["36-copilot", async (p) => { await p.keyboard.press("Escape"); await closeAll(p); await p.click("#ai-btn"); await p.waitForTimeout(600); }],
   ["37-copilot-design", async (p) => { await p.click('#copilot-tabs [data-ctab="design"]'); await p.waitForTimeout(400); }],
-  ["38-copilot-doctor", async (p) => { await p.click('#copilot-tabs [data-ctab="doctor"]'); await p.waitForTimeout(400); }],
-  // "What I remember" is shown only with an AI key
-  ["39-ai-memory", async (p) => { await p.click('#copilot-tabs [data-ctab="chat"]'); if (await p.isVisible("#ai-memory")) await p.click("#ai-memory"); await p.waitForTimeout(500); }],
+  // a plan: the rig as it would look, its steps, Apply / Preview / Discard
+  ["38-copilot-plan", async (p) => { await p.click('#copilot-tabs [data-ctab="chat"]'); await p.fill("#ai-text", "everything warm white at 60%"); await p.click("#ai-send"); await p.waitForSelector(".plan-card", { timeout: 5000 }); await p.waitForTimeout(500); }],
+  ["39-ai-memory", async (p) => { await p.click('#copilot-tabs [data-ctab="chat"]'); await p.click("#ai-more"); await p.getByRole("menuitem", { name: /learned/ }).click(); await p.waitForTimeout(500); }],
   ["40-copilot-close", async (p) => { await closeAll(p); await p.click("#copilot-close"); await p.waitForTimeout(400); }],
   ["41-cue-dialog", async (p) => mod(p, "dialogs.js", "openCueDialog", 1), { click: ".modal-scrim:last-of-type .modal" }],
   ["42-cue-list", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openCueList", 1); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["43-ready-check", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openReadyCheck"); await p.waitForTimeout(600); }],
+  ["43-ready-check", async (p) => { await closeAll(p); await mod(p, "showcheck.js", "openShowCheck"); await p.waitForTimeout(900); }],
   ["44-dmx-map", async (p) => { await closeAll(p); await mod(p, "fixtures.js", "openDmxMap"); await p.waitForTimeout(500); }],
   ["45-channels", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openChannels", "$heads"); await p.waitForTimeout(500); }],
   ["46-profile-editor", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openProfileEditor", "$hd"); await p.waitForTimeout(500); }],

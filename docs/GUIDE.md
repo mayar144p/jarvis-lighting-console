@@ -10,7 +10,7 @@ runs it.
 
 | Page | What it is for |
 |---|---|
-| **Checklist** | what is still to do before the show, in order, with the next thing at the top |
+| **Checklist** | what is still to do before the show, in order, with the next thing at the top, and what the desk found wrong by itself |
 | **Lights** | every kind of light with its picture and its lights by number and address (**Table** has them one on a line), with a strip for each universe. **+ Add lights**, **Import** (a plot, a CSV, a fixture file), **Auto-address**, **Find nodes**; **⋯** has the DMX map, RDM, *Match colours across brands…* and the *Fixture library…*. Pick a light, or a kind for all of its lights: where they hang and their settings are beside the list, and **Light it up** shows which one it is in the real room |
 | **Room** | the room from above with every light where it hangs, and beside it the room's shape and rigging, matching it with the real lights, the zones, where beams may go, each light's own range and the sky |
 | **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, songs, MIDI controllers, phones, requests, Stream Deck and OSC, a spare desk. **Something else…** adds what most desks don't have: Philips Hue lamps, video over the network (NDI), timecode. Pick one and its settings are beside the list |
@@ -118,23 +118,49 @@ Companion), Hue, Backup desk, Songs follow decks - green when well, amber
 when listening but nothing is heard. Click one to set it up. Nothing
 connected, nothing shown.
 
+### Check the show
+
+*Where:* the Show menu → Check the show…
+
+The desk looks over the lights, the room, the cues and the output by itself,
+and says on the **Checklist** what would go wrong during the show.
+
+1. Open the show's menu at the top left and press **Check the show…**, or
+   open **Checklist** in Set up: it is the same list, and it keeps itself up
+   to date while you work.
+2. Red won't work on the night: nothing the desk sends can reach the lights,
+   two lights on the same address, a cue with lights no longer in the show, a
+   beam in the DJ's eyes. Amber may surprise you: a light that might stay
+   dark at full, one Blackout can't darken, lights hanging in mid air.
+3. Press the key beside it. Some put it right at once (**Put it
+   there**, **Spread them out**, **Turn it on**; Undo takes it back), others open the
+   place for it (**Test one…**, **Choose the light…**, **Choose where it
+   goes…**). With several kinds of light each kind has its own key.
+4. **Good to know**, folded under the list, is nothing to worry about:
+   an unused universe, a channel without a name, no groups yet.
+
 ### Venue check-in
 
-A show made for one rig meets another at each venue. **Checklist → Venue
-check-in → Check in…** asks the lights here (RDM) and lines them up against the show:
-- lights found as patched;
-- **lights to swap in**: a light of the show that didn't answer, and a light
-  of the same kind found here (*#5 LED PAR isn't here; the SlimPAR at 1.033
-  is a PAR*) - **Use it** makes it take #5's place: its type and address
-  change, its number, place, groups, cues and songs stay (one Undo);
-  another found light can be picked instead;
-- patched here but a different light (change it to the one that answered);
-- the show's lights not heard, with no light of their kind (park dark);
-- other lights here (add them).
+*Where:* Checklist → Check in…
 
-RDM needs a node with RDM on and lights that support it; without it the
-check-in points to the DMX map and *Change fixture type*, which do the same
-by hand.
+A show made for one rig meets another at each venue. The desk asks the lights
+here what they are and lines them up against the show.
+
+1. Press **Check in…** on the Checklist. The lights that answer as they are
+   in the show are settled at once.
+2. **Lights to swap in**: a light of the show that isn't here, and one of the
+   same kind that is (*#5 LED PAR isn't here; the SlimPAR at 1.033 is a PAR*).
+   **Use it** makes it take that light's place: its type and address change,
+   its number, place, groups, cues and songs stay. Another found light can be
+   picked instead.
+3. A light here that is a different one from the show's: change it to the one
+   that answered.
+4. A light of the show with nothing like it here: park it dark.
+5. Lights here that the show doesn't have: add them.
+
+The lights answer over RDM, which needs a node with RDM on and lights that
+have it. Without it the check-in points to the DMX map and *Change fixture
+type*, which do the same by hand.
 
 ### The venue
 
@@ -1252,9 +1278,9 @@ work there too.
 
 **Help → Take the tour** shows round the part you are in (Set up,
 Build or Play); the first time in each the desk offers it once.  A greyed
-*Record cue* says why (hold the pointer on it).  **Check the show…** (the Show menu) puts a button on each thing
-to fix (Add lights, Show the clashes, Record a cue, Save, Output
-settings...) and *Check again*.
+*Record cue* says why (hold the pointer on it).  **Check the show…** (the Show menu) opens the
+Checklist, where the desk says what is wrong, each thing with the button
+that puts it right.
 
 ### Touch screens
 
@@ -1312,9 +1338,9 @@ and fixes what isn't right, in as many rounds as it needs. Ask for a feeling
 (*"the drop needs to hit harder"*, *"calmer for the speeches"*, *"this looks
 cheap, fix it"*) or ask a question (*"why is head 7 dark?"*). It asks you
 when something is unclear, with answers to tap. It remembers your
-preferences (Settings → AI → **What the AI has learned…**: keep, forget or pause). **AI sees the 3D
-view** sends a small picture of the view with each message, and **Photo…**
-(or paste / drop) gives it a picture to match.
+preferences (Settings → AI → **What the AI has learned…**: keep, forget or pause). The eye under
+the box (**AI sees the 3D view**) sends a small picture of the view with each
+message, and the camera (**Photo…**, or paste / drop) gives it a picture to match.
 
 **Pictures and which AI sees them.** The online AI sees pictures. Of the
 offline models in Settings → AI, the ones marked **sees pictures** (Gemma 3)
@@ -1363,25 +1389,26 @@ Everything it does runs in 3D first (**Keep** / **Throw away**) and is one
 Undo. Going live, arming, firing confetti / CO2 / lasers / haze, saving or
 opening a show and every delete are only **prepared**: each shows up with
 **Do it** / **No**, and nothing happens until you tap. Calibration, the
-network, locks and undo stay yours. **New chat** starts over.
+network, locks and undo stay yours. **New chat**, at the top of the panel, starts over.
 
 `python tools/aicheck.py` asks your AI (Settings -> AI; `--mode local` or
 `--mode online`) about 50 real sentences on a scratch rig and checks the
 desk after each one.
-Tick *Offline compiler* (or have no key) for the keyword copilot described
-below.
+With no AI set up, the Copilot still does the short, plain requests
+described below.
 
-**Copilot** in the top bar opens it, in a column of its own beside the master (the master and **BLACKOUT** stay in reach; drag its left edge to make it wider). Three tabs:
+**Copilot** in the top bar opens it, in a column of its own beside the master (the master and **BLACKOUT** stay in reach; drag its left edge to make it wider). With nothing asked yet it shows looks to start from, as pictures of your own rig. **⋯** at its top has **Let it run the lights…**, **DJ requests…** and **What I've learned**. Two tabs:
 
 * **Ask.** *“Warm wash on the pars at 70%, then a slow rainbow on the
   movers.”* The request, your rig (types, groups, palettes, cues, selection)
   and recent turns go to the model, which returns a structured plan through a
-  forced tool call. You see the steps first, then apply them. They run as
+  forced tool call. You see your rig as it would look, and the steps under it;
+  hold the pointer on the picture to see it on the big one. **Apply** runs them as
   **one** undo step labelled *copilot*, and if any step fails the whole plan
-  rolls back. Without a key (or with *offline* ticked) a keyword compiler
+  rolls back. Without an AI the desk itself
   handles common requests: levels, colours, named effects (rainbow, circle,
   figure eight, pan sweep, breathe, dimmer chase, sparks), aim, beam, fades,
-  and targets like *movers* or *pars*. The copilot also knows the room: it can
+  and targets like *movers*, *washes*, *spots*, *bars* or *pars*. The copilot also knows the room: it can
   aim at a spot or mark, hang lights on a named truss, pick a venue template
   and play the timeline. It also programs:
   * *"The back truss chases red and white on the beat during the drop"*: a
@@ -1419,16 +1446,9 @@ below.
   your own timeline tracks are kept. It works offline too, with a style-aware
   designer; pick a style chip (techno, house, EDM, hip hop, lounge, wedding,
   latin) or describe it.
-* **Build a show → concepts.** A brief (*winter wedding, slow and elegant,
+* **Build a show → Ideas for one cue list.** A brief (*winter wedding, slow and elegant,
   warm whites, avoid red*) returns two or three concepts, each with a
   palette and cue list, for one playback.
-* **Check the show.** The same check as the Show menu's **Check the show…**,
-  each thing with the button that puts it right. *Before doors*: what to put
-  right first (the output, a show never saved, no lights, clashing
-  addresses, no cue to play). *In the show*: what is wrong inside it -
-  universes seen on the network but not patched, guessed profiles, channels
-  with no control, cues pointing at removed heads, lights piled at one spot,
-  output blind or stalled, a broadcast target that cannot reach the node.
 
 **The allowlist.** The model can only call a fixed list of non-destructive
 actions with validated parameters. It cannot arm output, load or save show
@@ -1457,12 +1477,12 @@ again (your shows stay).
 
 ### DJ requests from a phone
 
-*Where:* Copilot → DJ requests…
+*Where:* Copilot → ⋯ → DJ requests…
 
 The DJ or the host asks for things from their phone (more energy, a speech,
 blackout for the intro) and you decide.
 
-1. Copilot → **DJ requests…** → **Copy the link**, and send it to them.
+1. Copilot → **⋯** → **DJ requests…** → **Copy the link**, and send it to them.
    On another device use this computer's network address in place of
    localhost.
 2. Each request shows as a card on the desk: **Do it** (the copilot does it

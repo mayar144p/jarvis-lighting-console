@@ -14,7 +14,7 @@ const rooms = new Map();                         // "w x h" -> {rig, scene, back
 
 /** The key of what a picture is of. */
 export const picKey = (w) => (w.cue !== undefined ? `c:${w.playback || 1}:${w.cue}` : w.look !== undefined ? `l:${w.look}`
-  : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : `p:${w.kind}:${w.palette}`);
+  : w.steps ? `x:${JSON.stringify(w.steps)}` : w.ask ? `a:${w.ask}` : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : `p:${w.kind}:${w.palette}`);
 
 const eye = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((list) => {
   for (const e of list) {
@@ -35,6 +35,17 @@ const fit = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((l
 export function rigThumb(what, cls = "") {
   const el = h("canvas.rig-thumb" + cls, { "aria-hidden": "true" });
   const it = { key: picKey(what), what, on: false };
+  shown.set(el, it);
+  if (eye) eye.observe(el);
+  if (fit) fit.observe(el);
+  return el;
+}
+
+/** A picture of lights given one by one: rows [number, level, "#colour"]. */
+export function lookThumb(rows, cls = "") {
+  const el = h("canvas.rig-thumb" + cls, { "aria-hidden": "true" });
+  const it = { key: `=:${JSON.stringify(rows)}`, on: false, given: true };
+  pics.set(it.key, { v: "given", heads: rows });
   shown.set(el, it);
   if (eye) eye.observe(el);
   if (fit) fit.observe(el);
@@ -139,7 +150,7 @@ async function fetchPics() {
   const want = {}, have = {};
   for (const [el, it] of shown) {
     if (!el.isConnected) { if (it.on !== false || it.mark) { shown.delete(el); if (eye) eye.unobserve(el); } continue; }
-    if (!it.on) continue;
+    if (!it.on || it.given) continue;
     want[it.key] = it.what;
     const p = pics.get(it.key);
     if (p) have[it.key] = p.v;

@@ -98,7 +98,7 @@ export async function openShowMenu(anchor, menuFn) {
     shows.length ? { label: `All shows… (${shows.length})`, hint: "find, open, rename, copy, delete", run: openShowFiles }
       : { label: "No saved shows yet", disabled: true, run() {} },
     "-",
-    { label: "Check the show…", hint: "before doors", run: openShowCheck },
+    { label: "Check the show…", hint: "what is wrong, and the key that fixes it", run: () => import("./showcheck.js").then((m) => m.openShowCheck()) },
     current ? { label: "Earlier versions…", run: () => openVersions(current) } : null,
     current ? { label: "Export (download)", run: () => exportShow(current) } : null,
     "-",
@@ -182,73 +182,6 @@ export async function openShowFiles() {
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
   load();
 }
-
-// Before doors: what would bite during the show, each with what to press.
-// Check the show: one place before doors.  Before doors: what to put right
-// first (the output, a show never saved, no lights, clashing addresses, no
-// cue to play...).  In the show: what is wrong inside it (cues pointing at
-// lights no longer there, profiles that were guessed, lights piled in one
-// spot, output that can't reach the rig).  Each with the button that puts it
-// right.  The Show menu, Set up, the command line and the Copilot's Check
-// the show tab all show it; `done` closes whatever it sits in.
-const CHECK_ICON = { ok: "✓", info: "i", warn: "!", bad: "✕" };
-const DOCTOR_LEVEL = { ok: "ok", info: "info", warn: "warn", error: "bad" };
-export async function renderShowCheck(box, done = () => {}) {
-  box.classList.add("ready");
-  box.replaceChildren(h("p.muted", "Checking…"));
-  const [r, d] = await Promise.all([run("ready_check", {}), get("/api/console/doctor").catch(() => null)]);
-  if (!r.ok) { box.replaceChildren(h("p.muted", r.error || "The desk didn't answer.")); return; }
-  const again = () => renderShowCheck(box, done);
-  // each fix as a button that goes straight there
-  const head = (n) => (state.snap && state.snap.patch || []).find((x) => x.head_no === n);
-  const DO = {
-    add: ["Add lights…", () => openAddDialog()],
-    dmx_map: ["Show the clashes", () => import("./fixtures.js").then((m) => m.openDmxMap())],
-    profile: ["Edit the profile…", (i) => head(i.head) && openProfileEditor(head(i.head))],
-    cue_list: ["Open the cue list", () => import("./cuedialogs.js").then((m) => m.openCueList(1))],
-    record: ["Record a cue…", () => import("./cuedialogs.js").then((m) => m.openCueDialog())],
-    change_type: ["The light's menu…", (i) => import("./fixtures.js").then((m) => m.rowMenu({ getBoundingClientRect: () => ({ left: innerWidth / 2 - 120, top: innerHeight / 3, bottom: innerHeight / 3 }) }, i.head))],
-    light_test: ["Test the light…", (i) => head(i.head) && import("./lightdialogs.js").then((m) => m.openLightTest(head(i.head)))],
-    floor_safe: ["Turn it on", () => run("floor_safe", { movement: true }, { toast: true })],
-    output: ["Output settings…", () => import("./settings.js").then((m) => m.openSettingsAt("output"))],
-    save: ["Save the show…", () => saveShow()],
-  };
-  const fixBtn = (i) => {
-    // a one-tap fix the desk worked out (take the button off, disarm...)
-    if (i.act) return h("button.btn.small", { title: "Put it right", onclick: async () => {
-      const res = await run(i.act.action, i.act.params || {}, { toast: true });
-      if (res.ok) again();
-    } }, "Fix");
-    const fix = i.do && DO[i.do];
-    if (!fix) return i.fix ? h("small.muted", "→ " + i.fix) : null;
-    return h("button.btn.small", { title: i.fix, onclick: () => { if (i.do !== "floor_safe") done(); fix[1](i); } }, fix[0]);
-  };
-  const row = (level, text, detail, btn) => h("div.ready-row." + level, h("span.ready-ic", CHECK_ICON[level] || "·"),
-    h("div.ready-text", h("div", text), detail ? h("p.ready-detail", detail) : null, btn));
-  // (what Before doors already says - no lights, no cues, blind... - isn't said twice)
-  const said = new Set((r.items || []).map((i) => i.do).filter(Boolean));
-  const found = ((d && d.findings) || []).filter((f) => !(f.also && said.has(f.also)));
-  const worst = [r.worst, ...found.map((f) => DOCTOR_LEVEL[f.level])].includes("bad") ? "bad"
-    : [r.worst, ...found.map((f) => DOCTOR_LEVEL[f.level])].includes("warn") ? "warn" : r.worst;
-  const ready = worst !== "bad" && worst !== "warn";
-  box.replaceChildren(
-    h("p.ready-head." + worst, ready ? "Ready for doors." : worst === "bad" ? "Fix these before the show." : "Worth a look before the show."),
-    h("h3.check-h", "Before doors"),
-    ...r.items.map((i) => row(i.level, i.text, "", fixBtn(i))),
-    h("h3.check-h", "In the show"),
-    ...(!d ? [h("p.muted.small", "The deeper check didn't answer - Check again.")]
-      : found.length ? found.map((f) => row(DOCTOR_LEVEL[f.level] || "info", h("b", f.title), f.detail,
-        f.fix ? h("button.btn.small", { onclick: () => run(f.fix.action, f.fix.params || {}, { toast: true }).then(again) }, f.fix.label || "Fix it") : null))
-        : [h("p.muted.small", "Nothing else: the addresses, the cues and the output line up.")]));
-}
-
-export async function openShowCheck() {
-  const box = h("div.ready");
-  const close = modal({ title: "Check the show", body: box, foot: [h("span.grow"), h("button.btn", { onclick: () => renderShowCheck(box, () => close()) }, "Check again")] });
-  await renderShowCheck(box, () => close());
-}
-// (its old name: Ready?)
-export const openReadyCheck = openShowCheck;
 
 async function openVersions(name) {
   const r = await run("show_versions", { name });

@@ -129,7 +129,7 @@ look of one part of the desk:
 | `palettes.css` | the Palettes tab: the looks and the colour, position and beam pools |
 | `dock.css` | the dock: Cues (the playbacks, the cue list) and the Timeline |
 | `setup.css`, `settings.css` | the Set up screen; Settings |
-| `dialogs.css` | the windows (adding lights, cues, the DMX map, Check the show, the room...) |
+| `dialogs.css` | the windows (adding lights, cues, the DMX map, the room...) |
 | `match.css` | Match the real room: the window and the phone's page |
 | `copilot.css`, `help.css` | the Copilot drawer; Help, the tour and the coach |
 | `stage.css` | the 3D view and its window's toolbar |

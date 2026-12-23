@@ -20,7 +20,6 @@ from app import sound as sound_mod
 from app import venue as venue_mod
 from app.engine_base import (
     PLAYBACK_COUNT,
-    READY_ERROR_WINDOW_S,
     SAFE_NAME,
     _clamp,
     _new_playback,
@@ -570,86 +569,24 @@ class ShowMixin:
 
     def _a_ready_check(self, **_):
         """Before doors: everything that would bite during the show, each
-        with what to press.  Read-only."""
-        items: list[dict] = []
-
-        def add(level, text, fix="", do="", head=None):
-            # `do`: what the screen's button for it opens or does (see openReadyCheck)
-            items.append({"level": level, "text": text, "fix": fix,
-                          **({"do": do} if do else {}), **({"head": head} if head is not None else {})})
-
-        if not self.patch:
-            add("bad", "No lights are patched.", "+ Add", "add")
-        clashes = self._patch_clashes()
-        if clashes:
-            add("bad", f"{len(clashes)} DMX clash(es): two lights share channels.", "Fixtures → the red warning → Move", "dmx_map")
-        raw = [h["head_no"] for h in self.patch if not h.get("mapped", True)]
-        if raw:
-            add("warn", f"{len(raw)} light(s) have channels the desk can't name ({', '.join(f'#{n}' for n in raw[:6])}).",
-                "Edit fixture profile", "profile", raw[0])
-        gone = self._stale_heads(self.patch, self.playbacks)
-        if gone:
-            add("warn", f"Cues point at {len(gone)} light(s) no longer patched.", "Re-patch them or update the cues", "cue_list")
-        plays = any(b.get("kind") not in ("label", "page", "folder") for b in self.quick) \
-            or any(t.get("clips") for t in (self.timeline or {}).get("tracks") or [])
-        if not any(pb["stack"] for pb in self.playbacks) and not plays:
-            # (a show played from buttons or the timeline needs no cues)
-            add("warn", "No cues recorded yet.", "Record a cue", "record")
-        always = [h["head_no"] for h in self.patch if self._lamp_only(h)]
-        if always:
-            add("warn", f"{len(always)} light(s) have no dimmer or shutter in their mode, so Blackout can't "
-                        f"darken them ({', '.join(f'#{n}' for n in always[:6])}).",
-                "Pick a mode with a dimmer / shutter, or fix the profile", "change_type", always[0])
-        unsure = [h["head_no"] for h in self.patch
-                  if (q := self.zero_question(h)) is not None and q["dark"] is None]
-        if unsure:
-            add("warn", f"{len(unsure)} light(s) switch on and off with their colour channel, and their file "
-                        f"doesn't say if 0 is dark ({', '.join(f'#{n}' for n in unsure[:6])}).",
-                "Right-click one → Test this light (asked once per model)", "light_test", unsure[0])
-        hung, standing = self._floating()
-        if hung:
-            add("warn", f"{len(hung)} hung light(s) are in mid air - on no truss, pipe or the ceiling "
-                        f"({', '.join('#' + str(h['head_no']) for h in hung[:8])}{'…' if len(hung) > 8 else ''}). "
-                        "The 3D and the plot show them floating.", "")
-            items[-1].update(fix="Fix", act={"action": "fix_floating", "params": {}},
-                             text=items[-1]["text"] + " Fix puts a truss along each row of them, at the height they hang"
-                             + (", and a stand under the floating floor things." if standing else "."))
-        if standing:
-            add("warn", f"{len(standing)} floor-standing thing(s) are up in the air with nothing under them "
-                        f"({', '.join('#' + str(h['head_no']) for h in standing[:8])}).", "")
-            if not hung:
-                items[-1].update(fix="Fix", act={"action": "fix_floating", "params": {}},
-                                 text=items[-1]["text"] + " Fix puts a stand under each, at the height it is.")
-        movers = [h for h in self.patch if "pan" in h["map"] or "tilt" in h["map"]]
-        if movers and not self.floor_safe:
-            add("warn", f"Stay-on-the-floor is off for {len(movers)} moving light(s).", "Room → Movements fit the dance floor", "floor_safe")
-        lasers = [h for h in self.patch if any(r in LASER_ROLES for r in h["map"])]
-        if lasers:
-            add("info", f"{len(lasers)} laser(s): output only while ARMED; KILL FX stops everything.", "")
-        if self.dry_run or not self.live:
-            add("warn", "BLIND / output stopped: nothing reaches the lights yet.", "Go live…", "output")
-        # the error count is for the whole run: one hiccup an hour ago is
-        # history, only a recent failure means the output is broken now
-        err_at = self.output.get("last_error_at")
-        if self.output.get("errors") and err_at is not None and time.monotonic() - err_at < READY_ERROR_WINDOW_S:
-            add("bad", f"{self.output['errors']} DMX send error(s): {self.output.get('last_error') or ''}".strip(),
-                "Connect → Output", "output")
-        if not self.show_file:
-            add("warn", "The show has never been saved.", "Show ▾ → Save", "save")
-        # the design judged by the room's rules (app/showreview.py)
-        from app import showreview
+        with what puts it right.  Read-only (app/doctor.py looks at the rig,
+        the output and the show; app/showreview.py judges its design)."""
+        from app import doctor, showreview
+        items = doctor.examine(self)
+        # the design judged by the room's rules
         try:
             for it in showreview.items(self):
-                items.append({"level": it["level"], "text": it["text"], "fix": "Fix" if it.get("act") else "",
-                              **({"act": it["act"]} if it.get("act") else {}), **({"do": it["do"]} if it.get("do") else {})})
-        except Exception as exc:          # noqa: BLE001 - the check never stops the ready check
-            items.append({"level": "info", "text": f"(the show's design couldn't be checked: {exc})", "fix": ""})
-        if not items or all(i["level"] == "info" for i in items):
-            add("ok", "Ready: nothing to fix.")
+                items.append(doctor.item(it["level"], it["text"], act=it.get("act"), do=it.get("do", "")))
+        except Exception as exc:          # noqa: BLE001 - it never stops the rest of the check
+            items.append(doctor.item("info", "The show's design couldn't be checked.", str(exc)))
+        rank = {"bad": 0, "warn": 1, "info": 2}
+        items.sort(key=lambda i: rank[i["level"]])
         worst = next((lv for lv in ("bad", "warn") if any(i["level"] == lv for i in items)), "ok")
+        if worst == "ok":
+            items.insert(0, doctor.item("ok", "Ready: nothing to fix."))
+        n = sum(i["level"] in ("bad", "warn") for i in items)
         return {"ready": worst == "ok", "worst": worst, "items": items,
-                "summary": "ready" if worst == "ok" else
-                f"{sum(i['level'] == worst for i in items)} thing(s) to check"}
+                "summary": "ready" if worst == "ok" else f"{n} thing{'s' if n > 1 else ''} to put right"}
 
     SHOW_VERSIONS = 20
 
