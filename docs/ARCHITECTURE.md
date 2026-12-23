@@ -210,7 +210,9 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   `modal()`: it opens in that panel while arranging, else as a window.
 * `js/stage/` is the visualiser:
   * `models.js` builds a procedural body for each physical type, styled by
-    brand (colours, finish, badge texture).
+    brand (colours, finish, badge texture), out of the shapes in
+    `shapes.js`; the name picks the closest look (slim PAR, 2-lite blinder).
+    All fixed parts share one palette material, so a moving part is one mesh.
   * `gdtf.js` and `parse3ds.js` swap in real GDTF meshes when the profile
     has them. The 3DS parser validates every chunk, because real files are
     often truncated or padded.

@@ -497,6 +497,7 @@ export class Stage {
     // which way its base faces (a turned truss turns its lights)
     inst.holder.rotation.set(0, (+f.yaw || 0) * DEG, 0);
     hangQuat(hang, inst.sk.native === "hung", inst.sk.root.quaternion);
+    if (inst.sk.setHung) inst.sk.setHung(inst.hung);   // clamps on, its screen the right way up
     // the click volume follows the body, whichever way it points
     hangQuat(hang, false, inst.pick.quaternion);
     inst.pick.position.set(0, inst.sk.height / 2, 0).applyQuaternion(inst.pick.quaternion);
@@ -592,13 +593,8 @@ export class Stage {
         inst.gdtfPending = true;
         const sk0 = inst.sk;
         const lensMat = sk0.lenses[0] || new THREE.MeshStandardMaterial();
-        let housingMat = null;
-        sk0.root.traverse((o) => {
-          if (!housingMat && o.isMesh && o.material && o.material.isMeshStandardMaterial
-              && o.material !== lensMat) housingMat = o.material;
-        });
         buildGdtf(def, inst.data.body, this.fetchModel,
-          housingMat || new THREE.MeshStandardMaterial({ color: 0x1b1c20 }), lensMat)
+          sk0.housing, lensMat)
           .then((sk) => {
             inst.gdtfPending = false;
             if (!sk || this.destroyed || this.fixtures.get(head) !== inst) return;

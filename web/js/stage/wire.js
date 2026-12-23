@@ -38,6 +38,14 @@ function invisible(m) {
   return !m || m.visible === false;
 }
 
+// a shape's edges, worked out once however many lights share it (a light
+// without its fins and vents: models.js wireFrom)
+const EDGES = new WeakMap();
+function edgesOf(geo) {
+  if (!EDGES.has(geo)) EDGES.set(geo, new THREE.EdgesGeometry(geo, 28));
+  return EDGES.get(geo);
+}
+
 /** Turn a part of the scene into a line drawing (on) or back (off).
  *  `mat` is the line colour for this part (its fill goes with it). */
 export function wireUp(root, on, mat = WIRE) {
@@ -61,7 +69,7 @@ export function wireUp(root, on, mat = WIRE) {
       const own = ud.venueKind && ROOM_KINDS.has(ud.venueKind) ? WIRE_ROOM : mat;
       o.material = ud.wireGeo ? NO_FILL : FILL_OF.get(own) || surface;
       if (!ud.wireLines) {
-        const geo = ud.wireGeo || new THREE.EdgesGeometry(o.geometry, 28);
+        const geo = ud.wireGeo || edgesOf(ud.wireFrom || o.geometry);
         const lines = new THREE.LineSegments(geo, own);
         lines.userData.wireOf = true;
         lines.raycast = () => {};                               // never picked

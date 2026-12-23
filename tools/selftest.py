@@ -144,6 +144,7 @@ from tools.selftests.part08 import (  # noqa: E402
 from tools.selftests.part09 import (  # noqa: E402
     test_spread,
     test_program_in_3d,
+    test_stand_in_lights,
     test_runs_by_itself,
     test_autopilot,
     test_beat_clock,
@@ -489,6 +490,7 @@ def _standalone_suites():
     ("spatial effects: through the room by where the lights are", test_spatial_fx),
     ("Spread, saved effects, where is this used?", test_spread),
     ("Programming straight from the 3D", test_program_in_3d),
+    ("The stand-in lights in the 3D", test_stand_in_lights),
     ("Runs by itself: one page, one Stop", test_runs_by_itself),
     ("step effects: from your own looks and palettes", test_step_fx),
     ("desk tools: highlight / solo, park, group masters", test_desk_tools),

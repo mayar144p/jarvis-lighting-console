@@ -59,11 +59,7 @@ export class FixturePreview {
     const token = this.token = (this.token || 0) + 1;
     const sk0 = buildFixture(body, family);
     const lensMat = sk0.lenses[0] || new THREE.MeshStandardMaterial();
-    let housingMat = null;
-    sk0.root.traverse((o) => {
-      if (!housingMat && o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material !== lensMat) housingMat = o.material;
-    });
-    const sk = await buildGdtf(def, body, fetchModel, housingMat || new THREE.MeshStandardMaterial({ color: 0x1b1c20 }), lensMat)
+    const sk = await buildGdtf(def, body, fetchModel, sk0.housing, lensMat)
       .catch(() => null);
     if (!sk || token !== this.token || this.destroyed) return token === this.token ? false : true;
     this._mount(sk, body);

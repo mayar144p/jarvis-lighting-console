@@ -13510,6 +13510,66 @@ def test_run_by_clock() -> None:
           and "openAuto()" in (web / "app" / "tempo.js").read_text(encoding="utf-8"), "")
 
 
+def test_stand_in_lights() -> None:
+    """The stand-in lights: every kind builds, its lens is the first thing you
+    see from the front (a blinder's bulbs and a boxy head's lens used to sit
+    inside their own housings), the desk aims from where the 3D has the tilt
+    axis, and the most used lights each have their own shape."""
+    from app import fixture_kind
+    from app.engine import Engine
+    models = (ROOT / "web" / "js" / "stage" / "models.js").as_uri()
+    kinds = sorted(fixture_kind.TYPES)
+    looks = {"par": ["Slim Par 64", "COB PAR 100", "Outdoor PAR IP65", "Battery Uplight", "LED PAR 18x10W"],
+             "moving_wash": ["Aura", "Spiider", "MagicPanel", "Wash 7x40W", "Magic Dot"],
+             "blinder": ["Blinder 1 lite", "Blinder 2 lite", "Molefay 8 lite", "Blinder"],
+             "strobe": ["JDC1", "Atomic 3000"], "atmos": ["Hazer", "Fogger 1500", "Geyser"],
+             "bar": ["Pixel Bar", "Wash Bar"], "tube": ["Titan Tube"]}
+    got = _node_three(
+        "const T=await import('three');"
+        f"const{{buildFixture}}=await import({json.dumps(models)});"
+        f"const kinds={json.dumps(kinds)},looks={json.dumps(looks)};"
+        "const style={body:'#1b1c1f',accent:'#9aa4b2',finish:'satin'};"
+        "const make=(type,f,cells=1)=>{const sk=buildFixture({type,style,cells},f);sk.root.updateMatrixWorld(true);return sk};"
+        "const ray=new T.Raycaster();"
+        # looking at the light from the front, straight at each lens: is it the first thing hit?
+        "const seen=(sk)=>{const L=[];sk.root.traverse(o=>{if(!o.isMesh)return;const lens=sk.lenses.includes(o.material);if(!lens&&o!==sk.pixels)return;"
+        "const n=o.isInstancedMesh?o.count:1;const m=new T.Matrix4(),v=new T.Vector3();"
+        "for(let i=0;i<n;i++){v.set(0,0,0);if(o.isInstancedMesh){o.getMatrixAt(i,m);v.applyMatrix4(m)}v.applyMatrix4(o.matrixWorld);L.push([o,v.clone()])}});"
+        "let ok=0;for(const [o,v] of L){const d=sk.emitters[0].dir;ray.set(v.clone().addScaledVector(d,2),d.clone().negate());"
+        "const h=ray.intersectObject(sk.root,true).find(x=>x.object.visible&&!(x.object.parent&&!x.object.parent.visible));"
+        "if(h&&(sk.lenses.includes(h.object.material)||h.object===sk.pixels))ok++}return [ok,L.length]};"
+        "const out={};for(const k of kinds)for(const f of ['','Test A 200','Test B 350','Test C','Test D 9']){try{const sk=make(k,f,k==='matrix'||k==='bar'?12:1);"
+        "const s=new T.Box3().setFromObject(sk.root).getSize(new T.Vector3());"
+        "(out[k]=out[k]||[]).push({seen:sk.emitters.length?seen(sk):null,size:Math.max(s.x,s.y,s.z),noz:!!sk.nozzle,axis:sk.pan.position.y+sk.tilt.position.y,flips:sk.flips.length})}"
+        "catch(e){(out[k]=out[k]||[]).push({err:String(e)})}}"
+        "const tris=(sk)=>{let v=0;sk.root.traverse(o=>{if(o.isMesh)v+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)*(o.isInstancedMesh?o.count:1)});return v};"
+        "const shapes={};for(const[k,fs]of Object.entries(looks))shapes[k]=fs.map(f=>tris(make(k,f)));"
+        # twenty of the same light share their shapes, and a hung one gets its clamps
+        "const a=make('moving_spot','Same'),b=make('moving_spot','Same');const g=x=>{const r=[];x.root.traverse(o=>{if(o.isMesh&&o.userData.wireFrom)r.push(o.geometry.uuid)});return r.join()};"
+        "a.setHung(true);const hung=[a.clamps.visible,b.clamps.visible,+a.flips[0].rotation.z.toFixed(2),+b.flips[0].rotation.z.toFixed(2)];"
+        "console.log(JSON.stringify({out,shapes,same:g(a)===g(b)&&g(a).length>30,hung,plain:make('moving_spot','').root.children.length}))")
+    if got.get("_skip"):
+        print("   (no Node.js here: the stand-in lights are not built)")
+        return
+    out = got.get("out") or {}
+    bad = [k for k in kinds if any(r.get("err") for r in out.get(k, [{"err": "?"}]))]
+    check("every kind of light has a stand-in that builds", not bad, str(bad) + str(got.get("_error", ""))[:300])
+    dark = {k: [r.get("seen") for r in rows] for k, rows in out.items() if k != "scanner"
+            for r in rows if r.get("seen") and r["seen"][0] < max(1, r["seen"][1] * 0.6)}
+    check("from the front, every stand-in shows its lens (none buried in its own housing)", not dark, str(dark)[:300])
+    check("a stand-in is the size of a light, not a wall", all(0.1 < r["size"] < 2.4 for rows in out.values() for r in rows if "size" in r), "")
+    pivots = {k: (round(out[k][0]["axis"], 3), v) for k, v in Engine._AIM_PIVOT.items() if k in out}
+    check("the desk aims from where the 3D has the tilt axis", all(abs(a - v) < 0.012 for a, v in pivots.values()), str(pivots))
+    check("fog, haze and effects have a nozzle to leave from",
+          all(r.get("noz") for k in ("atmos", "confetti", "co2", "flame", "spark", "sfx") for r in out.get(k, [])), "")
+    same = {k: v for k, v in (got.get("shapes") or {}).items() if len(set(v)) != len(v)}
+    check("the most used lights each have their own shape (slim, one-lens, weatherproof, battery PARs; 1, 2, 4, 8 blinders...)",
+          bool(got.get("shapes")) and not same, str(same))
+    check("lights of the same model share one set of shapes", got.get("same") is True, "")
+    check("a hung light shows its clamps and its screen turns the right way up; a standing one doesn't",
+          got.get("hung") == [True, False, 3.14, 0], str(got.get("hung")))
+
+
 def test_program_in_3d() -> None:
     """Programming straight from the 3D: each light aimed at a spot of its
     own (the rings), a colour on one light whatever is selected; and what

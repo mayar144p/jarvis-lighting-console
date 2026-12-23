@@ -353,6 +353,14 @@ physically is and who made it:
 * **Lenses.** A dark light's lens is coated glass, not a black hole: an LED
   light's cells each show the little die under their lens, a Fresnel shows
   its rings. Lit, each cell glows brightest at its die.
+* **Stand-ins that look like the light.** With no maker's 3D, a light is
+  drawn as a modern one of its kind, by its type and its name: spots, beams
+  and washes (a Spiider's ring, an Aura's glowing rim, a square LED panel),
+  round, slim, one-lens, weatherproof and battery PARs, pixel and wash bars,
+  strobes with their bright line, blinders with one to eight lamps, tubes,
+  LED profiles and Fresnels, hazers, foggers and jets. "18x10W" in the name
+  gives it 18 lenses. Hung, it has its clamps on, and its screen reads the
+  right way up.
 * **The makers' own 3D.** A light drawn as a stand-in says so (the
   **Placeholder 3D** chip on the 3D view). Click it, or the 3D view's
   **Show ▾** → **The makers' 3D bodies and gobos**, and the desk fetches each
