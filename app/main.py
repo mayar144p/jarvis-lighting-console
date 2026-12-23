@@ -1286,14 +1286,12 @@ class Handler(BaseHTTPRequestHandler):
                 from app import ai_operator
                 what = str(body.get("operator"))
                 if what == "start":
-                    # with no AI it still busks the show's buttons (the desk's own rules)
-                    if not llm.available() and not ai_operator.show_buttons(eng):
-                        return self._json({"ok": False, "no_key": True, "error": "no AI yet (Settings -> AI) and no show buttons to play - design a show first"})
-                    try:
-                        return self._json({"ok": True, "operator": ai_operator.start(
-                            eng, body.get("brief") or "", int(body.get("bars") or 16), body.get("drops") is not False)})
-                    except ValueError as exc:
-                        return self._json({"ok": False, "error": str(exc)})
+                    # (the autopilot, with the AI picking: one of its settings)
+                    r = eng.act("autopilot", state=True, by="ai", brief=body.get("brief") or "",
+                                bars=int(body.get("bars") or 16), on_drop=body.get("drops") is not False)
+                    if not r.get("ok"):
+                        return self._json({"ok": False, "no_key": not llm.available(), "error": r.get("error")})
+                    return self._json({"ok": True, "operator": ai_operator.status(eng)})
                 if what == "stop":
                     return self._json({"ok": True, "operator": ai_operator.stop(eng, "you took over")})
                 return self._json({"ok": True, "operator": ai_operator.status(eng)})

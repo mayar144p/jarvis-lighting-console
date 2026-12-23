@@ -1,54 +1,119 @@
-// The autopilot: a cue list plays itself, a new look every phrase on the
-// beat clock - calmer or bigger with the room, the biggest on a drop.
+// The autopilot: the lights change by themselves, a change every phrase on
+// the beat clock.  One setting says who picks: a cue list's looks (calmer or
+// bigger with the room, the biggest on a drop), or the AI, told in a few
+// words what kind of night it is.  Its part of the page Runs by itself.
 import { run } from "./actions.js";
-import { state, on } from "./store.js";
-import { h, modal } from "./ui.js";
+import { post } from "./api.js";
+import { state } from "./store.js";
+import { h } from "./ui.js";
+import { openAuto } from "./runsby.js";
 
-const ap = () => (state.lite && state.lite.autopilot) || (state.snap && state.snap.autopilot) || {};
-const TIER = { low: "calm", mid: "medium", high: "big" };
+const snap = () => state.snap || {};
+export const ap = () => (state.lite && state.lite.autopilot) || snap().autopilot || {};
+export const TIER = { low: "calm", mid: "medium", high: "big" };
+const WHY = { on: "Started", start: "Start", phrase: "Phrase", drop: "Drop", now: "Now", stop: "Stopped" };
 
-export function openAutopilot() {
-  const pbs = (state.snap && state.snap.playbacks) || [];
-  const cur = ap();
-  const pb = h("select.select", ...pbs.map((p) => h("option", { value: p.n },
-    `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} cue(s)`)));
-  pb.value = String(cur.playback || 1);
-  const bars = h("div.seg", ...[4, 8, 16, 32].map((b) => h("button", { type: "button", dataset: { b },
-    onclick: () => run("autopilot", { bars: b }) }, `${b} bars`)));
-  const follow = h("input", { type: "checkbox" });
-  const drop = h("input", { type: "checkbox" });
-  const toggle = h("button.btn.primary", "Start");
-  const status = h("p.small", "");
-  pb.addEventListener("change", () => run("autopilot", { playback: +pb.value }, { toast: true }));
-  follow.addEventListener("change", () => run("autopilot", { follow_sound: follow.checked }));
-  drop.addEventListener("change", () => run("autopilot", { on_drop: drop.checked }));
-  toggle.addEventListener("click", () => run("autopilot", { state: !ap().on, playback: +pb.value }, { toast: true }));
-  const draw = () => {
-    const a = ap();
+export const openAutopilot = () => openAuto("autopilot");
+
+const seg = (label, list, onpick) => h("div.seg", { role: "group", "aria-label": label },
+  ...list.map(([k, t, title]) => h("button", { type: "button", dataset: { k }, title: title || null, onclick: () => onpick(k) }, t)));
+const press = (box, k) => box.querySelectorAll("button").forEach((b) => {
+  b.classList.toggle("on", b.dataset.k === String(k));
+  b.setAttribute("aria-pressed", String(b.dataset.k === String(k)));
+});
+
+export function autopilotCard() {
+  const toggle = h("button.btn", { type: "button", onclick: () => run("autopilot", { state: !ap().on, brief: brief.value }, { toast: true }) });
+  const by = seg("Who picks the looks", [["looks", "Your looks", "The cues of a cue list"], ["ai", "The AI", "It makes one change at a time, to suit the music"]],
+    (k) => run("autopilot", { by: k }).then(draw));
+  const bars = seg("How often", [4, 8, 16, 32].map((b) => [String(b), String(b)]), (k) => run("autopilot", { bars: +k }).then(draw));
+
+  // your looks: which list, and its looks from calm to big
+  const pb = h("select.select", { "aria-label": "Looks from", onchange: () => run("autopilot", { playback: +pb.value }).then(draw) });
+  const pool = h("div.ap-pool");
+  const follow = h("input", { type: "checkbox", onchange: () => run("autopilot", { follow_sound: follow.checked }) });
+  const sound = h("div.ap-sound");
+  const looks = h("div.ap-part",
+    h("label.field.ap-list", h("span", "Looks from"), pb), pool,
+    h("label.check", follow, h("span", "Calm when the room is quiet, big when it is loud")), sound);
+
+  // the AI: what kind of night, and what it did
+  const brief = h("textarea.input", { rows: 2, maxlength: 400, "aria-label": "What kind of night",
+    placeholder: "e.g. techno, dark and cold; strobes only on the drops; never on the bar",
+    onchange: () => run("autopilot", { brief: brief.value }) });
+  const log = h("div.ap-log", { "aria-label": "What the AI did" });
+  const ai = h("div.ap-part",
+    h("label.field", h("span", "What kind of night"), brief),
+    h("p.muted.small", "Touch the desk - a cue, a button, a fader, the programmer - and you have the lights back at once. "
+      + "It never arms or fires effects. With no AI set up, the desk plays your buttons by rules of its own."), log);
+
+  const drop = h("input", { type: "checkbox", onchange: () => run("autopilot", { on_drop: drop.checked }) });
+  const dropText = h("span");
+  const el = h("section.ra-card", { id: "ra-autopilot", "aria-label": "Autopilot" },
+    h("header", h("h3", "Autopilot"), h("span.grow"), toggle),
+    h("p.ra-what", "A new look every phrase, in time with the music."),
+    h("div.ra-row", h("span", "Who picks"), by),
+    looks, ai,
+    h("div.ra-row", h("span", "A change every"), bars, h("span.muted", "bars")),
+    h("label.check", drop, dropText));
+
+  let lists = "", pooled = "", asked = 0, logged = "";
+  function draw() {
+    const a = ap(), isAi = a.by === "ai";
     toggle.textContent = a.on ? "Stop" : "Start";
     toggle.classList.toggle("primary", !a.on);
-    bars.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.b === a.bars));
-    follow.checked = a.follow_sound !== false;
+    press(by, a.by || "looks");
+    press(bars, a.on ? a.bars : isAi ? Math.max(8, a.bars) : a.bars);
+    bars.querySelector('[data-k="4"]').disabled = isAi;       // (the AI needs time to think)
+    looks.hidden = isAi;
+    ai.hidden = !isAi;
+    dropText.textContent = isAi ? "React to a drop straight away" : "On a drop, the biggest look straight away";
     drop.checked = a.on_drop !== false;
-    status.textContent = !a.on ? "Off." : [
-      a.bars_left != null ? `Next look in ${a.bars_left} bar(s)` : "Waiting for the next phrase",
-      a.last ? `now: ${a.last.name} (${TIER[a.last.tier] || a.last.tier}, ${a.last.why})` : "",
-      a.room ? `the room is ${TIER[a.room]}` : (a.follow_sound ? "no sound: going round the list in order" : ""),
-    ].filter(Boolean).join(" · ");
-  };
-  const off1 = on("lite", draw), off2 = on("snapshot", draw);
-  const body = h("div.ap",
-    h("p.muted.small", "For a set nobody programmed: record a handful of looks as cues in one playback, and the autopilot moves between them "
-      + "on the phrase (on the beat clock: tap it, MIDI clock, the CDJs or the room). With Sound on, it picks calmer or bigger looks as the room gets quieter or louder."),
-    h("div.form-grid", h("label.field", h("span", "Looks from"), pb)),
-    h("div.field", h("span.muted.small", "A new look every"), bars),
-    h("label.check", follow, h("span", "Follow the room's energy (Sound)")),
-    h("label.check", drop, h("span", "On a drop, the biggest look straight away")),
-    h("div.row-btns", toggle,
-      h("button.btn", { onclick: () => run("autopilot_next", {}, { toast: true }) }, "Next look now"),
-      h("button.btn", { onclick: () => run("autopilot_next", { biggest: true }, { toast: true }) }, "Biggest now")),
-    status);
-  const close = modal({ title: "Autopilot", body, onClose: () => { off1(); off2(); } });
-  draw();
-  return close;
+    follow.checked = a.follow_sound !== false;
+    if (document.activeElement !== brief && a.brief !== undefined) brief.value = a.brief;
+    const pbs = snap().playbacks || [];
+    const key = JSON.stringify(pbs.map((p) => [p.n, p.name, (p.stack || []).length]));
+    if (key !== lists) {
+      lists = key;
+      pb.replaceChildren(...pbs.map((p) => h("option", { value: p.n }, `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} look${(p.stack || []).length === 1 ? "" : "s"}`)));
+    }
+    if (document.activeElement !== pb) pb.value = String(a.playback || 1);
+    drawPool(a);
+    const deaf = a.follow_sound !== false && (a.room === null || a.room === undefined);
+    if (sound.dataset.deaf !== String(deaf)) {
+      sound.dataset.deaf = String(deaf);
+      sound.replaceChildren(...(deaf ? [h("span.muted.small", "The desk can't hear the room: it goes round the list in order. "),
+        h("button.link", { type: "button", onclick: () => import("./sounddialog.js").then((m) => m.openSoundDialog()) }, "Let it listen…")] : []));
+    }
+    if (isAi && Date.now() - asked > 1500) { asked = Date.now(); askLog(); }
+  }
+  // the looks it picks from, calm to big: the one on now is lit, a tap plays one
+  function drawPool(a) {
+    const list = snap().autopilot_looks || [];
+    const pbk = (snap().playbacks || []).find((p) => p.n === (a.playback || 1)) || {};
+    const now = pbk.active ? pbk.index + 1 : 0;
+    const key = JSON.stringify([list, now, a.playback, a.room]);
+    if (key === pooled) return;
+    pooled = key;
+    if (list.length < 2) {
+      pool.replaceChildren(h("p.muted.small", "Give it at least two looks: record them as cues of this list. Six or more make a good night."));
+      return;
+    }
+    pool.replaceChildren(...["low", "mid", "high"].map((t) => h("div.ap-tier" + (a.on && a.room === t ? ".now" : ""),
+      h("span", { title: a.room === t ? "How loud the room is now" : null }, TIER[t][0].toUpperCase() + TIER[t].slice(1)),
+      h("div.chip-row", ...list.filter((l) => l.tier === t).map((l) => h("button.chip" + (l.cue === now ? ".on" : ""), { type: "button", title: "Play it now",
+        onclick: () => run("cue_go", { playback: a.playback || 1, cue: l.cue }, { toast: true }) }, l.name))))));
+  }
+  async function askLog() {
+    let o = null;
+    try { o = (await post("/api/console/assistant", { operator: "status" })).operator; } catch { return; }
+    if (!o) return;
+    const lines = [...(o.on || !o.stopped ? [] : [["stop", `Stopped: ${o.stopped}.`]]), ...(o.error ? [["stop", o.error]] : []),
+      ...(o.log || []).filter((e) => e.why !== "stop").slice(0, 6).map((e) => [e.why, (e.ok ? "" : "✕ ") + e.text])];
+    const key = JSON.stringify(lines);
+    if (key === logged) return;
+    logged = key;
+    log.replaceChildren(...lines.map(([why, text]) => h("div", h("span", WHY[why] || why), text)));
+  }
+  return { el, draw };
 }

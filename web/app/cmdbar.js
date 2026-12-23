@@ -72,6 +72,7 @@ const ACTIONS = [
   { t: "Ask the lights (RDM)…", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
   { t: "Songs…", k: "songs tracks rekordbox set list music", run: () => lazy("./songs.js", "openSongs") },
   { t: "Autopilot…", k: "autopilot auto run show by itself ai operator", run: () => lazy("./autopilot.js", "openAutopilot") },
+  { t: "Stop everything that runs by itself", k: "stop autopilot ai songs clock take over by itself i've got it", run: () => lazy("./runsby.js", "stopAll") },
   { t: "Run by the clock…", k: "schedule clock time timer opening hours night every day automatic unattended doors close", run: () => lazy("./schedule.js", "openSchedule") },
   { t: "MIDI monitor…", k: "midi monitor controller see notes", run: () => lazy("./monitors.js", "openMidiMonitor") },
   { t: "Invert pan / tilt (Line up)…", k: "invert pan tilt flip upside down swap", run: () => lazy("./lineup.js", "openLineUp") },

@@ -53,9 +53,9 @@ body[data-page]:not([data-page="program"]) .workspace > .side { display: none; }
 /* (the 3D in this window: beside the programmer, in Play and in the Room) */
 :root.has3d body[data-page="room"] .workspace { --cols: minmax(0, 1fr) calc(380px * var(--ctl)) var(--rail-w); --areas: "stage work rail"; }
 :root.has3d body[data-page="room"].rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr) calc(380px * var(--ctl)); --areas: "rail stage work"; }
-:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
-:root.has3d body.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
-:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace > .stage-wrap { display: none; }
+:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="auto"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
+:root.has3d body.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="auto"]) .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
+:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="auto"]) .workspace > .stage-wrap { display: none; }
 /* the copilot open: a column of its own beside the master rail - the
    master and BLACKOUT stay in reach, the work area gives it the room (in
    the desk's main window; the 3D on the whole screen keeps it over it) */
@@ -67,8 +67,8 @@ body[data-page]:not([data-page="program"]) .workspace > .side { display: none; }
 :root:not([data-window]) body.cop-open[data-page]:not([data-page="program"]).rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
 :root.has3d:not([data-window]) body.cop-open[data-mode="live"]:not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--work-w) var(--cop-w) var(--rail-w); --areas: "stage work cop rail"; }
 :root.has3d:not([data-window]) body.cop-open[data-mode="live"].rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--work-w) var(--cop-w); --areas: "rail stage work cop"; }
-:root.has3d:not([data-window]) body.cop-open:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]):not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--cop-w) var(--rail-w); --areas: "work cop rail"; }
-:root.has3d:not([data-window]) body.cop-open.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]):not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
+:root.has3d:not([data-window]) body.cop-open:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="auto"]):not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--cop-w) var(--rail-w); --areas: "work cop rail"; }
+:root.has3d:not([data-window]) body.cop-open.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"], [data-page="auto"]):not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
 :root.has3d:not([data-window]) body.cop-open[data-page="room"]:not(.stage-full) .workspace { --cols: minmax(0, 1fr) calc(380px * var(--ctl)) var(--cop-w) var(--rail-w); --areas: "stage work cop rail"; }
 :root.has3d:not([data-window]) body.cop-open.rail-left[data-page="room"]:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) calc(380px * var(--ctl)) var(--cop-w); --areas: "rail stage work cop"; }
 /* the 3D on the whole screen (its full-screen key, Esc to leave) */
@@ -293,13 +293,13 @@ body.dock-max .work > .dock { flex: 1; height: auto; border-top: 0; }
 body:not(.dock-max) .dock-bar > .page-title, body[data-mode="live"] .dock-bar > .page-title { display: none; }
 body.dock-max .dock-also, body.dock-max:not([data-mode="live"]) #pb-mode, body.dock-max:not([data-mode="live"]) .dock-bar > .tb-sep { display: none; }
 /* Set up: its pages where the programmer is, and nothing to play */
-body[data-mode="setup"] .work > .programmer, body[data-mode="setup"] .work > .dock { display: none; }
-body[data-mode="setup"] .work > .modehub { display: flex; flex: 1; }
+body.hub-page .work > .programmer, body.hub-page .work > .dock { display: none; }
+body.hub-page .work > .modehub { display: flex; flex: 1; }
 /* Play: what plays by itself above the dock, only while something does */
 body[data-mode="live"] .work > .programmer { display: none; }
-body[data-mode="live"] .work > .modehub { display: flex; flex: none; }
-body[data-mode="live"] .work > .modehub.quiet { display: none; }
-body[data-mode="live"] .modehub .mode-hub-body { flex: none; padding: 0; overflow: visible; }
+body[data-page="play"] .work > .modehub { display: flex; flex: none; }
+body[data-page="play"] .work > .modehub.quiet { display: none; }
+body[data-page="play"] .modehub .mode-hub-body { flex: none; padding: 0; overflow: visible; }
 
 /* Live's strip: the song and its part, what comes next, the autopilot */
 .hub-body.now { display: flex; align-items: center; gap: 20px; min-width: 0; height: calc(44px * var(--ctl)); padding: 0 var(--pad); border-bottom: 1px solid var(--line); white-space: nowrap; }

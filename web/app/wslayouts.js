@@ -26,6 +26,7 @@ export const PAGES = [
   ["buttons", "Buttons", "program", "Set up the button pages you play from"],
   ["timeline", "Timeline", "program", "The show against the music"],
   ["play", "Play", "live", "The show running: your buttons, cue lists and group faders"],
+  ["auto", "By itself", "live", "What plays with no hand on the desk: the autopilot, songs, the clock"],
 ];
 export const PAGE_IDS = PAGES.map(([id]) => id);
 export const PAGE_NAMES = Object.fromEntries(PAGES.map(([id, name]) => [id, name]));
@@ -55,7 +56,7 @@ export function clean(raw) {
     by: {
       setup: { page: pageOf(of("setup").page, "setup") },
       program: { page: pageOf(of("program").page, "program"), bottom: bottom(of("program").bottom), tray: of("program").tray === true },
-      live: { page: "play", bottom: bottom(of("live").bottom) },
+      live: { page: pageOf(of("live").page, "live"), bottom: bottom(of("live").bottom) },
     },
   };
 }
@@ -64,7 +65,7 @@ export function clean(raw) {
  *  navigation, the page, the output column):
  *    side        the lights on the left - only while programming
  *    programmer  the programmer
- *    hub         one of Set up's own pages
+ *    hub         a page of its own in the work area: Set up's, By itself
  *    now         Play: what plays by itself, above the buttons
  *    dock        buttons / cue lists / timeline / group faders
  *    max         the dock is the page (Cues, Buttons, Timeline, Play)
@@ -78,12 +79,12 @@ export function frameFor(saved, mode, page) {
   const s = clean(saved);
   const m = MODES.includes(mode) ? mode : s.mode;
   const pg = PAGE_IDS.includes(page) && jobOf(page) === m ? page : s.by[m].page;
-  const live = m === "live", setup = m === "setup", whole = WHOLE[pg];
+  const live = pg === "play", hub = m === "setup" || pg === "auto", whole = WHOLE[pg];
   let tab = whole || bottom((s.by[m] || {}).bottom);
   if (live && tab === "groups") tab = "buttons";
   return {
-    mode: m, page: pg, side: pg === "program", programmer: pg === "program", hub: setup, now: live,
-    dock: !setup, max: live || !!whole, fold: pg === "program" && !s.by.program.tray, bottom: tab,
+    mode: m, page: pg, side: pg === "program", programmer: pg === "program", hub, now: live,
+    dock: !hub, max: live || !!whole, fold: pg === "program" && !s.by.program.tray, bottom: tab,
     edit: pg === "buttons", strip: live, rail: true,
   };
 }

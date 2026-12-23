@@ -262,14 +262,6 @@ function syncBlind() {
   el.textContent = b.cue ? `Preview · cue ${b.cue}` : "Preview";
 }
 
-function syncOperator() {
-  const o = (state.lite && state.lite.ai_operator) || {};
-  const el = $("#op-pill");
-  if (!el) return;
-  el.hidden = !o.on;
-  el.textContent = o.on ? (o.busy ? "AI running · thinking…" : "AI running" + (o.last ? " · " + o.last : "")) : "";
-}
-
 // Fold the bar a stage at a time (undo's words, then the Copilot / Design
 // words, then the rest, then the mode switch's padding) only while it doesn't fit the window.
 let fitQueued = false;
@@ -315,11 +307,6 @@ export function initTopbar() {
   fitTopbar();
   on("snapshot", syncBlind);
   on("lite", syncBlind);
-  on("lite", syncOperator);
-  $("#op-pill").addEventListener("click", (e) => menu(e.currentTarget, [
-    { label: "I've got it", hint: "stop the AI - the lights stay as they are", run: async () => { await post("/api/console/assistant", { operator: "stop" }); toast("You have the lights", "ok"); } },
-    { label: "What it's doing…", run: () => import("./aioperator.js").then((m) => m.openOperator()) },
-  ]));
   $("#blind-pill").addEventListener("click", (e) => {
     const b = (state.snap && state.snap.blind) || {};
     menu(e.currentTarget, [

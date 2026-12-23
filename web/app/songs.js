@@ -4,7 +4,8 @@
 // CDJs and starts by itself, in step with the deck.
 import { state } from "./store.js";
 import { run } from "./actions.js";
-import { h, modal, promptBox, confirmBox, toast } from "./ui.js";
+import { h, menu, modal, promptBox, confirmBox, toast } from "./ui.js";
+import { openAuto } from "./runsby.js";
 import { post, token } from "./api.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
 
@@ -19,67 +20,73 @@ export async function keepAsSong() {
   return run("song_save", { name }, { toast: true });
 }
 
-export function openSongs(fresh = null) {
-  let close = null;
-  let latest = fresh && fresh.songs ? fresh : null;   // the newest list an action answered with
-  const body = h("div.songs-box");
-  const act = (a, p, o) => run(a, p, o).then((r) => { if (r && r.songs) latest = r.songs; paint(); return r; });
-  const paint = () => {
-    const s = latest || songs();
-    const follow = h("input", { type: "checkbox", checked: !!s.follow });
-    follow.addEventListener("change", async () => {
-      await act("song_follow", { state: follow.checked }, { toast: true });
-    });
-    const rows = s.songs.map((x) => {
-      const playing = s.following === x.id || s.current === x.id;
-      return h("tr", { class: playing ? "is-current" : null },
-        h("td", h("b", x.name), x.music ? h("div.muted.small", "♪ " + x.music) : ""),
-        h("td.muted.small", `${mmss(x.length)} · ${Math.round(x.bpm)} BPM` + (x.parts ? ` · ${x.parts} parts` : "")),
-        h("td.small", x.deck ? h("span", { title: "Starts when this track plays on the master deck" }, `🎧 track ${x.track}`) : h("span.muted", "-")),
-        h("td", h("div.song-acts",
-          h("button.btn.small.primary", { onclick: () => act("song_load", { id: x.id, play: true }, { toast: true }) }, "Play"),
-          h("button.btn.small", { title: "Put it on the timeline to change it, then Keep it again", onclick: () => act("song_load", { id: x.id }, { toast: true }) }, "Edit"),
-          h("button.btn.small", { title: s.deck ? `Tie it to track ${s.deck} on the master deck` : "Play the track on the master CDJ first",
-            disabled: !s.deck && !x.deck,
-            onclick: () => act("song_link", x.deck && !s.deck ? { id: x.id, unlink: true } : { id: x.id }, { toast: true }) },
-          x.deck && !s.deck ? "Untie" : "Tie to deck"),
-          h("button.btn.small", { title: "Change part of its show by asking: \u201cmake the second drop harder\u201d", onclick: () => changeSong(x, act) }, "Change…"),
-          h("button.btn.small.ghost", { onclick: async () => {
-            const n = await promptBox("Rename song", "Name", x.name);
-            if (n) act("song_rename", { id: x.id, name: n });
-          } }, "Rename"),
-          h("button.btn.small.ghost", { onclick: async () => {
-            if (await confirmBox("Delete song", `Delete “${x.name}”? Undo brings it back.`, { ok: "Delete", danger: true })) act("song_delete", { id: x.id }, { toast: true });
-          } }, "Delete"))));
-    });
-    const cur = s.songs.find((x) => x.id === s.current);
-    body.replaceChildren(
-      h("p.muted.small", "A song keeps its own timeline - music, parts, cues and effects - so it looks the same every night. "
-        + "Make one: ♪ Audio → Add audio, Find the song's parts, then Auto show; keep it here - or add the DJ's tracks from their rekordbox USB stick (no music files needed). "
-        + "Play a song, or with Pro DJ Link tie it to its track: it then starts by itself when the DJ plays it."),
-      h("div.row-btns",
-        h("button.btn.primary", { onclick: () => keepAsSong().then((r) => { if (r && r.songs) latest = r.songs; paint(); }) }, "Keep the timeline as a song"),
-        s.songs.length ? h("button.btn", { onclick: () => { close(); openSongShows(); } }, "Make shows for songs…") : "",
-        h("button.btn", { title: "Songs from the DJ's USB stick: rekordbox's parts and tempo, no music files",
-          onclick: () => { close(); import("./rekordbox.js").then((m) => m.openRekordboxImport((list) => openSongs(list))); } }, "Add songs from a rekordbox USB…"),
-        cur ? h("button.btn", { onclick: () => act("song_save", { id: cur.id }, { toast: true }) }, `Update “${cur.name}”`) : ""),
-      h("label.check", follow, h("span", "Songs follow the DJ decks (Pro DJ Link)")),
-      h("p.muted.small", s.follow ? (s.deck ? `The master deck is playing track ${s.deck}.` : "Waiting for the master deck to play a track.")
-        : "On: when the tempo master CDJ plays a tied track, its song starts in step with the deck, at the deck's speed, and pauses with it. "
-          + "The next song's look fades in from the one before (2 s)."),
-      h("div.look-row", h("span", "Between songs"),
-        h("div.seg", ...[["autopilot", "Autopilot"], ["hold", "Hold the last look"]].map(([k, label]) =>
-          h("button" + ((s.between || "autopilot") === k ? ".on" : ""), { type: "button",
-            onclick: () => act("song_follow", { state: null, between: k }) }, label))),
-        h("span.muted.small", (s.between || "autopilot") === "autopilot"
-          ? "a track with no song: the autopilot's looks fade in, picked by the music; the next tied track takes over again"
-          : "a track with no song: the last look stays")),
-      s.fallback_problem ? h("p.small.out-bad", `⚠ The autopilot can't fill in: ${s.fallback_problem}.`) : "",
-      s.songs.length ? h("table.songs-table", h("tbody", ...rows)) : h("p.muted", "No songs yet."));
+export const openSongs = () => openAuto("songs");
+
+/** What the songs do now: the big line and the small one. */
+export function songNow() {
+  const s = songs(), x = s.songs.find((y) => y.id === s.following);
+  if (x) return [x.name, "in step with the DJ's deck"];
+  if (s.deck) return [`Track ${s.deck} has no song`, (s.between || "autopilot") === "autopilot" ? (s.fallback_problem ? "" : "the autopilot fills in") : "the last look stays"];
+  return ["Waiting for the DJ's next track", s.songs.some((y) => y.deck) ? "" : "no song is tied to a track yet"];
+}
+
+/** The songs' part of the page Runs by itself. */
+export function songsCard() {
+  let latest = null;                            // the newest list an action answered with
+  const act = (a, p, o) => run(a, p, o).then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } return r; });
+  const follow = h("input", { type: "checkbox", role: "switch", onchange: () => act("song_follow", { state: follow.checked }, { toast: true }) });
+  const between = h("div.seg", { role: "group", "aria-label": "Between songs" }, ...[["autopilot", "The autopilot fills in"], ["hold", "The last look stays"]].map(([k, label]) =>
+    h("button", { type: "button", dataset: { k }, onclick: () => act("song_follow", { state: null, between: k }) }, label)));
+  const problem = h("p.small.warn");
+  const list = h("div.ra-songs");
+  const more = h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
+    { label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: () => keepAsSong().then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } }) },
+    { label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: () => import("./rekordbox.js").then((m) => m.openRekordboxImport((l) => { latest = l && l.songs ? l : null; key = ""; openSongs(); draw(); })) },
+    songs().songs.length ? "-" : null,
+    songs().songs.length ? { label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows } : null,
+  ].filter(Boolean)) }, "Add songs ▾");
+  const el = h("section.ra-card", { id: "ra-songs", "aria-label": "Songs" },
+    h("header", h("h3", "Songs"), h("span.grow"), more),
+    h("p.ra-what", "A song has a light show of its own, the same every night."),
+    list,
+    h("label.check", follow, h("span", "Play a song's show when the DJ plays it (Pro DJ Link)")),
+    h("div.ra-row", h("span", "Between songs"), between), problem);
+
+  const row = (x, s) => {
+    const cur = s.current === x.id, here = s.following === x.id;
+    // (the track on the master deck now, not tied yet: one tap ties it)
+    const tie = s.deck && !here && String(s.deck) !== String(x.track);
+    return h("div.ra-song" + (here || cur ? ".on" : ""),
+      h("button.btn.icon", { type: "button", "aria-label": `Play ${x.name}`, title: "Play its show", onclick: () => act("song_load", { id: x.id, play: true }, { toast: true }) }, "▶"),
+      h("div.ra-text", h("b", x.name), h("small", [`${mmss(x.length)}`, `${Math.round(x.bpm)} BPM`, x.parts ? `${x.parts} parts` : "no parts yet", x.deck ? `starts with track ${x.track}` : ""].filter(Boolean).join(" · "))),
+      tie ? h("button.btn", { type: "button", title: `Start it by itself when track ${s.deck} plays`, onclick: () => act("song_link", { id: x.id }, { toast: true }) }, `Tie to track ${s.deck}`) : null,
+      h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
+        { label: "Edit on the timeline", hint: "then Update it from here", run: () => act("song_load", { id: x.id }, { toast: true }).then((r) => { if (r && r.ok !== false) import("./workspaces.js").then((m) => m.usePage("timeline")); }) },
+        cur ? { label: "Update from the timeline", run: () => act("song_save", { id: x.id }, { toast: true }) } : null,
+        { label: "Change it by asking…", hint: "“make the second drop harder”", run: () => changeSong(x, act) },
+        x.deck ? { label: `Untie from track ${x.track}`, run: () => act("song_link", { id: x.id, unlink: true }, { toast: true }) } : null,
+        "-",
+        { label: "Rename…", run: async () => { const n = await promptBox("Rename song", "Name", x.name); if (n) act("song_rename", { id: x.id, name: n }); } },
+        { label: "Delete…", danger: true, run: async () => {
+          if (await confirmBox("Delete song", `Delete “${x.name}”? Undo brings it back.`, { ok: "Delete", danger: true })) act("song_delete", { id: x.id }, { toast: true });
+        } },
+      ].filter(Boolean)) }, "⋯"));
   };
-  paint();
-  close = modal({ title: "Songs", wide: true, body });
-  return close;
+  let key = "", was = null;
+  function draw() {
+    if (state.snap && state.snap.songs !== was) { was = state.snap.songs; latest = null; }
+    const s = latest || songs();
+    const k = JSON.stringify(s);
+    if (k === key) return;
+    key = k;
+    follow.checked = !!s.follow;
+    between.querySelectorAll("button").forEach((b) => { const lit = b.dataset.k === (s.between || "autopilot"); b.classList.toggle("on", lit); b.setAttribute("aria-pressed", String(lit)); });
+    problem.hidden = !s.fallback_problem;
+    problem.textContent = s.fallback_problem ? `The autopilot can't fill in: ${s.fallback_problem}.` : "";
+    list.replaceChildren(...(s.songs.length ? s.songs.map((x) => row(x, s))
+      : [h("p.muted", "No songs yet. Build a show on the timeline and keep it as a song, or bring the DJ's tracks from their USB stick.")]));
+  }
+  return { el, draw };
 }
 
 // ---------------------------------------------------------------------------

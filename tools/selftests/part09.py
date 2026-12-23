@@ -533,7 +533,7 @@ def test_autopilot() -> None:
     tj = (ROOT / "web" / "app" / "tempo.js").read_text(encoding="utf-8")
     aj = (ROOT / "web" / "app" / "autopilot.js").read_text(encoding="utf-8")
     check("the tempo menu opens the autopilot; it shows when it's flying",
-          "openAutopilot" in tj and '"autopilot"' in aj and '"autopilot_next"' in aj and "auto" in tj, "")
+          "openAuto()" in tj and '"autopilot"' in aj and '"autopilot_next"' in (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8") and "auto" in tj, "")
 
 
 def test_spatial_fx() -> None:
@@ -2843,9 +2843,9 @@ def test_ai_operator() -> None:
         finally:
             e.shutdown()
             cfg.DATA = saved
-    tb = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
+    tb = (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8")
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    check("the pill says the AI runs the lights, with I've got it", "op-pill" in tb and "I've got it" in tb, "")
+    check("the pill says the AI has the lights, with I've got the lights", "op-pill" in tb and "The AI has the lights" in tb and "I've got the lights" in tb, "")
     check("any action from a screen goes past take_over first", "ai_operator.take_over(eng, action)" in mj, "")
 
 
@@ -5045,7 +5045,7 @@ def test_workspaces() -> None:
     src = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
     main = (web / "app" / "main.js").read_text(encoding="utf-8")
     check("the pages are down the left and start with the desk",
-          'id="nav"' in html and all(f'data-page="{k}"' in html for k in ("check", "lights", "room", "connect", "program", "cues", "buttons", "timeline", "play")) and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
+          'id="nav"' in html and all(f'data-page="{k}"' in html for k in ("check", "lights", "room", "connect", "program", "cues", "buttons", "timeline", "play", "auto")) and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
     check("no layouts menu, floating panels or 'Workspace:' toast any more",
           "Workspace:" not in src and "floatAt" not in src and "Digit([1-9])" not in src)
     check("the frame: side panel, work area, master rail", 'id="work"' in html and 'id="rail"' in html
@@ -7178,7 +7178,7 @@ def test_songs() -> None:
                   pb1["active"] and pb1["fade"] and pb1["fade"]["dur"] >= 2.0 and pb1["fade"]["from"], pb1.get("fade"))
             # between songs: the autopilot's own looks (playback 3)
             check("the autopilot can't fill in while it shares the songs' playback",
-                  "playback 1" in (e.songs_public()["fallback_problem"] or ""), e.songs_public()["fallback_problem"])
+                  "cue list 1" in (e.songs_public()["fallback_problem"] or ""), e.songs_public()["fallback_problem"])
             e.act("autopilot", playback=3)
             check("... nor with fewer than 2 looks", "2 looks" in (e.songs_public()["fallback_problem"] or ""), "")
             e.act("select_all")
@@ -10651,7 +10651,7 @@ def test_visual_polish() -> None:
     mh = (web / "modehub.js").read_text(encoding="utf-8")
     check("Live: what plays now in one slim strip above the buttons, only while something plays",
           'h("div.hub-body.live.now"' in mh and 'box.classList.toggle("quiet", !busy)' in mh
-          and "body[data-mode=\"live\"] .work > .modehub.quiet { display: none; }" in css and ".lb-cells {" not in css, "")
+          and "body[data-page=\"play\"] .work > .modehub.quiet { display: none; }" in css and ".lb-cells {" not in css, "")
     ui = (web / "ui.js").read_text(encoding="utf-8")
     check("a menu item's description sits under it; a key or a count stays at the right",
           'h("small.mi-desc", it.hint)' in ui and "String(it.hint).length > 14" in ui, "")
@@ -13503,11 +13503,64 @@ def test_run_by_clock() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web"
-    check("the screen: Play's Runs by itself, the tempo menu and the command box open it",
-          "By the clock…" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-          and "openSchedule" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-          and "Run by the clock…" in (web / "app" / "tempo.js").read_text(encoding="utf-8")
-          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+    rb = (web / "app" / "runsby.js").read_text(encoding="utf-8")
+    check("the screen: the clock is on the page Runs by itself; the command box opens it",
+          'data-page="auto"' in (web / "index.html").read_text(encoding="utf-8") and "clockCard()" in rb
+          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8")
+          and "openAuto()" in (web / "app" / "tempo.js").read_text(encoding="utf-8"), "")
+
+
+def test_runs_by_itself() -> None:
+    """Everything that plays with no hand on the desk is on one page, with
+    one Stop: the autopilot (a cue list, or the AI: one of its settings),
+    the songs and the clock."""
+    print("Runs by itself: one page, one Stop, the AI a setting of the autopilot")
+    import tempfile
+    from app import ai_operator as op, aitools, assistant, engine as eng, fixtures
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        db = Path(td) / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=Path(td) / "s")
+        e.__dict__["_clock_manual"] = True
+        try:
+            e.act("add_heads", query="LED PAR", qty=4)
+            e.act("select_all")
+            check("nothing runs: Stop says so, and there is nothing to start again", "Nothing was" in e.act("by_itself")["summary"]
+                  and not e.act("by_itself", state=True)["ok"], "")
+            r = e.act("autopilot", state=True, by="ai")
+            check("the AI with no AI and no buttons: says what it needs", not r["ok"] and "no show buttons" in r["error"], str(r.get("error")))
+            for c in ("#ff0000", "#00ff00", "#0000ff"):
+                e.act("set_colour", hex=c)
+                e.act("set_intensity", level=100)
+                e.act("record_cue", name=c)
+            e.act("autopilot", state=True, by="looks", bars=4)
+            check("your looks: the list's cues, calm to big", [x["tier"] for x in e.snapshot()["autopilot_looks"]] == ["low", "mid", "high"]
+                  and e.lite()["autopilot"]["running"] == "looks", str(e.snapshot()["autopilot_looks"]))
+            r = e.act("autopilot", by="ai")
+            check("switched to an AI that can't run: your looks play on", not r["ok"] and e.autopilot["by"] == "looks" and e.autopilot_public()["running"] == "looks", str(r))
+            e.act("quick_defaults", page=1)
+            e.act("autopilot", by="ai", brief="dark techno")
+            pub = e.autopilot_public()
+            check("switched while it runs: the AI has the lights, told what kind of night, 8 bars at least",
+                  pub["running"] == "ai" and pub["bars"] == 8 and op.status(e)["brief"] == "dark techno" and not e.autopilot["on"], str(pub))
+            check("changing its settings is not taking over", not op.take_over(e, "autopilot") and not op.take_over(e, "schedule") and op.running(e), "")
+            e.act("schedule", add={"time": "00:00", "do": "blackout"})
+            check("a time that has passed today isn't caught up on when it is added at the desk", e.clock_tick() == [] and not e.blackout, "")
+            check("what runs: the AI and the clock", e.lite()["by_itself"] == {"on": ["ai", "clock"], "stopped": []}, str(e.lite()["by_itself"]))
+            r = e.act("by_itself", state=False)
+            check("one Stop: all of it, the lights stay as they are", r["by_itself"] == {"on": [], "stopped": ["ai", "clock"]}
+                  and not op.running(e) and not e.schedule["on"], str(r))
+            e.act("by_itself", state=True)
+            check("...and Start again brings back what it stopped", e.by_itself_public()["on"] == ["ai", "clock"], str(e.by_itself_public()))
+            check("touching the desk hands the lights back, the clock goes on", op.take_over(e, "set_colour") and e.by_itself_public()["on"] == ["clock"], "")
+            check("an AI may not hand itself the lights, nor stop the clock", "by" not in assistant.ALLOWED["autopilot"]
+                  and "by_itself" in aitools.NEVER, "")
+        finally:
+            e.shutdown()
+    app = ROOT / "web" / "app"
+    rb = (app / "runsby.js").read_text(encoding="utf-8")
+    check("the page: what runs now, one Stop, the three parts", "autopilotCard(), songsCard(), clockCard()" in rb and '"Stop everything"' in rb
+          and '"by_itself", { state: false }' in rb and not (app / "aioperator.js").exists(), "")
 
 
 QLC_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>

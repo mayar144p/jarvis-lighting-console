@@ -9,6 +9,7 @@ import { $, h, confirmBox } from "./ui.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { needs3d } from "./view3d.js";
+import { paintAuto } from "./runsby.js";
 
 let mode = "program", page = "program";
 let roomOpen = false;
@@ -27,9 +28,10 @@ export function renderHub(m, pg = m === "setup" ? "check" : m) {
   if (!box) return;
   if (pg !== "room" && roomOpen) import("./setuppages.js").then((x) => x.leaveRoom());
   roomOpen = pg === "room";
-  if (m !== "live") liveKey = "";
-  if (m === "setup") paintSetup();
-  else if (m === "live") {
+  if (pg !== "play") liveKey = "";
+  if (pg === "auto") paintAutoPage();
+  else if (m === "setup") paintSetup();
+  else if (pg === "play") {
     paintLive();
     liveTimer = setInterval(paintLiveNow, 250);       // the bars to the next part count down
   }
@@ -38,7 +40,7 @@ export function renderHub(m, pg = m === "setup" ? "check" : m) {
 on("snapshot", () => {
   seen = performance.now();
   if (mode === "setup") paintSetup();
-  else if (mode === "live") paintLive();
+  else if (page === "play") paintLive();
 });
 
 // ------------------------------------------------------------------ Set up
@@ -99,7 +101,7 @@ function paintSetup() {
         buttons: [btn("Output…", lazy("./settings.js", "openSettingsAt", "output")), btn("Find nodes", lazy("./fixtures.js", "scanRig")),
           btn("Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm"))] },
       { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
-        buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./songs.js", "openSongs"))] },
+        buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./runsby.js", "openAuto", "songs"))] },
       { at: "connect", title: "Smart lamps and a spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
         status: [hue.paired ? `Hue: ${hue.links} lamp(s)` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: Philips Hue, a backup desk",
         buttons: [btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))] }] },
@@ -108,7 +110,7 @@ function paintSetup() {
           : [cues ? `${cues} cue${cues === 1 ? "" : "s"}` : "", keys ? `${keys} button${keys === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and "),
         ok: n ? cues + keys > 0 : null,
         buttons: [btn("Program a look", toPage("program")), btn("Set up the buttons", toPage("buttons")), btn("Cue lists", toPage("cues")),
-          btn("Songs…", lazy("./songs.js", "openSongs")), btn("Ask the AI for a show…", lazy("./copilot.js", "openCopilot"))] },
+          btn("Songs…", lazy("./runsby.js", "openAuto", "songs")), btn("Ask the AI for a show…", lazy("./copilot.js", "openCopilot"))] },
       { title: "Saved", status: s.show_file ? `as “${s.show_file}”, and saved again as you work` : "not saved under a name yet",
         ok: n ? !!s.show_file : null,
         buttons: [btn(s.show_file ? "Save now" : "Save the show…", () => import("./dialogs.js").then((m) => m.saveShow(s.show_file || ""))),
@@ -136,6 +138,14 @@ export function tempoLine(s) {
   const t = s.tempo || {};
   const src = { prodj: "CDJs (Pro DJ Link)", link: "Ableton Link", midi: "MIDI clock", tap: "tapped", manual: "set by hand", sound: "the music" }[t.source] || t.source || "";
   return `${Math.round(t.bpm || 0)} BPM${src ? (["tap", "manual"].includes(t.source) ? `, ${src}` : ` from ${src}`) : ""}` + ((s.osc || {}).on ? " · OSC in on" : "");
+}
+
+// --------------------------------------------------------- Runs by itself
+function paintAutoPage() {
+  const box = $("#mode-hub-body");
+  $("#mode-hub").classList.remove("quiet");
+  if (box.dataset.page !== "auto") { box.replaceChildren(); box.dataset.page = "auto"; }
+  paintAuto(box);
 }
 
 // -------------------------------------------------------------------- Live
@@ -200,6 +210,6 @@ function paintLive() {
       h("button.btn.small", { title: "The next look now", onclick: () => run("autopilot_next", {}, { toast: true }) }, "Next look"),
       h("button.btn.small", { title: "Stop the autopilot: the look stays as it is", onclick: () => run("autopilot", { state: false }, { toast: true }) }, "Stop")) : null,
     h("span.grow"),
-    h("button.btn.small.ghost", { title: "Songs: a light show per song, follow the DJ's decks", onclick: () => import("./songs.js").then((m) => m.openSongs()) }, "Songs…")));
+    h("button.btn.small.ghost", { title: "The autopilot, the songs and the clock, and one Stop for all of them", onclick: () => import("./runsby.js").then((m) => m.openAuto()) }, "Runs by itself…")));
   paintLiveNow();
 }

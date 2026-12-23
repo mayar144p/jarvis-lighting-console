@@ -81,15 +81,23 @@ def clean_entry(raw: dict) -> dict:
     return out
 
 
-def describe(e: dict) -> str:
+def when_text(e: dict) -> str:
     days = e["days"]
-    when = "every day" if len(days) == 7 else "weekdays" if days == [0, 1, 2, 3, 4] \
+    return "every day" if len(days) == 7 else "weekdays" if days == [0, 1, 2, 3, 4] \
         else "weekends" if days == [5, 6] else ", ".join(DAY_NAMES[d] for d in days)
-    what = {"cue": lambda: f"GO cue {e.get('cue')} in cue list {e.get('playback')}",
+
+
+def what_text(e: dict) -> str:
+    if e.get("name"):
+        return e["name"]
+    return {"cue": lambda: f"GO cue {e.get('cue')} in cue list {e.get('playback')}",
             "button": lambda: f"press {e.get('button')}",
             "autopilot_on": lambda: f"autopilot on (cue list {e.get('playback')})",
             "master": lambda: f"master to {e.get('level')}%"}.get(e["do"], lambda: DOES[e["do"]].lower())()
-    return f"{e['time']} {when}: {e.get('name') or what}"
+
+
+def describe(e: dict) -> str:
+    return f"{e['time']} {when_text(e)}: {what_text(e)}"
 
 
 def _due(e: dict, day: _dt.date) -> _dt.datetime:
@@ -139,10 +147,10 @@ class ClockMixin:
         rows = []
         for e in sorted(s["entries"], key=lambda x: x["time"]):
             nxt = next_run(e, now) if s["on"] else None
-            rows.append({**e, "text": describe(e), "next": nxt.isoformat(timespec="minutes") if nxt else None})
+            rows.append({**e, "text": describe(e), "when": when_text(e), "what": what_text(e), "next": nxt.isoformat(timespec="minutes") if nxt else None})
         upcoming = [r for r in rows if r["next"]]
         nxt = min(upcoming, key=lambda r: r["next"]) if upcoming else None
-        return {"on": bool(s["on"]), "entries": rows, "next": nxt and {"id": nxt["id"], "at": nxt["next"], "text": nxt["text"]},
+        return {"on": bool(s["on"]), "entries": rows, "next": nxt and {"id": nxt["id"], "at": nxt["next"], "text": nxt["text"], "what": nxt["what"]},
                 "last": self.__dict__.get("_sched_last"), "does": DOES, "now": now.isoformat(timespec="minutes")}
 
     # -- the action ---------------------------------------------------------
@@ -181,6 +189,10 @@ class ClockMixin:
                 raise ValueError("no such time in the schedule")
             self._sched_fire(e, "now")
             summary = "done now: " + describe(e)
+        elif add is not None or update is not None or on is not None:
+            # someone is at the desk: a time that has passed today is not
+            # caught up on (that is for a desk that starts in the evening)
+            self.__dict__["_sched_caught_up"] = True
         self._clock_start()
         return {"schedule": self.schedule_public(), "summary": summary}
 
@@ -202,7 +214,7 @@ class ClockMixin:
                     raise ValueError(f"no button {e['button']!r}")
                 act("quick_press", id=b["id"], down=True)
             elif do == "autopilot_on":
-                act("autopilot", state="on", playback=e["playback"])
+                act("autopilot", state="on", playback=e["playback"], by="looks")
             elif do == "autopilot_off":
                 act("autopilot", state="off")
             elif do == "master":

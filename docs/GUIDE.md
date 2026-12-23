@@ -19,6 +19,7 @@ runs it.
 | **Buttons** | the button pages you play from, and each button's settings |
 | **Timeline** | the show against the music |
 | **Play** | the show running: the cue lists with their GO, your buttons full size, the group faders |
+| **By itself** | what plays with no hand on the desk: the autopilot (or the AI), songs, the clock, and one Stop |
 
 What stays in the same place on every page:
 
@@ -59,7 +60,7 @@ what it holds beside it (*Dimmer · 3 lights ×*: **×** clears just that kind),
 
 **Save…** is the one place everything is kept from: as a button, as the next
 cue, both, a cue with its options, a look, a colour, position or beam palette,
-or one of your moves. What can't be saved now says why.
+or an effect. What can't be saved now says why.
 
 The programmer follows the rig: with nothing selected it shows the tabs the
 patched lights can use at all - no moving heads, no Position tab.
@@ -83,8 +84,8 @@ page under them, big enough to hit in the dark (a hit holds while your finger
 is on it), and the group faders. While something plays, a slim strip says
 what: the song (or the track on the master deck), the part it is in with a bar
 running to the next part, and the autopilot (a new look every so many bars,
-*the next now*, stop). **Runs by itself** has the autopilot, the clock and the
-sound.
+*the next now*, stop). **By itself**, under Play in the navigation, has everything
+that plays with no hand on the desk: the autopilot, the songs and the clock.
 
 A new, empty show opens in Set up; otherwise the desk opens as you left it.
 
@@ -615,18 +616,19 @@ A song can keep its own show, so the same track looks the same every night:
    your own markers named *verse, chorus, bridge…* work too).
 2. **Auto show** now builds one section per part, at those very bars: the
    drop hits where the drop is.
-3. **Music… → Songs… → Keep the timeline as a song**. The song keeps the timeline
+3. **By itself → Songs → Add songs → Keep the timeline as a song…**. The song keeps the timeline
    (music, markers, tracks) and the cue lists its cue tracks play.
 
-**Songs** lists them: **Play** puts a song's timeline and cues back and
-plays it; **Edit** puts it on the timeline to change, then **Update**. Any
+**Songs** (on the By itself page) lists them: **▶** puts a song's timeline and
+cues back and plays it; under its ⋯, **Edit on the timeline** opens it to
+change, then **Update from the timeline** keeps the change. Any
 number of songs share the same cue list: each brings its own cues with it.
 Undo takes back keeping, deleting and renaming.
 
 **With Pro DJ Link (CDJs / XDJs):** play the track on the tempo-master deck
-and press **Tie to deck** next to its song (the desk remembers the track's
+and press **Tie to track…** next to its song (the desk remembers the track's
 rekordbox id - the same USB stick gives the same id every night). Tick
-**Songs follow the DJ decks**: when the master deck plays a tied track, its
+**Play a song's show when the DJ plays it**: when the master deck plays a tied track, its
 song starts from where the deck is, runs at the deck's speed (pitch
 included), jumps when the DJ jumps, pauses when the deck pauses, and stops
 when the next track has no song. The deck plays the music; the desk stays
@@ -636,14 +638,14 @@ quiet.
 mix the lights change when the master moves to the new deck (most DJs hand
 it over during the mix). The new song's look fades in from the one before
 over 2 seconds - no cut to black. **Between songs** (the master plays a
-track with no song) the Songs window offers:
-- **Autopilot** (default): the song's look fades out and the autopilot's
+track with no song) you choose:
+- **The autopilot fills in** (as it comes): the song's look fades out and the autopilot's
   own looks fade in, picked by the music, until a tied track plays again.
   Give the autopilot a cue list of its own with a few looks (cues); the
-  Songs window says so if it shares the songs' cue list.
-- **Hold the last look**: the lights stay as they were.
+  page says so if it shares the songs' cue list.
+- **The last look stays**: the lights stay as they were.
 
-**Shows for many songs at once:** Songs → **Make shows for songs…**. Pick
+**Shows for many songs at once:** Songs → Add songs → **Make shows for songs…**. Pick
 the songs and say what they should be like ("dark techno, red and white,
 hard drops"). For each song in turn the desk puts it on the timeline, finds
 its parts from its music when it has none yet, has the show designed for
@@ -656,7 +658,7 @@ and parts, and answers with a design, never DMX: a look per group per part
 the bar, master moves. The desk checks it (nothing a light can't do) and
 builds the cues and the timeline. With no AI, or *the desk's own designer*
 ticked, built-in rules design it the same way. Each song is its own undo
-step; *Edit* a song to change its show by hand.
+step; **Edit on the timeline** a song to change its show by hand.
 
 **The designer hears the music.** Finding a song's parts also notes what
 each part sounds like - how loud, the drums (a steady kick, half-time, none),
@@ -666,20 +668,20 @@ kick, no strobes on the beat; a vocal part gets warmer, softer looks with the
 movers on the DJ; a rising part climbs and hits in its last bars. Songs made
 earlier are listened to when Make shows for songs runs on them.
 
-**Songs from a rekordbox USB stick (no music files).** Songs → **Add songs
-from a rekordbox USB…**, pick the DJ's stick (or its PIONEER folder). Every
+**Songs from a rekordbox USB stick (no music files).** Songs → Add songs → **From a
+rekordbox USB…**, pick the DJ's stick (or its PIONEER folder). Every
 track rekordbox analysed with *phrase analysis* on is listed; tick the ones
 you want. Each becomes a song with rekordbox's parts (Intro, Up → Build,
 Down → Breakdown, Chorus → Drop, Outro; or verses, chorus and bridge), its
 tempo and its length - only those few bytes of the analysis files are read,
 not the music. Then **Make shows for songs** designs their shows, and **Tie
-to deck** (play the track on the master CDJ) lines the song up with
+to track…** (play the track on the master CDJ) lines the song up with
 rekordbox's beat 1 by itself. Read from the analysis format as Deep Symmetry
 documents it; checked against files built to that description, not yet
 against a real stick.
 
 **Change part of a show by asking.** Copilot → Design → **Change part of
-it**, or **Change…** next to a song: “make the second drop harder”, “the
+it**, or **Change it by asking…** in a song's ⋯: “make the second drop harder”, “the
 breakdown in blue and white”, “no strobes in the intro”, “movers on the crowd
 in drop 2”. The AI gets the show as it is and changes only what you name; the
 desk checks it like a new show. You see the parts that changed before
@@ -691,20 +693,51 @@ made before this version has no design kept with it: make it once more
 
 **A laptop DJ** (Serato, Traktor, rekordbox on a laptop) sends no track
 over the network, so songs don't start by themselves. Start one with
-**Play**, or from a Stream Deck / Companion key with the OSC message
+its **▶**, or from a Stream Deck / Companion key with the OSC message
 `/haze/song <name>`; run the autopilot for the rest.
+
+### Runs by itself: the autopilot, the AI and one Stop
+
+*Where:* By itself (it is also in the tempo's menu)
+
+Everything that plays with no hand on the desk is on this one page: the
+**Autopilot**, the **Songs** and **By the clock**. The top says what runs now,
+what it plays and how many bars until the next change.
+
+* **Stop everything**, top right, stops all of it at once; the lights stay as
+  they are. **Start again** brings back what you stopped. On any other page,
+  while the lights change by themselves, a key at the top of the screen says
+  so: click it, **Stop: I've got the lights**.
+* **Autopilot.** For a set nobody programmed: a new look every 4, 8, 16 or 32
+  bars, on the beat (tap it, MIDI clock, the CDJs or the room). **Who picks**:
+  * **Your looks**: record a handful of looks as cues of one list and pick it
+    under **Looks from**. The page shows which of them are calm, medium and
+    big. When the desk listens to the room (**Let it listen…**) it plays calm
+    ones when it is quiet, big ones when it is loud, and the biggest on a drop.
+    Tap a look to play it now.
+  * **The AI**: say **What kind of night** it is; every phrase, and on a drop,
+    it makes one change that suits the music, and plays your buttons if the
+    show has them. Below is what it did and why. Touch the desk - a cue, a
+    button, a fader, the programmer - or press **I've got it**, and you have
+    the lights back at once. It never arms or fires effects. With no AI set
+    up, the desk plays your buttons by rules of its own.
+* **Next look**, **Biggest look** (and **Change it now** for the AI) don't wait
+  for the phrase.
+
+The songs are under *A light show per song*, the clock under *Run by the clock*.
 
 ### Run by the clock
 
-*Where:* Play → Runs by itself → Run by the clock… (or the tempo's menu, or type clock)
+*Where:* By itself → By the clock → Add a time… (or type clock)
 
 For a bar or a venue with nobody at the desk: at set times of day the desk
 does something by itself. Each line is a time, the days it runs on, and one
 thing to do: **GO a cue**, **press a button**, **autopilot on / off**, the
 **master** to a level, **blackout** on / off, or **release everything**.
 For example: 18:00 every day, GO the house look; 23:00 Fri, Sat, autopilot
-on; 03:00, blackout. **Try** does a line now; **Pause** skips it until
-you turn it on again.
+on; 03:00, blackout. The line shows the night from noon to noon, with every
+time on it and now. Under a line's ⋯, **Do it now** tries it and **Skip it for
+now** leaves it out until you turn it on again.
 
 It uses this computer's clock and is kept with the show. It plays only what
 the show has, and never goes live by itself: leave the output **Live**. If
@@ -735,7 +768,7 @@ lasers, no CO2 or confetti, keep the booth dark or light the DJ, colours
 to use or avoid, a dark and moody room, a blackout at the start, filming,
 visuals on a screen, lights in time with the music. Where the desk has a
 setting for it there is a button: **Turn on strobe safety**, **Disarm the
-effects**. Nothing changes until you press one. The AI operator is told
+effects**. Nothing changes until you press one. The AI, when it picks the looks, is told
 the rider too, for tonight. It is kept until you **Clear tonight's rider**
 or restart, never in the show. From a PDF: open it, select all, copy and
 paste.

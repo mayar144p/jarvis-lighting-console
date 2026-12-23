@@ -124,17 +124,6 @@
 .knob-in { -moz-appearance: textfield; }
 .knob-u { color: var(--text-3); font-size: var(--t-s); margin-right: 4px; }
 
-/* run by the clock (schedule.js) */
-.sched { display: grid; gap: 10px; }
-.sched-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.sched-list { display: grid; gap: 4px; }
-.sched-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); }
-.sched-row.off { opacity: .55; }
-.sched-row .grow { flex: 1; min-width: 0; }
-.sched-time { min-width: 3.2em; font-variant-numeric: tabular-nums; }
-.sched-form { display: grid; gap: 8px; }
-.sched-extra { display: inline-flex; align-items: center; gap: 4px; }
-.sched .warn { color: var(--blind); }
 .ai-models { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .ai-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; }
 .ai-model.rec { border-color: var(--lit); background: var(--select); }
@@ -338,10 +327,6 @@
 .sf-name small { flex-basis: 100%; }
 .sf-acts { display: flex; gap: 6px; flex-shrink: 0; }
 
-.songs-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-.songs-table td { padding: 6px; border-top: 1px solid var(--line); vertical-align: middle; }
-.songs-table tr.is-current td { background: color-mix(in srgb, var(--lit) 10%, transparent); }
-.songs-table .song-acts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .song-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(220px * var(--ctl)), 1fr)); gap: 4px 12px; margin: 8px 0; }
 .song-log { max-height: 240px; overflow-y: auto; margin-top: 10px; display: grid; gap: 2px; }
 

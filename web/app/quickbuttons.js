@@ -359,17 +359,6 @@ function moreMenu(anchor) {
   ]);
 }
 
-// What can play the show without a hand on it, in one place (Play)
-function autoMenu(anchor) {
-  const s = state.snap || {}, ap = (state.lite && state.lite.autopilot) || s.autopilot || {};
-  menu(anchor, [
-    { label: "Autopilot…", hint: ap.on ? "running" : "looks that follow the music, by themselves", run: () => import("./autopilot.js").then((m) => m.openAutopilot()) },
-    { label: "Songs…", hint: "a light show for each song, started by the decks", run: () => import("./songs.js").then((m) => m.openSongs()) },
-    { label: "By the clock…", hint: "cues and buttons at a time of day", run: () => import("./schedule.js").then((m) => m.openSchedule()) },
-    { label: "AI operator…", hint: "the AI plays along, within your limits", run: () => import("./aioperator.js").then((m) => m.openOperator()) },
-  ]);
-}
-
 // Button sets: a whole set of pages per kind of show ("Default",
 // "Halloween"); one is on the desk at a time
 function profileMenu(anchor) {
@@ -1749,8 +1738,6 @@ export function initQuickButtons() {
     const fxOnly = patch().length && patch().every((x) => (x.map || []).some((r) => r.startsWith("fx_") || r.startsWith("laser_") || r === "fog"));
     await run(fxOnly ? "quick_fx_defaults" : "quick_defaults", { page }, { toast: true });
   });
-  const auto = $("#auto-btn-menu");
-  if (auto) auto.addEventListener("click", () => autoMenu(auto));
   // Live: the desk on the whole monitor (the browser's full screen; Esc leaves)
   const full = $("#qb-full");
   full.addEventListener("click", () => {

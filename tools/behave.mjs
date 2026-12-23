@@ -355,6 +355,35 @@ console.log("Effects, Spread and Saved");
   await p.click(".pv-spread"); await act("clear_programmer"); await act("clear_selection");
 }
 
+// -- Runs by itself: one page, one Stop --------------------------------------
+console.log("Runs by itself");
+{
+  await closeModals(); await act("by_itself");
+  await act("select_all");
+  for (const hex of ["#ff0000", "#00ff00", "#0000ff"]) { await act("set_colour", { hex }); await act("set_intensity", { level: 100 }); await act("record_cue", { playback: 5, name: "AP " + hex }); }
+  await act("clear_programmer"); await act("clear_selection");
+  await p.click('#nav [data-page="auto"]'); await sleep(700);
+  check("with nothing running it says so, and there is no Stop", /Nothing runs by itself/.test(await p.locator(".ra-now").innerText()), "");
+  await p.locator("#ra-autopilot select").selectOption("5"); await sleep(500);
+  await p.locator("#ra-autopilot header button").click(); await sleep(700);
+  check("the autopilot starts from its list, its looks shown calm to big", (await snap()).autopilot.running === "looks" && await p.locator(".ap-tier .chip").count() === 3, JSON.stringify((await snap()).autopilot));
+  await p.locator(".ap-tier .chip").last().click(); await sleep(600);
+  check("a tap on a look plays it", (await snap()).playbacks.find((x) => x.n === 5).active === true && await p.locator(".ap-tier .chip.on").count() === 1, "");
+  await p.locator("#ra-clock button", { hasText: "Add a time" }).click(); await sleep(200);
+  await p.locator("#ra-clock input[type=time]").fill("03:00"); await p.locator("#ra-clock select").first().selectOption("blackout");
+  await p.locator("#ra-clock button", { hasText: /^Add$/ }).click(); await sleep(700);
+  check("a time added shows on the night's line and in the list", await p.locator(".sched-mark").count() === 1 && /Blackout/.test(await p.locator(".sched-row").innerText()), "");
+  await p.click('#nav [data-page="program"]'); await sleep(400);
+  await p.click("#op-pill"); await sleep(200); await p.getByText("Stop: I've got the lights").click(); await sleep(700);
+  let bi = (await snap()).by_itself;
+  check("the one Stop, from any page: the autopilot and the clock both stop", bi.on.length === 0 && bi.stopped.join() === "autopilot,clock" && !await p.locator("#op-pill").isVisible(), JSON.stringify(bi));
+  await p.click('#nav [data-page="auto"]'); await sleep(500); await p.locator(".ra-stop").click(); await sleep(700);
+  bi = (await snap()).by_itself;
+  check("Start again brings both back", bi.on.join() === "autopilot,clock", JSON.stringify(bi));
+  await act("by_itself"); for (const x of (await snap()).schedule.entries) await act("schedule", { remove: x.id });
+  await act("playback_release_all"); await act("blackout", { state: 0 });
+}
+
 // -- The button editor: buttons of every kind, from before there was one Look ---
 console.log("The button editor");
 {

@@ -696,7 +696,7 @@ export function initCopilot() {
     renderSuggest();
   });
   $("#ai-memory").addEventListener("click", showMemory);
-  $("#ai-operator").addEventListener("click", () => import("./aioperator.js").then((m) => m.openOperator()));
+  $("#ai-operator").addEventListener("click", () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); });
   const syncTools = () => { $("#ai-tools").hidden = !assistantOn(); $("#ai-send").textContent = assistantOn() ? "Send" : "Plan it"; };
   $("#ai-text").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ai-form").requestSubmit(); }

@@ -27,7 +27,7 @@ export async function openRider() {
           h("div.muted.small", "The rider: “", f.line, "”"),
           b);
       }),
-      h("p.muted.small", "The AI operator follows these tonight too. Nothing changes until you press a button."));
+      h("p.muted.small", "The AI follows these too when it picks the looks. Nothing changes until you press a button."));
   };
   paint(now.ok ? now.rider : null);
   const close = modal({

@@ -36,7 +36,9 @@ LOG_KEEP = 30
 _PASSIVE_PREFIX = ("select_", "venue_", "rig_", "show_versions", "paperwork")
 PASSIVE = frozenset(_READ_ONLY | {"clear_selection", "highlight", "locate", "ready_check", "status",
                                   "pad_info", "venue_info", "rig_pieces", "rig_report", "venue_preview",
-                                  "colour_cal_get", "motion_get", "output_get", "fx_status", "sound_tempo"})
+                                  "colour_cal_get", "motion_get", "output_get", "fx_status", "sound_tempo",
+                                  # its own settings and its neighbours' (their Stop stops it themselves)
+                                  "autopilot", "autopilot_next", "by_itself", "schedule", "song_follow"})
 
 SYSTEM = """You are running the lights LIVE for the night, on a lighting desk, with the music.
 Every phrase (and on a drop) you get the music now, what the lights are doing and what
@@ -85,6 +87,30 @@ def status(eng) -> dict:
         bar = eng._tempo().beats(now) / 4.0
         out["bars_left"] = max(0, int(math.ceil(st["next_bar"] - bar)))
     return out
+
+
+def running(eng) -> bool:
+    return bool((eng.__dict__.get("ai_operator") or {}).get("on"))
+
+
+def ready(eng) -> None:
+    """Can it run?  With no AI it still plays the show's buttons, by the
+    desk's own rules."""
+    if not llm.available() and not show_buttons(eng):
+        raise ValueError("no AI yet (Settings -> AI) and no show buttons to play - design a show first")
+
+
+def tune(eng, brief: str, bars: int, drops: bool) -> None:
+    """Its settings, changed while it runs."""
+    st = _st(eng)
+    if int(bars) != st["bars"]:
+        st["next_bar"] = (math.floor(eng._tempo().beats(time.monotonic()) / 4.0 / int(bars)) + 1) * int(bars)
+    st.update({"brief": str(brief or "").strip()[:400], "bars": int(bars), "drops": bool(drops)})
+
+
+def change_now(eng) -> None:
+    """Its next change on the next tick, not at the next phrase."""
+    _st(eng)["hurry"] = True
 
 
 def start(eng, brief: str = "", bars: int = 16, drops: bool = True, thread: bool = True, chat=None) -> dict:
@@ -155,6 +181,8 @@ def tick(eng, now: float | None = None, chat=None) -> dict | None:
         st["next_bar"] = (math.floor(bar / bars) + 1) * bars
         if why is None and st["last_at"] == 0.0:
             why = "start"                       # the first look straight away
+    elif why is None and st.pop("hurry", False):
+        why = "now"
     elif why is None and bar >= st["next_bar"]:
         while st["next_bar"] <= bar:
             st["next_bar"] += bars
@@ -277,7 +305,7 @@ def decide(eng, why: str, chat=None, now: float | None = None) -> dict | None:
         st["last_at"] = time.monotonic() if now is None else now
         steps = rules_decide(eng, why)
         st["decisions"] += 1
-        _log(st, why, ", ".join(s["summary"] for s in steps) or "nothing to press", steps, ok=bool(steps))
+        _log(st, why, ", ".join(s["summary"] for s in steps) or "Found no button to play: with no AI set up it needs buttons (Buttons → Suggest buttons)", steps, ok=bool(steps))
         return st["log"][-1]
     chat = chat or llm.chat
     gen = st["gen"]

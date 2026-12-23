@@ -110,7 +110,7 @@ UNDO_EXCLUDED = frozenset({
     "step_fx_run", "highlight", "group_master", "desk_strobe",
     # a macro manages its own undo: its lines are ONE step
     "macro_run", "osc", "timecode", "blind",
-    "sound_tempo", "autopilot", "autopilot_next",
+    "sound_tempo", "autopilot", "autopilot_next", "by_itself",
     # where the DMX goes is desk setup, not an edit to the show
     "set_dmx_target", "virtual_node",
     # `run_command` manages its OWN undo, because a line is one step: a
@@ -710,7 +710,7 @@ ACTIONS = (
     "fx_status", "quick_fx_defaults", "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark",
     "speed_master", "aim_spot", "nudge", "move_range", "floor_safe",
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "fx_beats", "fx_tweak",
-    "sound_link", "sound_trigger", "sound_tempo", "autopilot", "autopilot_next", "fx_space",
+    "sound_link", "sound_trigger", "sound_tempo", "autopilot", "autopilot_next", "by_itself", "fx_space",
     "step_capture", "step_fx_save", "step_fx_delete", "step_fx_run", "chase_colours", "timeline_build", "quick_quant",
     "run_gradient", "run_media", "run_matrix", "set_grid", "panel_wall", "wall_size", "media_save", "media_get", "media_delete",
     "shape_save", "shape_delete", "run_shape", "pad_info",

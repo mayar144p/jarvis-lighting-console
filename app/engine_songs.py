@@ -260,10 +260,10 @@ class SongsMixin:
         ap = self._ap()
         song_pbs = {int(n) for s in self._songs() for n in (s.get("cues") or {}) if str(n).isdigit()}
         if ap["playback"] in song_pbs:
-            return (f"the autopilot runs playback {ap['playback']}, which the songs use: "
-                    "give it a playback of its own (its looks) in the autopilot's settings")
+            return (f"the autopilot plays cue list {ap['playback']}, which the songs use: "
+                    "give it a cue list of its own")
         if len(self.playbacks[ap["playback"] - 1]["stack"]) < 2:
-            return f"the autopilot's playback {ap['playback']} needs at least 2 looks (cues)"
+            return f"the autopilot's cue list {ap['playback']} needs at least 2 looks (cues)"
         return None
 
     def _song_fallback(self, on: bool) -> None:
@@ -276,13 +276,13 @@ class SongsMixin:
                 return
             pb = self._playback(ap["playback"])
             self._a_playback_level(playback=pb["n"], level=0)
-            self._a_autopilot(state=True)
+            self._ap_run(True, "looks")
             if not pb["active"]:
                 self._goto(pb, 0, self._clock())        # a look at once, not at the next pick
             self._a_playback_level(playback=pb["n"], level=100, xfade=XFADE_S)
             st["auto"] = True
         elif st.get("auto"):
-            self._a_autopilot(state=False)
+            self._ap_run(False)
             self._a_playback_level(playback=ap["playback"], level=0, xfade=XFADE_S)
             st["auto"] = False
 

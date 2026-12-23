@@ -92,7 +92,7 @@ NEVER = frozenset({
     "backup", "backup_now", "backup_shows", "backup_restore",
     "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
     "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow",
-    "schedule", "import_qlc",         # (what plays with nobody at the desk is the operator's)
+    "schedule", "by_itself", "import_qlc",         # (what plays with nobody at the desk is the operator's)
     "standby", "standby_take", "standby_stop", "stand_in",
     "set_dmx_target", "set_lock", "unlock", "set_limits", "clear_limits", "set_orient",
     "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "motion_set", "motion_test",
@@ -105,13 +105,17 @@ NEVER = frozenset({
 })
 
 
+# (the AI may start the autopilot; handing the lights to an AI is the operator's)
+OPERATORS = {"autopilot": ("by", "brief")}
+
+
 def params_of(engine_cls, action: str) -> tuple[str, ...]:
     """An action's keyword arguments, from its engine method."""
     f = getattr(engine_cls, "_a_" + action, None)
     if f is None:
         return ()
     return tuple(p.name for p in inspect.signature(f).parameters.values()
-                 if p.name not in ("self", "_") and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD))
+                 if p.name not in ("self", "_", *OPERATORS.get(action, ())) and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD))
 
 
 # -- what each light can do ----------------------------------------------------

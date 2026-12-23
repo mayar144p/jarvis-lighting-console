@@ -78,6 +78,7 @@ function apply() {
     b.dataset.mode = f.mode;
     b.dataset.page = f.page;
     b.classList.toggle("ws-nostage", !HAS_3D);
+    b.classList.toggle("hub-page", f.hub);
     b.classList.toggle("dock-max", f.max);
     b.classList.toggle("dock-fold", f.fold);
     if (saved.sideW && f.side) el.style.setProperty("--side-w", saved.sideW + "px"); else el.style.removeProperty("--side-w");
@@ -99,14 +100,14 @@ function apply() {
 /** Open a page. */
 export function usePage(page) {
   if (!PAGE_IDS.includes(page)) return false;
-  const was = saved.mode;
+  const was = frameFor(saved).page;
   remember();                                     // the page we leave keeps how it was
   saved.mode = jobOf(page);
   saved.by[saved.mode].page = page;
   store();
   apply();
-  if (saved.mode === "live" && was !== "live") playOpened();
-  if (saved.mode !== "live") { closeHintBar("blind-play"); closeHintBar("lock"); }
+  if (page === "play" && was !== "play") playOpened();
+  if (page !== "play") { closeHintBar("blind-play"); closeHintBar("lock"); }
   return true;
 }
 
@@ -128,7 +129,7 @@ function playOpened() {
 let wasLive = false;
 on("snapshot", () => {
   const live = state.snap ? outputState() === "live" : false;
-  if (live && !wasLive && saved.mode === "live") { closeHintBar("blind-play"); offerLock(); }
+  if (live && !wasLive && frameFor(saved).page === "play") { closeHintBar("blind-play"); offerLock(); }
   wasLive = live;
 });
 

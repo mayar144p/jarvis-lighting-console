@@ -397,7 +397,10 @@ const STEPS = [
   ["56-shape-editor", async (p) => { await closeAll(p); await mod(p, "shapeeditor.js", "openShapeEditor"); await p.waitForTimeout(400); }],
   ["57-teach-wheel", async (p) => { await closeAll(p); await sel(H.teach)(p); await mod(p, "teachwheel.js", "openTeachWheel", "wheel"); await p.waitForTimeout(400); }],
   ["58-colour-match", async (p) => { await closeAll(p); await mod(p, "colourmatch.js", "openColourMatch"); await p.waitForTimeout(400); }],
-  ["59-autopilot", async (p) => { await closeAll(p); await mod(p, "autopilot.js", "openAutopilot"); await p.waitForTimeout(400); }],
+  ["59-by-itself", async (p) => { await closeAll(p); await p.click('#nav [data-page="auto"]'); await p.waitForTimeout(500); }, { click: ".ra" }],
+  ["59a-by-itself-running", async (p) => { await closeAll(p); const { post } = await setup(p); await post("schedule", { add: { time: "03:00", do: "blackout" } }); await post("song_follow", { state: null, between: "autopilot" });
+    await p.click("#ra-clock button[aria-expanded]"); await p.locator("#ra-autopilot button", { hasText: "The AI" }).click(); await p.waitForTimeout(700); }],
+  ["59b-by-itself-stop", async (p) => { const { post } = await setup(p); await post("by_itself"); await post("autopilot", { by: "looks" }); await p.waitForTimeout(400); }],
   ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigDialog", "add"); await p.waitForTimeout(500); }],
   // Set up: the patch table, its universes, Before the show and the light picked
   ["60b-setup", async (p) => { await closeAll(p); await p.click('#nav [data-page="lights"]'); await p.waitForTimeout(700);

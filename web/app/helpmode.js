@@ -59,7 +59,7 @@ export function explainScreen() {
   if (win) return openGuide(`how do I use ${win.getAttribute("aria-label")}`);
   // (each page that is one thing has its own topic in the guide)
   const PAGE = { check: "set up the venue and the lights", lights: "patch the lights", room: "use the Room page", connect: "connect a rig",
-    cues: "use cue lists", buttons: "use quick buttons", timeline: "use the timeline", play: "run the show live" };
+    cues: "use cue lists", buttons: "use quick buttons", timeline: "use the timeline", play: "run the show live", auto: "let the show run by itself" };
   const page = document.body.dataset.page;
   if (PAGE[page]) return openGuide(`how do I ${PAGE[page]}`);
   const tab = document.querySelector("#prog-tabs button[aria-selected='true']");

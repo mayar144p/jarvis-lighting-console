@@ -11,6 +11,7 @@ import { initQuickButtons } from "./quickbuttons.js";
 import { initWebMidi } from "./webmidi.js";
 import { initControllers } from "./controllers.js";
 import { initTempo } from "./tempo.js";
+import { initRunsBy } from "./runsby.js";
 import { initStepFx } from "./stepfx.js";
 import { initFxPanel } from "./fxpanel.js";
 import { initMovePanel } from "./movepanel.js";
@@ -97,6 +98,7 @@ async function boot() {
   initControllers();
   initWebMidi();
   initTempo();
+  initRunsBy();
   initStepFx();
   initFxPanel();
   initMovePanel();

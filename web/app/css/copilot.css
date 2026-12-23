@@ -72,9 +72,6 @@ body.rail-left .djreq { right: 16px; }
 .ai-mic { touch-action: none; user-select: none; font-size: var(--t-l); }
 .ai-mic.on { background: var(--live); border-color: var(--live); color: var(--text); animation: mic-pulse 1s ease-in-out infinite; }
 .ai-mic.busy { opacity: .6; }
-.op-log { max-height: 240px; overflow: auto; margin-top: 8px; }
-.op-log div { padding: 4px 0; border-bottom: 1px solid var(--line); font-size: var(--t-s); }
-.op-log .why { display: inline-block; min-width: calc(54px * var(--ctl)); color: var(--text-3); }
 .ai-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .ai-att { display: inline-flex; align-items: center; gap: 4px; }
 .ai-att img { height: calc(28px * var(--ctl)); border-radius: 4px; border: 1px solid var(--line); }

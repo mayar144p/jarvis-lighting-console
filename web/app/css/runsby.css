@@ -1,0 +1,83 @@
+/* Haze - the desk's look: the page Runs by itself (runsby.js).
+ *
+ * What runs now on top, with the one Stop; under it the autopilot, and
+ * beside it the songs and the clock.
+ */
+.ra { display: grid; gap: calc(16px * var(--ctl)); align-content: start; max-width: calc(1280px * var(--ctl)); margin: 0 auto; padding: calc(20px * var(--ctl)) calc(24px * var(--ctl)) calc(32px * var(--ctl)); }
+.ra :is(p, h3) { margin: 0; }
+.ra [hidden] { display: none; }
+.ra-head { display: flex; align-items: center; gap: 4px 14px; min-height: calc(40px * var(--ctl)); }
+.ra-head .page-title { font-size: var(--t-xl); }
+.ra-head p { flex: 1; min-width: 0; color: var(--text-2); }
+.ra-stop { height: calc(40px * var(--ctl)); padding: 0 20px; font-weight: 600; }
+.ra-stop.hot { background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); color: var(--live-ink); }
+.ra-stop.hot:hover { background: var(--live); color: var(--text); }
+
+/* now: a line for each thing that runs */
+.ra-now { display: grid; border-radius: var(--r-float); background: var(--raised); }
+.ra-row1 { display: flex; align-items: center; gap: 12px; min-height: calc(64px * var(--ctl)); padding: 10px calc(16px * var(--ctl)); }
+.ra-row1 + .ra-row1 { border-top: 1px solid var(--line-strong); }
+.ra-row1 .btn { background: var(--hover); }
+.ra-row1 .btn:hover { background: var(--pressed); }
+.ra-row1.idle .lamp { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.ra-k { flex: none; width: calc(72px * var(--ctl)); color: var(--text-2); }
+.ra-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.ra-text b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.ra-text small { color: var(--text-2); font-size: var(--t-s); }
+.ra-row1 .ra-text b { font-size: var(--t-l); font-weight: 600; }
+/* the phrase going by, a block a bar */
+.ra-bars { display: grid; flex: 0 1 calc(280px * var(--ctl)); gap: 5px; min-width: calc(110px * var(--ctl)); }
+.ra-bars > div { display: flex; gap: 2px; }
+.ra-bars i { flex: 1; height: calc(8px * var(--ctl)); border-radius: 1px; background: var(--pressed); }
+.ra-bars i.on { background: var(--lit); }
+.ra-bars small { color: var(--text-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+
+.ra-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: calc(16px * var(--ctl)); }
+.ra-card { display: grid; gap: calc(12px * var(--ctl)); align-content: start; min-width: 0; padding: calc(14px * var(--ctl)) calc(16px * var(--ctl)) calc(18px * var(--ctl)); border: 1px solid var(--line); border-radius: var(--r-float); transition: border-color .3s; }
+.ra-side { display: grid; gap: calc(16px * var(--ctl)); align-content: start; min-width: 0; }
+.ra-card.found { border-color: var(--lit); }
+.ra-card header { display: flex; align-items: center; gap: 14px; }
+.ra-card h3 { font-size: var(--t-l); font-weight: 600; }
+.ra-card header .btn { min-width: calc(76px * var(--ctl)); }
+.ra-what { margin-top: -8px; color: var(--text-2); }
+.ra-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ra-row > span:first-child { min-width: calc(104px * var(--ctl)); color: var(--text-2); }
+.ra .link { min-height: calc(28px * var(--ctl)); }
+.ra .warn { color: var(--blind); }
+@container hub (max-width: 780px) { .ra-cards { grid-template-columns: minmax(0, 1fr); } .ra-row1 { flex-wrap: wrap; } }
+
+/* the autopilot: its looks from calm to big, or what the AI is told */
+.ap-part { display: grid; gap: 10px; }
+.ap-list { max-width: calc(360px * var(--ctl)); }
+.ap-pool { display: grid; gap: 1px; }
+.ap-tier { display: grid; grid-template-columns: calc(64px * var(--ctl)) minmax(0, 1fr); align-items: start; gap: 8px; padding: 6px 8px; border-radius: var(--r); background: var(--well); }
+.ap-tier > span { padding-top: calc(5px * var(--ctl)); color: var(--text-2); font-size: var(--t-s); }
+.ap-tier.now { box-shadow: inset 2px 0 var(--go); }
+.ap-tier.now > span { color: var(--text); }
+.ap-log { display: grid; }
+.ap-log div { display: grid; grid-template-columns: calc(64px * var(--ctl)) minmax(0, 1fr); gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); font-size: var(--t-s); }
+.ap-log span { color: var(--text-3); }
+
+/* the songs: play, what it is, more */
+.ra-songs { display: grid; max-height: calc(320px * var(--ctl)); overflow-y: auto; }
+.ra-song { display: flex; align-items: center; gap: 10px; min-height: calc(48px * var(--ctl)); padding: 4px; border-bottom: 1px solid var(--line); }
+.ra-song.on { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
+
+/* the clock: the night on a line, noon to noon, and a row for each time */
+.sched-line { position: relative; height: calc(46px * var(--ctl)); margin: 0 8px; border-bottom: 2px solid var(--line-strong); }
+.sched-line em { position: absolute; bottom: 4px; padding-left: 5px; border-left: 1px solid var(--line-strong); color: var(--text-3); font-size: var(--t-xs); font-style: normal; font-variant-numeric: tabular-nums; }
+.sched-mark { position: absolute; bottom: calc(-6px * var(--ctl)); width: calc(10px * var(--ctl)); height: calc(10px * var(--ctl)); margin-left: calc(-5px * var(--ctl)); border-radius: 50%; background: var(--text); }
+.sched-mark.next { background: var(--lit); box-shadow: 0 0 0 3px var(--select); }
+.sched-mark.off { background: var(--panel); box-shadow: inset 0 0 0 2px var(--text-3); }
+.sched-mark span { position: absolute; bottom: calc(26px * var(--ctl)); left: 50%; color: var(--text); font-size: var(--t-s); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+.sched-now { position: absolute; bottom: 0; width: 2px; height: 100%; margin-left: -1px; background: var(--go); }
+.ra-card.is-off :is(.sched-line, .sched-list) { opacity: .5; }
+.sched-list { display: grid; }
+.sched-row { display: flex; align-items: center; gap: 12px; min-height: calc(40px * var(--ctl)); border-top: 1px solid var(--line); }
+.sched-row.off > :not(button) { opacity: .55; }
+.sched-row .grow { flex: 1; min-width: 0; }
+.sched-row small { margin-left: 10px; color: var(--text-2); font-size: var(--t-s); }
+.sched-time { min-width: calc(48px * var(--ctl)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sched-add { padding: 12px; border-radius: var(--r); background: var(--raised); }
+.sched-form { display: grid; gap: 10px; }
+.sched-extra { display: inline-flex; align-items: center; gap: 4px; }
