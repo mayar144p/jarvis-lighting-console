@@ -74,7 +74,9 @@ body[data-page]:not([data-page="program"]) .workspace > .side { display: none; }
 /* the 3D on the whole screen (its full-screen key, Esc to leave) */
 body.stage-full .nav { display: none; }
 body.stage-full .workspace { grid-column: 1 / -1; }
-body.stage-full .workspace { --cols: minmax(0, 1fr); --areas: "stage"; }
+/* (:not(#_) - whatever page it was opened from, and with the 3D in the desk's own window) */
+body.stage-full:not(#_) .workspace { --cols: minmax(0, 1fr); --areas: "stage"; }
+body.stage-full:not(#_) .workspace > .stage-wrap { display: block; }
 body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .stage-no3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
 

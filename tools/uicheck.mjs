@@ -251,13 +251,14 @@ const mod = (p, file, fn, ...a) => p.evaluate(async ({ file, fn, a }) => {
 // the page (they are covered by their own tests).
 const DANGER = /delete|remove|clear|reset|new show|^load|open show|blackout|black out|go live|kill|unpatch|forget|wipe|import|export|download|upload|restart|update|quit|patch …|replace|discard|^save|save as|overwrite|turn it off|release all|log ?in|sign|connect|scan|rdm|send|attach|operator|take over|run checks|design the show|design concepts|floor plan|full screen|fullscreen|⛶|×|close|cancel|done|lock|undo|redo/i;
 
-async function clickAll(p, width, step, scope) {
+async function clickAll(p, width, step, scope, again) {
   const total = await p.evaluate((scope) => {
     const root = document.querySelector(scope);
     return root ? root.querySelectorAll("button").length : 0;
   }, scope);
   let pressed = 0;
   for (let i = 0; i < Math.min(total, 80); i++) {
+    if (again) await again(p);         // (a press can leave the page being swept)
     const info = await p.evaluate(({ scope, i, src }) => {
       const DANGER = new RegExp(src, "i");
       const root = document.querySelector(scope);
@@ -294,6 +295,19 @@ async function clickAll(p, width, step, scope) {
 
 // ------------------------------------------------------------------- steps
 // Each: [name, async (p) => {...}, {click: scope}]
+/** Arrange open, on one of its three tabs. */
+const arrTab = (t) => async (p) => {
+  await closeAll(p);
+  if (!(await p.evaluate(() => document.body.classList.contains("arranging")))) await p.click("#arrange-btn");
+  await p.click(`#arr-tabs [data-arr="${t}"]`);
+  await p.waitForTimeout(250);
+};
+/** ...and one of its own pages. */
+const arrSheet = (t, label) => async (p) => {
+  await arrTab(t)(p);
+  await p.click(`#arr-tab button:has-text("${label}")`);
+  await p.waitForTimeout(400);
+};
 const tab = (t) => async (p) => {
   // 10 s: a machine with no graphics card (CI) can keep the page busy past
   // 3 s while the 3D's window draws - a slow machine, not a blocked tab (the
@@ -329,22 +343,24 @@ const STEPS = [
   ["14-laser", async (p) => { await sel(H.laser)(p); await p.click('#prog-tabs [data-tab="laser"]', { timeout: 10000 }); await p.waitForTimeout(500); }, { click: '.tab-pane[data-pane="laser"]' }],
   ["15-sfx", async (p) => { await sel(H.sfx)(p); await p.click('#prog-tabs [data-tab="sfx"]', { timeout: 10000 }); await p.waitForTimeout(500); }, { click: '.tab-pane[data-pane="sfx"]' }],
   ["16-faders", async (p) => { await sel(H.few.slice(0, 3))(p); await p.click('#pb-mode [data-mode="faders"]'); await p.waitForTimeout(500); }, { click: "#pb-strip" }],
-  ["17-buttons", async (p) => { await p.click('#pb-mode [data-mode="buttons"]'); await p.waitForTimeout(600); }],
+  // (the sweep of 16 can open the Cues page: back to Program first)
+  ["17-buttons", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.click('#pb-mode [data-mode="buttons"]'); await p.waitForTimeout(600); }],
   ["18-buttons-edit", async (p) => { await p.click('#nav [data-page="buttons"]'); await p.waitForTimeout(500); }],
   ["19-timeline", async (p) => { await p.click('#nav [data-page="timeline"]'); await p.waitForTimeout(700); }, { click: "#tl" }],
   ["20-fixtures-menus", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click('#pb-mode [data-mode="faders"]'); await p.click("#fx-more"); await p.waitForTimeout(300); }],
   ["21-show-menu", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.waitForTimeout(400); }],
   ["22-tempo-menu", async (p) => { await closeAll(p); if (await p.isVisible("#tempo-more")) await p.click("#tempo-more"); await p.waitForTimeout(300); }],
-  ["23-views-menu", async (p) => { await closeAll(p); await p.click("#views-more"); await p.waitForTimeout(300); }],
+  ["23-views-menu", async (p) => { await closeAll(p); await p.click("#vis-camera"); await p.waitForTimeout(300); }],
   // (zones, lights only and the crowd are under the 3D's Show ▾)
   ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("The crowd…")'); await p.waitForTimeout(300); }],
   ["25-zones", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("Zones")'); await p.waitForTimeout(500); }],
-  ["26-arrange", async (p) => { await closeAll(p); await p.click("#vis-show").then(() => p.click('.menu button:has-text("Zones")')).catch(() => {}); if (!(await p.evaluate(() => document.body.classList.contains("arranging")))) await p.click("#arrange-btn"); await p.waitForTimeout(700); }, { click: "#venue-tools" }],
-  ["27-room-dialog", async (p) => { await closeAll(p); await p.click("#vt-room"); await p.waitForTimeout(600); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["28-rigging-dialog", async (p) => { await closeAll(p); await p.click("#vt-rigging"); await p.waitForTimeout(600); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["29-more-dialog", async (p) => { await closeAll(p); await p.click("#vt-add"); await p.waitForTimeout(500); }],
-  ["30-venues-menu", async (p) => { await closeAll(p); await p.click("#vt-venues"); await p.waitForTimeout(500); }],
-  ["31-arrange-done", async (p) => { await closeAll(p); await p.click("#vt-done"); await p.waitForTimeout(500); }],
+  ["26-arrange-add", arrTab("add"), { click: "#arr-tab", again: arrTab("add") }],
+  // (Arrange's own pages open in its panel, beside the room)
+  ["27-room-shape", arrSheet("room", "Shape and size…"), { click: "#arr-sheet", again: arrSheet("room", "Shape and size…") }],
+  ["28-rigging", arrSheet("add", "Corner, frame"), { click: "#arr-sheet", again: arrSheet("add", "Corner, frame") }],
+  ["29-arrange-draw", arrTab("draw"), { click: "#arr-tab", again: arrTab("draw") }],
+  ["30-arrange-room", arrTab("room"), { click: "#arr-tab", again: arrTab("room") }],
+  ["31-arrange-done", async (p) => { await arrTab("add")(p); await p.click("#vt-done"); await p.waitForTimeout(500); }],
   ["32-add-dialog", async (p) => { await p.click("#add-btn"); await p.waitForTimeout(800); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["33-settings", async (p) => { await closeAll(p); await p.click("#settings-btn"); await p.waitForTimeout(900); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["34-help", async (p) => { await closeAll(p); await p.click("#help-btn"); await p.waitForTimeout(500); }],
@@ -393,8 +409,8 @@ const STEPS = [
   }],
 ];
 // the steps on the 3D's toolbar and the venue editor: in the 3D's own window
-const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange", "27-room-dialog", "28-rigging-dialog",
-  "29-more-dialog", "30-venues-menu", "31-arrange-done", "62-stage-full"]);
+const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "28-rigging",
+  "29-arrange-draw", "30-arrange-room", "31-arrange-done", "62-stage-full"]);
 
 // The 3D's own window, opened as the operator opens it: the title bar's 3D
 // key (in a browser a window of its own, ?window=stage; the desktop app
@@ -464,7 +480,7 @@ for (const [width, tall] of SIZES) {
     for (const e of pageErrors.slice(before)) finding(width, name, "page-error", name, e);
     await pg.screenshot({ path: join(dir, name + ".png") });
     if (CLICK && o.click && width === 1440) {
-      const n = await clickAll(pg, width, name, o.click);
+      const n = await clickAll(pg, width, name, o.click, o.again);
       console.log(`  ${width} ${name}: pressed ${n} buttons`);
       await quiet(p);
       // pressing may have changed the tab; put the step back

@@ -5,6 +5,7 @@ from tools.selftests import fakes
 
 import json
 import math
+import re
 import socket
 import tempfile
 import time
@@ -2644,7 +2645,7 @@ def test_projector_object() -> None:
         finally:
             e.shutdown()
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
-    check("Arrange -> + More has it, with its lumens, throw, tilt, picture shape and what it shows",
+    check("Arrange -> Add has it, with its lumens, throw, tilt, picture shape and what it shows",
           '["projector", "Projector (throws a video or picture)"]' in vp and "projectorFields(o, upd)" in vp
           and 'o.kind === "projector" ? screenContent(o, upd)' in vp, "")
 
@@ -9375,33 +9376,41 @@ def _node_three(js: str) -> dict:
 
 
 def test_vis_toolbar() -> None:
-    """The 3D's toolbar, as on a pro visualiser: Move Camera / Select
-    Fixtures / Select Elements, Fit to whole room, Per / Top / Front / Side
-    / Free views (the flat ones drawn as white lines on black), Pers / Orth
-    and the frame rate; the old buttons still there (>> and the right)."""
-    print("3D toolbar: mouse modes, the views, line drawings, Pers/Orth, FPS")
+    """The 3D's toolbar: 3D / Plan / Front / Side (the flat ones drawn as
+    white lines on black), Select box, what it shows, then Camera, Show,
+    Capture, Arrange and full screen; Blind / Live and BLACKOUT in the 3D's
+    own window; the card of the light picked."""
+    print("3D toolbar: the views, line drawings, Select box, the menus, the output keys, the light card")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
     st = stage_js()
     pg = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("the toolbar: Move Camera, Select Fixtures, Select Elements, Fit to whole room",
-          all(k in html.replace('<span class="vis-long">', "").replace("</span>", "")
-              for k in ('data-mouse="camera"', ">Move Camera<", 'data-mouse="fixtures"', ">Select Fixtures<",
-                        'data-mouse="elements"', ">Select Elements<", 'id="vis-fit"', ">Fit to whole room<")), "")
-    check("...Per / Top / Front / Side / Free View, Pers / Orth, FPS",
-          all(f'data-cam="{k}"' in html for k in ("per", "top", "front", "side", "free"))
-          and all(k in html.replace('<span class="vis-long">', "").replace("</span>", "")
-                  for k in (">Per View<", ">Top View<", ">Front View<", ">Side View<", ">Free View<",
-                                      'id="vis-proj"', 'id="vis-fps"', "FPS: 0")), "")
-    check("...and everything that was on the 3D before: crowd, zones, lights only, arrange, full screen, >> for the rest",
-          all(f'id="{k}"' in html for k in ("people-btn", "zones-btn", "lightsonly-btn", "arrange-btn", "fullscreen-btn", "views-more"))
-          and "&gt;&gt;" in html and '"Frame the selection"' in sp and '"From the DJ booth"' in sp, "")
-    check("the stage: flat cameras framing the room, line drawings, the mouse modes, a head of a light under the pointer",
+    css = (ROOT / "web" / "app" / "css" / "stage.css").read_text(encoding="utf-8")
+    bar = html[html.index('id="vis-bar"'):html.index('id="stage-look"')]
+    check("the toolbar: 3D, Plan, Front, Side and one Select box",
+          re.findall(r'data-cam="(\w+)"[^>]*>([^<]+)<', bar) == [("per", "3D"), ("top", "Plan"), ("front", "Front"), ("side", "Side")]
+          and 'id="vis-box"' in bar and "data-mouse" not in html, "")
+    check("...Camera, Show, Capture, Arrange and full screen, one place each",
+          all(bar.count(f'id="{k}"') == 1 for k in ("vis-camera", "vis-show", "vis-capture", "arrange-btn", "fullscreen-btn"))
+          and "&gt;&gt;" not in html, "")
+    check("...every viewpoint is under Camera, what is drawn under Show (the frame rate too, off until asked for)",
+          all(k in sp for k in ('"Fit the whole room"', '"Frame the selection"', '"From the DJ booth"', '"Save this view…"',
+                                '"Lights only"', '"Frames per second"', 'pref("fps", "0")'))
+          and re.search(r'id="vis-fps"[^>]*hidden', html) is not None, "")
+    check("...BLACKOUT and Blind / Live in the 3D's own window, where a menu or a dialog can't cover them",
+          'id="vis-bo"' in bar and 'id="vis-out"' in bar
+          and '"vis-bo"' in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8").replace("#vis-bo", "vis-bo")
+          and '#vis-out' in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
+    check("...House, Haze and Exposure only with the shaded 3D (a plan has no use for them)",
+          'id="stage-look"' in html and "dataset.cam" in sp and "#stage-look" in css, "")
+    lc = (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8")
+    check("the card of the light picked: its name, address and level, Full, Out, Locate",
+          'id="light-card"' in html and all(k in lc for k in ('"Full"', '"Out"', '"Locate"')), "")
+    check("the stage: flat cameras framing the room, line drawings, a box to select, a head of a light under the pointer",
           all(k in st for k in ("OrthographicCamera", "setProjection(kind)", "fitRoom(", "_setWire(", "wireUp(",
-                                "setMouseMode(", "cellAt(", "this.fps", "onElement", "isOrthographicCamera")), "")
-    check("the toolbar is wired: views, mouse, fit, Pers/Orth, FPS; a head picked in 3D reaches the programmer",
-          all(k in sp for k in ("stage.setProjection(", "stage.setMouseMode(", "stage.fitRoom()", '"Pers" : "Orth"', "FPS: ",
-                                'BroadcastChannel("haze.cells")'))
+                                "setBoxSelect(", "cellAt(", "this.fps", "onElement", "isOrthographicCamera")), "")
+    check("the toolbar is wired: views, box, fit; a head picked in 3D reaches the programmer",
+          all(k in sp for k in ("stage.setProjection(", "stage.setBoxSelect(", "stage.fitRoom()", 'BroadcastChannel("haze.cells")'))
           and 'BroadcastChannel("haze.cells")' in pg and "state.pendingCells" in pg, "")
     # the line drawing itself, run for real: a box becomes its 12 edges and back
     wire = (ROOT / "web" / "js" / "stage" / "wire.js").as_uri()
@@ -9626,7 +9635,7 @@ def test_curved_rigging() -> None:
           all(b[0][i] - 0.3 <= mid[i] <= b[1][i] + 0.3 for i in range(3)), str(b))
     rd = (ROOT / "web" / "app" / "rigdialog.js").read_text(encoding="utf-8")
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
-    check("Arc / Spiral / S curve in the rigging library, and under + Truss",
+    check("Arc / Spiral / S curve in the rigging library, and as tiles under Arrange, Add",
           all(k in rd for k in ('["arc", "Arc"', '["spiral", "Spiral"', '["scurve", "S curve"'))
           and all(k in vp for k in ('rigDialog("arc")', 'rigDialog("spiral")', 'rigDialog("scurve")', 'rigDialog("circle")')), "")
 
@@ -9683,7 +9692,7 @@ def test_room_look() -> None:
     check("...and they show the rig's colours like a screen; the drape is drawn in the room",
           got.get("screens") == 1 and got.get("drape") is True, str(got))
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
-    check("Arrange's + More adds a drape and LED panels", '["drape", "Drape (pleated curtain)"]' in vp and '["panels", "LED panels (a grid)"]' in vp, "")
+    check("Arrange's Add has a drape and LED panels", '["drape", "Drape (pleated curtain)"]' in vp and '["panels", "LED panels (a grid)"]' in vp, "")
 
 
 def test_hang_types() -> None:
@@ -9790,18 +9799,15 @@ def test_hang_types() -> None:
           all(f'["{k}", ' in vp for k in venue_mod.HANGS) and 'hang: hangSel.value' in vp, "")
 
 
-def test_free_view_lines() -> None:
-    """Free View is a flat line drawing too (as on a pro visualiser), and
-    it still turns with the mouse; only Per View is shaded."""
-    print("Free View: a line drawing you can turn")
+def test_plan_lines() -> None:
+    """The plans (Plan, Front, Side) are flat line drawings: they slide and
+    zoom, only the 3D is shaded and turns with the mouse."""
+    print("The plans: line drawings that slide and zoom")
     st = stage_js()
-    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("every flat view is drawn as lines; Per View alone is shaded",
-          'this._setWire(kind !== "per")' in st and 'kind === "top" || kind === "front" || kind === "side"' not in st, "")
-    check("Free View still turns (the others only slide and zoom)",
-          'this.controls.enableRotate = kind === "per" || kind === "free"' in st, "")
-    check("its button says it is a line drawing you can turn",
-          'data-cam="free"' in html and "turned any way you like (drag to turn it): a line drawing" in html, "")
+    check("every plan is drawn as lines; the 3D alone is shaded",
+          'this._setWire(kind !== "per")' in st, "")
+    check("only the 3D turns with the mouse; there is no other kind of view",
+          'this.controls.enableRotate = kind === "per"' in st and '"free"' not in st, "")
 
 
 def test_next_go_focus() -> None:
@@ -10653,7 +10659,7 @@ def test_pages_and_venue_reset() -> None:
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
     check("Pages: any page there can be deleted (an empty one without asking); Remove the empty pages",
           "disabled: !used.has(p)" in qb and 'run("quick_page", { tidy: true }' in qb, "")
-    check("Clear the venue in the Venues menu, on Room and in the command bar",
+    check("Clear the venue in Arrange, Room, on the Room page and in the command bar",
           "export async function resetVenue" in vp and "Clear the venue to start again…" in vp
           and "resetVenue" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
           and "resetVenue" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
@@ -10820,7 +10826,7 @@ def test_shapes_drawn_palettes_fit() -> None:
     check("the floor's DJ / back / left / right follow where the DJ is, inside the room's own outline",
           "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
     check("Which way round: the DJ at a side of the plan, or tapped, or worked out", "export function openWhichWay()" in vp
-          and 'label: "Which way round…"' in vp and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
+          and 'line("Which way round…"' in vp and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
     cp = (web / "copilot.js").read_text(encoding="utf-8")
     check("the Copilot: wider (its edge sizes it), each part a card, no example chips",
           "function wireCopilotWidth()" in cp and "Techno warehouse" not in cp and ".drawer.copilot { width: var(--copilot-w," in css

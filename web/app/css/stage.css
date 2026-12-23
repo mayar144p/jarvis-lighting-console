@@ -11,15 +11,9 @@
 /* a button over the 3D: the desk's flat button on a see-through panel, no outline */
 .hud-btn { height: calc(30px * var(--ctl)); padding: 0 10px; border-radius: var(--r); border: 0; background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text-2); font-size: var(--t-s); font-weight: 500; backdrop-filter: blur(6px); }
 .hud-btn:hover { background: var(--raised); color: var(--text); }
-.hud-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.venue-tools { position: absolute; top: calc(var(--vis-h, 38px) + 10px); left: 10px; z-index: 3; display: flex; flex-direction: column; gap: 6px; align-items: stretch; width: calc(108px * var(--ctl)); }
-.venue-tools .seg.vertical { flex-direction: column; }
-.venue-tools .seg.vertical button { text-align: left; }
-.venue-tools .hud-btn { text-align: left; }
 body.arranging .stage-wrap { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--blind) 45%, transparent); }
-body.arranging #arrange-btn { color: var(--blind); border-color: color-mix(in srgb, var(--blind) 60%, transparent); }
-.draw-hint { position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: min(560px, 70%); pointer-events: none; background: color-mix(in srgb, var(--black) 92%, transparent); border: 1px solid color-mix(in srgb, var(--blind) 50%, transparent); color: var(--blind); padding: 8px 12px; border-radius: var(--r-float); font-size: var(--t-s); line-height: 1.4; text-align: center; }
-.venue-inspector { position: absolute; right: 10px; top: calc(var(--vis-h, 38px) + 10px); z-index: 3; width: 290px; max-height: calc(100% - 110px); overflow: auto; background: color-mix(in srgb, var(--black) 94%, transparent); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; backdrop-filter: blur(8px); font-size: var(--t-s); }
+.draw-hint { position: absolute; bottom: 12px; left: calc((100% - var(--arr-w)) / 2); transform: translateX(-50%); z-index: 3; width: max-content; max-width: min(560px, calc(100% - var(--arr-w) - 24px)); pointer-events: none; background: color-mix(in srgb, var(--black) 92%, transparent); border: 1px solid color-mix(in srgb, var(--blind) 50%, transparent); color: var(--blind); padding: 8px 12px; border-radius: var(--r-float); font-size: var(--t-s); line-height: 1.4; text-align: center; }
+.venue-inspector { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-s); }
 .vi-title { font-weight: 700; font-size: var(--t); color: var(--text); text-transform: capitalize; }
 .vi-sub { color: var(--text-3); font-size: var(--t-s); margin-top: -6px; }
 .vi-row { display: flex; gap: 6px; align-items: flex-end; }
@@ -39,9 +33,6 @@ body.arranging #arrange-btn { color: var(--blind); border-color: color-mix(in sr
 .hud-slider input { width: calc(90px * var(--ctl)); }
 .now-playing { position: absolute; left: 50%; top: 50px; transform: translateX(-50%); z-index: 2; pointer-events: none; background: color-mix(in srgb, var(--black) 88%, transparent); border: 1px solid var(--line-strong); border-radius: 20px; padding: 6px 14px; font-size: var(--t-s); color: var(--text-2); display: flex; gap: 12px; backdrop-filter: blur(6px); }
 .now-playing b { color: var(--go); }
-@media (max-width: 1360px) {
-  body.arranging .stage-hud.bottom-left { display: none; }
-}
 .stage-box { position: absolute; border: 1px dashed var(--lit); background: color-mix(in srgb, var(--lit) 8%, transparent); pointer-events: none; z-index: 5; }
 .vp-list { display: grid; gap: 8px; min-width: min(460px, 86vw); }
 .vp-item { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); cursor: pointer; }
@@ -83,7 +74,6 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .drawn-chip { height: calc(26px * var(--ctl)); padding: 0 10px; border-radius: 999px; font: 600 var(--t-xs)/1 var(--font); cursor: pointer; color: var(--blind); background: color-mix(in srgb, var(--black) 85%, transparent); border: 1px dashed color-mix(in srgb, var(--blind) 70%, transparent); }
 .drawn-chip:hover, .drawn-chip:focus-visible { background: color-mix(in srgb, var(--blind) 14%, transparent); outline: none; }
 .stage-hud.drawn-hud { top: calc(var(--vis-h, 38px) + 8px); left: 10px; }
-body.arranging .stage-hud.drawn-hud { left: calc(108px * var(--ctl) + 22px); }
 
 .modal:has(.pl) { width: min(1400px, 96vw); max-width: none; }
 .pl-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
@@ -106,34 +96,29 @@ body.arranging .stage-hud.drawn-hud { left: calc(108px * var(--ctl) + 22px); }
 .pl-head { cursor: pointer; }
 .pl-head.on rect, .pl-head.on circle { fill: var(--lit); stroke: var(--text); }
 .pl-rect { fill: color-mix(in srgb, var(--lit) 12%, transparent); stroke: var(--lit); stroke-width: 0.03; }
-.vis-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-height: calc(38px * var(--ctl)); padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.vis-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-height: calc(38px * var(--ctl)); padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
 /* its switches are the desk's segmented switch (the choice filled), its
    buttons the desk's flat buttons */
 .vis-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r); background: var(--well); }
-.vis-seg button, .vis-btn, .vis-bar .hud-btn { height: calc(26px * var(--ctl)); padding: 0 8px; border-radius: 3px; border: 0; background: none; color: var(--text-2); font-size: var(--t-s); font-weight: 500; white-space: nowrap; backdrop-filter: none; }
-.vis-btn, .vis-bar .hud-btn { border-radius: var(--r); background: var(--raised); }
+.vis-seg button, .vis-btn { height: calc(26px * var(--ctl)); padding: 0 8px; border-radius: 3px; border: 0; background: none; color: var(--text-2); font-size: var(--t-s); font-weight: 500; white-space: nowrap; backdrop-filter: none; }
+.vis-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); background: var(--raised); }
+.vis-btn svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.vis-btn.icon { justify-content: center; width: calc(28px * var(--ctl)); padding: 0; }
+.vis-btn.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
+.vis-grow { flex: 1; }
 .vis-seg button:hover { color: var(--text); }
-.vis-btn:hover, .vis-bar .hud-btn:hover { background: var(--hover); color: var(--text); }
+.vis-btn:not(.on):hover { background: var(--hover); color: var(--text); }
 .vis-seg button.on { background: var(--pressed); color: var(--text); font-weight: 600; }
 .vis-select { height: calc(26px * var(--ctl)); padding: 0 6px; border-radius: var(--r); border: 0; background: var(--raised); color: var(--text); font-size: var(--t-s); font-weight: 500; }
-.vis-ind { min-width: calc(40px * var(--ctl)); height: calc(26px * var(--ctl)); padding: 0 7px; display: inline-grid; place-items: center; border-radius: 5px; background: var(--black); border: 1px solid var(--line); color: var(--text); font: 600 var(--t-s)/1 var(--font, ui-monospace, monospace); white-space: nowrap; }
-#vis-fps { min-width: calc(60px * var(--ctl)); }
 #vis-fps.idle { color: var(--text-2); }
-/* zones, lights only and the crowd are under Show ▾ (their keys still do the work) */
-.vis-bar :is(#people-btn, #zones-btn, #lightsonly-btn) { display: none; }
 /* House, Haze, Auto, Exposure and the frame rate: one panel at the foot */
 .stage-hud.bottom-right { gap: 0; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--r-float); background: color-mix(in srgb, var(--black) 82%, transparent); backdrop-filter: blur(6px); }
 .stage-hud.bottom-right > .hud-slider { border: 0; border-radius: 0; background: none; backdrop-filter: none; }
 .stage-hud.bottom-right > * + * { box-shadow: -1px 0 0 var(--line); }
 .stage-hud.bottom-right > .hud-btn { background: none; backdrop-filter: none; }
 .stage-hud.bottom-right > .hud-btn.on { color: var(--lit); }
-.stage-hud.bottom-right > #vis-fps { margin-left: 3px; border: 0; background: none; color: var(--text-3); font-weight: 500; }
-.vis-grow { flex: 1; }
 .stage canvas.box-select { cursor: crosshair; }
 .stage-wrap { container-type: inline-size; }
-@container (max-width: 1100px) {
-  .vis-long { display: none; }
-}
 .teach-tabs { margin: 10px 0; }
 .teach-cols { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 20px; align-items: start; }
 .teach-left { display: flex; flex-direction: column; gap: 8px; }
@@ -164,21 +149,15 @@ body.arranging .stage-hud.drawn-hud { left: calc(108px * var(--ctl) + 22px); }
 
 @keyframes rec-blink { 50% { opacity: .25; } }
 
-.hud-btn.icon { width: calc(30px * var(--ctl)); padding: 0; display: grid; place-items: center; }
 .hud-btn.toggle.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
-.hud-btn.primary { background: var(--lit); color: var(--lit-ink); border-color: var(--lit); }
-.stage { position: absolute; inset: var(--vis-h, 38px) 0 0 0; }
 .stage canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 .stage-tag.sel { border-color: var(--lit); color: var(--text); }
 .stage-hud.top-left { top: 10px; left: 10px; }
 .stage-hud.bottom-left.hint { width: fit-content; max-width: calc(100% - 350px); padding: 5px 9px; border-radius: var(--r); background: color-mix(in srgb, var(--black) 78%, transparent); backdrop-filter: blur(4px); line-height: 1.4; }
 .stage-tag.drawn { border-style: dashed; border-color: color-mix(in srgb, var(--blind) 70%, transparent); }
-.vis-bar .hud-btn.icon { width: calc(28px * var(--ctl)); padding: 0; }
-.vis-bar .hud-btn.toggle.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
 .stage.wire { background: var(--plot-bg); }
 .vis-select.preview { color: var(--blind); border-color: var(--blind); background: var(--blind-face); }
 
-body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 
 /* the flat views are a plot: each light's number under it, small, no box */
 .stage-tag.plot { transform: translate(-50%, 0); margin-top: 7px; padding: 0 2px; border: 0; background: none; font: 500 var(--t-xs)/1 var(--code); color: var(--text-3); text-shadow: 0 0 3px var(--black), 0 0 2px var(--black); pointer-events: none; }
@@ -186,15 +165,8 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 /* moving a light in a flat view: where it is going */
 .stage-dragtag { position: absolute; z-index: 3; pointer-events: none; white-space: nowrap; font: 500 var(--t-xs)/1.2 var(--code); color: var(--text); background: color-mix(in srgb, var(--black) 90%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 4px 8px; box-shadow: var(--shadow); }
 
-/* + Add: the library, searched by typing */
-.lib { display: flex; flex-direction: column; gap: var(--gap); min-height: 320px; }
-.lib-find { width: 100%; height: var(--h-l); padding: 0 var(--pad); background: var(--well); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r); font: inherit; }
-.lib-head { font-weight: 600; color: var(--text-2); margin-top: var(--gap); }
-.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
-.lib-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; min-height: 84px; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; font: inherit; text-align: center; line-height: 1.15; }
 .lib-tile:hover, .lib-tile:focus-visible { background: var(--hover); border-color: var(--line-strong); outline: none; }
 .lib-tile[disabled] { opacity: .4; cursor: default; }
-.lib-ic { width: 30px; height: 30px; fill: none; stroke: var(--lit); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* the plan coloured by type / universe: its key */
 .plot-legend { position: absolute; left: 10px; bottom: 54px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: color-mix(in srgb, var(--black) 85%, transparent); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--t-xs)/1.2 var(--font); color: var(--text-2); pointer-events: none; }
@@ -209,7 +181,7 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 /* measurements on the plan, and the selected light's throw */
 .stage-measures { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .stage-measure { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 5px; border-radius: 3px; font: 500 var(--t-xs)/1.3 var(--code); color: var(--blind); background: color-mix(in srgb, var(--black) 80%, transparent); }
-.stage-measure.beam { color: var(--text); transform: translate(-50%, 8px); border: 1px solid var(--line-strong); }
+.stage-measure.throw { color: var(--text); transform: translate(-50%, 8px); border: 1px solid var(--line-strong); }
 
 /* Arrange: Check the plot */
 .pc-list { display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow: auto; }
@@ -229,3 +201,118 @@ body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
 .su-steps li.done::after { content: " ✓"; color: var(--lit); }
 .su-body h3 { margin: 0 0 6px; }
 .su-body p { color: var(--text-2); max-width: 52ch; }
+
+/* Blind / Live and BLACKOUT, where the output column is not on screen: the
+   3D's own window, and full screen.  The page's own keys, in one row */
+.vis-keys { display: none; gap: 6px; margin-left: 8px; }
+:is([data-window="stage"], body.stage-full) .vis-keys { display: inline-flex; }
+.vis-out { display: inline-flex; align-items: center; gap: 7px; height: calc(26px * var(--ctl)); padding: 0 10px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); font-size: var(--t-s); }
+.vis-out:hover { background: var(--hover); }
+.vis-out[data-state="blind"] { color: var(--blind); }
+.vis-out[data-state="blind"] .lamp { background: var(--blind); }
+.vis-out[data-state="live"] { background: var(--live); }
+.vis-out[data-state="live"] .lamp { background: var(--text); }
+.vis-keys > .blackout { height: calc(26px * var(--ctl)); padding: 0 14px; font-size: var(--t-s); }
+.vis-keys > .blackout.on::after { content: " is on"; display: inline; font-size: inherit; }
+/* a window over the 3D leaves the toolbar free: BLACKOUT is always in reach */
+:is([data-window="stage"], :root:has(body.stage-full)) :is(.modal-scrim, .cmdbar-scrim) { top: var(--vis-h, 38px); }
+
+/* pictures a second (Show, Frames per second) */
+.vis-ind { display: inline-grid; place-items: center; min-width: calc(60px * var(--ctl)); height: calc(26px * var(--ctl)); padding: 0 7px; color: var(--text-3); font-size: var(--t-s); white-space: nowrap; }
+/* House, Haze and Exposure light the 3D: the plans are drawings */
+.stage-wrap:not([data-cam="per"]) #stage-look > :not(.vis-ind) { display: none; }
+.stage-wrap:not([data-cam="per"]) #stage-look:has(> .vis-ind[hidden]) { display: none; }
+
+/* the room, and Arrange's panel beside it: never over it */
+.stage-wrap { --arr-w: 0px; }
+body.arranging .stage-wrap { --arr-w: calc(330px * var(--ctl)); }
+.stage { position: absolute; inset: var(--vis-h, 38px) var(--arr-w) 0 0; }
+body.arranging #stage-look { right: calc(var(--arr-w) + 10px); }
+.arr { position: absolute; top: var(--vis-h, 38px); right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; width: var(--arr-w); border-left: 1px solid var(--line); background: var(--panel); }
+.arr-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 10px 12px 0; }
+.arr-tabs { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; margin: 10px 12px 0; }
+.arr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
+.arr-view, .arr-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.arr-bar { display: flex; align-items: center; gap: 8px; flex: none; margin-top: 10px; padding: 8px 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.arr-bar h3 { flex: 1; min-width: 0; margin: 0; color: var(--text); font-size: var(--t); }
+.arr-bar .seg { margin-left: auto; }
+.arr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; padding: 10px 12px; border-top: 1px solid var(--line); }
+.arr-body > h3 { margin: 18px 0 6px; }
+.arr-body > h3:first-child { margin-top: 0; }
+.arr-row { display: flex; align-items: stretch; gap: 6px; margin-bottom: 4px; }
+.arr-row > .arr-tool { flex: 1; min-width: 0; }
+.arr-link, .arr-row > .arr-tool { display: grid; gap: 1px; width: 100%; min-height: calc(40px * var(--ctl)); align-content: center; padding: 6px 10px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); text-align: left; }
+.arr-link { margin-bottom: 4px; }
+.arr-link:hover, .arr-row > .arr-tool:hover { background: var(--hover); }
+.arr-link b, .arr-tool b { font-weight: 500; }
+.arr-link span, .arr-tool span { color: var(--text-3); font-size: var(--t-xs); line-height: 1.3; }
+.arr-link.danger b { color: var(--live-ink); }
+.arr-tool.on, .arr-row > .arr-tool.on { background: var(--blind-face); box-shadow: inset 0 0 0 1px var(--blind); color: var(--blind); }
+.arr-num { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--text-3); font-size: var(--t-s); }
+.arr-num input { width: calc(56px * var(--ctl)); height: 100%; text-align: right; }
+.arr-chips, .arr-sub { display: flex; flex-wrap: wrap; gap: 5px; }
+.arr-sub { margin: 0 0 8px; }
+.arr-room { display: grid; gap: 2px; padding: 10px; border-radius: var(--r); background: var(--well); }
+.arr-room b { font-size: var(--t); font-weight: 600; }
+.arr-room span { color: var(--text-2); font-size: var(--t-s); }
+.arr-venue { display: flex; align-items: center; gap: 4px; }
+/* Add: the library, searched by typing */
+.lib-find { width: 100%; height: var(--h-l); margin: 8px 0 4px; padding: 0 var(--pad); background: var(--well); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r); font: inherit; }
+.lib-head { margin: 14px 0 6px; color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
+.lib-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lib-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: calc(76px * var(--ctl)); padding: 8px 4px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); font-size: var(--t-s); line-height: 1.15; text-align: center; }
+.lib-tile:hover { background: var(--hover); }
+.lib-tile[disabled] { opacity: .4; cursor: default; }
+.lib-ic svg { display: block; width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); fill: none; stroke: var(--lit); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* forms made for a window, in the panel: one column */
+.arr :is(.room-cols, .su) { grid-template-columns: minmax(0, 1fr); }
+.arr .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.arr .form-grid > .muted { grid-column: 1 / -1; }
+.arr .room-preview { min-height: 0; }
+.arr .room-tabs { align-self: stretch; }
+.arr .shape-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.arr .shape-card span { font-size: var(--t-xs); }
+.arr .rig-shapes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.arr .rig-shape { padding: 8px 2px; font-size: var(--t-xs); }
+.arr .su { min-height: 0; }
+.arr .ww-plan { max-height: 34vh; }
+.arr .pc-list { max-height: none; }
+.arr .pc-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.arr .select { width: 100%; }
+/* (which way round is said on the 3D's floor while arranging, and has its own row in Room) */
+.arr .room-way { display: none; }
+.arr .form-grid + *, .arr .row-btns, .arr .muted + .form-grid { margin-top: 10px; }
+/* a narrow 3D (beside the programmer): the panel goes under the room */
+@container (max-width: 700px) {
+  .vis-btn > span { display: none; }
+  #stage-look { max-width: calc(100% - 20px); }
+  #stage-look > .hud-slider { flex: 0 1 auto; min-width: 0; }
+  #stage-look > .hud-slider input { flex: 1 1 40px; width: 60px; min-width: 34px; }
+  .arr { top: auto; left: 0; width: 100%; height: 50%; border-top: 1px solid var(--line); border-left: 0; }
+  body.arranging .stage { right: 0; bottom: 50%; }
+  body.arranging #stage-look { right: 10px; bottom: calc(50% + 8px); }
+  body.arranging .draw-hint { bottom: calc(50% + 12px); left: 50%; max-width: calc(100% - 24px); }
+  .arr .lib-grid { grid-template-columns: repeat(auto-fill, minmax(calc(92px * var(--ctl)), 1fr)); }
+}
+
+/* the light you clicked */
+.light-card { position: absolute; left: 10px; bottom: 10px; z-index: 5; display: grid; gap: 9px; width: calc(264px * var(--ctl)); padding: 10px 12px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-float); background: color-mix(in srgb, var(--panel) 96%, transparent); box-shadow: var(--shadow); }
+body.arranging .light-card { display: none; }
+/* (beside the programmer: its level, Full, Out and Locate are right there) */
+:root:not([data-window="stage"]) body[data-page="program"]:not(.stage-full) .light-card { display: none; }
+.stage-wrap:has(> :is(.light-card, .draw-hint):not([hidden])) #stage-hint { display: none; }
+.stage-wrap:has(> .light-card:not([hidden])) .plot-legend { bottom: calc(160px * var(--ctl)); }
+.lc-head { display: flex; align-items: center; gap: 9px; }
+.lc-head > svg, .lc-head > .ic { flex: none; }
+.lc-name { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.lc-name b, .lc-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-name b { font-weight: 600; }
+.lc-name span { color: var(--text-3); font-size: var(--t-s); }
+.lc-cells { color: var(--text-2); font-size: var(--t-s); }
+.lc-row { display: flex; align-items: center; gap: 9px; }
+.lc-dot { flex: none; width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.lc-bar { flex: 1; height: 5px; border-radius: 3px; background: var(--well); overflow: hidden; }
+.lc-bar i { display: block; width: 0; height: 100%; background: var(--lit); }
+.lc-level { min-width: calc(38px * var(--ctl)); white-space: nowrap; font-size: var(--t); text-align: right; }
+.lc-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }

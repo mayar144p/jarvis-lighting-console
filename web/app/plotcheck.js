@@ -4,7 +4,8 @@
 import { outlineOf } from "/js/stage/venue.js";
 import { state } from "./store.js";
 import { run, select } from "./actions.js";
-import { h, modal } from "./ui.js";
+import { h } from "./ui.js";
+import { sheet } from "./arrangepanel.js";
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -123,7 +124,7 @@ export function openPlotCheck(stage, editor) {
         p.fix ? h("button.btn.small", { onclick: async () => { await p.fix[1](); setTimeout(draw, 500); } }, p.fix[0]) : null))));
   };
   draw();
-  const close = modal({
+  const close = sheet({
     title: "Check the plot",
     body: h("div.pc", sum, list),
     foot: [h("button.btn", { onclick: draw }, "Check again"), h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
@@ -141,7 +142,7 @@ const STEPS = [
 ];
 
 /** Set the room up step by step: each step opens the tools for it; the
- *  guide remembers where you got to (Venue ▾ → Set up step by step). */
+ *  guide remembers where you got to (Room → Set up step by step). */
 export function openSetup(tools) {
   let step = 0;
   try { step = Math.min(STEPS.length - 1, +localStorage.getItem("haze.setupStep") || 0); } catch (e) { /* first time */ }
@@ -164,10 +165,10 @@ export function openSetup(tools) {
       h("div.row-btns", ...acts[step].map(([l, fn], i) => h(i ? "button.btn" : "button.btn.primary", { onclick: go(fn) }, l))));
   };
   draw();
-  close = modal({
+  close = sheet({
     title: "Set up the room",
     body: h("div.su", nav, body),
-    foot: [h("button.btn", { onclick: () => { step = Math.max(0, step - 1); draw(); } }, "Back"), h("span.grow"),
+    foot: [h("button.btn", { onclick: () => { step = Math.max(0, step - 1); draw(); } }, "Step before"), h("span.grow"),
       h("button.btn", { onclick: () => { if (step < STEPS.length - 1) { step++; draw(); } else close(); } }, "Next step"),
       h("button.btn.primary", { onclick: () => close() }, "Close")],
     wide: true,
@@ -193,16 +194,16 @@ export function openVenueSettings(tools) {
   const walls = h("input", { type: "color", value: room.wall_colour || "#3a3d45" });
   const shaped = (room.outline || []).length > 2;
   const f = (label, el) => h("label.vi-field", h("span", label), el);
-  const close = modal({
-    title: "Venue settings",
+  const close = sheet({
+    title: "Name, floor, walls and sky",
     body: h("div.form-grid",
       f("Name", name),
-      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Room… for its height.") : null,
+      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Shape and size… for its height.") : null,
       shaped ? null : f("Width (m)", w), shaped ? null : f("Depth (m)", d), f("Height (m)", ht),
       f("Floor", floor), f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Walls", walls),
       h("div.row-btns", { style: { gridColumn: "1 / -1" } },
         h("button.btn.small", { onclick: () => { close(); tools.whichWay(); } }, "Which way round…"),
-        h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Room shape…"),
+        h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Shape and size…"),
         h("button.btn.small", { onclick: () => { close(); tools.save(); } }, "Save the venue…"))),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
       h("button.btn.primary", { onclick: async () => {

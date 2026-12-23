@@ -1,5 +1,5 @@
-// Arrange mode's controls: the toolbar (add, draw, floor plan), the
-// inspector for whatever is selected, and the floor-plan upload with its
+// Arrange: what its side panel holds (arrangepanel.js) - Add, Draw, Room and
+// the settings of whatever is picked - and the floor-plan upload with its
 // two-point scale.  Every change is one engine action, so Undo takes it back.
 import { openRoomDialog } from "./roomdialog.js";
 import { VenueEditor } from "/js/stage/editor.js";
@@ -11,6 +11,7 @@ import { pickNdiSource } from "./ndipick.js";
 import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
+import { sheet, showTab, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { openPlotCheck, openSetup, openVenueSettings } from "./plotcheck.js";
 
@@ -114,7 +115,7 @@ function defaults(kind) {
 async function addItem(kind, label) {
   // a pole is a pipe standing up: its two ends differ in height
   const item = { kind: kind === "pole" ? "pipe" : kind, name: (label || "").replace(/ - .*/, ""), ...defaults(kind) };
-  const r = await run("venue_add", { item }, { toast: true });
+  const r = await run("venue_add", { item }, { toast: `${item.name || "It"} added` });
   if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
 }
 
@@ -178,9 +179,9 @@ function roomFromPhoto() {
     const m = await import("./copilot.js");
     const went = await m.askWithPhoto(f, PHOTO_ASK);
     if (went === "blind") {
-      toast("The AI answering now can't see pictures: choose one that does in Settings → AI, or trace it: Draw → Upload a floor plan.", "bad");
+      toast("The AI answering now can't see pictures: choose one that does in Settings → AI, or trace it: Draw → A floor plan to trace.", "bad");
     } else if (!went) {
-      toast("Reading a picture needs an AI that sees (Settings → AI). Or trace it: Draw → Upload a floor plan.", "bad");
+      toast("Reading a picture needs an AI that sees (Settings → AI). Or trace it: Draw → A floor plan to trace.", "bad");
     }
   });
   inp.click();
@@ -282,7 +283,7 @@ function openShell() {
   up.addEventListener("change", () => set({ upright: up.checked }));
   const shown = h("input", { type: "checkbox", checked: sh.show });
   shown.addEventListener("change", () => set({ show: shown.checked }));
-  const close = modal({
+  const close = sheet({
     title: `Room model: ${sh.name}`,
     body: h("div.vi-form",
       size,
@@ -417,8 +418,12 @@ function toPlan() {
   if (stage.proj !== "top") stage.setProjection("top");
 }
 
-function hint(text) {
+// What to do next, over the foot of the plan; `tool` is lit in the panel.
+let drawing = "";
+function hint(text, tool = "") {
   const box = $("#draw-hint");
+  drawing = text ? tool : "";
+  document.querySelectorAll("#arr-tab .arr-tool").forEach((b) => b.classList.toggle("on", !!drawing && b.dataset.tool === drawing));
   box.hidden = !text;
   delete box.dataset.base;              // the live length is added to THIS text
   if (text) box.textContent = text;
@@ -426,14 +431,9 @@ function hint(text) {
 
 function drawRoom(radius = 0) {
   toPlan();
-  hint("Draw the walls: click each corner; click the first corner (or Enter) to close. Square and 45° walls on a 10 cm grid (Shift: any angle); type a length + Enter for an exact wall; R rounds the corners from here on (type a radius); Backspace undoes a corner.");
+  const how = radius > 0 ? "round" : "walls";
+  hint("Draw the walls: click each corner; click the first corner (or Enter) to close. Square and 45° walls on a 10 cm grid (Shift: any angle); type a length + Enter for an exact wall; R rounds the corners from here on (type a radius); Backspace undoes a corner.", how);
   editor.startDraw("outline", radius > 0 ? { radius } : {});
-}
-
-async function drawRoundRoom() {
-  const got = await promptBox("Walls with rounded corners", "How round are the corners, as a radius in metres? Every corner you click is rounded (R while drawing turns it off and on).", "1", { ok: "Draw" });
-  const r = parseFloat(String(got || "").replace(",", "."));
-  if (r > 0) drawRoom(r);
 }
 
 /** From the room dialog: draw the walls / upload a plan, in Arrange. */
@@ -455,31 +455,40 @@ const DRAFT_HINT = {
 
 function drawDraft(kind) {
   toPlan();
-  hint(DRAFT_HINT[kind]);
+  hint(DRAFT_HINT[kind], kind);
   editor.startDraw(kind);
 }
 
-async function drawRig(kind) {
+// the height a truss or pipe is drawn at: typed in the Draw tab, else the usual
+const drawAt = {};
+const usualHeight = (kind) => {
   const H = (venue().room || {}).height || stage.room.h || 5;
-  const usual = r2(Math.max(2.5, H - (kind === "pipe" ? 0.3 : 0.8)));
-  const got = await promptBox(kind === "pipe" ? "Draw a pipe" : "Draw a truss", `At what height, in metres? (The ceiling is ${H} m.)`, String(usual), { ok: "Draw" });
-  const y = parseFloat(String(got || "").replace(",", "."));
-  if (!(y >= 0)) return;
+  return r2(Math.max(2.5, H - (kind === "pipe" ? 0.3 : 0.8)));
+};
+function drawRig(kind) {
+  const H = (venue().room || {}).height || stage.room.h || 5;
+  const y = Math.max(0, Math.min(drawAt[kind] ?? usualHeight(kind), H));
   toPlan();
-  hint(`Draw the ${kind}: click where it starts, then where it ends (square unless Shift; type a length + Enter). Esc cancels.`);
-  editor.startDraw(kind, { y: Math.min(y, H) });
+  hint(`Draw the ${kind} (${y} m up): click where it starts, then where it ends (square unless Shift; type a length + Enter). Esc cancels.`, kind);
+  editor.startDraw(kind, { y });
+}
+
+function drawMeasure() {
+  toPlan();
+  hint("Measure: click one end, then the other (Shift: square). Esc cancels.", "dim");
+  editor.startDraw("dim");
 }
 
 function drawCeiling() {
   toPlan();
-  hint("Draw the part of the room with a ceiling of its own (under a mezzanine, over the dance floor): click its corners, then the first one again (or Enter).");
+  hint("Draw the part of the room with a ceiling of its own (under a mezzanine, over the dance floor): click its corners, then the first one again (or Enter).", "ceiling");
   editor.startDraw("zone", { kind: "ceiling", label: "Ceiling area" });
 }
 
 function editArea(ar) {
   const name = h("input", { type: "text", value: ar.name, maxlength: 40 });
   const hgt = h("input", { type: "number", step: 0.1, min: 1.8, value: ar.height });
-  const close = modal({
+  const close = sheet({
     title: ar.name,
     body: h("div.form-grid", field("Name", name), field("Ceiling height (m)", hgt),
       h("p.muted.small", "Rigging under a lower ceiling comes down below it, the lights on it too.")),
@@ -495,8 +504,7 @@ function editArea(ar) {
 function drawZone(kind, label) {
   toPlan();
   stage.setOptions({ zones: true });
-  $("#zones-btn").classList.add("on");
-  hint(`Draw the ${label.toLowerCase()}: click its corners, then click the first one again (or press Enter).`);
+  hint(`Draw the ${label.toLowerCase()}: click its corners, then click the first one again (or press Enter).`, `zone-${kind}`);
   editor.startDraw("zone", { kind, label });
 }
 
@@ -532,8 +540,7 @@ const ALIGN = [
 
 function renderMulti(ids) {
   const box = $("#venue-inspector");
-  if (!arranging || !ids.length) { if (!editor.sel) box.hidden = true; return; }
-  box.hidden = false;
+  if (!arranging || !ids.length) { itemPicked(false); return; }
   const v = venue();
   const names = ids.map((id) => {
     const it = [...(v.rigging || []), ...(v.objects || [])].find((x) => x.id === id);
@@ -548,12 +555,12 @@ function renderMulti(ids) {
     }, text)))),
     h("p.muted.small", ids.length < 2 ? "Shift+click more rigging or objects to line them up." : "Shift+click to add or take out. A piece of a shape moves the whole shape; lights on a rig go with it."),
     h("div.row-btns", h("button.btn.small.ghost", { onclick: () => editor.clearMulti() }, "Done")));
+  itemPicked(true);
 }
 
 function renderInspector(sel) {
   const box = $("#venue-inspector");
-  if (!arranging || !sel) { box.hidden = true; return; }
-  box.hidden = false;
+  if (!arranging || !sel) { shown = ""; itemPicked(false); return; }
   const body = [];
   const del = (id, what) => h("button.btn.small.danger", {
     onclick: async () => { await run("venue_remove", { id }, { toast: true }); editor.select(null); },
@@ -561,7 +568,7 @@ function renderInspector(sel) {
   const s = sel.type === "vertex" ? sel.parent : sel;
   if (s.type === "light") {
     const hd = headOf(s.head);
-    if (!hd) { box.hidden = true; return; }
+    if (!hd) { gone(); return; }
     const moving = hd.body && hd.body.moving;
     const mount = hd.mount || {};
     const rigSel = rigOptions(mount.rig);
@@ -607,7 +614,7 @@ function renderInspector(sel) {
         h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => stage.frame([s.head]) }, "Frame")));
   } else if (s.type === "rig") {
     const found = (venue().rigging || []).find((r) => r.id === s.id);
-    if (!found) { box.hidden = true; return; }
+    if (!found) { gone(); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
     let len = Math.hypot(found.b[0] - found.a[0], found.b[1] - found.a[1], found.b[2] - found.a[2]);
     if (found.bend) {                          // along the curve (as the desk measures it)
@@ -663,7 +670,7 @@ function renderInspector(sel) {
         del(s.id, found.kind)));
   } else if (s.type === "object") {
     const o = (venue().objects || []).find((x) => x.id === s.id);
-    if (!o) { box.hidden = true; return; }
+    if (!o) { gone(); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
     const name = h("input", { type: "text", value: o.name || "", placeholder: o.kind });
     name.addEventListener("change", () => upd({ name: name.value }));
@@ -698,7 +705,7 @@ function renderInspector(sel) {
         del(s.id, o.kind === "mark" ? "mark" : "object")));
   } else if (s.type === "zone") {
     const z = (venue().zones || []).find((x) => x.id === s.id);
-    if (!z) { box.hidden = true; return; }
+    if (!z) { gone(); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
     const kind = h("select.select.small", ...ZONE_KINDS.map(([k, l]) => h("option", { value: k }, l)));
     kind.value = z.kind;
@@ -713,7 +720,7 @@ function renderInspector(sel) {
       h("div.row-btns", del(s.id, "zone")));
   } else if (s.type === "stage") {
     const st = venue().stage;
-    if (!st) { box.hidden = true; return; }
+    if (!st) { gone(); return; }
     const upd = (changes) => run("venue_stage", changes);
     body.push(h("div.vi-title", "Stage"), h("div.vi-sub", `${st.width} × ${st.depth} m, ${st.height} m high`),
       h("div.vi-row", field("X", num(st.x, (v) => upd({ x: v }))), field("Back Z", num(st.z, (v) => upd({ z: v })))),
@@ -721,7 +728,7 @@ function renderInspector(sel) {
       h("div.row-btns", h("button.btn.small.danger", { onclick: () => { run("venue_stage", { remove: true }, { toast: true }); editor.select(null); } }, "Remove stage")));
   } else if (s.type === "underlay") {
     const u = venue().underlay;
-    if (!u) { box.hidden = true; return; }
+    if (!u) { gone(); return; }
     const op = h("input", { type: "range", min: 0.1, max: 1, step: 0.05, value: u.opacity });
     op.addEventListener("change", () => run("venue_underlay", { opacity: +op.value }));
     body.push(h("div.vi-title", "Floor plan"),
@@ -735,6 +742,19 @@ function renderInspector(sel) {
         h("button.btn.small.danger", { onclick: () => { run("venue_underlay", { remove: true }); editor.select(null); } }, "Remove")));
   }
   box.replaceChildren(...body.filter(Boolean));
+  const id = `${s.type}/${s.id || s.head || ""}`;
+  itemPicked(id !== shown);                    // another item: its settings come to the front
+  shown = id;
+  missing = false;
+}
+let shown = "", missing = false;
+// picked, but not in the room: just added (the desk is about to say so), or
+// taken away (an undo) - then it is let go
+function gone() {
+  const sel = editor.sel;
+  $("#venue-inspector").replaceChildren();
+  missing = true;
+  setTimeout(() => { if (missing && editor.sel === sel) editor.select(null); }, 900);
 }
 
 // A projector: how bright, how wide it throws (the distance over the
@@ -834,11 +854,11 @@ function dupBtn(id, axis) {
   }, "Duplicate with lights");
 }
 
-/** Save a truss with its lights as a pod, to put into any venue: + Add → Pods. */
+/** Save a truss with its lights as a pod, to put into any venue: Add → Pods. */
 function podBtn(id, found) {
   if (found.bend) return null;
   return h("button.btn.small", {
-    title: "Keep this truss and the lights on it, to drop into any venue (+ Add → Pods)",
+    title: "Keep this truss and the lights on it, to drop into any venue (Add → Pods)",
     onclick: async () => {
       const name = await promptBox("Save as a pod", "Name of the pod", found.name || "Front truss pod", { ok: "Save" });
       if (name) run("pod_save", { id, name }, { toast: true });
@@ -851,6 +871,7 @@ async function insertPod(p) {
   toPlan();
   hint(`${p.name}: click where its middle goes. Esc cancels.`);
   const at = await new Promise((res) => stage.pickPoint(res));
+  hint(null);
   if (!at) return;
   const r = await run("pod_insert", { key: p.key, x: at.x, z: at.z }, { toast: true });
   if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
@@ -864,7 +885,7 @@ function copiesBtn(id, what, axis) {
       const gap = h("input", { type: "number", step: 0.25, value: 2 });
       const dir = h("select.select", h("option", { value: "z" }, "towards the audience (Z)"), h("option", { value: "x" }, "across (X)"));
       dir.value = axis;
-      const close = modal({
+      const close = sheet({
         title: `Copies of this ${what}`,
         body: h("div.form-grid", field("How many in all", n), field("Apart (m, − for the other way)", gap), field("Direction", dir)),
         foot: [h("button.btn", { onclick: () => close() }, "Cancel"),
@@ -877,9 +898,9 @@ function copiesBtn(id, what, axis) {
   }, "Copies…");
 }
 
-// ------------------------------------------------------------ toolbar
-// + Add: one library, searched by typing, each thing with its picture;
-// the specialist pieces (curved truss, the rigging library) under Advanced
+// ------------------------------------------------------------ Add
+// One library, searched by typing, each thing with its picture; the shapes
+// of truss (the rigging library) under Shapes of truss
 const ICON = {
   truss: "M2 6h20M2 12h20M2 6l4 6 4-6 4 6 4-6 4 6", pipe: "M2 9h20v2H2z", pole: "M11 2h2v20h-2z",
   tower: "M8 2v20M16 2v20M8 6l8 4-8 4 8 4", ladder: "M8 2v20M16 2v20M8 6h8M8 11h8M8 16h8", stand: "M12 4v12M6 4h12M12 16l-6 6M12 16l6 6M12 16v6",
@@ -890,42 +911,41 @@ const ICON = {
   vip_booth: "M4 18a8 8 0 0 1 16 0M9 16h6", armchair: "M6 10h12v8H6zM4 10v8M20 10v8", stool: "M8 6h8M12 6v14M9 20h6", rope: "M4 8v12M20 8v12M4 10q8 6 16 0",
   plant: "M12 22v-8M12 14c-4 0-6-4-6-8 4 0 6 4 6 8zM12 14c4 0 6-4 6-8-4 0-6 4-6 8z", balcony: "M2 8h20v3H2zM4 11v9M20 11v9", wall: "M2 6h20v12H2z",
   mark: "M12 4l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z", drape: "M3 3v18M7 3v18M11 3v18M15 3v18M19 3v18", panels: "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",
-  haze: "M3 12q3-3 6 0t6 0 6 0M3 17q3-3 6 0t6 0 6 0", projector: "M3 9h10v6H3zM13 12l8-5v10z", curve: "M3 18a9 9 0 0 1 18 0", library: "M4 4h6v16H4zM14 4h6v16h-6z",
-  point: "M12 2l3 9H9zM12 11v11",
+  haze: "M3 12q3-3 6 0t6 0 6 0M3 17q3-3 6 0t6 0 6 0", projector: "M3 9h10v6H3zM13 12l8-5v10z", arc: "M3 18a9 9 0 0 1 18 0", library: "M4 4h6v16H4zM14 4h6v16h-6z",
+  ring: "M12 4a8 8 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0", spiral: "M12 12a2 2 0 0 1 4 0 4.5 4.5 0 0 1-9 0 6.5 6.5 0 0 1 13 0 8.5 8.5 0 0 1-14 6",
+  scurve: "M4 19c10 0 4-14 16-14", point: "M12 2l3 9H9zM12 11v11",
 };
 function icon(kind) {
-  return h("svg.lib-ic", { viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: ICON[kind] || ICON.wall }));
+  return h("span.lib-ic", { "aria-hidden": "true", html: `<svg viewBox="0 0 24 24"><path d="${ICON[kind] || ICON.wall}"/></svg>` });
 }
 
-async function addLibrary() {
-  const got = await run("pod_list", {}, { silentError: true });
-  const pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `pod · ${p.lights} light${p.lights === 1 ? "" : "s"}`, run: () => insertPod(p) }));
+let findText = "";
+async function paintAdd(box) {
   const rig = RIG_ADD.map(([k, l, hint]) => ({ k, l, hint, run: () => addItem(k, l) }));
-  const objs = OBJECT_ADD.filter((x) => x !== "-").map(([k, l]) => ({ k, l, run: () => addItem(k, l) }));
+  const split = OBJECT_ADD.reduce((a, x) => { if (x === "-") a.push([]); else a[a.length - 1].push({ k: x[0], l: x[1], run: () => addItem(...x) }); return a; }, [[]]);
   const st = { k: "stage", l: "Stage deck", hint: "8 × 4 m, 60 cm high", disabled: !!venue().stage,
-    run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }) };
-  const adv = [
-    { k: "curve", l: "Circle of truss…", run: () => rigDialog("circle") },
-    { k: "curve", l: "Arc of truss…", run: () => rigDialog("arc") },
-    { k: "curve", l: "Spiral…", run: () => rigDialog("spiral") },
-    { k: "curve", l: "S curve…", run: () => rigDialog("scurve") },
-    { k: "library", l: "Corner, frame, goal post…", hint: "the rigging library", run: () => rigDialog("frame") },
-    { k: "library", l: "Rigging report…", hint: "loads, pick-up points, parts", run: () => import("./rigdialog.js").then((m) => m.openRigDialog("report")) },
-    { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
+    run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }).then((r) => { if (r.ok) setTimeout(() => editor.select({ type: "stage" }), 250); }) };
+  const shapes = [
+    { k: "ring", l: "Circle", run: () => rigDialog("circle") },
+    { k: "arc", l: "Arc", run: () => rigDialog("arc") },
+    { k: "spiral", l: "Spiral", run: () => rigDialog("spiral") },
+    { k: "scurve", l: "S curve", run: () => rigDialog("scurve") },
+    { k: "library", l: "Corner, frame, goal post", hint: "the rigging library: real pieces, sizes and trim", run: () => rigDialog("frame") },
   ];
-  const groups = [["Rigging", rig], ...(pods.length ? [["Pods (saved trusses with their lights)", pods]] : []), ["The room", [st, ...objs]], ["Advanced", adv]];
-  const find = h("input.lib-find", { type: "search", placeholder: "Search: truss, bar, speaker, screen…", "aria-label": "Search the library" });
-  const list = h("div.lib-list");
-  let close = null;
+  const special = [...(split[2] || []), { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) }];
+  let pods = [];
+  const find = h("input.lib-find", { type: "search", value: findText, placeholder: "Search: truss, bar, screen…", "aria-label": "Search the library" });
+  const list = h("div.arr-lib");
   const draw = () => {
-    const q = find.value.trim().toLowerCase();
+    findText = find.value;
+    const q = findText.trim().toLowerCase();
+    const groups = [["Rigging", rig], ["Shapes of truss", shapes], ["Pods (saved trusses with their lights)", pods], ["The room", [st, ...split[0]]], ["Club furniture", split[1] || []], ["Special", special]];
     list.replaceChildren(...groups.flatMap(([name, items]) => {
       const hit = items.filter((it) => !q || (it.l + " " + (it.hint || "") + " " + it.k).toLowerCase().includes(q));
       if (!hit.length) return [];
       return [h("div.lib-head", name), h("div.lib-grid", ...hit.map((it) => h("button.lib-tile", {
-        disabled: it.disabled, title: it.hint || it.l,
-        onclick: () => { close(); it.run(); },
-      }, icon(it.k), h("span", it.l.replace(/ - .*/, "")))))];
+        type: "button", disabled: it.disabled, title: it.disabled ? "There is one already: click it in the room" : it.hint || it.l, onclick: () => it.run(),
+      }, icon(it.k), h("span", it.l.replace(/ [-(].*/, "")))))];
     }));
     if (!list.children.length) list.append(h("p.muted.small", "Nothing by that name: try another word."));
   };
@@ -934,46 +954,65 @@ async function addLibrary() {
     if (e.key === "Enter") { const first = list.querySelector(".lib-tile:not([disabled])"); if (first) first.click(); }
   });
   draw();
-  close = modal({ title: "Add to the room", body: h("div.lib", find, list), wide: true });
-  setTimeout(() => find.focus(), 30);
+  box.replaceChildren(h("p.muted.small", "Tap a thing: it goes in the middle of the room, picked, ready to move."), find, list);
+  const got = await run("pod_list", {}, { silentError: true });
+  pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `pod · ${p.lights} light${p.lights === 1 ? "" : "s"}`, run: () => insertPod(p) }));
+  if (pods.length && list.isConnected) draw();
 }
 
-function openAdd() {
-  addLibrary();
-}
-
-// Draw: everything that is drawn on the plan, in one place
-function openDraw(btn) {
+// ------------------------------------------------------------ Draw
+// Everything that is drawn on the plan, each with its own setting beside it
+let cornerRadius = 1;
+function paintDraw(box) {
   const u = venue().underlay;
-  menu(btn, [
-    { label: "Walls (the room)…", hint: "click the corners · type a length for an exact wall", run: () => drawRoom() },
-    { label: "Walls with rounded corners…", hint: "a radius, then click the corners", run: drawRoundRoom },
-    { label: "Round the room's corners…", hint: "every corner, or just the ones you pick", run: () => roundCorners() },
-    "-",
-    { label: "Truss…", hint: "two clicks, at its height", run: () => drawRig("truss") },
-    { label: "Pipe / bar…", hint: "two clicks, at its height", run: () => drawRig("pipe") },
-    "-",
-    { label: "Measure…", hint: "two clicks: the distance stays on the plan", run: () => { toPlan(); hint("Measure: click one end, then the other (Shift: square). Esc cancels."); editor.startDraw("dim"); } },
-    { label: "Clear measurements", disabled: !(stage.measures || []).length, run: () => { stage.setMeasures([]); try { localStorage.removeItem("haze.measures"); } catch (e) { /* private */ } } },
-    "-",
-    { label: "Zone…", hint: "dance floor, bar, seating, no-go…", run: () => setTimeout(() => openZones(btn), 0) },
-    { label: "Door…", hint: "two clicks along a wall", run: () => drawDraft("door") },
-    { label: "Pillars…", hint: "click where each one stands", run: () => drawDraft("pillar") },
-    { label: "Balcony…", hint: "two corners", run: () => drawDraft("balcony") },
-    { label: "Ceiling area…", hint: "a lower or higher ceiling over part of the room", run: () => drawCeiling() },
-    ...((venue().room || {}).areas || []).map((ar) => ({ label: `${ar.name} · ${ar.height} m…`, hint: "change its height, or take it away", run: () => editArea(ar) })),
-    "-",
-    { label: u ? "Floor plan…" : "Upload a floor plan to trace…", hint: "image, PDF or CAD (DXF)", run: () => (u ? setTimeout(() => openPlan(btn), 0) : $("#plan-file").click()) },
-    { label: "Room from a photo or sketch…", hint: "the Copilot reads it and builds the walls, stage, bar…", run: roomFromPhoto },
-    { label: venue().shell ? "Room model…" : "3D model of the room…", hint: "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", run: () => (venue().shell ? openShell() : pickShellFile()) },
-  ]);
+  const tool = (id, label, hintText, fn, extra) => h("div.arr-row", h("button.arr-tool" + (drawing === id ? ".on" : ""), { type: "button", dataset: { tool: id }, onclick: fn },
+    h("b", label), hintText ? h("span", hintText) : null), extra || null);
+  const small = (value, unit, set, label) => {
+    const el = h("input.num", { type: "number", step: 0.1, min: 0, value, "aria-label": label, title: label });
+    el.addEventListener("change", () => { if (el.value !== "" && +el.value >= 0) set(+el.value); });
+    return h("label.arr-num", el, h("span", unit));
+  };
+  const line = (label, hintText, fn, o = {}) => h("button.arr-link" + (o.danger ? ".danger" : ""), { type: "button", disabled: o.disabled, onclick: fn }, h("b", label), hintText ? h("span", hintText) : null);
+  const areas = (venue().room || {}).areas || [];
+  box.replaceChildren(
+    h("h3", "Walls"),
+    tool("walls", "Walls", "click the corners; type a length for an exact wall", () => drawRoom()),
+    tool("round", "Walls with rounded corners", "the same, every corner rounded", () => drawRoom(cornerRadius || 1), small(cornerRadius, "m", (v) => { cornerRadius = v; }, "How round: the corner's radius in metres")),
+    line("Round the room's corners…", "every corner, or just the ones you pick", () => roundCorners()),
+    h("h3", "Truss and pipes"),
+    tool("truss", "Truss", "two clicks, this high", () => drawRig("truss"), small(drawAt.truss ?? usualHeight("truss"), "m", (v) => { drawAt.truss = v; }, "How high the truss hangs, in metres")),
+    tool("pipe", "Pipe / bar", "two clicks, this high", () => drawRig("pipe"), small(drawAt.pipe ?? usualHeight("pipe"), "m", (v) => { drawAt.pipe = v; }, "How high the pipe hangs, in metres")),
+    h("h3", "Zones"),
+    h("div.arr-chips", ...ZONE_KINDS.map(([k, l]) => h("button.chip.arr-tool" + (drawing === `zone-${k}` ? ".on" : ""), { type: "button", dataset: { tool: `zone-${k}` }, onclick: () => drawZone(k, l) }, l))),
+    h("h3", "Parts of the room"),
+    tool("door", "Door", "two clicks along a wall", () => drawDraft("door")),
+    tool("pillar", "Pillars", "click where each one stands", () => drawDraft("pillar")),
+    tool("balcony", "Balcony", "two corners", () => drawDraft("balcony")),
+    tool("ceiling", "Ceiling area", "a lower or higher ceiling over part of the room", () => drawCeiling()),
+    ...areas.map((ar) => line(`${ar.name} · ${ar.height} m…`, "change its height, or take it away", () => editArea(ar))),
+    h("h3", "Measure"),
+    tool("dim", "Measure", "two clicks: the distance stays on the plan", () => drawMeasure()),
+    (stage.measures || []).length ? line("Clear measurements", "", () => {
+      stage.setMeasures([]);
+      try { localStorage.removeItem("haze.measures"); } catch (e) { /* private */ }
+      repaint();
+    }) : null,
+    h("h3", "From a drawing or a picture"),
+    line(u ? "Another floor plan…" : "A floor plan to trace…", "image, PDF or CAD (DXF)", () => $("#plan-file").click()),
+    u ? h("div.arr-sub",
+      h("button.btn.small", { type: "button", title: "Two points whose real distance you know", onclick: startMeasure }, "Set scale…"),
+      h("button.btn.small", { type: "button", onclick: () => drawRoom() }, "Trace the walls"),
+      h("button.btn.small", { type: "button", onclick: () => editor.select({ type: "underlay" }) }, "Move or turn it"),
+      h("button.btn.small", { type: "button", onclick: () => run("venue_underlay", { show: u.show === false }).then(repaint) }, u.show === false ? "Show it" : "Hide it")) : null,
+    line("Room from a photo or sketch…", "the Copilot reads it and builds the walls, stage, bar…", roomFromPhoto),
+    line(venue().shell ? "Room model…" : "3D model of the room…", "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", () => (venue().shell ? openShell() : pickShellFile())));
 }
 
 /** Rounded corners for the room there is: a radius, then every corner or
  *  only the ones clicked on the plan. */
 async function roundCorners() {
   const pts = outlineOf(venue());
-  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room…)", "bad"); return; }
+  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Shape and size…)", "bad"); return; }
   const got = await promptBox("Round the corners", "How round, as the corner's radius in metres? (Drawing new walls, press R to round as you go.)", "1", { ok: "Next" });
   const r = parseFloat(String(got || "").replace(",", "."));
   if (!(r > 0)) return;
@@ -1015,34 +1054,8 @@ async function roundCorners() {
   window.addEventListener("keydown", key, true);
 }
 
-// + Truss: a straight one here and now, or a curve from the rigging library
+// a shape of truss from the rigging library
 const rigDialog = (shape) => import("./rigdialog.js").then((m) => m.openRigDialog("add", shape));
-function openTruss(btn) {
-  menu(btn, [
-    { label: "Straight truss", hint: "A 6 m box truss, flown", run: () => addItem("truss", "Truss") },
-    "-",
-    { label: "Circle…", hint: "a ring of truss", run: () => rigDialog("circle") },
-    { label: "Arc…", hint: "part of a circle: radius, from and to", run: () => rigDialog("arc") },
-    { label: "Spiral…", hint: "winds up and round: turns and rise", run: () => rigDialog("spiral") },
-    { label: "S curve…", hint: "two bends, one each way", run: () => rigDialog("scurve") },
-    { label: "Corner, frame, goal post…", hint: "the rigging library", run: () => rigDialog("frame") },
-  ]);
-}
-
-function openZones(btn) {
-  menu(btn, ZONE_KINDS.map(([k, l]) => ({ label: l, run: () => drawZone(k, l) })));
-}
-
-function openPlan(btn) {
-  const u = venue().underlay;
-  menu(btn, [
-    { label: u ? "Replace floor plan…" : "Upload floor plan…", hint: "Image or PDF", run: () => $("#plan-file").click() },
-    { label: "Set scale…", disabled: !u, run: startMeasure },
-    { label: "Trace room outline", run: () => drawRoom() },
-    { label: u && u.show !== false ? "Hide plan" : "Show plan", disabled: !u, run: () => run("venue_underlay", { show: !(u && u.show !== false) }) },
-    { label: "Select plan (move / rotate)", disabled: !u, run: () => editor.select({ type: "underlay" }) },
-  ]);
-}
 
 // ------------------------------------------------------------ My venues
 // A venue saved on its own - room, rigging, zones, objects and (if wanted)
@@ -1068,37 +1081,47 @@ function venueTools(btn) {
     model: () => (venue().shell ? openShell() : pickShellFile()), photo: roomFromPhoto,
     stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
-    truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => addLibrary(),
+    truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => showTab("add"),
     rigging: () => import("./rigdialog.js").then((m) => m.openRigDialog()),
     lights: () => { toPlan(); hint("Drag lights from the fixture list onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
     check: () => openPlotCheck(stage, editor), save: saveVenue,
   };
 }
 
-function openVenues(btn) {
+// ------------------------------------------------------------ Room
+// The room itself, the step-by-step set-up and the checks, and My venues
+function paintRoom(box) {
+  const v = venue();
+  const R = v.room || {};
   const list = venues();
-  menu(btn, [
-    { label: "Set up step by step…", hint: "room, stage, rigging, lights, check", run: () => openSetup(venueTools(btn)) },
-    { label: "Check the plot…", hint: "lights outside the room or not hung, low trusses, lights into walls", run: () => openPlotCheck(stage, editor) },
-    { label: "Venue settings…", hint: "name, size, floor, walls, ceiling, sky", run: () => openVenueSettings(venueTools(btn)) },
-    "-",
-    { label: "Which way round…", hint: "where the DJ is: the floor's DJ / back / left / right follow it", run: () => openWhichWay() },
-    { label: "Start from a template…", hint: "club, basement, VIP lounge, warehouse, festival tent…", run: () => setTimeout(() => openTemplates(btn), 0) },
-    "-",
-    { label: "Save this venue…", hint: "room, rigging, zones and the lights", run: saveVenue },
-    { label: "Clear the venue to start again…", hint: "the stage, trusses, objects and zones go; the lights stay", danger: true, run: resetVenue },
-    ...(list.length ? ["-"] : []),
-    ...list.map((v) => ({
-      label: `Open ${v.name}`,
-      hint: `${v.shape === "custom" ? "custom shape" : "rectangle"} · ${v.rigging} rigging · ${v.lights} light(s)`,
-      run: () => openVenue(v),
-    })),
-    ...(list.length ? ["-", ...list.map((v) => ({ label: `Delete ${v.name}`, danger: true, run: async () => {
-      if (await confirmBox("Delete venue", `Delete the saved venue “${v.name}”? The show you have open is not changed.`, { ok: "Delete", danger: true })) {
-        run("venue_delete", { name: v.name }, { toast: true });
-      }
-    } }))] : []),
-  ]);
+  const line = (label, hintText, fn, o = {}) => h("button.arr-link" + (o.danger ? ".danger" : ""), { type: "button", onclick: fn }, h("b", label), hintText ? h("span", hintText) : null);
+  const n = (k) => (v[k] || []).length;
+  const tools = (e) => venueTools(e.currentTarget);
+  const size = stage.room ? `${r2(stage.room.w)} × ${r2(stage.room.d)} m, ${r2(R.height || stage.room.h)} m high` : "";
+  box.replaceChildren(
+    h("div.arr-room", h("b", v.name || "This room"), h("span", size),
+      h("span", `${n("rigging")} rigging · ${n("objects")} object${n("objects") === 1 ? "" : "s"} · ${n("zones")} zone${n("zones") === 1 ? "" : "s"} · ${((state.snap && state.snap.patch) || []).length} lights`)),
+    h("h3", "The room"),
+    line("Shape and size…", "type its sizes, describe it in words, or start from a template", () => openRoomDialog()),
+    line("Name, floor, walls and sky…", "how it looks", (e) => openVenueSettings(tools(e))),
+    line("Which way round…", "where the DJ is: the floor's DJ / back / left / right follow it", () => openWhichWay()),
+    line("Start from a template…", "club, basement, VIP lounge, warehouse, festival tent…", (e) => openTemplates(e.currentTarget)),
+    h("h3", "Set up and check"),
+    line("Set up step by step…", "room, stage, rigging, lights, check", (e) => openSetup(tools(e))),
+    line("Check the plot…", "lights outside the room or not hung, low trusses, lights into walls", () => openPlotCheck(stage, editor)),
+    line("Rigging report…", "loads, pick-up points, a parts list", () => import("./rigdialog.js").then((m) => m.openRigDialog("report"))),
+    h("h3", "My venues"),
+    ...list.map((x) => h("div.arr-venue",
+      h("button.arr-link", { type: "button", title: `Open ${x.name}`, onclick: () => openVenue(x) }, h("b", x.name),
+        h("span", `${x.shape === "custom" ? "custom shape" : "rectangle"} · ${x.rigging} rigging · ${x.lights} light${x.lights === 1 ? "" : "s"}`)),
+      h("button.icon-x", { type: "button", title: `Delete ${x.name}`, "aria-label": `Delete ${x.name}`, onclick: async () => {
+        if (await confirmBox("Delete venue", `Delete the saved venue “${x.name}”? The show you have open is not changed.`, { ok: "Delete", danger: true })) {
+          run("venue_delete", { name: x.name }, { toast: true });
+        }
+      } }, "×"))),
+    h("div.row-btns", h("button.btn.small", { type: "button", title: "The room, rigging, zones and, if you want, the lights", onclick: saveVenue }, "Save this venue…")),
+    h("h3", "Start again"),
+    line("Clear the venue to start again…", "the stage, trusses, objects and zones go; the lights stay", resetVenue, { danger: true }));
 }
 
 // Clear the venue to design it again (an old show's room, say): the
@@ -1168,7 +1191,7 @@ export function openWhichWay() {
   const modeRow = h("div.chip-row", ...[["booth", "Tap where the DJ stands"], ["front", "Tap the way the DJ faces"]].map(([k, l]) =>
     h("button.chip" + (mode === k ? ".on" : ""), { onclick: (e) => { mode = k; for (const c of e.currentTarget.parentNode.children) c.classList.toggle("on", c === e.currentTarget); } }, l)));
   draw();
-  const close = modal({
+  const close = sheet({
     title: "Which way round is the room?",
     body: h("div.ww",
       h("div.ww-left", svg, h("p.muted.small", "The room from above. The dot is the DJ, the line the way the DJ faces (towards the crowd).")),
@@ -1234,19 +1257,20 @@ export function setArranging(on) {
   arranging = !!on;
   document.body.classList.toggle("arranging", arranging);
   $("#arrange-btn").classList.toggle("on", arranging);
-  $("#venue-tools").hidden = !arranging;
+  $("#arrange-btn").setAttribute("aria-pressed", String(arranging));
+  setPanel(arranging);
   stage.setEditing(arranging, editor);
   if (arranging) {
     const v = venue();
     const empty = !(v.rigging || []).length && !((v.room || {}).outline || []).length && !(v.objects || []).length;
     let seen = false;
     try { seen = !!localStorage.getItem("haze.setupSeen"); localStorage.setItem("haze.setupSeen", "1"); } catch (e) { seen = true; }
-    if (empty && !seen) setTimeout(() => openSetup(venueTools($("#vt-venues"))), 300);
+    if (empty && !seen) setTimeout(() => openSetup(venueTools($("#arr-tabs"))), 300);
   }
   if (!arranging) { hint(null); renderInspector(null); }
   $("#stage-hint").textContent = arranging
     ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
-    : "Drag to orbit · right-drag to pan · scroll to zoom · click a light to select";
+    : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
 }
 
 
@@ -1275,15 +1299,15 @@ export function initVenuePanel(theStage) {
     },
   });
   window.hazeEditor = editor;
+  initArrangePanel({
+    paint: (k) => ({ add: paintAdd, draw: paintDraw, room: paintRoom }[k])($("#arr-tab")),
+    item: () => !!(editor.sel || editor.multi.length),
+    letGo: () => editor.select(null),
+  });
 
   $("#arrange-btn").addEventListener("click", () => setArranging(!arranging));
   $("#vt-move").addEventListener("click", () => { editor.setMode("translate"); modeButtons(); });
   $("#vt-rotate").addEventListener("click", () => { editor.setMode("rotate"); modeButtons(); });
-  $("#vt-add").addEventListener("click", (e) => openAdd(e.currentTarget));
-  $("#vt-draw").addEventListener("click", (e) => openDraw(e.currentTarget));
-  $("#vt-rigging").addEventListener("click", () => import("./rigdialog.js").then((m) => m.openRigDialog()));
-  $("#vt-venues").addEventListener("click", (e) => openVenues(e.currentTarget));
-  $("#vt-room").addEventListener("click", () => openRoomDialog());
   $("#vt-done").addEventListener("click", () => setArranging(false));
   $("#plan-file").addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
@@ -1313,13 +1337,22 @@ export function initVenuePanel(theStage) {
           .then((yes) => { if (yes) { run("venue_remove", { id: s.id }, { toast: true }); editor.select(null); } });
       }
     } else if (ev.key === "Escape") {
-      if (editor.sel) editor.select(null); else setArranging(false);
+      if (!arrangeBack(() => editor.select(null))) setArranging(false);
       ev.stopImmediatePropagation();
     }
   }, true);
 
   // keep the inspector in step with the engine
-  on("snapshot", () => { if (arranging && editor.sel) renderInspector(editor.sel); });
+  let venueSig = "";
+  on("snapshot", (snap) => {
+    if (!arranging) return;
+    if (editor.sel) renderInspector(editor.sel);
+    setTimeout(() => itemPicked(false), 300);          // (what was picked may have gone with an undo)
+    const sig = JSON.stringify([snap.venue, snap.venues]);
+    if (sig === venueSig) return;
+    venueSig = sig;
+    if (!typingInField({ target: document.activeElement })) repaint();
+  });
 }
 
 // A truss turned on screen turns its lights - and an aimed look then swings

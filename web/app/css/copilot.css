@@ -1,7 +1,5 @@
 /* Haze - the desk's look: the command line and Copilot. */
 
-.hud-btn.arrange { display: inline-flex; gap: 5px; align-items: center; }
-.hud-btn.arrange svg { width: 13px; height: 13px; }
 .cmdbar-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--black) 55%, transparent); z-index: 50; display: flex; justify-content: center; padding: 6px 16px 16px; }
 .cmdbar { width: min(680px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-float); box-shadow: var(--shadow); overflow: hidden; align-self: flex-start; }
 .cmd-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }

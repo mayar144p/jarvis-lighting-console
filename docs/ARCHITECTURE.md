@@ -203,6 +203,11 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   Settings shows the ones about this desk, Connect the ones about what it
   talks to. The programmer's tabs are `palettes.js` (Saved), `programmer.js`
   (Colour, Beam, Effects) and `movepanel.js` (Position, movements).
+* Round the 3D: `stagepanel.js` is its toolbar and menus, `lightcard.js` the
+  card of the light picked. `arrangepanel.js` is the panel Arrange opens
+  beside the room; `venuepanel.js` fills it (Add, Draw, Room and the picked
+  thing's settings). A dialog that belongs to Arrange calls `sheet()`, not
+  `modal()`: it opens in that panel while arranging, else as a window.
 * `js/stage/` is the visualiser:
   * `models.js` builds a procedural body for each physical type, styled by
     brand (colours, finish, badge texture).

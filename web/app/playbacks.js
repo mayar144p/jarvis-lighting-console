@@ -332,7 +332,7 @@ function render() {
   const m = state.lite && state.lite.master != null ? state.lite.master : s.master ?? 100;
   gm.set(m);
   $("#gm-num").textContent = m;
-  $("#bo-btn").classList.toggle("on", blackoutShown());
+  paintBlackout(blackoutShown());
 }
 
 // BLACKOUT shows what was pressed at once, and each tap flips what was
@@ -346,13 +346,15 @@ function blackoutShown() {
   boWant = null;
   return boDesk();
 }
+// (two keys, one BLACKOUT: the output column's, and the 3D window's)
+const paintBlackout = (on) => { for (const id of ["#bo-btn", "#vis-bo"]) { const b = $(id); if (b) b.classList.toggle("on", on); } };
 function pressBlackout() {
   const next = !blackoutShown();
   boWant = next;
   boUntil = performance.now() + 800;
-  $("#bo-btn").classList.toggle("on", next);
+  paintBlackout(next);
   run("blackout", { state: next ? 1 : 0 }).then((r) => {
-    if (r && r.ok === false && boWant === next) { boWant = null; $("#bo-btn").classList.toggle("on", boDesk()); }
+    if (r && r.ok === false && boWant === next) { boWant = null; paintBlackout(boDesk()); }
   });
 }
 
@@ -672,7 +674,7 @@ export function initPlaybacks() {
       run("master", { level: v }, { silentError: true });
     }, 60),
   });
-  pressNow($("#bo-btn"), pressBlackout);
+  for (const id of ["#bo-btn", "#vis-bo"]) if ($(id)) pressNow($(id), pressBlackout);
   wireRelease($("#pb-relall"));
   // the rail on the left or the right of the screen (right-click it, or hold
   // a finger on it): kept on this computer

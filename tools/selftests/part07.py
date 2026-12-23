@@ -1155,9 +1155,12 @@ def test_my_venues() -> None:
     check("SFX: CO2 hold + 0.5 / 1 / 3 s shots, confetti only after a 1 s hold, haze levels",
           "HOLD TO FIRE" in fxj and "[0.5, 1, 3]" in fxj and "confettiButton" in fxj
           and "}, 1000);" in fxj and '"prog-haze"' in fxj, "")
-    check("Arrange has Draw, + Add, Rigging…, Room… and Venue up front",
-          all(k in html for k in ('id="vt-venues"', 'id="vt-draw"', 'id="vt-add"', 'id="vt-rigging"', 'id="vt-room"', "Room…"))
+    check("Arrange is one panel beside the room: Add, Draw, Room, then the picked thing's settings",
+          all(k in html for k in ('id="arrange-panel"', 'data-arr="add"', 'data-arr="draw"', 'data-arr="room"',
+                                  'id="arr-item"', 'id="venue-inspector"', 'id="vt-done"'))
+          and all(k in vp for k in ("function paintAdd(", "function paintDraw(", "function paintRoom("))
           and '"venue_save"' in vp and '"venue_open"' in vp, "")
+
 
 
 def test_big_rig_groups() -> None:

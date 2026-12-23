@@ -121,10 +121,10 @@ deck, zones (dance floor, bar, seating, VIP, DJ, FOH) and the rigging lights
 go on. A fresh desk opens in a **club**. **Room → Room shape…** swaps in a
 template (club, small club, warehouse, concert stage, theatre, ballroom,
 outdoor stage), resizes the room or builds it from words. To add a stage, a bar, speakers or
-walls: **Arrange the room → + More**.
+walls: **Arrange the room**, then **Add**.
 
-* **House lights** (bottom right of the 3D view, beside Haze, Exposure and
-  the frame rate) make the room visible with the rig dark. Walls between you and the stage are cut away automatically.
+* **House lights** (bottom right of the 3D view, beside Haze and
+  Exposure) make the room visible with the rig dark. Walls between you and the stage are cut away automatically.
 * **Exposure** (next to House and Haze) brightens or darkens the picture, the
   way a camera's exposure does; the lights themselves don't change.
   Double-click it to put it back to the middle.
@@ -134,11 +134,16 @@ walls: **Arrange the room → + More**.
   the truss moves its lights.
 * **Show ▾** ticks what is drawn: **Zones**, **Lights only** (just the lights
   and their beams), **The crowd** (**The crowd…**: figures, how packed,
-  dancing; lit by the rig) and the **Light map (lux)**. **Capture ▾** takes a
+  dancing; lit by the rig), the **Light map (lux)**, light numbers, room
+  sizes, **Layers…** and **Frames per second**. **Capture ▾** takes a
   photo (4K) or records a video.
-* **Views ▾**: front, sides, back, plan and whole room. There's also eye level
-  from the crowd, the DJ's view, and **through the selected light** along its
-  beam, the way you would check a focus. Save any view by name.
+* **Camera ▾** has every place to look from: front, house left and right,
+  back, from above, the whole room, **Fit the whole room** and **Frame the
+  selection**. There's also eye level from the crowd, the DJ's view, and
+  **Through the selected light** along its beam, the way you would check a
+  focus. Save any view by name.
+* **3D, Plan, Front, Side** switch between the lit room and line drawings to
+  scale.
 
 ### Haze in the 3D
 
@@ -152,7 +157,7 @@ so the beams show in the air.
   most haze there can be, and its label shows how much there is now. Off
   (the usual for programming), the slider sets the haze. A rig with no hazer
   keeps the slider's haze either way.
-* **Haze area** (Arrange → + More): a part of the room where the haze is
+* **Haze area** (Arrange → Add): a part of the room where the haze is
   thicker - under a balcony, round the DJ, by the smoke machine. Nothing
   solid: the beams show it. Its box shows only while arranging; **Thicker**
   sets how much.
@@ -169,7 +174,7 @@ daylight the lights hardly show, which is worth seeing before an early slot.
 
 ### Projectors
 
-Arrange → **+ More** → **Projector (throws a video or picture)** puts a video
+Arrange → **Add** → **Projector (throws a video or picture)** puts a video
 projector in the room, at the back pointing at the stage. Select it to set
 what it shows - the same choices as an LED screen: the rig's colours, a clip
 or a picture from this computer or a link, or live video (NDI) - and its
@@ -183,7 +188,10 @@ shows in haze as a beam of its own colours, and counts in the light map.
 
 *Where:* Room → Arrange the room (the same key is on the 3D view)
 
-**Arrange** (stage toolbar) turns the stage into an editor:
+**Arrange** (on the 3D view's bar) turns the room into an editor. Everything
+is in one panel beside the room, so the room is never covered: **Add**,
+**Draw** and **Room**, and the settings of whatever you pick. **Back** goes
+one step back; **Done** leaves.
 
 * Click a light, truss, object, zone, the stage or the floor plan to get a
   **3D gizmo**. Drag its arrows to move in X, Y and Z (5 cm snap). **E**
@@ -191,15 +199,15 @@ shows in haze as a beam of its own colours, and counts in the light map.
   corners have their own yellow handles.
 * Drop a light near a truss and it **snaps on** and hangs from it. Drag a
   whole selection and drop it on a truss to hang the whole row.
-* An inspector gives exact numbers: position, which rig and where along it,
+* The panel gives its exact numbers: position, which rig and where along it,
   hang or stand, aim; truss ends and height; object size and rotation.
 * **Draw** draws on the plan: **Walls** by clicking the corners (type a
   length and Enter for an exact wall, lines lock square, Shift for any angle,
   **R** rounds the next corner), walls with rounded corners, rounding the
   corners of the room there is, a **Truss** or **Pipe** in two clicks at its
   height, **Measure** (the distance stays on the plan), zones, doors,
-  pillars, a balcony, a lower ceiling over part of the room, and the
-  **Floor plan** (an image, a **PDF** or a CAD **DXF**). Set a picture's
+  pillars, a balcony, a lower ceiling over part of the room, and
+  **A floor plan to trace** (an image, a **PDF** or a CAD **DXF**). Set a picture's
   scale by clicking two points and typing the real distance, then trace it.
 * **Room from a photo or sketch** sends a picture (a floor plan, a hand
   drawing, a photo inside the venue) to the Copilot, which reads its sizes
@@ -211,28 +219,34 @@ shows in haze as a beam of its own colours, and counts in the light map.
   guessed; **Room model…** moves, turns, scales or makes it see-through, and
   **Make the room its size** fits the room to it. A SketchUp **.skp** or a
   **DWG** has to be exported first (DAE, or DXF for a plan).
-* **+ Add** is one library, searched by typing: rigging (trusses, poles,
+* **Add** is one library, searched by typing: rigging (trusses, poles,
   pipes, towers, ladders, stands, bases), the stage and objects (DJ booth,
   bars, speakers, subs, pillars, LED screens, risers, tables, seating,
-  marks), your saved **pods** (a truss with its lights), and under
-  **Advanced** circles and arcs of truss, the rigging library and the
-  rigging report.
-* **Venue** has **Set up step by step** (room, stage and DJ, rigging,
+  marks), your saved **pods** (a truss with its lights), and circles, arcs,
+  spirals, frames and goal posts of truss.
+* **Room** has **Shape and size**, **Set up step by step** (room, stage and DJ, rigging,
   lights, check), **Check the plot** (lights outside the room, above the
   ceiling or not hung, lights pointing into a wall, trusses too low over the
-  stage, each with **Show** and a fix), **Venue settings** (name, size,
-  floor, walls, ceiling, sky), Which way round, templates, and saving.
-* In the flat views (Top, Front, Side) drag a light to move it: it snaps to
+  stage, each with **Show** and a fix), the **Rigging report** (loads,
+  pick-up points, a parts list), **Name, floor, walls and sky**, Which way
+  round, templates, and saving.
+* On the plans (Plan, Front, Side) drag a light to move it: it snaps to
   wall corners, truss ends, the stage, the centre line and other lights
   (Alt: free), and hangs on a truss it is dropped on. Arrow keys nudge 5 cm
   (Shift: 50 cm). The round knob beside a picked truss, object or light
   turns it (15° steps, Alt: free).
-* Save a truss with its lights as a pod (**Save as pod** in its inspector)
-  and drop it into any venue with **+ Add**. **Duplicate with lights** copies
+* Save a truss with its lights as a pod (**Save as pod** in its settings)
+  and drop it into any venue with **Add**. **Duplicate with lights** copies
   a truss and the lights on it.
 
 Outside Arrange mode a click only selects, so nothing moves by accident
-during a show.
+during a show. A click on a light shows a small card: its name, address and
+level, with **Full**, **Out** and **Locate**. On a light with several heads,
+click it again to pick just the head you clicked. **Select box** lets you
+drag a box round lights to pick them all.
+
+In the 3D view's own window, **BLACKOUT** and **Blind** / **Live** are always
+at the top right, whatever else is open.
 
 ### The visualiser
 
@@ -310,8 +324,8 @@ physically is and who made it:
   light's cells each show the little die under their lens, a Fresnel shows
   its rings. Lit, each cell glows brightest at its die.
 * **The makers' own 3D.** A light drawn as a stand-in says so (the
-  **Placeholder 3D** chip on the 3D view). Click it, or the 3D view's **>>**
-  menu → **The makers' 3D bodies and gobos**, and the desk fetches each
+  **Placeholder 3D** chip on the 3D view). Click it, or the 3D view's
+  **Show ▾** → **The makers' 3D bodies and gobos**, and the desk fetches each
   model's GDTF from GDTF Share - its real body and gobos, for the 3D only.
   Not signed in, it asks for your gdtf-share.com sign-in right there (a free
   account; the password stays in this app's memory only).
@@ -329,12 +343,12 @@ physically is and who made it:
   **Open the 3D window**, and untick showing it in the desk's window): the
   desk's own buttons stay quick however long a picture takes.
 
-Views: the 3D view's **>>** menu (front, house left, house right, back,
-plan, whole room) and **Frame the selection**.
+Views: the 3D view's **Camera ▾** (front, house left, house right, back,
+from above, whole room) and **Frame the selection**.
 
 ### The light map (how much light lands where)
 
-The 3D view's **>>** menu → **Light map (lux)** paints every surface and
+The 3D view's **Show ▾** → **Light map (lux)** paints every surface and
 person by how much light the rig puts on it, in lux: dark blue for none,
 then blue, green, yellow, orange and red to pink for the brightest. The key
 on the left says how many lux each colour is, and thin lines mark each step,
@@ -353,7 +367,7 @@ lights to suit.
 
 ### Walk round in VR
 
-With a VR headset, the 3D view's **>>** menu → **Walk round in VR** puts you
+With a VR headset, the 3D view's **Camera ▾** → **Walk round in VR** puts you
 in the room: on the dance floor at your own height, facing the stage, the
 rig and every light live as the desk sends them. The left stick walks the
 way you look, a flick of the right one turns you 30 degrees; you stay inside

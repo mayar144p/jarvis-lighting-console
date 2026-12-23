@@ -69,6 +69,13 @@ function renderOutput() {
   $("#out-sub").textContent = st === "live" ? `to ${(s.output && s.output.host) || "the lights"}` : sub;
   $("#out-state").title = st === "live" ? "Live: the lights follow the desk. Click for Stop, Blind and Blackout"
     : st === "blind" ? "Blind: nothing leaves this computer - safe to program. Click to go live" : "Ready: the output is stopped. Click to go live or back to blind";
+  // the 3D's own window (and full screen) has no output column: the same there
+  const vis = $("#vis-out");
+  if (vis) {
+    vis.dataset.state = st;
+    vis.querySelector("b").textContent = label;
+    vis.title = $("#out-state").title;
+  }
   const arm = $("#out-arm");
   arm.textContent = st === "live" ? "Hold to stop" : "Go live…";
   arm.title = st === "live" ? "Hold to stop sending DMX: the lights hold their last look, every effect goes off (spark heaters, sprays, fog, lasers) - a tap can't stop a show" : "Start sending DMX to the rig";
@@ -341,7 +348,7 @@ export function initTopbar() {
     if (pointer) { toast("Hold to stop sending to the lights"); return; }
     if (await confirmBox("Stop sending", "Stop sending DMX? The rig holds its last look.", { ok: "Stop", danger: true })) stopOutput({ toast: true });
   });
-  $("#out-state").addEventListener("click", (e) => outputMenu(e.currentTarget));
+  for (const b of [$("#out-state"), $("#vis-out")]) if (b) b.addEventListener("click", (e) => outputMenu(e.currentTarget));
   $("#undo-btn").addEventListener("click", () => run("undo", {}, { toast: true }));
   // the last changes in words: undo back to any of them (one at a time,
   // newest first, so each comes back with a Ctrl+Shift+Z)

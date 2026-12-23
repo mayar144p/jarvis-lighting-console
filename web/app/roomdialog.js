@@ -7,7 +7,8 @@
 import { act, post } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, modal, toast } from "./ui.js";
+import { h, toast } from "./ui.js";
+import { sheet } from "./arrangepanel.js";
 import { needs3d } from "./view3d.js";
 
 const SHAPES = [
@@ -250,7 +251,7 @@ export function openRoomDialog(start = "shape") {
     "stand at the DJ booth (or the stage) and look out at the room. That wall is the top of every plan here - the DJ / stage end; "
     + "the far wall is the back of the room; left and right are as you look at the DJ from the dance floor. "
     + "The 3D writes them on the floor while you Arrange.");
-  close = modal({ title: "Make the room", body: h("div.room-dlg", way, tabs, pane), wide: true });
+  close = sheet({ title: "Make the room", body: h("div.room-dlg", way, tabs, pane), wide: true });
   show(start);
   return close;
 }

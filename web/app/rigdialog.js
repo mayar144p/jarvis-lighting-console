@@ -1,4 +1,4 @@
-// Arrange -> Rigging…: the rigging library (a straight run, a corner, a
+// Arrange -> Add -> Shapes of truss: the rigging library (a straight run, a corner, a
 // frame, a circle, an arc, a spiral, an S curve, a goal post, a pole or a
 // stand, made of a real piece at
 // its real size, hung at a trim height) and the rigging report (each piece,
@@ -7,6 +7,7 @@ import { act } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, modal, toast } from "./ui.js";
+import { arrangeOpen, sheet } from "./arrangepanel.js";
 
 const SHAPES = [
   ["straight", "Straight", "─", ["length"]],
@@ -22,7 +23,7 @@ const SHAPES = [
 ];
 const LABEL = { length: "Length m", width: "Width m", depth: "Depth m", diameter: "Diameter m", height: "Height m",
   radius: "Radius m", start: "From angle °", end: "To angle °", radius_end: "Radius at the top m", turns: "Turns",
-  rise: "Rise a turn m", sweep: "Each bend °" };
+  rise: "Rise a turn m", sweep: "Each bend °", trim: "Trim m", x: "X m", z: "Z m", rot: "Turned °" };
 const DEF = { length: 4, width: 6, depth: 4, diameter: 4, height: 3, radius: 4, start: 200, end: 340,
   radius_end: 1.5, turns: 2.5, rise: 1.2, sweep: 90 };
 const STEP = { start: 15, end: 15, sweep: 15, turns: 0.25, rise: 0.1 };
@@ -42,6 +43,9 @@ export async function openRigDialog(tab = "add", shape = "straight") {
   if (!lib.ok) { toast(lib.error || "No rigging library", "bad"); return; }
   const R = room();
   const pick = { shape: SHAPES.some((x) => x[0] === shape) ? shape : "straight", piece: "box30", ...DEF, trim: +(R.h - 0.8).toFixed(1), x: R.cx, z: +(R.back + R.depth * 0.35).toFixed(1), rot: 0 };
+  // in Arrange's panel the library stands beside the room; the report, a
+  // wide table to read, is a window
+  const inPanel = arrangeOpen() && tab === "add";
   const body = h("div.rigdlg");
   let close = null;
   const tabs = h("div.seg", ...[["add", "Add rigging"], ["report", "Rigging report"]].map(([k, l]) =>
@@ -121,8 +125,8 @@ export async function openRigDialog(tab = "add", shape = "straight") {
 
   const draw = async () => {
     for (const b of tabs.children) b.classList.toggle("on", b.textContent === (tab === "add" ? "Add rigging" : "Rigging report"));
-    body.replaceChildren(tabs, tab === "add" ? drawAdd() : await drawReport());
+    body.replaceChildren(...(inPanel || arrangeOpen() ? [] : [tabs]), tab === "add" ? drawAdd() : await drawReport());
   };
-  close = modal({ title: "Rigging", body, wide: true, foot: [h("button.btn", { onclick: () => close() }, "Close")] });
+  close = (inPanel ? sheet : modal)({ title: inPanel ? "Shapes of truss" : arrangeOpen() ? "Rigging report" : "Rigging", body, wide: true, foot: inPanel ? null : [h("button.btn", { onclick: () => close() }, "Close")] });
   draw();
 }

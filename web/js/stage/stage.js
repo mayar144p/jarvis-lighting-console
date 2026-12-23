@@ -213,12 +213,12 @@ export class Stage {
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.05, 400);
     this.camera.position.set(0, 4, 18);
-    // the flat views (Top / Front / Side / Free) look through this one
+    // the flat views (Plan / Front / Side) look through this one
     this.persp = this.camera;
     this.ortho = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 1500);
     this.orthoHalf = 5;                         // half the height it shows, metres
     this.proj = "per";                           // per | top | front | side | free
-    this.mouseMode = "camera";                   // camera | fixtures | elements
+    this.boxSelect = false;                      // Select box: a drag draws a box
     this.wire = false;
     this.fps = 0;
     this._fpsN = 0;
@@ -1126,9 +1126,6 @@ export class Stage {
   }
 
   // ------------------------------------------------- the visualiser's views
-  /** Per (perspective, shaded and lit), or a flat view drawn as lines,
-   *  white on black: Top / Front / Side (framing the room) or Free (turned
-   *  any way you like).  Returns the projection now in use. */
   /** The floor's side labels for where the DJ is (the desk's venue_orient). */
   setSides(orient) {
     if (!this.room || !this.venueGroup) return;
@@ -1145,8 +1142,11 @@ export class Stage {
     this.dirty = true;
   }
 
+  /** 3D ("per": perspective, shaded and lit), or a flat view drawn as
+   *  lines, white on black: Plan (top) / Front / Side, framing the room.
+   *  Returns the projection now in use. */
   setProjection(kind) {
-    kind = ["per", "top", "front", "side", "free"].includes(kind) ? kind : "per";
+    kind = ["per", "top", "front", "side"].includes(kind) ? kind : "per";
     if (kind !== "per" && this.walking) this.walk(false);
     const was = this.proj;
     this.proj = kind;
@@ -1163,7 +1163,7 @@ export class Stage {
       if (was === "per") this._persKeep = { pos: this.persp.position.clone(), target: this.controls.target.clone() };
       this._useCamera(this.ortho);
     }
-    this.controls.enableRotate = kind === "per" || kind === "free";
+    this.controls.enableRotate = kind === "per";
     this.controls.maxPolarAngle = kind === "per" ? Math.PI * 0.495 : Math.PI;
     if (kind !== "per") this.fitRoom(true);
     this._setWire(kind !== "per");                 // every flat view is a line drawing
@@ -1230,16 +1230,7 @@ export class Stage {
       const k = this.proj;
       if (k === "top") this._orthoTo(new THREE.Vector3(c.x, 0, c.z), new THREE.Vector3(0, 1, 0.0005), size.x * m, size.z * m);
       else if (k === "front") this._orthoTo(c, new THREE.Vector3(0, 0, 1), size.x * m, size.y * m);
-      else if (k === "side") this._orthoTo(c, new THREE.Vector3(1, 0, 0), size.z * m, size.y * m);
-      else {
-        // free: from where it looks now (the first time: from the front,
-        // up and to one side)
-        const dir = this._freeSet && !instant
-          ? this.ortho.position.clone().sub(this.controls.target) : new THREE.Vector3(0.75, 0.6, 1);
-        this._freeSet = true;
-        const r = size.length() / 2;
-        this._orthoTo(c, dir, r * 2 * m, r * 1.6 * m);
-      }
+      else this._orthoTo(c, new THREE.Vector3(1, 0, 0), size.z * m, size.y * m);
       return;
     }
     // back off along the way it looks until every corner of the room is in
@@ -1258,17 +1249,17 @@ export class Stage {
     this._flyTo(c.clone().addScaledVector(dir, dist), c, instant);
   }
 
-  /** What a left-drag does: turn the view (Move Camera), or draw a box
-   *  round lights (Select Fixtures / Select Elements). */
-  setMouseMode(mode) {
-    this.mouseMode = ["camera", "fixtures", "elements"].includes(mode) ? mode : "camera";
+  /** What a left-drag does: turn the view, or (Select box) draw a box
+   *  round lights.  Right-drag turns the view while it is on. */
+  setBoxSelect(on) {
+    this.boxSelect = !!on;
     this._applyMouse();
-    return this.mouseMode;
+    return this.boxSelect;
   }
 
   _applyMouse() {
     const turn = this.controls.enableRotate ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
-    const sel = this.mouseMode !== "camera";
+    const sel = this.boxSelect;
     this.controls.mouseButtons = {
       LEFT: sel ? null : turn,
       MIDDLE: THREE.MOUSE.DOLLY,
@@ -1368,7 +1359,7 @@ export class Stage {
   }
 
   /** The grid under a flat view: a line every metre, every 5 m brighter,
-   *  on the floor (Top, Free) or the back wall (Front) or side (Side). */
+   *  on the floor (Plan) or the back wall (Front) or side (Side). */
   _gridUpkeep() {
     const R = this.room;
     if (!R) return;
@@ -1389,7 +1380,7 @@ export class Stage {
   }
 
   /** Which way a drag in this flat view moves a light: the plane it slides
-   *  in (Top and Free: level; Front: across and up; Side: along and up). */
+   *  in (Plan: level; Front: across and up; Side: along and up). */
   _plotPlane(at) {
     const n = this.proj === "front" ? new THREE.Vector3(0, 0, 1)
       : this.proj === "side" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
@@ -1474,7 +1465,7 @@ export class Stage {
     dom.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || !this.wire || !this.opts.onMoveLights || this.plotLocked) return;
       if (this.editing || this.pickOnce || this._follow || this.walking) return;
-      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || this.mouseMode === "elements") return;
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
       const inst = this._hit(ev);
       if (!inst) return;
       const plane = this._plotPlane(inst.holder.position);
@@ -1571,7 +1562,7 @@ export class Stage {
     return T;
   }
 
-  /** The point of the plan under a screen point: on the floor (Top, Free),
+  /** The point of the plan under a screen point: on the floor (Plan),
    *  or on the plane through the room's middle (Front, Side). */
   planPointAt(cx, cy, through = null) {
     const dom = this.renderer.domElement, r = dom.getBoundingClientRect();
@@ -1645,7 +1636,7 @@ export class Stage {
     labels.forEach((l, i) => {
       const el = layer.children[i];
       const p = l.at.clone().project(this.camera);
-      el.className = "stage-measure" + (l.beam ? " beam" : "");
+      el.className = "stage-measure" + (l.beam ? " throw" : "");
       if (el.textContent !== l.text) el.textContent = l.text;
       el.style.left = `${((p.x + 1) / 2 * w).toFixed(1)}px`;
       el.style.top = `${((1 - p.y) / 2 * h).toFixed(1)}px`;
@@ -2006,7 +1997,7 @@ export class Stage {
     return best;
   }
 
-  /** Mark the heads picked with Select Elements (an accent ring on each). */
+  /** Mark the heads picked by clicking (an accent ring on each). */
   setCells(head, cells) {
     this.cellPick = head && cells && cells.length ? { head: Number(head), cells: cells.map(Number) } : null;
     this.dirty = true;
@@ -2056,11 +2047,11 @@ export class Stage {
     // Shift-drag draws a box: every light inside it is selected (the
     // orbit waits).  Captured first, so the orbit never starts.
     let box = null;
-    // (Select Fixtures / Select Elements: a plain drag draws the box)
+    // (Select box: a plain drag draws the box)
     dom.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || this.editing || this.pickOnce || !this.opts.onBox || this.walking || this._follow) return;
       if (this._plotDragging) return;                        // a light is being moved (_plotDrag)
-      if (!ev.shiftKey && this.mouseMode === "camera") return;
+      if (!ev.shiftKey && !this.boxSelect) return;
       const wrap = dom.parentElement;
       const el = document.createElement("div");
       el.className = "stage-box";
@@ -2084,9 +2075,8 @@ export class Stage {
       b.el.remove();
       this.controls.enabled = true;
       if (!b.moved || !ev) return false;
-      const sel = this.mouseMode !== "camera";
       this.opts.onBox(this.headsInRect(b.x, b.y, ev.clientX, ev.clientY),
-        { add: ev.ctrlKey || ev.metaKey || (sel && ev.shiftKey) });
+        { add: ev.ctrlKey || ev.metaKey || (this.boxSelect && ev.shiftKey) });
       return true;
     };
     window.addEventListener("pointerup", (ev) => { if (endBox(ev)) down = null; }, true);
@@ -2104,7 +2094,7 @@ export class Stage {
       const h = inst ? inst.head : null;
       if (h !== this.hover) { this.hover = h; this.dirty = true; }
       dom.style.cursor = this.editing && this.editor && this.editor.drawing ? "crosshair"
-        : inst && this.wire && this.opts.onMoveLights && !this.plotLocked && this.mouseMode !== "elements" ? "grab"
+        : inst && this.wire && this.opts.onMoveLights && !this.plotLocked ? "grab"
           : inst ? "pointer" : "";
     });
     const up = (ev) => {
@@ -2124,14 +2114,14 @@ export class Stage {
       if (this.editing && this.editor) { this.editor.click(ev); return; }
       const inst = this._hit(ev);
       if (!inst) return;
-      // Select Elements: the head (cell) of a multi-head light under the pointer
-      const cell = this.mouseMode === "elements" ? this.cellAt(inst, ev.clientX, ev.clientY) : 0;
+      // the light is the one selected already: this click picks the head
+      // (cell) of a multi-head light under the pointer
+      const again = this.selected.size === 1 && this.selected.has(inst.head) && !ev.ctrlKey && !ev.metaKey;
+      const cell = again ? this.cellAt(inst, ev.clientX, ev.clientY) : 0;
       if (cell && this.opts.onElement) {
-        this.opts.onElement(inst.head, cell, { add: ev.shiftKey || ev.ctrlKey || ev.metaKey });
+        this.opts.onElement(inst.head, cell, { add: ev.shiftKey });
       } else if (this.opts.onPick) {
-        this.opts.onPick(inst.head, this.mouseMode === "camera"
-          ? { shift: ev.shiftKey, toggle: ev.ctrlKey || ev.metaKey }
-          : { add: ev.shiftKey, toggle: ev.ctrlKey || ev.metaKey });
+        this.opts.onPick(inst.head, { shift: ev.shiftKey, toggle: ev.ctrlKey || ev.metaKey });
       }
     };
     dom.addEventListener("pointerup", up);

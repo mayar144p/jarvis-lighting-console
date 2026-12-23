@@ -937,7 +937,7 @@ function renderProgCells() {
   const sig = heads.map((x) => x.head_no).join(",");
   if (sig !== cellsSel) {                                            // a new selection starts on All
     cellsSel = sig;
-    // ...unless the heads were picked in the 3D (Select Elements)
+    // ...unless the heads were picked in the 3D (a second click on the light)
     const want = state.pendingCells;
     state.cells = want && sig === String(want.head) ? [...want.cells] : [];
     state.pendingCells = null;
@@ -1759,7 +1759,7 @@ export function initProgrammer() {
     if (tab === "position") renderPad();
   });
   on("looks", () => { renderProgCells(); if (tab === "position") renderPad(); });
-  // heads of a multi-head light picked in the 3D (Select Elements), in this
+  // heads of a multi-head light picked in the 3D (a second click on the light), in this
   // window or the 3D's own window
   const cellsPicked = (m) => {
     if (!m || !Array.isArray(m.cells)) return;

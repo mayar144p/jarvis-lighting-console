@@ -180,55 +180,64 @@
     <!-- ---------------------------------------------------------- stage -->
     <section class="stage-wrap" id="stage-wrap" aria-label="3D stage">
       <div class="stage" id="stage"></div>
-      <!-- the 3D's toolbar: what the mouse does, the view, what is drawn -->
+      <!-- the 3D's toolbar: the view, what is shown, the tools; where the
+           output column is not on screen (the 3D's own window, full screen)
+           Blind / Live and BLACKOUT stand at its end -->
       <div class="vis-bar" id="vis-bar" role="toolbar" aria-label="3D view">
-        <div class="vis-seg" id="vis-mouse" role="group" aria-label="What the mouse does">
-          <button data-mouse="camera" class="on" title="Drag to turn the view round the room, right-drag to slide it, scroll to zoom"><span class="vis-long">Move </span>Camera</button>
-          <button data-mouse="fixtures" title="Click a light to select it (Shift adds it to the selection), or drag a box round lights to select them all. Right-drag turns the view"><span class="vis-long">Select </span>Fixtures</button>
-          <button data-mouse="elements" title="Click one head of a light with several (a bar, a multi-head light): colour and settings then go to that head only"><span class="vis-long">Select </span>Elements</button>
-        </div>
-        <button class="vis-btn" id="vis-fit" title="Fit the whole room in the view">Fit<span class="vis-long"> to whole room</span></button>
         <div class="vis-seg" id="vis-cams" role="group" aria-label="View">
-          <button data-cam="per" class="on" title="Perspective: the room shaded and lit, as the audience sees it">Per<span class="vis-long"> View</span></button>
-          <button data-cam="top" title="Straight down from above: a line drawing, white on black">Top<span class="vis-long"> View</span></button>
-          <button data-cam="front" title="From the front: a line drawing, white on black">Front<span class="vis-long"> View</span></button>
-          <button data-cam="side" title="From the side: a line drawing, white on black">Side<span class="vis-long"> View</span></button>
-          <button data-cam="free" title="Flat, with no perspective, turned any way you like (drag to turn it): a line drawing, white on black">Free<span class="vis-long"> View</span></button>
+          <button data-cam="per" class="on" title="The room in 3D, shaded and lit">3D</button>
+          <button data-cam="top" title="Straight down from above, to scale: a line drawing">Plan</button>
+          <button data-cam="front" title="From the front, to scale: a line drawing">Front</button>
+          <button data-cam="side" title="From the side, to scale: a line drawing">Side</button>
         </div>
+        <button class="vis-btn" id="vis-box" aria-pressed="false" title="Drag a box round lights to select them all (Shift adds). Right-drag moves the view while it is on">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5V2h3M7 2h2M11 2h3v3M14 7v2M14 11v3h-3M9 14H7M5 14H2v-3M2 9V7"/></svg><span>Select box</span></button>
         <select class="vis-select" id="vis-source" aria-label="What the 3D shows" title="What the 3D shows. Output: what the lights are doing. Programmer only: just what is in the programmer (the playbacks and buttons left out). Next GO: what the next GO of the playback you are working with (the one last touched on the dock) will look like. The lights themselves never change">
           <option value="output">Output</option>
           <option value="programmer">Programmer only</option>
           <option value="next">Next GO</option>
         </select>
-        <span class="vis-ind" id="vis-proj" title="Pers: a perspective view. Orth: a flat view, everything at its true size">Pers</span>
         <span class="vis-grow"></span>
-        <button class="hud-btn" id="vis-show" aria-haspopup="menu" title="What the 3D draws: zones, the crowd, lights only">Show ▾</button>
-        <button class="hud-btn" id="vis-capture" aria-haspopup="menu" title="A photo of the view, or a video for the client">Capture ▾</button>
-        <button class="hud-btn toggle on" id="people-btn" title="The crowd and performers (click for options)">Crowd ▾</button>
-        <button class="hud-btn toggle" id="zones-btn" title="Show the room's zones (dance floor, bar...)">Zones</button>
-        <button class="hud-btn toggle" id="lightsonly-btn" title="Lights only: hide the room, truss, stage, objects and crowd">Lights only</button>
-        <button class="hud-btn toggle arrange" id="arrange-btn" title="Arrange the venue: move lights, truss and objects, draw the room">
-          <svg viewBox="0 0 16 16"><path d="M8 1v14M1 8h14M8 1 6 3M8 1l2 2M8 15l-2-2M8 15l2-2M1 8l2-2M1 8l2 2M15 8l-2-2M15 8l-2 2"/></svg><span>Arrange<span class="vis-long"> the room</span></span></button>
-        <button class="hud-btn icon" id="fullscreen-btn" title="Stage full screen (Esc to leave)">
-          <svg viewBox="0 0 16 16"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>
+        <button class="vis-btn" id="vis-camera" aria-haspopup="menu" title="Where you look from: the named views, the crowd, the DJ booth, through a light, walk around, VR, your saved views">Camera ▾</button>
+        <button class="vis-btn" id="vis-show" aria-haspopup="menu" title="What is drawn: the crowd, zones, light numbers, sizes, the light map, layers">Show ▾</button>
+        <button class="vis-btn" id="vis-capture" aria-haspopup="menu" title="A photo of the view, or a video for the client">Capture ▾</button>
+        <button class="vis-btn toggle" id="arrange-btn" aria-pressed="false" title="Arrange the room: move lights, truss and objects, add things, draw the walls">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14M8 1 6 3M8 1l2 2M8 15l-2-2M8 15l2-2M1 8l2-2M1 8l2 2M15 8l-2-2M15 8l-2 2"/></svg><span>Arrange</span></button>
+        <button class="vis-btn icon" id="fullscreen-btn" title="Full screen (Esc to leave)" aria-label="Full screen">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>
         </button>
-        <button class="hud-btn" id="views-more" title="More: the named views (front, sides, plan, 3D, from the DJ booth), frame the selection, saved views, a photo, a video">&gt;&gt;</button>
-      </div>
-      <div class="venue-tools" id="venue-tools" hidden>
-        <div class="seg vertical">
-          <button id="vt-move" title="Move">Move</button>
-          <button id="vt-rotate" title="Rotate / aim">Rotate</button>
+        <div class="vis-keys" id="vis-keys" role="group" aria-label="Output">
+          <button class="vis-out" id="vis-out" aria-haspopup="menu"><i class="lamp" aria-hidden="true"></i><b>Blind</b></button>
+          <button class="blackout" id="vis-bo" title="Blackout: everything off at once">BLACKOUT</button>
         </div>
-        <button class="hud-btn" id="vt-draw" title="Draw on the plan: the walls (square, 45° or any angle, rounded corners), a zone, a door, pillars, a balcony, a ceiling area; the floor plan to trace">✎ Draw ▾</button>
-        <button class="hud-btn" id="vt-add" title="Add rigging (truss straight or curved, pole, pipe, tower, stand…) and objects (stage, DJ booth, bar, speakers, screens…)">+ Add ▾</button>
-        <button class="hud-btn" id="vt-rigging" title="The rigging library (circle, frame, corner, goal post… at real sizes and trim) and the rigging report (loads, pick-up points, parts)">Rigging…</button>
-        <button class="hud-btn" id="vt-room" title="The room: its shape and sizes, height, ceiling and floor; described in words or from a template; rounded corners">Room…</button>
-        <button class="hud-btn" id="vt-venues" title="My venues: save this venue, open a saved one; which way round the room is">Venue ▾</button>
-        <button class="hud-btn primary" id="vt-done" title="Leave arrange mode (Esc)">Done</button>
-        <input type="file" id="plan-file" accept="image/*,.pdf,application/pdf,.dxf,.dwg" hidden>
       </div>
+      <!-- Arrange: one panel beside the room (arrangepanel.js) -->
+      <aside class="arr" id="arrange-panel" hidden aria-label="Arrange the room">
+        <div class="arr-head">
+          <h2>Arrange</h2>
+          <button class="btn small primary" id="vt-done" title="Leave Arrange (Esc)">Done</button>
+        </div>
+        <div class="seg arr-tabs" id="arr-tabs" role="tablist" aria-label="Arrange">
+          <button role="tab" data-arr="add" title="Truss, pipes, stands, the stage, a bar, speakers, screens, furniture">Add</button>
+          <button role="tab" data-arr="draw" title="Walls, truss, zones, doors, pillars; a floor plan to trace; measure">Draw</button>
+          <button role="tab" data-arr="room" title="The room's shape and finish, which way round, your saved venues, the plot check">Room</button>
+        </div>
+        <div class="arr-body" id="arr-tab" role="tabpanel"></div>
+        <section class="arr-view" id="arr-sheet" hidden></section>
+        <section class="arr-view" id="arr-item" hidden aria-label="Selected item">
+          <div class="arr-bar">
+            <button class="btn small ghost" id="arr-back" title="Back (Esc)">‹ Back</button>
+            <div class="seg small" role="group" aria-label="What dragging does">
+              <button id="vt-move" title="Drag the arrows to move it">Move</button>
+              <button id="vt-rotate" title="Drag the ring to turn or aim it">Rotate</button>
+            </div>
+          </div>
+          <div class="arr-body venue-inspector" id="venue-inspector"></div>
+        </section>
+        <input type="file" id="plan-file" accept="image/*,.pdf,application/pdf,.dxf,.dwg" hidden>
+      </aside>
       <div class="stage-hud drawn-hud"><button class="drawn-chip" id="drawn-chip" hidden></button></div>
-      <div class="stage-hud bottom-right">
+      <div class="stage-hud bottom-right" id="stage-look">
         <label class="hud-slider" title="House lights: see the room with the rig dark">
           <span>House</span><input type="range" id="house" min="0" max="1" step="0.01" value="0.35">
         </label>
@@ -239,12 +248,13 @@
         <label class="hud-slider" title="Exposure: how bright the picture is, like a camera's - the lights themselves don't change. Double-click to put it back to the middle">
           <span>Exposure</span><input type="range" id="exposure" min="-2" max="2" step="0.1" value="0">
         </label>
-        <span class="vis-ind" id="vis-fps" title="How many pictures a second the 3D is drawing">FPS: 0</span>
+        <span class="vis-ind" id="vis-fps" hidden title="How many pictures a second the 3D is drawing">FPS: 0</span>
       </div>
+      <!-- the light you clicked: its name, address and level, Full, Out, Locate -->
+      <aside class="light-card" id="light-card" hidden aria-label="Selected light"></aside>
       <div class="draw-hint" id="draw-hint" hidden></div>
-      <aside class="venue-inspector" id="venue-inspector" hidden aria-label="Selected item"></aside>
       <div class="stage-hud bottom-left hint" id="stage-hint">
-        Drag to orbit · right-drag to pan · scroll to zoom · click a light to select · drag it to move (Shift = height)
+        Drag to turn · right-drag to slide · scroll to zoom · click a light to select it
       </div>
       <div class="now-playing" id="now-playing" hidden></div>
     </section>

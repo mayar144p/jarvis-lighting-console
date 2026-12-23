@@ -11,6 +11,7 @@ import { $, $$, h, menu, modal, promptBox, toast, confirmBox } from "./ui.js";
 import { atPointer, rowMenu } from "./fixtures.js";
 import { openVideoDialog, stopVideo, recording } from "./videorec.js";
 import { toggleLightMap, lightMapOn } from "./lightmap.js";
+import { initLightCard } from "./lightcard.js";
 import { vrSupported } from "/js/stage/vr.js";
 
 // a VR headset this browser can use (asked once, and again when one is plugged in)
@@ -102,7 +103,7 @@ function syncRig() {
     ? "The stage is empty - add fixtures and they appear here, modelled for their type and brand."
     : document.body.classList.contains("arranging")
       ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
-      : "Drag to orbit · right-drag to pan · scroll to zoom · click a light to select · Shift-drag to box-select · Arrange to move things";
+      : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
 }
 
 async function loadUnderlay(id) {
@@ -288,9 +289,7 @@ export function initStage() {
     },
     onPick: (head, mods) => {
       const cur = new Set((state.snap && state.snap.selected) || []);
-      if (mods.add) {                                    // Select Fixtures: Shift adds
-        select([head], { add: true });
-      } else if (mods.toggle) {
+      if (mods.toggle) {
         if (cur.has(head)) { cur.delete(head); select([...cur]); } else select([head], { add: true });
       } else if (mods.shift && cur.size) {
         const nums = patch().map((h) => h.head_no);
@@ -302,7 +301,7 @@ export function initStage() {
       }
     },
     onElement: (head, cell, mods) => pickElement(head, cell, mods),
-    // a light dragged in a flat view (Top / Front / Side / Free): one undo
+    // a light dragged in a flat view (Plan / Front / Side): one undo
     // step; dropped on a truss or pipe it hangs there
     onMoveLights: (moves, rig) => run("place_many", { moves, rig }, rig ? { toast: true } : {}),
     onPlotEdit: (what, at) => plotEdit(what, at),
@@ -326,6 +325,7 @@ export function initStage() {
   on("looks", (looks) => stage.setLooks(looks, 90));
 
   initVisBar();
+  initLightCard();
   const haze = $("#haze");
   try { haze.value = localStorage.getItem("haze.haze") ?? haze.value; } catch (e) { /* ignore */ }
   stage.setOptions({ haze: +haze.value });
@@ -366,24 +366,11 @@ export function initStage() {
     exposure.addEventListener("input", () => { stage.setOptions({ exposure: +exposure.value }); keep("exposure", exposure.value); });
     exposure.addEventListener("dblclick", () => { exposure.value = "0"; stage.setOptions({ exposure: 0 }); keep("exposure", "0"); });
   }
-  const toggle = (id, key, dflt) => {
-    const btn = $(id);
-    const on = pref(key, dflt ? "1" : "0") === "1";
-    btn.classList.toggle("on", on);
-    stage.setOptions({ [key]: on });
-    btn.addEventListener("click", () => {
-      const now = !btn.classList.contains("on");
-      btn.classList.toggle("on", now);
-      stage.setOptions({ [key]: now });
-      keep(key, now ? "1" : "0");
-    });
-  };
-  toggle("#zones-btn", "zones", false);
-  toggle("#lightsonly-btn", "lightsOnly", false);
-  // arranging the venue needs the venue: Lights only goes off
-  $("#arrange-btn").addEventListener("click", () => {
-    if ($("#lightsonly-btn").classList.contains("on")) $("#lightsonly-btn").click();
-  });
+  // what is drawn (Show ▾), remembered on this computer
+  const turn = (key, now) => { stage.setOptions({ [key]: now }); keep(key, now ? "1" : "0"); };
+  stage.setOptions({ zones: pref("zones", "0") === "1", lightsOnly: pref("lightsOnly", "0") === "1" });
+  // arranging the room needs the room: Lights only goes off
+  $("#arrange-btn").addEventListener("click", () => { if (stage.options.lightsOnly) turn("lightsOnly", false); });
   const dance = pref("dance", "1") === "1";
   // the crowd is off until asked for: it hid the rig (the choice is remembered)
   stage.setOptions({ people: pref("people", "0") === "1", dance, shadows: pref("shadows", "1") === "1" });
@@ -394,44 +381,36 @@ export function initStage() {
     document.body.classList.add("hint-seen");
     try { localStorage.setItem("haze.stagehint", "1"); } catch (e) { /* private */ }
   }, { once: true });
-  $("#people-btn").classList.toggle("on", stage.options.people);
-  $("#people-btn").addEventListener("click", (e) => crowdMenu(e.currentTarget, keep));
-  $("#views-more").addEventListener("click", (e) => viewsMenu(e.currentTarget));
-  // Show ▾: what the 3D draws, ticked (the old keys stay, out of sight, and do the work)
+  $("#vis-camera").addEventListener("click", (e) => cameraMenu(e.currentTarget));
+  // Show ▾: what the 3D draws, ticked
   $("#vis-show").addEventListener("click", (e) => {
     const btn = e.currentTarget;
     const tick = (on) => (on ? "✓ " : "   ");
-    const onOf = (id) => $(id).classList.contains("on");
+    const flat = stage.proj !== "per";
+    const O = stage.options;
     menu(btn, [
-      { label: tick(onOf("#zones-btn")) + "Zones", hint: "dance floor, bar, VIP...", run: () => $("#zones-btn").click() },
-      { label: tick(onOf("#lightsonly-btn")) + "Lights only", hint: "no room, truss, stage or crowd", run: () => $("#lightsonly-btn").click() },
-      { label: tick(stage.options.people) + "The crowd", run: () => {
-        const now = !stage.options.people;
-        stage.setOptions({ people: now });
-        $("#people-btn").classList.toggle("on", now);
-        keep("people", now ? "1" : "0");
-      } },
+      { label: tick(O.people) + "The crowd", run: () => turn("people", !O.people) },
       { label: "The crowd…", hint: "dancing, shadows, how many", run: () => crowdMenu(btn, keep) },
+      { label: tick(O.zones) + "Zones", hint: "dance floor, bar, VIP...", run: () => turn("zones", !O.zones) },
+      { label: tick(O.lightsOnly) + "Lights only", hint: "no room, truss, stage or crowd", run: () => turn("lightsOnly", !O.lightsOnly) },
+      { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
+      "-",
+      { label: tick(O.labels !== false) + "Light numbers", hint: flat ? "" : "every light's on the plans; the selected ones in 3D", run: () => {
+        const now = O.labels === false;
+        stage.setOptions({ labels: now });
+        keep("plotLabels", now ? "1" : "0");
+      } },
+      { label: tick(!!O.roomSizes) + "Room sizes", hint: "on the plans", run: () => turn("roomSizes", !O.roomSizes) },
+      { label: tick(O.beamInfo !== false) + "Throw and beam size", hint: "one light selected: how far it throws, how wide it lands", run: () => turn("beamInfo", O.beamInfo === false) },
+      { label: "Colour the lights on the plans…", hint: { type: "by type", universe: "by universe" }[O.plotColour] || "one colour", run: () => colourMenu(btn, keep) },
+      { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
       "-",
       { label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
         const other = stage.proj === "top" ? "per" : "top";
         window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
       } },
-      "-",
-      { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
-      "-",
-      { label: tick(stage.options.labels !== false) + "Light numbers", hint: "every light's number on the plan views; the selected ones in 3D", run: () => {
-        const now = stage.options.labels === false;
-        stage.setOptions({ labels: now });
-        keep("plotLabels", now ? "1" : "0");
-      } },
-      { label: tick(!!stage.options.roomSizes) + "Room sizes", hint: "the width, depth and height, on the plan views", run: () => { stage.setOptions({ roomSizes: !stage.options.roomSizes }); keep("roomSizes", stage.options.roomSizes ? "1" : "0"); } },
-      { label: tick(stage.options.beamInfo !== false) + "Throw and beam size", hint: "one light selected: how far it throws, how wide it lands", run: () => { stage.setOptions({ beamInfo: stage.options.beamInfo === false }); keep("beamInfo", stage.options.beamInfo === false ? "0" : "1"); } },
-      { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
-      "-",
-      ...[["plain", "Lights in one colour"], ["type", "Colour the lights by type"], ["universe", "Colour the lights by universe"]].map(([m, l]) => ({
-        label: tick((stage.options.plotColour || "plain") === m) + l, hint: m === "plain" ? "" : "on the plan views, with a key",
-        run: () => { stage.setPlotColour(m); keep("plotColour", m); } })),
+      { label: "The makers' 3D bodies and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
+      { label: tick(!$("#vis-fps").hidden) + "Frames per second", run: () => { const b = $("#vis-fps"); b.hidden = !b.hidden; keep("fps", b.hidden ? "0" : "1"); } },
     ]);
   });
   $("#vis-capture").addEventListener("click", (e) => menu(e.currentTarget, captureItems()));
@@ -461,6 +440,13 @@ function updateNowPlaying() {
   }));
 }
 
+function colourMenu(btn, keep) {
+  const cur = stage.options.plotColour || "plain";
+  menu(btn, [["plain", "Lights in one colour"], ["type", "Colour the lights by type"], ["universe", "Colour the lights by universe"]].map(([m, l]) => ({
+    label: (cur === m ? "✓ " : "   ") + l, hint: m === "plain" ? "" : "with a key",
+    run: () => { stage.setPlotColour(m); keep("plotColour", m); } })));
+}
+
 const DENSITY = [["Light", 0.2], ["Medium", 0.45], ["Packed", 0.8]];
 
 function crowdMenu(btn, keep) {
@@ -471,7 +457,6 @@ function crowdMenu(btn, keep) {
   menu(btn, [
     { label: tick(shown) + "Show the crowd", run: () => {
       stage.setOptions({ people: !shown });
-      $("#people-btn").classList.toggle("on", !shown);         // (the crowd's own key, not the menu's anchor)
       keep("people", !shown ? "1" : "0");
     } },
     { label: tick(stage.options.dance) + "Dancing", run: () => {
@@ -521,28 +506,28 @@ export async function realBodies(again = false) {
 }
 
 // ------------------------------------------------------------ the toolbar
-// What the mouse does, Fit to whole room, the views, Pers / Orth and the
-// frame rate, as on a pro desk's visualiser.
+// The view (3D, Plan, Front, Side), Select box, what the 3D shows, and the
+// menus: Camera (where you look from), Show (what is drawn), Capture.
 function initVisBar() {
   const bar = $("#vis-bar");
   const wrap = $("#stage-wrap");
   // the 3D sits under the toolbar, however many rows it wraps to
-  const fit = () => wrap.style.setProperty("--vis-h", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+  // (on the page too: a window over the 3D leaves the toolbar, and its BLACKOUT, free)
+  const fit = () => { for (const el of [wrap, document.documentElement]) el.style.setProperty("--vis-h", `${Math.ceil(bar.getBoundingClientRect().height)}px`); };
   new ResizeObserver(fit).observe(bar);
   fit();
   const keep = (k, v) => { try { localStorage.setItem("haze." + k, v); } catch (e) { /* private */ } };
   const pref = (k, d) => { try { return localStorage.getItem("haze." + k) || d; } catch (e) { return d; } };
-  const mouse = (mode) => {
-    stage.setMouseMode(mode);
-    $$("#vis-mouse button").forEach((b) => b.classList.toggle("on", b.dataset.mouse === stage.mouseMode));
-    keep("visMouse", stage.mouseMode);
-  };
-  $$("#vis-mouse button").forEach((b) => b.addEventListener("click", () => mouse(b.dataset.mouse)));
+  const box = $("#vis-box");
+  box.addEventListener("click", () => {
+    const now = stage.setBoxSelect(!stage.boxSelect);
+    box.classList.toggle("on", now);
+    box.setAttribute("aria-pressed", String(now));
+  });
   $$("#vis-cams button").forEach((b) => b.addEventListener("click", () => {
     stage.setProjection(b.dataset.cam);          // (Arrange works in every view)
     keep("visCam", stage.proj);
   }));
-  $("#vis-fit").addEventListener("click", () => stage.fitRoom());
   // what the 3D shows (the engine's setting: every 3D window follows it)
   const src = $("#vis-source");
   // (Next GO: the playback in focus on the desk, which the desk window tells the engine)
@@ -558,7 +543,6 @@ function initVisBar() {
   };
   on("snapshot", showSource);
   showSource();
-  mouse(pref("visMouse", "camera"));
   try { stage.setLayers(JSON.parse(pref("layers", "{}"))); } catch (e) { /* none saved */ }
   stage.setPlotColour(pref("plotColour", "plain"));
   stage.setOptions({ roomSizes: pref("roomSizes", "0") === "1", beamInfo: pref("beamInfo", "1") === "1" });
@@ -566,13 +550,14 @@ function initVisBar() {
   if (pref("plotLabels", "1") === "0") stage.setOptions({ labels: false });
   // a second view (Show ▾ → Open a second view): ?window=stage&view=top
   const asked = new URLSearchParams(location.search).get("view");
-  const cam = ["per", "top", "front", "side", "free"].includes(asked) ? asked : pref("visCam", "per");
+  const cam = ["per", "top", "front", "side"].includes(asked) ? asked : pref("visCam", "per");
   if (cam !== "per") setTimeout(() => stage.setProjection(cam), 600);   // once the room is in
   showProjection(stage.proj);
-  // pictures a second, twice a second (dimmed while nothing moves)
+  // pictures a second (Show ▾ → Frames per second), twice a second, dimmed while nothing moves
   const fps = $("#vis-fps");
+  fps.hidden = pref("fps", "0") !== "1";
   setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden || fps.hidden) return;
     const idle = performance.now() - (stage._lastDraw || 0) > 1200;
     const text = `FPS: ${idle ? 0 : stage.fps}`;
     if (fps.textContent !== text) fps.textContent = text;
@@ -607,17 +592,17 @@ function openLayers() {
 
 function showProjection(kind) {
   $$("#vis-cams button").forEach((b) => b.classList.toggle("on", b.dataset.cam === kind));
-  const ind = $("#vis-proj");
-  if (ind) ind.textContent = kind === "per" ? "Pers" : "Orth";
+  $("#stage-wrap").dataset.cam = kind;            // (House, Haze and Exposure are for the 3D only)
 }
 
-/** Select Elements: one head of a multi-head light.  The light is
- *  selected and the programmer's Heads row picks that head (in this window
- *  and in the desk's other windows). */
+/** A second click on the selected light: one head of a multi-head light.
+ *  The programmer's Heads row picks that head (in this window and in the
+ *  desk's other windows).  The same head again: the whole light. */
 function pickElement(head, cell, mods) {
   const sel = (state.snap && state.snap.selected) || [];
   const same = sel.length === 1 && sel[0] === head;
-  let cells = [cell];
+  const now = (same && state.cells) || [];
+  let cells = now.length === 1 && now[0] === cell ? [] : [cell];
   if (mods.add && same && state.cells && state.cells.length) {
     const cur = new Set(state.cells);
     if (cur.has(cell)) cur.delete(cell); else cur.add(cell);
@@ -629,10 +614,11 @@ function pickElement(head, cell, mods) {
   stage.setCells(head, cells);
   emit("cells", { head, cells });
   try { new BroadcastChannel("haze.cells").postMessage({ head, cells }); } catch (e) { /* an old browser */ }
+  if (!cells.length) { toast(`#${head}: the whole light`, "", 2500); return; }
   toast(`#${head}: head${cells.length > 1 ? "s" : ""} ${cells.join(", ")} picked - colour and settings go to ${cells.length > 1 ? "them" : "it"} only`, "", 3500);
 }
 
-// a photo of the view, or a video (Capture ▾, and the >> menu)
+// a photo of the view, or a video (Capture ▾)
 function captureItems() {
   return [
     { label: "Take a photo", hint: "the view at 4K, as a PNG", run: () => {
@@ -648,31 +634,30 @@ function captureItems() {
   ];
 }
 
-function viewsMenu(btn) {
+/** Camera ▾: every place to look from. */
+function cameraMenu(btn) {
   const v = (state.snap && state.snap.venue) || {};
   const sel = (state.snap && state.snap.selected) || [];
   const cams = v.cameras || [];
   menu(btn, [
-    ...[["front", "Front", "1"], ["left", "House left", "2"], ["right", "House right", "3"], ["back", "Back", "4"],
-      ["top", "Plan", "5"], ["overview", "Whole room (3D)", "6"]].map(([v, l]) => ({ label: l, run: () => stage.view(v) })),
+    { label: "Fit the whole room", run: () => stage.fitRoom() },
     { label: "Frame the selection", hint: sel.length ? "" : "the whole rig", run: () => stage.frame(sel.length ? sel : null) },
     "-",
-    { label: "From the crowd", hint: "Eye level on the dance floor", run: () => stage.viewCrowd() },
-    { label: "From the DJ booth", hint: "Looking the way the DJ faces", run: () => stage.viewStage() },
-    { label: "Through the selected light", hint: sel.length ? `Down #${sel[0]}'s beam` : "Select a light first",
+    ...[["front", "Front"], ["left", "House left"], ["right", "House right"], ["back", "Back"],
+      ["top", "From above"], ["overview", "Whole room, from a corner"]].map(([k, l]) => ({ label: l, run: () => stage.view(k) })),
+    "-",
+    { label: "From the crowd", hint: "eye level on the dance floor", run: () => stage.viewCrowd() },
+    { label: "From the DJ booth", hint: "looking the way the DJ faces", run: () => stage.viewStage() },
+    { label: "Through the selected light", hint: sel.length ? `down #${sel[0]}'s beam` : "select a light first",
       disabled: !sel.length, run: () => stage.lookThrough(sel[0]) },
     { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D to move, drag to look, Esc stops", run: () => {
       if (stage.walking) { stage.walk(false); return; }
       stage.walk(true, () => toast("Stopped walking"));
       toast("Walking: W A S D (or arrows) to move, Shift to run, drag to look round, Esc to stop", "", 5000);
     } },
-    ...captureItems(),
-    { label: lightMapOn(stage) ? "✓ Light map (lux)" : "Light map (lux)", hint: "how much light lands where",
-      run: () => toggleLightMap(stage) },
     { label: stage.xrOn ? "Leave VR" : "Walk round in VR", disabled: !vrOK && !stage.xrOn,
       hint: vrOK || stage.xrOn ? "a headset: the room, the rig and the lights, live" : "needs a VR headset and a browser with VR (Chrome / Edge with a PC headset, a headset's own browser)",
       run: startVR },
-    { label: "The makers' 3D bodies and gobos", hint: "from GDTF Share, for the 3D only", run: realBodies },
     "-",
     ...cams.map((c) => ({ label: "★ " + c.name, run: () => stage.setCamera({ pos: c.pos, target: c.target }) })),
     { label: "Save this view…", run: async () => {
@@ -682,9 +667,7 @@ function viewsMenu(btn) {
       const r = await run("venue_camera", { name: name.trim(), pos: cam.pos.map((n) => +n.toFixed(2)), target: cam.target.map((n) => +n.toFixed(2)) });
       if (r.ok) toast(`Saved view "${name.trim()}"`, "ok");
     } },
-    cams.length ? { label: "Delete a saved view…", run: async () => {
-      const name = await promptBox("Delete view", `Which one? (${cams.map((c) => c.name).join(", ")})`, "");
-      if (name) run("venue_camera", { name: name.trim(), remove: true }, { toast: true });
-    } } : null,
+    cams.length ? { label: "Delete a saved view…", run: () => setTimeout(() => menu(btn, cams.map((c) => ({
+      label: `Delete ${c.name}`, danger: true, run: () => run("venue_camera", { name: c.name, remove: true }, { toast: true }) }))), 0) } : null,
   ]);
 }

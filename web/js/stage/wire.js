@@ -1,4 +1,4 @@
-// The flat views (Top / Front / Side / Free) are drawings in black and
+// The flat views (Plan / Front / Side) are drawings in black and
 // white, in the desk's own greys, as on a pro visualiser's plot: every solid swaps its surface for
 // a flat fill in its own grey (the room darkest, rigging and objects
 // darker, the lights a solid mid grey) and gets its edges drawn as lines

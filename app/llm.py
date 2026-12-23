@@ -139,7 +139,7 @@ _SEES = re.compile(r"vision|\bvl\b|[-_.]vl\b|vl[-_]|llava|gemma-?3|gemma-?4|mini
                    r"gpt-4o|gpt-4\.1|gpt-5|o3|o4|gemini|claude|grok-.*vision|internvl", re.I)
 BLIND_NOTE = ("[A picture was attached, but the AI answering now can't see pictures. Say so in one line - "
               "they can switch to an AI that sees (Settings -> AI) or trace a floor plan (Arrange -> Draw -> "
-              "Upload a floor plan) - and don't guess what it shows.]")
+              "A floor plan to trace) - and don't guess what it shows.]")
 
 
 def _blind_models() -> set[str]:
