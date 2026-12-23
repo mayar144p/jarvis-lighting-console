@@ -15,7 +15,7 @@ import { openAddDialog, openHelp, openSettings, saveShow, openCueDialog, openSho
 import { askCopilot } from "./copilot.js";
 import { HAS_3D, stagePanel } from "./view3d.js";
 import { openMacros, macroCandidates } from "./macros.js";
-import { SETTINGS_PAGES, openSettingsAt } from "./settings.js";
+import { SETTINGS_PAGES, CONNECT_PAGES, openSettingsAt } from "./settings.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
 
 const lazy = (mod, fn, ...args) => import(mod).then((m) => m[fn](...args));
@@ -54,6 +54,9 @@ const ACTIONS = [
   { t: "Check the show", k: "check the show ready preflight doors gig before show diagnose doctor problems wrong", run: () => openShowCheck() },
   { t: "Settings", k: "settings preferences options", run: () => openSettings() },
   // every Settings page, opened at that page
+  ...CONNECT_PAGES.map(([key, name, words]) => ({ t: `Connect: ${name}`, k: `connect settings ${name.toLowerCase()} ${words}`, run: () => openSettingsAt(key) })),
+  { t: "Fixture library…", k: "settings fixture library import gdtf qxf ofl inbox types", run: () => openSettingsAt("library") },
+  { t: "Match colours across brands…", k: "colour match calibrate led brands same red", run: () => lazy("./colourmatch.js", "openColourMatch") },
   ...SETTINGS_PAGES.map(([key, name, words]) => ({ t: `Settings: ${name}`, k: `settings ${name.toLowerCase()} ${words}`, run: () => openSettingsAt(key) })),
   // every Set up step
   { t: "Import a plot (MVR)…", k: "import mvr plot vectorworks capture", run: () => lazy("./dialogs.js", "importMvr") },

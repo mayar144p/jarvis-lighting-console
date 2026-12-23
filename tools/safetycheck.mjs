@@ -107,7 +107,7 @@ await act("select_heads", { heads: [1] });
 await act("set_intensity", { level: 20 });
 await sleep(1200);
 const upd = await p.evaluate(() => { const b = document.querySelector("#prog-update"); return { t: b.textContent, d: b.disabled }; });
-check("the programmer has Update, naming the cue it merges into", /Update PB1/.test(upd.t) && !upd.d, JSON.stringify(upd));
+check("the programmer has Update, naming the cue it merges into", /Update Cue 1/.test(upd.t) && !upd.d, JSON.stringify(upd));
 
 // the playback fader and options are a finger's size
 await p.evaluate(() => import("/app/playbacks.js").then((m) => m.setBottom && m.setBottom("faders")));

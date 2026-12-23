@@ -1,24 +1,24 @@
 /* Haze - the desk's look: the Palettes tab.
  *
- * What the show has saved, in four fixed pools: the looks across the top,
- * then the colours (half the width), the positions and the beams.  A tile
+ * What the show has saved, in four fixed pools: the looks, the
+ * colours, the positions and the beams, one under the other, each with its
+ * name in front.  A tile
  * is numbered and named; a colour shows its colour, a beam its gobo; it is
  * lit while the selected lights hold it, quiet when they can't take it.
  */
 
-.pools { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px 20px; align-content: start; }
-.pool { grid-column: span 12; min-width: 0; }
-.pool-colour { grid-column: span 6; }
-.pool-position, .pool-beam { grid-column: span 3; }
-/* a narrow programmer: the colours over the positions and beams */
-@container (max-width: 800px) {
-  .pool-colour { grid-column: span 12; }
-  .pool-position, .pool-beam { grid-column: span 6; }
+.pools { display: grid; align-content: start; }
+.pool { display: grid; grid-template-columns: calc(104px * var(--ctl)) minmax(0, 1fr); gap: 6px 16px; min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.pool:first-child { padding-top: 0; }
+.pool:last-child { border-bottom: 0; }
+/* a narrow programmer: the name over its tiles */
+@container (max-width: 560px) {
+  .pool { grid-template-columns: minmax(0, 1fr); }
 }
-.pool header { display: flex; align-items: center; gap: 8px; min-height: var(--h); margin-bottom: 6px; }
+.pool header { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 8px; }
 .pool header h3 { flex: 1; margin: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
 .pool header .count { color: var(--text-3); font-weight: 500; }
-.pool header .look-search { width: calc(220px * var(--ctl)); height: var(--h-s); margin: 0; }
+.pool header .look-search { width: 100%; height: var(--h-s); margin: 0; }
 
 /* a look: its colours along the top, its name and what it holds; a tap
    plays it, its ⋯ updates, renames, makes a button, deletes */
@@ -37,7 +37,7 @@
 .look-more:hover { background: var(--pressed); color: var(--text); }
 
 /* the tiles of a pool */
-.pool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); gap: 4px; }
+.pool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(96px * var(--ctl)), 1fr)); gap: 6px; }
 .pool-tile {
   position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; height: calc(56px * var(--ctl));
   padding: 0 6px 5px; overflow: hidden; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); text-align: left;
@@ -61,3 +61,4 @@
 .pool-offer { color: var(--text-2); white-space: normal; line-height: 1.2; }
 .pool-x { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); border-radius: var(--r); color: var(--text-3); }
 .pool-x:hover { background: var(--hover); color: var(--text); }
+.pool-none { grid-column: 1 / -1; margin: 0; }

@@ -622,7 +622,7 @@ class ShowMixin:
                                  text=items[-1]["text"] + " Fix puts a stand under each, at the height it is.")
         movers = [h for h in self.patch if "pan" in h["map"] or "tilt" in h["map"]]
         if movers and not self.floor_safe:
-            add("warn", f"Stay-on-the-floor is off for {len(movers)} moving light(s).", "Position tab → Stay on the floor", "floor_safe")
+            add("warn", f"Stay-on-the-floor is off for {len(movers)} moving light(s).", "Room → Movements fit the dance floor", "floor_safe")
         lasers = [h for h in self.patch if any(r in LASER_ROLES for r in h["map"])]
         if lasers:
             add("info", f"{len(lasers)} laser(s): output only while ARMED; KILL FX stops everything.", "")
@@ -633,7 +633,7 @@ class ShowMixin:
         err_at = self.output.get("last_error_at")
         if self.output.get("errors") and err_at is not None and time.monotonic() - err_at < READY_ERROR_WINDOW_S:
             add("bad", f"{self.output['errors']} DMX send error(s): {self.output.get('last_error') or ''}".strip(),
-                "Settings → Output", "output")
+                "Connect → Output", "output")
         if not self.show_file:
             add("warn", "The show has never been saved.", "Show ▾ → Save", "save")
         # the design judged by the room's rules (app/showreview.py)

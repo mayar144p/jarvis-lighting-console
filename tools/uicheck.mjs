@@ -330,9 +330,9 @@ const STEPS = [
   ["15-sfx", async (p) => { await sel(H.sfx)(p); await p.click('#prog-tabs [data-tab="sfx"]', { timeout: 10000 }); await p.waitForTimeout(500); }, { click: '.tab-pane[data-pane="sfx"]' }],
   ["16-faders", async (p) => { await sel(H.few.slice(0, 3))(p); await p.click('#pb-mode [data-mode="faders"]'); await p.waitForTimeout(500); }, { click: "#pb-strip" }],
   ["17-buttons", async (p) => { await p.click('#pb-mode [data-mode="buttons"]'); await p.waitForTimeout(600); }],
-  ["18-buttons-edit", async (p) => { await p.click("#qb-edit"); await p.waitForTimeout(500); }],
-  ["19-timeline", async (p) => { await p.click("#qb-edit"); await p.click('#pb-mode [data-mode="timeline"]'); await p.waitForTimeout(700); }, { click: "#tl" }],
-  ["20-fixtures-menus", async (p) => { await p.click('#pb-mode [data-mode="faders"]'); await p.click("#fx-more"); await p.waitForTimeout(300); }],
+  ["18-buttons-edit", async (p) => { await p.click('#nav [data-page="buttons"]'); await p.waitForTimeout(500); }],
+  ["19-timeline", async (p) => { await p.click('#nav [data-page="timeline"]'); await p.waitForTimeout(700); }, { click: "#tl" }],
+  ["20-fixtures-menus", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click('#pb-mode [data-mode="faders"]'); await p.click("#fx-more"); await p.waitForTimeout(300); }],
   ["21-show-menu", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.waitForTimeout(400); }],
   ["22-tempo-menu", async (p) => { await closeAll(p); if (await p.isVisible("#tempo-more")) await p.click("#tempo-more"); await p.waitForTimeout(300); }],
   ["23-views-menu", async (p) => { await closeAll(p); await p.click("#views-more"); await p.waitForTimeout(300); }],
@@ -376,14 +376,19 @@ const STEPS = [
   ["59-autopilot", async (p) => { await closeAll(p); await mod(p, "autopilot.js", "openAutopilot"); await p.waitForTimeout(400); }],
   ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigDialog", "add"); await p.waitForTimeout(500); }],
   // Set up: the patch table, its universes, Before the show and the light picked
-  ["60b-setup", async (p) => { await closeAll(p); await p.click('#mode-seg [data-mode="setup"]'); await p.waitForTimeout(700);
+  ["60b-setup", async (p) => { await closeAll(p); await p.click('#nav [data-page="lights"]'); await p.waitForTimeout(700);
     await p.click("#su-rows tr:first-child").catch(() => {}); await p.waitForTimeout(500); }],
-  ["61-gig-live", async (p) => { await closeAll(p); await p.click('#mode-seg [data-mode="live"]'); await p.waitForTimeout(600); await closeAll(p); }],
+  // Set up's other pages, and Connect's settings one after the other
+  ["60c-checklist", async (p) => { await closeAll(p); await p.click('#nav [data-page="check"]'); await p.waitForTimeout(600); }],
+  ["60d-room", async (p) => { await closeAll(p); await sel(H.movers)(p); await p.click('#nav [data-page="room"]'); await p.waitForTimeout(700); }],
+  ["60e-connect", async (p) => { await closeAll(p); await p.click('#nav [data-page="connect"]'); await p.waitForTimeout(700); }, { click: ".cn-list" }],
+  ["60f-cues", async (p) => { await closeAll(p); await p.click('#nav [data-page="cues"]'); await p.waitForTimeout(600); }],
+  ["61-gig-live", async (p) => { await closeAll(p); await p.click('#nav [data-page="play"]'); await p.waitForTimeout(600); await closeAll(p); }],
   ["62-stage-full", async (p) => { await closeAll(p); await p.click("#fullscreen-btn"); await p.waitForTimeout(600); }],
   ["63-end", async (p) => {
     await p.keyboard.press("Escape"); await closeAll(p);
     // (back to Program from Live: step 61)
-    await p.click('#mode-seg [data-mode="program"]', { timeout: 5000 }).catch(() => {});
+    await p.click('#nav [data-page="program"]', { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(300);
   }],
 ];
@@ -428,7 +433,7 @@ for (const [width, tall] of SIZES) {
   if (!rigBuilt) { await buildRig(p); rigBuilt = true; await p.reload(); await p.waitForTimeout(1800); }
   else await quiet(p);   // each width starts from the same quiet desk as the first
   // an empty show opens in Set up; the steps below check the programmer
-  await p.click('#mode-seg [data-mode="program"]').catch(() => {});
+  await p.click('#nav [data-page="program"]').catch(() => {});
   await p.waitForTimeout(300);
   const dir = join(outDir, String(width));
   mkdirSync(dir, { recursive: true });

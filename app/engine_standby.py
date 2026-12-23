@@ -6,7 +6,7 @@ the main desk live and takes over the lights if the main one stops.
                       changed - and what is live now: each playback's cue
                       and fader, the master, blackout, the programmer, the
                       timeline and the buttons that are on.
-    The backup desk   Settings -> Backup desk: the main's address and
+    The backup desk   Connect -> Spare desk: the main's address and
                       pairing code.  It copies the show and the live state
                       twice a second, with its own output OFF (two desks
                       sending to the same lights flicker).  Cue actions
@@ -38,7 +38,7 @@ TIMEOUT_S = 1.5
 def _host_ok(host: str) -> str:
     host = str(host or "").strip().removeprefix("http://").rstrip("/")
     if not host or len(host) > 100 or not all(c.isalnum() or c in ".-:[]" for c in host):
-        raise ValueError("the main desk's address is like 192.168.1.20:8787 (Show it: Settings -> Other computers on the main desk)")
+        raise ValueError("the main desk's address is like 192.168.1.20:8787 (Desk -> Other computers, phones and tablets on the main desk shows it)")
     return host
 
 

@@ -18,7 +18,7 @@ import math
 # the movement effects this module drives (fxlib names)
 KINDS = ("circle", "figure_eight", "pan_sweep", "tilt_bounce", "fan_pan", "range")
 RANGE_MODES = ("bounce", "loop", "once")
-# and a shape of your own: key points the heads go round (Move tab -> Shapes)
+# and a shape of your own: key points the heads go round (Effects -> Shapes)
 ALL_KINDS = KINDS + ("shape",)
 MAX_POINTS = 32
 

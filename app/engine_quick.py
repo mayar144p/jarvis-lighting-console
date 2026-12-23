@@ -294,7 +294,7 @@ class QuickMixin:
         knobs, a roam (its zones), a saved shape or a step effect."""
         rp = rp if isinstance(rp, dict) else {}
         if name == "roam":
-            # a roam made on the Move tab: its zones, speed, size, beat
+            # a roam made on the Effects tab: its zones, speed, size, beat
             zones = rp.get("zones") if isinstance(rp.get("zones"), list) else [rp.get("zones")] if rp.get("zones") else []
             zones = [str(z)[:40] for z in zones if z][:8]
             if not zones:

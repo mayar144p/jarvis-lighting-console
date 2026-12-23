@@ -1280,7 +1280,7 @@ def test_command_line(tmp: Path) -> None:
               dimmer_wire(pars[0]) == 255, str(dimmer_wire(pars[0])))
         r = cmd("1 go")
         check("a bare number before go is a CUE, not a head",
-              r.get("ok") and "PB1" in r["summary"]
+              r.get("ok") and "cue list 1" in r["summary"]
               and r.get("steps", [{}])[0].get("action") == "cue_go",
               str(r.get("steps")))
 

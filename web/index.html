@@ -257,13 +257,13 @@
       <!-- the tabs, and what is selected (and which of its heads) on the same line -->
       <div class="prog-head">
         <nav class="tabs prog-tabs" id="prog-tabs" role="tablist" aria-label="Programmer">
+          <button role="tab" data-tab="desk" aria-selected="true" title="Saved: your looks, colours, positions and beams - tap one and the selected lights take it">Saved</button>
           <button role="tab" data-tab="colour" aria-selected="false" title="Colour: mix it, saved colours, white">Colour</button>
-          <button role="tab" data-tab="position" aria-selected="false" title="Position: pan, tilt, aim and movement">Position</button>
-          <button role="tab" data-tab="beam" aria-selected="false" title="Beam: gobo, prism, zoom, focus, strobe…">Beam</button>
-          <button role="tab" data-tab="fx" aria-selected="false" title="Effects: chases, waves, movements, step effects">Effects</button>
+          <button role="tab" data-tab="position" aria-selected="false" title="Position: where the lights point">Position</button>
+          <button role="tab" data-tab="beam" aria-selected="false" title="Beam: gobo, prism, zoom, focus, strobe, and every other channel">Beam</button>
+          <button role="tab" data-tab="fx" aria-selected="false" title="Effects: movements, chases, waves, gradients - and what is running">Effects</button>
           <button role="tab" data-tab="laser" aria-selected="false" title="Lasers" hidden>Laser</button>
           <button role="tab" data-tab="sfx" aria-selected="false" title="Special effects: confetti, CO2, fog, flame…" hidden>Special FX</button>
-          <button role="tab" data-tab="desk" aria-selected="true" title="Palettes: your looks, colours, positions and beams - tap one and the selected lights take it">Palettes</button>
         </nav>
         <span class="prog-sel" id="prog-sel"></span>
         <div class="prog-heads" id="prog-heads" hidden></div>
@@ -285,18 +285,14 @@
           <button class="chip warn open-chip" id="open-chip" hidden>⚠ may stay dark</button>
         </div>
         <div class="prog-work">
-        <!-- the tab's parts (Point / Move / Zones...) -->
-        <div class="prog-strip" id="prog-strip"><div class="prog-subslot" id="prog-subslot"></div></div>
         <div class="prog-body" id="prog-body">
-        <div class="open-warn" id="open-warn" hidden></div>
 
-        <!-- Palettes: what the show has saved, in four fixed pools -->
+        <!-- Saved: what the show has, in four fixed pools (saved with Save…) -->
         <div class="tab-pane" data-pane="desk" hidden>
           <div class="pools" id="pools">
             <section class="pool pool-looks">
               <header><h3>Looks <span class="count" id="pool-looks-n"></span></h3>
-                <input class="look-search" id="look-search" type="search" placeholder="Find a look (name, colour, effect…)" hidden>
-                <button class="btn small" id="preset-rec" title="Save what is on the lights now as a named look">+ Save look</button></header>
+                <input class="look-search" id="look-search" type="search" placeholder="Find a look (name, colour, effect…)" hidden></header>
               <div class="look-grid" id="preset-list"></div>
             </section>
             <section class="pool pool-colour"><header><h3>Colours <span class="count" id="pool-colour-n"></span></h3></header><div class="pool-tiles" id="pool-colour"></div></section>
@@ -307,7 +303,7 @@
 
         <div class="tab-pane" data-pane="colour" hidden>
           <div class="mode-hint" id="mode-hint" hidden></div>
-          <!-- the wheel and its hex | the saved colours | the quick colours, white and its temperature -->
+          <!-- the wheel, its hex and a photo | the quick colours, white and its temperature, then the saved colours -->
           <div class="col-grid">
             <div class="col-pick">
               <div class="picker" id="picker">
@@ -317,11 +313,8 @@
                 <label class="hex-field"><span>Hex</span><input type="text" id="hex-in" maxlength="7" spellcheck="false" placeholder="#ffffff"></label>
                 <i class="hex-swatch" id="hex-swatch" aria-hidden="true"></i>
               </div>
+              <button class="btn small" id="photo-look" title="A photo of another show or a mood picture: its main colours on the selected lights, or the AI copies the whole look">Look like a photo…</button>
               <span class="reach" id="colour-reach"></span>
-            </div>
-            <div class="col-saved">
-              <h3 class="col-h">Saved colours</h3>
-              <div class="palette-strip" data-kind="colour"></div>
             </div>
             <div class="col-quick">
               <h3 class="col-h col-quick-h">Quick colours</h3>
@@ -331,76 +324,93 @@
               <div class="colour-extra" id="colour-extra"></div>
               <label class="kelvin-row" id="kelvin-row"><span>Temperature</span>
                 <input type="range" id="kelvin" min="2000" max="10000" step="100" value="5600"><output id="kelvin-out">5600 K</output></label>
-              <button class="btn small" id="colour-match" title="LEDs differ between brands: match this model's colours to the rest of the rig">Match colours across brands…</button>
-              <button class="btn small" id="photo-look" title="A photo of another show or a mood picture: its main colours on the selected lights, or the AI copies the whole look">Look like a photo…</button>
+            </div>
+            <div class="col-saved">
+              <h3 class="col-h">Saved colours</h3>
+              <div class="palette-strip" data-kind="colour"></div>
             </div>
           </div>
         </div>
 
         <div class="tab-pane" data-pane="position" hidden>
-          <div id="move-aim" data-in="point"></div>
-          <section class="mv-sec mv-pt" id="mv-pt" data-in="point">
-            <h3>Pan / tilt</h3>
+          <div id="move-aim"></div>
+          <section class="mv-sec mv-pt" id="mv-pt">
+            <div class="pt-h"><h3>Saved positions</h3>
+              <select class="select" id="aim-mark" title="Point the selection at a performer mark"><option value="">Aim at a mark…</option></select></div>
+            <div class="palette-strip" data-kind="position"></div>
+            <div class="pt-h"><h3>By hand</h3><span class="pad-read" id="pad-read">pan – · tilt –</span></div>
             <div class="mv-pt-row">
               <div class="pad" id="pad" aria-label="Pan and tilt pad" title="Drag: pan left-right, tilt up-down">
                 <div class="pad-grid"></div>
                 <div class="pad-dot" id="pad-dot"></div>
               </div>
-              <div id="move-nudge"></div>
+              <div class="pt-side">
+                <div id="move-nudge"></div>
+                <div class="aim-row">
+                  <label class="field inline"><span>Pan °</span><input type="number" id="aim-pan" step="1"></label>
+                  <label class="field inline"><span>Tilt °</span><input type="number" id="aim-tilt" step="1"></label>
+                  <button class="btn small" id="aim-btn">Aim</button>
+                </div>
+                <div class="aim-row">
+                  <button class="btn small" id="aim-home" title="Pan and tilt to the middle of their travel">Home</button>
+                  <button class="btn small" data-pt="flip" title="FLIP: the same spot, reached from the other end of the travel (pan half a turn, tilt the other way)">Flip</button>
+                  <button class="btn small" data-pt="mirror_pan" title="MIRROR: pan reversed about the middle - left becomes right">Mirror</button>
+                </div>
+              </div>
             </div>
-            <div class="pad-read" id="pad-read">pan – · tilt –</div>
-            <div class="aim-row">
-              <label class="field inline"><span>Pan °</span><input type="number" id="aim-pan" step="1"></label>
-              <label class="field inline"><span>Tilt °</span><input type="number" id="aim-tilt" step="1"></label>
-              <button class="btn small" id="aim-btn">Aim</button>
-              <button class="btn small ghost" id="aim-home" title="Pan and tilt to the middle of their travel">Home</button>
-              <button class="btn small ghost" data-pt="flip" title="FLIP: the same spot, reached from the other end of the travel (pan half a turn, tilt the other way)">Flip</button>
-              <button class="btn small ghost" data-pt="mirror_pan" title="MIRROR: pan reversed about the middle - left becomes right">Mirror</button>
-            </div>
-            <div class="row-btns aim-tools">
-              <select class="select" id="aim-mark" title="Point the selection at a performer mark"><option value="">Aim at a mark…</option></select>
-            </div>
-            <div class="palette-strip" data-kind="position"></div>
           </section>
-          <div id="move-panel"></div>
         </div>
 
         <div class="tab-pane" data-pane="beam" hidden>
           <div class="palette-strip" data-kind="beam"></div>
-          <div class="beam-quick" id="beam-quick" data-in="quick"></div>
-          <div class="attr-list" id="attr-list" data-in="all"></div>
+          <div class="beam-cols">
+            <div class="beam-quick" id="beam-quick"></div>
+            <div class="attr-list" id="attr-list" aria-label="Every channel, its quick values under it"></div>
+          </div>
         </div>
 
+        <!-- Effects, one page: everything that can run on the left; on the
+             right the one picked and what is running now -->
         <div class="tab-pane" data-pane="fx" hidden>
-          <div data-in="effects">
-          <h3>Effect library</h3>
-          <p class="muted small" id="fxlib-note">Only effects the selection can actually run are shown.</p>
-          <div class="fx-grid" id="fx-grid"></div>
-          <div class="fx-params" id="fx-params"></div>
-          </div>
-          <div data-in="running">
-          <h3>Running</h3>
-          <div class="fx-running" id="fx-running"><p class="muted small">No effects running.</p></div>
-          </div>
-          <div data-in="paint">
-          <h3>Step effects <small class="muted">from your own looks</small></h3>
-          <div class="fx-running" id="stepfx-list"></div>
-          <h3>Paint the rig <small class="muted">gradients, pictures and video across the lights</small></h3>
-          <div class="pix-pane" id="pix-pane"></div>
-          </div>
-          <details class="more" data-in="effects">
-            <summary>Custom wave on one attribute</summary>
-            <div class="lfo">
-              <label class="field"><span>Attribute</span><select id="lfo-attr"></select></label>
-              <label class="field"><span>Wave</span><select id="lfo-wave"><option>sine</option><option>saw</option><option>square</option><option>triangle</option><option>random</option></select></label>
-              <label class="field"><span>Speed Hz</span><input type="number" id="lfo-speed" value="1" min="0.01" max="20" step="0.1"></label>
-              <label class="field"><span>Spread °</span><input type="number" id="lfo-spread" value="0" min="0" max="720" step="15"></label>
-              <button class="btn" id="lfo-run">Run</button>
+          <div class="fxp" id="fxp" data-pick="move">
+            <div class="fxp-lib">
+              <div id="move-panel"></div>
+              <section class="fxp-sec">
+                <h3>Effects</h3>
+                <div class="fx-grid" id="fx-grid"></div>
+              </section>
+              <section class="fxp-sec">
+                <h3>Step effects <small class="muted">from your own looks</small></h3>
+                <div class="fx-running" id="stepfx-list"></div>
+              </section>
+              <section class="fxp-sec">
+                <h3>Paint the rig <small class="muted">gradients, patterns, pictures and video across the lights</small></h3>
+                <div class="pix-pane" id="pix-pane"></div>
+              </section>
+              <details class="more fxp-sec">
+                <summary>Custom wave on one attribute</summary>
+                <div class="lfo">
+                  <label class="field"><span>Attribute</span><select id="lfo-attr"></select></label>
+                  <label class="field"><span>Wave</span><select id="lfo-wave"><option>sine</option><option>saw</option><option>square</option><option>triangle</option><option>random</option></select></label>
+                  <label class="field"><span>Speed Hz</span><input type="number" id="lfo-speed" value="1" min="0.01" max="20" step="0.1"></label>
+                  <label class="field"><span>Spread °</span><input type="number" id="lfo-spread" value="0" min="0" max="720" step="15"></label>
+                  <button class="btn" id="lfo-run">Run</button>
+                </div>
+              </details>
             </div>
-          </details>
+            <aside class="fxp-side">
+              <section class="fxp-sec fx-now" id="fx-now"></section>
+              <section class="fxp-sec" id="move-knobs"></section>
+              <section class="fxp-sec fx-params" id="fx-params"></section>
+              <section class="fxp-sec fxp-run" aria-label="Running">
+                <header class="fxp-run-h"><h3>Running</h3><span class="row-btns" id="fx-stops"></span></header>
+                <div class="fx-running" id="fx-running"><p class="muted small">Nothing is running.</p></div>
+              </section>
+            </aside>
+          </div>
         </div>
 
-        <div class="tab-pane" data-pane="laser" hidden><div id="laser-pane"></div></div>
+        <div class="tab-pane" data-pane="laser" hidden><div id="laser-pane"></div><div id="laser-safe"></div></div>
         <div class="tab-pane" data-pane="sfx" hidden><div id="sfx-pane"></div></div>
 
         </div>
@@ -417,8 +427,8 @@
         <div class="prog-in" id="prog-in" hidden></div>
         <span class="grow"></span>
         <button class="btn" id="prog-update" title="Update: merge the programmer into the cue that is on">Update</button>
-        <!-- one Save: what is on the lights, as a button, the next cue, or both -->
-        <button class="btn rec" id="prog-record" aria-haspopup="menu" title="Save what is on the lights: as a button, as the next cue, or both">Save…</button>
+        <!-- the one Save: what is on the lights, as a button, a cue, a look, a palette or a move -->
+        <button class="btn rec" id="prog-record" aria-haspopup="menu" title="Save what is on the lights: as a button, a cue, a look, a palette or a move">Save…</button>
         <span class="muted small prog-why" id="prog-why" aria-live="polite"></span>
       </div>
     </section>
@@ -501,6 +511,8 @@
           </div>
         </div>
         <div class="tl" id="tl" hidden>
+          <!-- no tracks yet: three ways to start (timeline.js) -->
+          <div class="tl-start" id="tl-start" hidden></div>
           <div class="tl-body">
             <div class="tl-heads" id="tl-heads"></div>
             <div class="tl-scroll" id="tl-scroll">

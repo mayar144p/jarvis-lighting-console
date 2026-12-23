@@ -153,7 +153,7 @@ const sizes = async (sel) => p.evaluate((s) => [...document.querySelectorAll(s)]
   .map((el) => { const r = el.getBoundingClientRect(); return [s, Math.round(r.width), Math.round(r.height)]; }), sel);
 const small = [];
 const look = async (sels) => { for (const s of sels) for (const [sel, w, ht] of await sizes(s)) if (w < MIN || ht < MIN) small.push(`${sel} ${w}x${ht}`); };
-await look([".qbtn", "#bo-btn", "#pb-relall", "#mode-seg button", ".pb-mode button"]);
+await look([".qbtn", "#bo-btn", "#pb-relall", "#nav button", ".pb-mode button"]);
 await p.evaluate(() => document.querySelector('#pb-mode button[data-mode="faders"]').click());
 await sleep(600);
 await look([".pb-btns .go", ".pb-btns .flash", ".pb-btns button", ".pb .vfader", ".pb-pages button"]);

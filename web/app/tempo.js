@@ -54,7 +54,24 @@ export function tap() {
 
 export const downbeat = () => run("tempo_sync", { beat: 1 }, { toast: "Beat 1 is now" });
 
-function openMenu(anchor) {
+// the desk's Speed master: every running effect and button at once (one
+// effect's own speed is with its knobs, on the Effects tab)
+const speedPct = () => Math.round(100 * ((state.lite && state.lite.speed_master) || (state.snap && state.snap.speed_master) || 1));
+function speedMenu(anchor) {
+  const now = speedPct();
+  const set = (pct) => run("speed_master", { pct }, { toast: true });
+  menu(anchor, [
+    ...[[50, "Half speed", "½×"], [75, "A little slower", "¾×"], [100, "As set", "1×"], [150, "A little faster", "1½×"], [200, "Twice as fast", "2×"]]
+      .map(([pct, label, hint]) => ({ label: (now === pct ? "✓ " : "") + label, hint, run: () => set(pct) })),
+    "-",
+    { label: "Type a percentage…", run: async () => {
+      const v = await promptBox("Speed of every effect", "Per cent (100 = as set, 5 to 400)", String(now), { ok: "Set" });
+      if (v && +v > 0) set(+v);
+    } },
+  ]);
+}
+
+export function openMenu(anchor) {
   const t = tempo() || {};
   menu(anchor, [
     { label: "Tap on the beat", run: tap },
@@ -69,6 +86,7 @@ function openMenu(anchor) {
     { label: "Faster  +0.5", run: () => run("tempo_nudge", { bpm: 0.5 }) },
     { label: "Slower  −0.5", run: () => run("tempo_nudge", { bpm: -0.5 }) },
     "-",
+    { label: `Speed of every effect: ${speedPct()}%…`, hint: "the Speed master: all that runs, faster or slower", run: () => speedMenu(anchor) },
     { label: (t.follow ? "✓ " : "") + "Speed master follows the tempo", hint: "120 BPM = 1×", run: () => run("tempo_set", { follow: !t.follow }, { toast: true }) },
     { label: (t.prodj ? "✓ " : "") + "Listen to the CDJs (Pro DJ Link)",
       hint: t.prodj && t.deck ? `following ${t.deck.name || "deck " + t.deck.device}${t.deck.master ? " (master)" : ""}` : "tempo + the bar from the master deck",
@@ -77,7 +95,7 @@ function openMenu(anchor) {
       hint: t.link ? (t.link.peers ? `${t.link.peers} app(s) in the session${t.link.synced ? ", in time" : ", measuring…"}` : "no Link app found yet")
         : "tempo + the bar from Live, Traktor, rekordbox, djay… on this network",
       run: () => run("tempo_link", { state: !t.link }, { toast: true }) },
-    { label: "MIDI clock", hint: "from the desk's MIDI, or Settings → MIDI on this device", disabled: true },
+    { label: "MIDI clock", hint: "from the desk's MIDI, or Connect → MIDI controllers", disabled: true },
     "-",
     { label: "Sound: listen to the room…", hint: "the music plays the lights", run: () => import("./sounddialog.js").then((m) => m.openSoundDialog()) },
     { label: "Autopilot…", hint: "a cue list plays itself on the phrase", run: () => import("./autopilot.js").then((m) => m.openAutopilot()) },

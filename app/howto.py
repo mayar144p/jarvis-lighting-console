@@ -173,7 +173,8 @@ PHRASES: dict[str, str] = {
     "hide the 3d": "workspaces no 3d", "earlier version": "shows versions", "acts weird": "report problem light",
     "problem report": "report bug", "tips off": "look help tips", "circle movement": "effects movement circle",
     "colour chase": "effects chase", "color chase": "effects chase", "dimmer chase": "effects chase dimmer",
-    "stop everything": "safety blackout kill", "at once": "kill blackout", "fire co2": "co2 special effects",
+    "stop everything": "safety blackout kill", "a stage": "venue stage deck arrange room walls", "cue follows": "palettes looks saved update programmer",
+    "at once": "kill blackout", "fire co2": "co2 special effects",
 }
 
 

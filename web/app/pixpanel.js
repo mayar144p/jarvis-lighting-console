@@ -231,7 +231,6 @@ async function makeWall() {
 function panelKey() { return selectedPanels().map((p) => `${p.head_no}:${p.cols}x${p.rows}`).join(","); }
 function panelNote() {
   const ps = selectedPanels();
-  if (!ps.length) return "No pixel panel or bar in the rig.";
   const sizes = [...new Set(ps.map((p) => `${p.cols} × ${p.rows}`))];
   return `${ps.length} with pixels: ${sizes.join(", ")}`;
 }
@@ -318,10 +317,10 @@ export function renderPix(force = false) {
   key = k;
   const file = h("input", { type: "file", accept: "image/*,video/*", hidden: true,
     onchange: (e) => { addFile(e.target.files[0]); e.target.value = ""; } });
-  box.replaceChildren(
+  box.replaceChildren(...[
     gradientBlock(),
     matrixBlock(() => renderPix(true)),
-    h("div.pix-row", h("span.k", "Panels"),
+    !selectedPanels().length ? null : h("div.pix-row", h("span.k", "Panels"),
       h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
       h("button.btn.small", { title: "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play",
         onclick: () => openDraw(null, { pickPicture: true }) }, "PNG onto the panels…"),
@@ -336,6 +335,6 @@ export function renderPix(force = false) {
       title: "A picture or a video, kept with the show (the desk plays a video by itself)" }, "+ Picture or video…"),
       h("button.btn.small", { onclick: addNdi, title: ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..."
         : "NDI works in the Haze desktop app" }, "+ NDI source…")),
-    h("p.muted.small", "Pixel bars and panels count cell by cell. Bring the lights up first: this paints colour, not brightness."));
+    h("p.muted.small", (selectedPanels().length ? "Pixel bars and panels count cell by cell. " : "") + "Bring the lights up first: this paints colour, not brightness.")].filter(Boolean));
 }
 

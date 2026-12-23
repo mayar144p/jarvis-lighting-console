@@ -1,19 +1,17 @@
-// The Move tab: point lights with one tap, nudge them while watching the
-// real beam, run a movement that stays where they are aimed, slow
-// everything with the Speed master, and give one light its own range.
+// Moving lights, in three places: Position (point them with one tap, nudge
+// them while watching the real beam), Effects (movements that stay where they
+// are aimed, their knobs beside them) and the Room page (where beams may go,
+// and each light's own range).
 //
 // Built from the venue (spots come from its dance floor and zones) and the
 // engine's movement effects (app/motion.py): a shape of a given size around
 // the aim, fitted inside each light's range, never faster than its motor.
-import { beatSelect, spaceSelect, fxKnobs } from "./programmer.js";
+import { fxSide } from "./programmer.js";
 import { knob, TURN_PRESETS } from "./speedpick.js";
-import { tap as tapTempo, tempo } from "./tempo.js";
 import { get } from "./api.js";
 import { state, on, selectionHeads } from "./store.js";
 import { run } from "./actions.js";
 import { $, h, toast, promptBox, confirmBox, menu } from "./ui.js";
-import { openCueDialog } from "./dialogs.js";
-import { focusedPlayback } from "./playbacks.js";
 import { aimBlock, followGlide } from "./aimfollow.js";
 import { shapesRow, setShapeKnobs, shapes } from "./shapeeditor.js";
 
@@ -59,7 +57,6 @@ function loadKnobs(sel) {
 }
 let fine = false;
 let lastKey = "";
-let masterHeldUntil = 0;
 let own = { key: "", attrs: [] };         // the selection's own motor channels (Wave spin...)
 
 // ---------------------------------------------------- a light's own moves
@@ -175,7 +172,7 @@ const NEEDS = { circle: "both", figure_eight: "both", pan_sweep: "pan", fan_pan:
 const canRun = (name, ax = axes()) => { const n = NEEDS[name]; return !n || (n === "both" ? ax.both : ax[n]); };
 const lasers = () => selectionHeads().filter((x) => (x.map || []).some((r) => r === "laser_on" || r === "laser_y" || r.startsWith("laser_beam")));
 const EYE_SAFE_M = 3;                      // beams stay at least this high over a crowd
-// the programmer's own movements - the only ones the Move tab changes: a
+// the programmer's own movements - the only ones the Effects tab changes: a
 // button's (or a cue's, the timeline's) is that button's, and a knob turned
 // here must never replace or retune it
 const running = () => ((state.snap && state.snap.fx) || []).filter((f) => MOVE_KINDS.has(f.lib) && (f.from || "programmer") === "programmer");
@@ -206,6 +203,7 @@ setShapeKnobs(() => ({ ...params(), zoneName: knobs.zone ? zoneName() : "" }));
 
 async function startMove(name) {
   lastLib = name;
+  fxSide("move");
   knobs.showAB = name === "range";
   rememberKnobs();
   const heads = movers().map((x) => x.head_no);
@@ -255,6 +253,7 @@ function spotsBlock() {
   }
   const floor = spots.some((s) => s.key === "floor");
   return h("div.mv-spotbox",
+    h("h3", "Point at"),
     h("div.mv-spots", ...spots.map((s, i) => {
       // two zones with the same name (two DJ zones): numbered, not "DJ DJ"
       const same = spots.filter((x) => x.label === s.label);
@@ -302,7 +301,6 @@ function roamBlock() {
     roamSlider(),
     h("button.btn.small", { title: "The selected moving lights wander inside these zones",
       onclick: () => run("roam", { zones: [...roamPick], percent: roamPct }, { toast: true }) }, roaming.length ? "Roam (again)" : "Start roaming"),
-    roaming.length ? h("button.btn.small", { title: "A button that plays this roam (these zones, this speed) on these lights only, or their group", onclick: () => import("./programmer.js").then((m) => m.makeHoldButton()) }, "Make a button…") : null,
     roaming.length ? h("button.btn.small.ghost", { onclick: () => Promise.all(roaming.map((f) => run("stop_fx", { id: f.id }))) }, "Stop") : null);
 }
 
@@ -312,18 +310,12 @@ function roamBlock() {
 function zonesBlock() {
   const snap = state.snap || {};
   const zs = (snap.venue && snap.venue.zones) || [];
-  const keep = zs.filter((z) => z.kind === "keepout");
   const staying = (snap.patch || []).filter((x) => (x.stay || []).length);
   const name = (id) => (zs.find((z) => z.id === id) || {}).name || "a zone";
-  const teach = (tab, label, title) => h("button.btn.small", { title, onclick: () => import("./roomteach.js").then((m) => m.openRoomTeach(tab)) }, label);
-  return section("Where the beams may go",
-    h("p.muted.small", (keep.length ? `Kept out: ${keep.map((z) => z.name || "keep-out").join(", ")}.` : "Nothing kept out yet.") + " "
-      + (staying.length ? `${staying.length} light(s) stay in ${[...new Set(staying.flatMap((x) => x.stay.map(name)))].join(" / ")}.` : "No light is held in a zone.")
-      + " Everything they play is held: cues, palettes, effects, roams."),
-    h("div.row-btns",
-      teach("keepout", "Not here (keep out)…", "Point a light at a wall, the bar staff, the DJ: no beam goes there"),
-      teach("stay", "Keep lights in a zone…", "These lights' beams stay inside the zones you pick"),
-      teach("zone", "Mark out a zone…", "Point a light at the corners of the dance floor, the bar...")));
+  return section("Keep lights in a zone",
+    h("p.muted.small", (staying.length ? `${staying.length} light${staying.length === 1 ? " stays" : "s stay"} in ${[...new Set(staying.flatMap((x) => x.stay.map(name)))].join(" / ")}.` : "No light is held in a zone.")
+      + " Everything a held light plays stays inside: cues, palettes, effects, roams."),
+    h("div.row-btns", h("button.btn", { title: "These lights' beams stay inside the zones you pick", onclick: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) }, "Keep lights in a zone…")));
 }
 
 // Movements fit the dance floor: every mover's own pan/tilt range for the
@@ -349,7 +341,7 @@ function floorBlock() {
       snap.floor_lock ? toggle("Cues & aims too (old)", "everything", true,
         "This show holds everything on the floor the old way - Keep lights in a zone (above) does it exactly; tap to turn this off") : null),
     h("div.mv-row",
-      h("span.muted.small", `${n} moving light(s) know where the floor is.`),
+      h("span.muted.small", n === 1 ? "1 moving light knows where the floor is." : `${n} moving lights know where the floor is.`),
       h("button.btn.small", {
         title: "Point the selection at the front, right, back and left of the floor in turn - check each real beam lands on it",
         onclick: async () => {
@@ -371,7 +363,7 @@ function nudgeBlock() {
     title, onclick: () => run("nudge", { axis, step: sign * step() }, { silentError: false }),
   }, label);
   // nudge while watching the real beam; a position worth keeping is saved
-  // with the palette strip's + Save (there was a second Save spot here)
+  // with Save… (there was a second Save spot here)
   return h("div.mv-nudgebox", { title: "Nudge: a small step while you watch the real beam" },
     h("div.mv-nudge",
       h("div.mv-pad",
@@ -380,11 +372,6 @@ function nudgeBlock() {
           title: "Fine: tiny steps for exact focus", onclick: () => { fine = !fine; render(true); },
         }, fine ? "fine" : "coarse"), btn("→", "pan", 1, "Pan right"),
         h("span"), btn("↓", "tilt", -1, "Tilt down"), h("span"))));
-}
-
-function bpmText() {
-  const t = tempo();
-  return t && t.source !== "manual" ? `${Math.round(t.bpm)} BPM` : "Tap";
 }
 
 // Who a button made here plays on: the group, when the selection is
@@ -411,8 +398,7 @@ async function makeButton(button, label) {
 // Move speed: THIS movement's speed - the whole move, its pan and tilt
 // speeds together (their balance kept).  It changes the movement running on
 // the selected lights without a restart, and a button made from it keeps it.
-// Other buttons and effects are not touched (that is the desk's Speed
-// master, below: every effect at once).
+// Other buttons and effects are not touched.
 function moveSpeed() {
   const input = h("input.mv-mult", { type: "range", min: 10, max: 400, step: 5, value: Math.round(knobs.mult * 100) });
   const out = h("span.mono.small", `${Math.round(knobs.mult * 100)}%`);
@@ -437,30 +423,40 @@ function moveSpeed() {
       h("button.chip", { onclick: set(200) }, "2×")));
 }
 
-// the desk's Speed master: EVERY running effect and button at once - kept
-// small, and said plainly, so it is not mistaken for this movement's speed
-function speedMaster() {
-  const cur = (state.lite && state.lite.speed_master) || (state.snap && state.snap.speed_master) || 1;
-  const out = h("span.mono.small.mv-master-v", `${Math.round(cur * 100)}%`);
-  const set = (pct) => () => { out.textContent = pct + "%"; masterHeldUntil = Date.now() + 1500; run("speed_master", { pct }, { silentError: true }); };
-  // Tap tempo: the desk's beat clock (the pill in the top bar); the Speed
-  // master follows it, 120 BPM = 1x, so 60 BPM halves and 240 doubles
-  const tap = h("button.chip.mv-tap", { title: "Tap on the beat (or T). 120 BPM = 1×",
-    onpointerdown: (e) => {
-      e.preventDefault();
-      tapTempo().then((r) => { if (r && r.tempo) tap.textContent = `${Math.round(r.tempo.bpm)} BPM`; });
-    } }, bpmText());
-  return h("div.mv-row.mv-desk", { title: "The desk's Speed master: every effect and button at once (the Speed fader on the buttons page too)" },
-    h("span.k.small", "All effects"), out, h("span.small.muted", cur !== 1 ? "every button and effect runs at this speed" : "the desk's Speed master"),
-    h("span.chip-row", cur !== 1 ? h("button.chip", { onclick: set(100) }, "back to 1×") : null, tap));
+// the movements on the SELECTED lights only (one a button runs on another
+// light is that light's, and showed up here whichever light was picked)
+function movesHere() {
+  const mine = new Set(movers().map((x) => x.head_no));
+  return running().filter((f) => f.heads.some((n) => mine.has(n)));
 }
 
+/** Effects' first section: what can move the selected lights. */
 function movementBlock() {
-  // the movements on the SELECTED lights only (one a button runs on another
-  // light is that light's, and showed up here whichever light was picked)
-  const mine = new Set(movers().map((x) => x.head_no));
-  const act = running().filter((f) => f.heads.some((n) => mine.has(n)));
-  const theirs = othersOn(mine);
+  const act = movesHere();
+  return h("section.fxp-sec.mv-move", { title: "Movements run around where the lights point now. They fit the dance floor - or the zone a light is kept in - and no beam crosses a keep-out zone (the Room page)." },
+    h("h3", "Movements"),
+    h("div.mv-tiles", ...MOVES.filter(([name]) => canRun(name)).map(([name, label, icon]) => h("button.mv-tile" + (act.some((f) => f.lib === name) || (name === "range" && knobs.showAB) ? ".on" : ""), {
+      title: params().zone ? `${label} across the ${zoneName()}` : `${label} around where the lights point now`, onclick: () => startMove(name),
+    }, h("b", icon), h("span", label)))),
+    axes().both ? shapesRow() : h("p.muted.small", axes().tilt ? "These lights only tilt: Bounce is the movement they can do."
+      : "These lights only pan: Sweep and Fan are the movements they can do."),
+    myMoves(act),
+    axes().both ? roamBlock() : null);
+}
+
+let playing = "";
+let moreOpen = false;                     // the finer knobs stay as they were left
+/** Beside the effects: the knobs of the movement picked or running. */
+function knobsBlock() {
+  const act = movesHere();
+  if (act[0] && act[0].lib !== "range") {         // what it plays now, wherever it was changed (a phone, a command)
+    const p = act[0].params || {}, now = `${act[0].id}:${p.speed}:${p.size}`;
+    if (now !== playing) {
+      playing = now;
+      if (p.speed && !p.beats) knobs.secs = Math.round(10 / p.speed) / 10;
+      if (p.size) knobs.size = p.size;
+    }
+  }
   // tap or type the seconds for one turn; what runs changes as it runs
   const secs = knob({ label: "Speed", unit: "s / turn", value: knobs.secs, min: 0.5, max: 200, presets: TURN_PRESETS, invert: true,
     minusTitle: "Faster (fewer seconds)", plusTitle: "Slower (more seconds)",
@@ -472,35 +468,27 @@ function movementBlock() {
       }
     } });
   const abOn = knobs.showAB || act.some((f) => f.lib === "range");
-  // three columns across the panel (it was one long column that scrolled):
-  // the movements and my moves | how the movement goes | A -> B, the speeds,
-  // what is running
-  return h("div.mv-sec.mv-move", { title: "Movements run around where the lights point now. They fit the dance floor - or the zone a light is kept in - and no beam crosses a keep-out zone (Zones & limits)." },
-    h("div.mv-col.mv-col-shapes",
-      h("div.mv-tiles", ...MOVES.filter(([name]) => canRun(name)).map(([name, label, icon]) => h("button.mv-tile" + (act.some((f) => f.lib === name) || (name === "range" && knobs.showAB) ? ".on" : ""), {
-        title: params().zone ? `${label} across the ${zoneName()}` : `${label} around where the lights point now`, onclick: () => startMove(name),
-      }, h("b", icon), h("span", label)))),
-      axes().both ? shapesRow() : h("p.muted.small", axes().tilt ? "These lights only tilt: Bounce is the movement they can do."
-        : "These lights only pan: Sweep and Fan are the movements they can do."),
-      myMoves(act)),
-    h("div.mv-col.mv-col-knobs",
-      zoneKinds().length ? h("div.mv-row", h("span.k", "Where"), h("span.chip-row",
-        ...chips([["around the aim", "", "The movement goes round wherever the lights point now"],
-          ...zoneKinds().map(([k, name]) => [name, k, `The movement is drawn on the ${name}: every beam stays on it, wherever the light hangs`])],
-        (v) => (params().zone || "") === v, (v) => { knobs.zone = v; }))) : null,
-      h("div.mv-row", h("span.k", "Size"), h("span.chip-row",
-        ...chips(SIZES.map(([l, v], i) => [l, v, params().zone ? `${["a quarter", "half", "all"][i]} of the ${zoneName()}` : `${v}° around the aim`]),
-          (v) => knobs.size === v, (v) => { knobs.size = v; }))),
-      secs,
-      h("div.mv-row", h("span.k", "Lights"), h("span.chip-row",
-        ...chips([["together", 0, "Every light at the same point"], ["½ wave", 180, "Half a cycle between the first light and the last"],
-          ["wave", 360, "A smooth wave: each light a step behind the one before"], ["2 waves", 720]], (v) => knobs.spread === v, (v) => { knobs.spread = v; }),
-        degIn(knobs.spread, 0, 720, (v) => { knobs.spread = v; }, "The wave's spread, in degrees of the cycle"))),
-      multiTilt() ? h("div.mv-row", h("span.k", "Heads"), h("span.chip-row",
-        ...chips([["all together", false], ["a wave through the heads", true, "Each head of a multi-head light moves in turn"]],
-          (v) => knobs.across === v, (v) => { knobs.across = v; }))) : null),
-    h("div.mv-col.mv-col-ab",
-      abOn ? rangeBlock2() : null,
+  const on = act[0] && act[0].lib !== "shape" ? act[0].lib : lastLib;
+  const name = act[0] && act[0].lib === "shape" ? act[0].label : (MOVES.find((m) => m[0] === on) || [0, "Movement"])[1];
+  return [
+    act.length ? null : h("h3", name, h("small.muted", " tap a movement to start it")),
+    abOn ? rangeBlock2() : null,
+    zoneKinds().length ? h("div.mv-row", h("span.k", "Where"), h("span.chip-row",
+      ...chips([["around the aim", "", "The movement goes round wherever the lights point now"],
+        ...zoneKinds().map(([k, z]) => [z, k, `The movement is drawn on the ${z}: every beam stays on it, wherever the light hangs`])],
+      (v) => (params().zone || "") === v, (v) => { knobs.zone = v; }))) : null,
+    h("div.mv-row", h("span.k", "Size"), h("span.chip-row",
+      ...chips(SIZES.map(([l, v], i) => [l, v, params().zone ? `${["a quarter", "half", "all"][i]} of the ${zoneName()}` : `${v}° around the aim`]),
+        (v) => knobs.size === v, (v) => { knobs.size = v; }))),
+    secs,
+    h("div.mv-row", h("span.k", "Lights"), h("span.chip-row",
+      ...chips([["together", 0, "Every light at the same point"], ["½ wave", 180, "Half a cycle between the first light and the last"],
+        ["wave", 360, "A smooth wave: each light a step behind the one before"], ["2 waves", 720]], (v) => knobs.spread === v, (v) => { knobs.spread = v; }),
+      degIn(knobs.spread, 0, 720, (v) => { knobs.spread = v; }, "The wave's spread, in degrees of the cycle"))),
+    multiTilt() ? h("div.mv-row", h("span.k", "Heads"), h("span.chip-row",
+      ...chips([["all together", false], ["a wave through the heads", true, "Each head of a multi-head light moves in turn"]],
+        (v) => knobs.across === v, (v) => { knobs.across = v; }))) : null,
+    h("details.mv-more", { open: moreOpen, ontoggle: (e) => { moreOpen = e.currentTarget.open; } }, h("summary", "Direction, arc, lock and fine speed"),
       h("div.mv-row", h("span.k", "Direction"), h("span.chip-row",
         ...chips([["↻", 1, "Clockwise"], ["↺", -1, "Counter-clockwise"]], (v) => knobs.direction === v, (v) => { knobs.direction = v; }))),
       h("div.mv-row", h("span.k", "Arc"), h("span.chip-row",
@@ -509,16 +497,8 @@ function movementBlock() {
       h("div.mv-row", h("span.k", "Lock"), h("span.chip-row",
         ...chips([["none", 0], ["keep tilt", 1, "Only pan moves"], ["keep pan", 2, "Only tilt moves"]],
           (v) => knobs.lock === v, (v) => { knobs.lock = v; }))),
-      moveSpeed(),
-      speedMaster(),
-      theirs.length ? h("p.small.muted.mv-theirs", theirs.map((f) => `${(MOVES.find((m) => m[0] === f.lib) || [0, f.lib])[1]} on ${f.heads.length} light(s) is played by a ${f.from}`
-        + ` - change it in that ${f.from}${f.from === "button" ? " (Buttons -> Edit)" : ""}, not here`).join(" · ")) : null,
-      act.length ? h("div.mv-running", ...act.map((f) => h("div.mv-run",
-        h("span", `${f.lib === "shape" ? f.label : (MOVES.find((m) => m[0] === f.lib) || [0, f.lib])[1]}${onZone(f)} · ${f.heads.length} light(s)`),
-        spaceSelect(f), beatSelect(f),
-        h("button.btn.small", { onclick: () => run("stop_fx", { id: f.id }) }, "Stop"),
-        fxKnobs(f))),
-      h("button.btn.small.ghost", { onclick: () => { for (const f of act) run("stop_fx", { id: f.id }, { silentError: true }); } }, "Stop all")) : null));
+      moveSpeed()),
+  ].filter(Boolean);
 }
 
 // a number of degrees, typed (no fixed stops); Enter or leaving the box applies it
@@ -609,7 +589,8 @@ function moveText(m) {
   return bits.join(" · ");
 }
 
-async function saveMove(existing = null) {
+/** The movement on the selected lights and its knobs, by name (Save…). */
+export async function saveMove(existing = null) {
   const name = existing ? existing.name : await promptBox("Save as my move", "Name", "", { ok: "Save", placeholder: "e.g. Slow half-turn CCW" });
   if (!name) return;
   // buttons that play this move change with it: never without saying so
@@ -627,14 +608,9 @@ function myMoves(act) {
   const list = moves();
   const heads = movers().map((x) => x.head_no);
   const playing = (m) => act.some((f) => f.move === m.id && f.heads.some((n) => heads.includes(n)));
-  return h("div.mv-mine",
-    h("div.mv-row", h("span.k", "My moves"),
-      h("button.btn.small", { title: "Save the movement and knobs as a named move", onclick: () => saveMove() }, "+ Save this as my move"),
-      h("button.btn.small", { title: "A button (on / off) right now that plays what these lights are doing - the roam, shape or movement with its knobs - on these lights only (or their group)",
-        onclick: () => import("./programmer.js").then((m) => m.makeHoldButton()) }, "Make a button…"),
-      h("button.btn.small", { title: "Record the movement (and the rest of the programmer) as a cue",
-        onclick: () => openCueDialog(focusedPlayback()) }, "Record as a cue…")),
-    list.length ? h("div.mv-mytiles", ...list.map((m) => {
+  if (!list.length) return null;
+  return h("div.mv-mine", h("span.k", "My moves"),
+    h("div.mv-mytiles", ...list.map((m) => {
       const more = h("button.mv-opts", { "aria-label": `${m.name} options`, title: "Rename, update, delete",
         onclick: (e) => {
           e.stopPropagation();
@@ -657,14 +633,14 @@ function myMoves(act) {
             else run("move_play", { id: m.id, heads }, { toast: true });
           } },
         h("b", m.name), h("small", moveText(m))), more);
-    })) : null);
+    })));
 }
 
 function rangeBlock(sel) {
-  if (sel.length !== 1 && sel.length > 0) {
-    return section("This light's range", h("p.muted.small", `Applies to each of the ${sel.length} selected lights, at where each points now.`), rangeButtons());
-  }
-  if (!sel.length) return null;
+  const where = "What zones on the floor can't see: the ceiling, a balcony, the truss next to it.";
+  if (!sel.length) return section("One light's own range", h("p.muted.small", `Click a moving light on the plan to give it one. ${where}`));
+  const aim = h("div.mv-aimit", nudgeBlock(), rangeButtons());
+  if (sel.length > 1) return section(`The range of these ${sel.length} lights`, h("p.muted.small", `Each at where it points now. ${where}`), aim);
   const lim = sel[0].limits || {};
   const marks = sel[0].range_marks || {};
   const show = (role) => {
@@ -677,9 +653,9 @@ function rangeBlock(sel) {
     const r = lim[role];
     return r ? "limited" : "full travel";
   };
-  return section("This light's range",
-    h("p.muted.small", `Tilt: ${show("tilt")} · Pan: ${show("pan")}. Point it at one edge and set it, then the other. Everything stays between them - cues, movements, spots, buttons. For what floor zones can't see: the ceiling, a balcony, the truss next to it.`),
-    rangeButtons());
+  return section(`The range of light ${sel[0].head_no}`,
+    h("p.muted.small", `Tilt: ${show("tilt")} · Pan: ${show("pan")}. Point it at one edge and set it, then the other: everything it plays stays between them. ${where}`),
+    aim);
 }
 
 function rangeButtons() {
@@ -750,42 +726,40 @@ function render(force = false) {
     state.snap && state.snap.venue && [state.snap.venue.seq, state.snap.venue.room, state.snap.venue.zones,
       state.snap.venue.objects, state.snap.venue.rigging, state.snap.venue.stage, state.snap.venue_orient],
     ((state.snap && state.snap.patch) || []).map((x) => [x.head_no, x.x, x.z, x.yaw])]);
-  if (!force && key === lastKey) {
-    const cur = (state.lite && state.lite.speed_master) || (state.snap && state.snap.speed_master);
-    if (cur && Date.now() > masterHeldUntil) {
-      const v = box.querySelector(".mv-master-v");
-      if (v) v.textContent = `${Math.round(cur * 100)}%`;
-    }
-    return;
-  }
+  if (!force && key === lastKey) return;
   lastKey = key;
-  const aim = $("#move-aim"), pt = $("#mv-pt"), nudge = $("#move-nudge");
+  renderRules(sel);
+  const safe = $("#laser-safe");
+  if (safe) safe.replaceChildren(...[laserBlock(ls)].filter(Boolean));
+  const aim = $("#move-aim"), pt = $("#mv-pt"), nudge = $("#move-nudge"), side = $("#move-knobs");
   const show = (on) => { if (aim) aim.hidden = !on; if (pt) pt.hidden = !on; };
-  if (!selectionHeads().length) {
+  if (!sel.length) {                      // (the tab itself says what to select)
     show(false);
-    box.replaceChildren(h("p.muted.small.mv-empty", "Select moving lights to aim and move them."));
-    return;
-  }
-  if (!sel.length) {
-    show(false);
-    box.replaceChildren(...[ls.length ? null : h("p.muted.small", "The selected lights can't move (no pan or tilt). Colour, brightness and effects are on the other tabs."),
-      laserBlock(ls)].filter(Boolean));
+    box.replaceChildren();
+    if (side) side.replaceChildren();
     return;
   }
   show(true);
-  // aiming at a spot (follow me, the floor map, spots, roam) needs pan and tilt
-  if (aim) aim.replaceChildren(axes().both ? aimBlock(spotsBlock(), roamBlock())
+  // aiming at a spot (follow me, the floor map, spots) needs pan and tilt
+  if (aim) aim.replaceChildren(axes().both ? aimBlock(spotsBlock())
     : h("div.mv-sec", h("h3", "Aim"), h("p.muted.small", `The selected lights only ${axes().tilt ? "tilt" : "pan"}, so they can't be aimed at a spot: use the pad below.`)));
   if (nudge) nudge.replaceChildren(nudgeBlock());
-  // each block on its sub-tab (Move / Limits; Point is the aim map and the pad)
-  const tag = (el, k) => { if (el) el.dataset.in = k; return el; };
-  box.replaceChildren(...[tag(movementBlock(), "move"), tag(ownBlock(), "move"), tag(zonesBlock(), "limits"), tag(floorBlock(), "limits"),
-    tag(rangeBlock(sel), "limits"), tag(laserBlock(ls), "limits")].filter(Boolean));
+  box.replaceChildren(...[movementBlock(), ownBlock()].filter(Boolean));
+  if (side) side.replaceChildren(...knobsBlock());
   loadOwn();
 }
 
+/** The Room page's rules: where beams may go, movements that fit the floor,
+ *  and the selected light's own range. */
+function renderRules(sel) {
+  const el = $("#room-rules");
+  if (el) el.replaceChildren(...[zonesBlock(), floorBlock(), rangeBlock(sel)].filter(Boolean));
+}
+/** The Room page has just opened: draw its rules. */
+export const showRules = () => renderRules(movers());
+
 export function initMovePanel() {
-  // Point sizes its map and pad from the height there is (app.css --ph)
+  // Position sizes its map and pad from the height there is (app.css --ph)
   const pane = document.querySelector('.tab-pane[data-pane="position"]');
   if (pane && window.ResizeObserver) new ResizeObserver(() => pane.style.setProperty("--ph", `${pane.clientHeight}px`)).observe(pane);
   on("snapshot", () => render());

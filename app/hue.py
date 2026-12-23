@@ -184,7 +184,7 @@ class HueLink:
 
     def bridge(self) -> Bridge:
         if not self.host or not self.user:
-            raise HueError("pair a Hue bridge first (Settings -> Output -> Philips Hue)")
+            raise HueError("pair a Hue bridge first (Connect -> Philips Hue)")
         return Bridge(self.host, self.user)
 
     def status(self) -> dict:

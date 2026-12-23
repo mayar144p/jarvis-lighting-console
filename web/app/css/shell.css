@@ -277,7 +277,7 @@ body[data-bottom="timeline"] .work { --dock-def: clamp(calc(250px * var(--ctl)),
 }
 /* Program: the tray closed - its row of names stays */
 body.dock-fold .work > .dock { height: auto; }
-body.dock-fold .work > .dock > :is(.dock-body, .grp-dock, .pb-grip), body.dock-fold .dock-bar > .dock-tools { display: none !important; }
+html body.dock-fold .work > .dock > :is(.dock-body, .grp-dock, .pb-grip, #dock), html body.dock-fold .work > .dock .dock-bar > .dock-tools.dock-tools { display: none; }
 body.dock-fold .dock-bar { padding-block: calc(5px * var(--ctl)); }
 body.dock-fold #pb-mode button.on { background: none; box-shadow: none; color: var(--text-2); }
 #dock-fold.on .ic { transform: rotate(180deg); }

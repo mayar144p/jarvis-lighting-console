@@ -1464,7 +1464,7 @@ class RigMixin:
     def _a_venue_orient(self, booth=None, centre=None, front=None, clear=None, **_):
         """Where the DJ booth and the middle of the room are ([x, z]) and
         which way the DJ faces (degrees, or "centre": from the booth towards
-        the middle).  Dragging, the camera and the Move tab's map and spot
+        the middle).  Dragging, the camera and the Position tab's map and spot
         pad then work from the DJ's side.  `clear`: "booth" / "centre" /
         "front" / "all" back to worked out."""
         v = venue_mod.normalise(self.venue)

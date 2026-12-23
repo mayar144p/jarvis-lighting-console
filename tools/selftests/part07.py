@@ -273,8 +273,7 @@ def test_cue_fx_parts() -> None:
         finally:
             e.shutdown()
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    check("the Move tab: tap tempo, make a button, record a cue", "BPM" in mv and '"Make a button"' in mv
-          and "openCueDialog" in mv, "")
+    check("a movement, one of my moves or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
     dl = dialogs_js()
     check("the cue list shows effects and part times", "cue-fx" in dl and "partTimes" in dl, "")
 
@@ -1284,7 +1283,7 @@ def test_looks() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("the Looks tab shows named look tiles with Save look",
-          "+ Save look" in html and 'id="preset-list"' in html and "lookTile" in js and '"rename_preset"' in js, "")
+          "As a look…" in js and 'id="preset-list"' in html and "lookTile" in js and '"rename_preset"' in js, "")
 
 
 def test_my_moves() -> None:
@@ -1343,7 +1342,8 @@ def test_my_moves() -> None:
             e.shutdown()
     js = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     check("the Move tab lists My moves with save / rename / delete",
-          all(k in js for k in ('"move_save"', '"move_play"', '"move_rename"', '"move_delete"', "Save this as my move")), "")
+          all(k in js for k in ('"move_save"', '"move_play"', '"move_rename"', '"move_delete"'))
+          and "As one of my moves…" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
 
 
 def test_arm_for_set() -> None:

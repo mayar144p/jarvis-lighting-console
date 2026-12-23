@@ -317,7 +317,7 @@ function renderSelBar(sel) {
 
 // The selection's Group…: a new group of them, or add them to one, or take
 // them out of one
-function selGroupMenu(anchor) {
+export function selGroupMenu(anchor) {
   const sel = selected();
   if (!sel.length) { toast("Select lights first"); return; }
   const groups = userGroups().filter((g) => !isAuto(g));
@@ -538,7 +538,7 @@ export function rowMenu(btn, head) {
 }
 
 // A folded row (8 movers shown as one): the same tools, for all of them
-function foldMenu(anchor, heads) {
+export function foldMenu(anchor, heads) {
   const first = patch().find((x) => x.head_no === heads[0]);
   if (!first) return;
   const moving = (first.map || []).some((r) => r === "pan" || r === "tilt");

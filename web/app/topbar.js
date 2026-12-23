@@ -3,7 +3,7 @@
 import { state, on, outputState } from "./store.js";
 import { post } from "./api.js";
 import { run } from "./actions.js";
-import { $, h, menu, modal, confirmBox, promptBox, toast } from "./ui.js";
+import { $, h, menu, modal, confirmBox, promptBox, toast, plain } from "./ui.js";
 import { openShowMenu, openSettings, openHelp } from "./dialogs.js";
 
 // how an undo step reads in the top bar (the action's name otherwise)
@@ -224,7 +224,7 @@ function renderStatus() {
   net.title = `${proto} to ${o.host || "?"}`;
   const used = heads.reduce((n, x) => n + (x.channels || (x.map || []).length || 1), 0);
   $("#st-rig").textContent = heads.length ? `${heads.length} light${heads.length === 1 ? "" : "s"}, ${used} of ${Math.max(1, unis.length) * 512} channels` : "No lights yet";
-  $("#st-last").textContent = state.lastAction || "";
+  $("#st-last").textContent = plain(state.lastAction || "");
   const stale = s.stale_heads || [];
   if (stale.length) {
     $("#st-last").textContent = `Cues point at ${stale.length} unpatched light${stale.length === 1 ? "" : "s"}: ${stale.slice(0, 6).join(", ")}`;
@@ -358,7 +358,7 @@ export function initTopbar() {
   $("#redo-btn").addEventListener("click", () => run("redo", {}, { toast: true }));
   $("#lock-btn").addEventListener("click", (e) => lockMenu(e.currentTarget));
   $("#show-btn").addEventListener("click", (e) => openShowMenu(e.currentTarget, menu));
-  $("#settings-btn").addEventListener("click", openSettings);
+  $("#settings-btn").addEventListener("click", () => openSettings());
   $("#view3d-btn").addEventListener("click", () => import("./view3d.js").then((m) => m.open3d()));
   $("#phone-btn").addEventListener("click", () => import("./remotepanel.js").then((m) => m.openPhoneQr()));
   // (the desktop app's Desk -> Other computers, phones and tablets -> Show the QR code)

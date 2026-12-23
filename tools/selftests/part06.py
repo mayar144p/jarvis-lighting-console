@@ -1361,8 +1361,9 @@ def test_motion() -> None:
           '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in pj and "runningKey" in pj and "looksKey" in pj
           and 'id="prog-in"' in html and 'data-tab="tools"' not in html and 'id="fx-more"' in html, "")
     check("the Move tab has a laser safe zone", "Laser safe zone" in js and '"laser_size", "max"' in js, "")
-    check("the Move tab: spots, nudge, movement tiles, speed master, range",
-          all(k in js for k in ('"aim_spot"', '"nudge"', '"run_fx"', '"speed_master"', '"move_range"'))
+    check("moving lights: spots, nudge, movement tiles, the speed of all, range",
+          all(k in js for k in ('"aim_spot"', '"nudge"', '"run_fx"', '"move_range"'))
+          and 'run("speed_master"' in (ROOT / "web" / "app" / "tempo.js").read_text(encoding="utf-8")
           and re.search(r'data-tab="position"[^>]*>Position</button>', html) and 'id="move-panel"' in html, "")
 
 

@@ -2,7 +2,8 @@
 //   Checklist  everything before the show, in order, and the next thing to do
 //   Room       the room from above with every light on it, and beside it the
 //              room's own steps - its shape, lining up, the zones
-//   Connect    what the desk talks to: how each stands and its keys
+//   Connect    what the desk talks to: how each stands, and beside the list
+//              the settings of the one picked
 import { h, menu } from "./ui.js";
 import { state } from "./store.js";
 import { plotView } from "./plot.js";
@@ -93,69 +94,117 @@ function paintRoom(box, groups) {
         plot.el,
         h("div.rm-none", h("b", "Nothing hangs here yet"), h("span.muted", "Add the lights first: they show here, and you drag each to where it really hangs."),
           h("button.btn.primary", { type: "button", onclick: lazy("./dialogs.js", "openAddDialog") }, "Add lights…"))) : null,
-      h("aside.rm-side"));
+      h("aside.rm-side", h("div", { id: "room-steps" }), h("div.rm-rules", { id: "room-rules" }), h("div", { id: "room-sky" })));
     box.replaceChildren(page);
+    import("./movepanel.js").then((m) => m.showRules());
   }
   page.classList.toggle("is-empty", !(snap().patch || []).length);
+  paintSky(page.querySelector("#room-sky"));
   const key = sign([{ name: "", steps }]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  page.querySelector(".rm-side").replaceChildren(...steps.map((st) => h("section.rm-step",
+  page.querySelector("#room-steps").replaceChildren(...steps.map((st) => h("section.rm-step",
     h("div.rm-step-head", mark(st.ok), h("div.su-step-text", h("b", st.title), h("span", st.status))),
     h("div.row-btns", ...st.buttons.filter(Boolean).map(([label, fn], i) => h("button.btn" + (i ? "" : ".rm-main"), { type: "button", onclick: fn }, label))))));
+}
+// what is over a room with no roof (the other rooms have a ceiling)
+function paintSky(el) {
+  const room = (snap().venue || {}).room || {};
+  const key = room.ceiling === "none" ? `${room.sky || ""}|${room.sky_turn || 0}` : "";
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  if (!key) el.replaceChildren();
+  else import("./settings.js").then((m) => el.replaceChildren(m.skyRow(snap().venue)));
 }
 /** Left the Room page: the drawing stops following the show. */
 export function leaveRoom() { if (plot) { plot.stop(); plot = null; } }
 
 // ----------------------------------------------------------------- Connect
-// Everything the desk talks to, one line each: a lamp, what it is, how it
-// stands now, its main key and the others.
-function paintConnect(box, groups) {
+// Everything the desk talks to on the left, one line each: a lamp, what it
+// is and how it stands now.  On the right, the settings of the one picked.
+let picked = "output";
+try { picked = localStorage.getItem("haze.connect") || picked; } catch { /* private window */ }
+
+/** Open Connect on one of its lines ("output", "midi", "hue"...). */
+export function openConnection(key) {
+  picked = key;
+  import("./workspaces.js").then((m) => m.usePage("connect"));
+  const box = document.querySelector(".cn");
+  if (box) pick(box, key);
+}
+
+function connections(groups) {
   const s = snap();
-  const steps = groups.flatMap((g) => g.steps);
-  const out = steps.find((st) => st.title === "Output");
-  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {}, sg = s.songs || {};
+  const out = groups.flatMap((g) => g.steps).find((st) => st.title === "Output");
+  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {}, sg = s.songs || {}, ndi = s.ndi || {};
   const pads = connectedControllers();
-  const set = (tab) => lazy("./settings.js", "openSettingsAt", tab);
   const failing = s.live && o.errors && o.recent_error !== false;
-  const rows = [
+  return [
     ["The lights", [
-      { lamp: failing ? "live" : s.live ? "go" : "blind", title: "Output", status: failing ? `can't send: ${String(o.last_error || "the network or the node isn't answering").slice(0, 90)}` : out ? out.status : "",
-        buttons: out ? out.buttons.map(([l, f], i) => [i ? l : "Output settings…", f]) : [] }]],
+      { k: "output", lamp: failing ? "live" : s.live ? "go" : "blind", title: "Output", status: failing ? `can't send: ${String(o.last_error || "the network or the node isn't answering").slice(0, 90)}` : out ? out.status : "",
+        about: "How the desk reaches the lights: the network and its nodes, or a USB box.",
+        more: [["Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm")]] }]],
     ["Music", [
-      { lamp: ["prodj", "link", "midi", "sound"].includes(t.source) ? "go" : "", title: "Tempo and DJ decks", status: tempoLine(s) + (t.prodj && !t.decks ? " · listening for CDJs, none heard yet" : t.decks ? ` · ${t.decks} deck${t.decks === 1 ? "" : "s"}` : ""),
-        buttons: [["DJ gear…", set("midi")], ["Listen to the music…", lazy("./sounddialog.js", "openSoundDialog")]] },
-      { lamp: sg.follow ? "go" : "", title: "Songs", status: (sg.songs || []).length ? `${sg.songs.length} song${sg.songs.length === 1 ? "" : "s"} with a light show${sg.follow ? ", started by the decks" : ""}` : "a light show for each song, started by the DJ's decks",
-        buttons: [["Songs…", lazy("./songs.js", "openSongs")]] }]],
+      { k: "decks", lamp: ["prodj", "link", "midi", "sound"].includes(t.source) ? "go" : "", title: "Tempo and DJ decks", status: tempoLine(s) + (t.prodj && !t.decks ? ", listening for CDJs, none heard yet" : t.decks ? `, ${t.decks} deck${t.decks === 1 ? "" : "s"}` : ""),
+        about: "Effects and buttons locked to the beat follow this tempo. Tap it, or let it come from the DJ's decks, another program or the music in the room.",
+        more: [["Where the tempo comes from ▾", (e) => import("./tempo.js").then((m) => m.openMenu(e.currentTarget || e.target))], ["Listen to the music…", lazy("./sounddialog.js", "openSoundDialog")]] },
+      { k: "songs", lamp: sg.follow ? "go" : "", title: "Songs", status: (sg.songs || []).length ? `${sg.songs.length} song${sg.songs.length === 1 ? "" : "s"} with a light show${sg.follow ? ", started by the decks" : ""}` : "none yet",
+        about: "A light show for each song. The DJ's decks start it when the track plays, or you do.",
+        more: [["Songs…", lazy("./songs.js", "openSongs")]] }]],
     ["Hands on it", [
-      { lamp: pads.length ? "go" : "", title: "MIDI controllers", status: pads.length ? pads.map((c) => c.layout || c.name).join(", ") : "none plugged in: pads play the buttons, faders the cue lists",
-        buttons: [["Controllers…", set("midi")], ["See what it sends…", lazy("./monitors.js", "openMidiMonitor")]] },
-      { lamp: "", title: "Phone or tablet", status: "play from the dance floor: scan a code, nothing to install",
-        buttons: [["Show the code…", lazy("./remotepanel.js", "openPhoneQr")]] },
-      { lamp: "", title: "Requests from the DJ", status: "a link for the DJ or the host to ask for things",
-        buttons: [["Make the link…", lazy("./djreq.js", "openRequestsLink")]] },
-      { lamp: osc.on ? (osc.error ? "live" : "go") : "", title: "Stream Deck, Companion, TouchOSC", status: osc.error || (osc.on ? `listening on port ${osc.port}` : "off"),
-        buttons: [["Set up…", set("midi")]] }]],
+      { k: "midi", lamp: pads.length ? "go" : "", title: "MIDI controllers", status: pads.length ? pads.map((c) => c.layout || c.name).join(", ") : "none plugged in",
+        about: "Pads play the buttons, faders the cue lists." },
+      { k: "phone", lamp: "", title: "Phone or tablet", status: "play from the dance floor", about: "" },
+      { k: "requests", lamp: "", title: "Requests from the DJ", status: "a link to ask you for things",
+        about: "The DJ or the host opens a link on their phone and asks: more energy, a speech, a blackout for the intro. It shows here, and you decide.",
+        more: [["Make the link…", lazy("./djreq.js", "openRequestsLink")]] },
+      { k: "osc", lamp: osc.on ? (osc.error ? "live" : "go") : "", title: "Stream Deck and OSC", status: osc.error || (osc.on ? `listening on port ${osc.port}` : "off"),
+        about: "Stream Deck, Companion, TouchOSC, QLab and Resolume." }]],
     ["Also", [
-      { lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue lamps", status: hue.error || (hue.paired ? `${hue.links} lamp${hue.links === 1 ? "" : "s"} follow the desk` : "not paired"),
-        buttons: [["Philips Hue…", set("hue")]] },
-      { lamp: sb.following ? (sb.error ? "live" : "go") : "", title: "A spare desk", status: sb.error || (sb.following ? `this one is the backup of ${sb.host}` : "a second computer that takes over if this one stops"),
-        buttons: [["Spare desk…", set("standby")]] }]],
+      { k: "video", lamp: ndi.sending || (ndi.sources || []).length ? "go" : "", title: "Video (NDI)", status: "video over the network, in and out", about: "" },
+      { k: "hue", lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue", status: hue.error || (hue.paired ? `${hue.links} lamp${hue.links === 1 ? "" : "s"} follow the desk` : "not paired"), about: "" },
+      { k: "standby", lamp: sb.following ? (sb.error ? "live" : "go") : "", title: "Spare desk", status: sb.error || (sb.following ? `this one is the backup of ${sb.host}` : "takes over if this one stops"), about: "" }]],
   ];
-  const key = JSON.stringify(rows.map(([g, l]) => [g, l.map((x) => [x.lamp, x.status])]));
-  if (box.dataset.key === key && box.firstChild) return;
-  box.dataset.key = key;
-  const at = box.firstChild ? box.scrollTop : 0;
-  box.replaceChildren(h("div.ck.cn",
-    h("header.ck-head", h("div", h("h2.page-title", "Connect"), h("p", "What the desk talks to. Green is working; no light means it isn't used."))),
-    h("div.ck-groups", ...rows.map(([name, list]) => h("section.ck-group", { "aria-label": name }, h("div.ck-group-head", h("h3", name)),
-      ...list.map((x) => {
-        const [main, ...rest] = x.buttons;
-        return h("div.su-step", h("i.lamp" + (x.lamp ? "." + x.lamp : "")), h("div.su-step-text", h("b", x.title), h("span", x.status)),
-          main ? h("button.btn", { type: "button", onclick: main[1] }, main[0]) : null,
-          rest.length > 1 ? h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.title}: more`, title: rest.map(([l]) => l).join(" · "),
-            onclick: (e) => menu(e.currentTarget, rest.map(([label, run]) => ({ label, run }))) }, "⋯")
-            : rest.length ? h("button.btn.ghost", { type: "button", onclick: rest[0][1] }, rest[0][0]) : null);
-      }))))));
-  box.scrollTop = at;
+}
+
+let rows = [];
+function pick(box, key) {
+  const all = rows.flatMap(([, l]) => l);
+  const x = all.find((r) => r.k === key) || all[0];
+  picked = x.k;
+  try { localStorage.setItem("haze.connect", picked); } catch { /* private window */ }
+  for (const b of box.querySelectorAll(".cn-row")) b.setAttribute("aria-selected", String(b.dataset.k === picked));
+  const pane = box.querySelector(".cn-pane");
+  if (pane.dataset.k === picked && pane.firstChild) return;
+  pane.dataset.k = picked;
+  const body = h("div.set-pane.cn-set");
+  pane.replaceChildren(h("h2.set-title", x.title), x.about ? h("p.cn-about", x.about) : "", body,
+    x.more ? h("div.row-btns.cn-more", ...x.more.map(([label, fn]) => h("button.btn", { type: "button", onclick: fn }, label))) : "");
+  pane.scrollTop = 0;
+  import("./settings.js").then((m) => m.settingsPane(x.k)).then((els) => { if (pane.dataset.k === x.k) body.replaceChildren(...els); });
+}
+
+function paintConnect(box, groups) {
+  rows = connections(groups);
+  const list = rows.flatMap(([, l]) => l);
+  const lamp = (x) => "lamp" + (x.lamp ? ` ${x.lamp}` : "");
+  let page = box.querySelector(":scope > .cn");
+  if (!page) {
+    page = h("div.cn",
+      h("nav.cn-list", { role: "tablist", "aria-orientation": "vertical", "aria-label": "What the desk talks to" },
+        h("h2.page-title", "Connect"),
+        ...rows.flatMap(([name, l]) => [h("h3.cn-group", name), ...l.map((x) => h("button.cn-row", { type: "button", role: "tab", dataset: { k: x.k }, onclick: () => pick(page, x.k) },
+          h("i", { class: lamp(x) }), h("span", h("b", x.title), h("small", x.status))))])),
+      h("section.cn-pane", { "aria-label": "Its settings" }));
+    box.replaceChildren(page);
+    pick(page, picked);
+  }
+  // (how each stands follows the show; the settings on the right are left
+  // alone while you type in them)
+  for (const x of list) {
+    const row = page.querySelector(`.cn-row[data-k="${x.k}"]`);
+    if (row.firstChild.className !== lamp(x)) row.firstChild.className = lamp(x);
+    const st = row.querySelector("small");
+    if (st.textContent !== x.status) st.textContent = x.status;
+  }
 }

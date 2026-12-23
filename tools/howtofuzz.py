@@ -43,7 +43,7 @@ TOPICS: list[tuple[str, list[str]]] = [
                                    "add a light with no manual"]),
     (r"Quick buttons", ["make a button", "make a flash button", "add a page of buttons", "change a button colour",
                         "make a button that only changes colour", "edit a button", "arrange my buttons"]),
-    (r"Cues and playbacks", ["record a cue", "make a cue list", "put cues on a fader", "update a cue",
+    (r"Cues and cue lists", ["record a cue", "make a cue list", "put cues on a fader", "update a cue",
                              "change the fade time of a cue", "go to the next cue", "record a cue on playback 2"]),
     (r"Groups", ["make a group", "add lights to a group", "rename a group", "remove a light from a group"]),
     (r"Palettes", ["make a colour palette", "record a position palette", "save a look as a palette",

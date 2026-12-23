@@ -23,7 +23,7 @@ const DOES = [
   ["strobe", "Strobe", "Strobes them"],
   ["kill", "Blackout lights", "Turns these lights off"],
   ["fx", "Effect", "Runs one effect (circle, rainbow, chase…)"],
-  ["move", "My move", "Plays one of your saved moves (Position tab)"],
+  ["move", "My move", "Plays one of your saved moves (Effects tab)"],
   ["custom", "Mix", "Any mix of level, dim, colour, strobe and effects"],
   ["capture", "From the stage", "Whatever is on stage now: colours, positions, effects"],
   ["go", "GO", "GO on a playback"],
@@ -1397,8 +1397,8 @@ function editButton(slot, btn) {
       if (s.fx === "roam" || s.fx.startsWith("shape:")) {
         const p = s.params || {};
         const what = s.fx === "roam" ? `a roam over ${(p.zones || []).length} zone(s)` : "a shape";
-        kids.push(row("Movement", h("div.qe-note", `Made on the Position tab: ${what}, its speed and size${p.beats ? `, a round per ${p.beats} beat(s)` : ""}. `
-          + "To change it, set it up again on the Position tab and press Make a button - or pick another effect above.")));
+        kids.push(row("Movement", h("div.qe-note", `Made on the Effects tab: ${what}, its speed and size${p.beats ? `, a round per ${p.beats} beat(s)` : ""}. `
+          + "To change it, set it up again on the Effects tab, then Save… → As a button - or pick another effect above.")));
       } else if (s.fx.startsWith("step:")) {
         kids.push(row("On the beat", pickList([[null, [[0, "Its own times"], [1, "A round a beat"], [2, "A round in 2 beats"], [4, "A round a bar"], [8, "A round in 2 bars"]]]],
           s.params.beats ?? 0, (v) => { s.params = v ? { beats: v } : {}; draw(); }, "On the beat")));
@@ -1418,7 +1418,7 @@ function editButton(slot, btn) {
       const mv = (state.snap && state.snap.moves) || [];
       if (!s.move && mv.length) s.move = mv[0].id;
       kids.push(row("Move", mv.length ? pickList([[null, mv.map((m) => [m.id, m.name])]], s.move, (v) => { s.move = v; draw(); }, "Move")
-        : h("div.qe-note", "No saved moves yet - make one on the Position tab and press “Save this as my move”.")));
+        : h("div.qe-note", "No saved moves yet - start one on the Effects tab, then Save… → As one of my moves.")));
     }
     if (d === "custom" || d === "capture") {
       if (d === "capture") {
@@ -1455,7 +1455,7 @@ function editButton(slot, btn) {
     if (d === "preset") {
       const presets = (state.snap && state.snap.presets) || [];
       kids.push(row("Preset", presets.length ? pickList([[null, presets.map((p) => [p.n, p.name])]], +s.preset, (v) => { s.preset = v; draw(); }, "Preset")
-        : h("div.qe-note", "No looks yet - save one on the Palettes tab (+ Save look).")));
+        : h("div.qe-note", "No looks yet - save one with Save… → As a look.")));
     }
     if (d === "fog") kids.push(row("Output", slider(s.fogLevel, 5, 100, 5, (v) => { s.fogLevel = v; })));
     if (PACED.has(d)) {

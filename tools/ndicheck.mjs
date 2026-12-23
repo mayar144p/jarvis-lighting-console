@@ -234,7 +234,7 @@ const ch = ((rep.heads || [])[0] || {}).channels || [];
 const val = (r) => (ch.find((c) => c.role === r) || {}).value;
 check("...and the lights take its colour (green)", val("green") > 200 && (val("red") || 0) < 40, JSON.stringify(ch.map((c) => [c.role, c.value])));
 
-// Settings -> Video (NDI): the 3D out
+// Connect -> Video (NDI): the 3D out
 await p.evaluate(() => import("/app/settings.js").then((x) => x.openSettingsAt("video")));
 await sleep(1200);
 const box = await p.evaluate(() => {
@@ -242,7 +242,7 @@ const box = await p.evaluate(() => {
   if (lab) lab.querySelector("input").click();
   return { found: !!lab, text: (document.querySelector(".ndi-panel") || {}).textContent || "" };
 });
-check("Settings has Video (NDI): the 3D out, and the sources on the network", box.found && /TEST \(Red\)/.test(box.text), box.text.slice(0, 300));
+check("Connect has Video (NDI): the 3D out, and the sources on the network", box.found && /TEST \(Red\)/.test(box.text), box.text.slice(0, 300));
 await sleep(400);
 check("...ticking it turns the out on", await p.evaluate(() => window.__ndi.setOut.some((c) => c.on === true)));
 if (has3d) {

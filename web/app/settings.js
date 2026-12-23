@@ -1,4 +1,8 @@
-// Settings: output, the venue, MIDI and OSC, controllers, the theme, AI.
+// Settings, in two places: what is about this desk (the screen, safety, the
+// backups, the AI) in the Settings window, and what the desk talks to (the
+// output, MIDI, OSC, phones, video, Hue, a spare desk) on the Connect page.
+// (The room's own settings are on the Room page, the fixture library's on
+// Lights.)
 
 import { get, post, token } from "./api.js";
 import { aiPanel, trainingBlock } from "./aisettings.js";
@@ -16,9 +20,7 @@ import { h, modal, toast, confirmBox } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 
 // ============================================================== settings
-const VENUE_TEMPLATES = [["club", "Club"], ["small_club", "Small club / bar"], ["warehouse", "Warehouse rave"],
-  ["concert", "Concert stage"], ["theatre", "Theatre"], ["ballroom", "Ballroom / event"], ["outdoor", "Outdoor stage"]];
-// ---- Settings -> Output: where the DMX goes at this venue -------------
+// ---- Connect -> Output: where the DMX goes at this venue -------------
 // Every venue's lighting network is different, so the node is chosen
 // here and saved with the show: Auto (this computer's lighting network),
 // one node's IP, or a broadcast address.  Find nodes polls every adapter.
@@ -191,30 +193,61 @@ function outputSection(con) {
   return box;
 }
 
-// Settings' pages, grouped, with the words the command bar finds them by
+// The Settings window's pages, and Connect's own settings, with the words
+// the command box finds them by
 export const SETTINGS_PAGES = [
-  ["output", "Output", "output dmx node art-net sacn usb universe ip network send"],
-  ["venue", "Venue", "venue room size template width depth ceiling describe"],
-  ["screen", "Screen & 3D", "screen gig mode theme dark show dark 3d quality window number keys calm flashing strobe flashes epilepsy photosensitive"],
-  ["video", "Video (NDI)", "ndi video network led screen wall media server resolume obs vmix send out stream camera"],
-  ["midi", "MIDI & OSC", "midi osc controller stream deck monitor learn launchpad apc"],
-  ["hue", "Philips Hue", "hue lamps smart bridge"],
-  ["standby", "Spare desk", "spare desk standby second computer take over failover backup desk"],
-  ["library", "Fixture library", "fixture library import gdtf qxf ofl inbox types"],
+  ["screen", "Screen & 3D", "screen gig mode theme dark show dark 3d quality window number keys text size"],
+  ["safety", "Safety", "strobe flashes epilepsy photosensitive calm flashing safe start fade up"],
   ["backup", "Show backups", "backup show copy usb onedrive dropbox cloud folder"],
   ["ai", "AI", "ai copilot key model memory"],
 ];
-const SETTINGS_GROUPS = [
-  ["The show", ["output", "venue"]],
-  ["This computer", ["screen"]],
-  ["Plugged in", ["phone", "video", "midi", "hue", "standby"]],
-  ["Files and AI", ["library", "backup", "ai"]],
+export const CONNECT_PAGES = [
+  ["output", "Output", "output dmx node art-net sacn usb universe ip network send"],
+  ["midi", "MIDI controllers", "midi controller monitor learn launchpad apc pads faders"],
+  ["osc", "Stream Deck and OSC", "osc stream deck touchosc companion qlab resolume"],
+  ["phone", "Phone or tablet", "phone tablet remote qr code"],
+  ["video", "Video (NDI)", "ndi video network led screen wall media server resolume obs vmix send out stream camera"],
+  ["hue", "Philips Hue", "hue lamps smart bridge"],
+  ["standby", "Spare desk", "spare desk standby second computer take over failover backup desk"],
 ];
+const LIBRARY = ["library", "Fixture library"];
+const nameOf = (key) => ([...SETTINGS_PAGES, ...CONNECT_PAGES, LIBRARY].find(([k]) => k === key) || [])[1];
 
-/** Settings, opened on one of its pages ("ai", "output"...). */
-export function openSettingsAt(tab) {
-  try { localStorage.setItem("haze.settingsTab", tab); } catch (e) { /* fine */ }
-  return openSettings();
+/** One page's controls (the Settings window and the Connect page show them). */
+export async function settingsPane(key) {
+  const status = ["output", "midi", "library"].includes(key) ? await get("/api/status").catch(() => ({})) : {};
+  const make = {
+    output: () => [outputSection(status.console || {})],
+    midi: () => midiPane(status.midi || {}),
+    osc: () => [h("h3", "OSC in"), oscRow(), h("h3", "OSC out"), oscOutRow(), h("h3", "Stream Deck"), streamDeckRow()],
+    phone: () => [remotePanel()],
+    video: () => [ndiPanel()],
+    hue: () => [huePanel()],
+    standby: () => [standbyPanel()],
+    library: () => libraryPane(status),
+    screen: screenPane,
+    safety: () => [strobeSafetyRow(), safeStartRow(), h("div.field", h("h4", "On this screen"), calmRow())],
+    backup: () => [backupPanel()],
+    ai: () => [aiPanel(), trainingBlock()],
+  }[key];
+  return make ? make().filter(Boolean) : [];
+}
+
+/** Where a setting lives, opened: a page of Settings, Connect's own, the
+ *  Room page.  While playing, or in a window that is only a part of the
+ *  desk, a small window instead: the buttons stay where they are. */
+export async function openSettingsAt(tab) {
+  if (tab === "venue") return import("./workspaces.js").then((m) => m.usePage("room"));
+  if (SETTINGS_PAGES.some(([k]) => k === tab)) return openSettings(tab);
+  if (tab !== "library" && document.body.dataset.mode !== "live" && !document.documentElement.dataset.window) {
+    return import("./setuppages.js").then((m) => m.openConnection(tab));
+  }
+  const pane = await settingsPane(tab);
+  if (!pane.length) return null;
+  let close = () => {};
+  close = modal({ title: nameOf(tab), wide: true, body: h("div.set-pane", ...pane),
+    foot: [h("span.muted.small", "Changes apply straight away."), h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
+  return close;
 }
 
 /** Calm flashing: strobes in the 3D shimmer instead of flashing the
@@ -231,17 +264,7 @@ function calmRow() {
     box, h("span", "Calm flashing: strobes in the 3D shimmer instead of flashing the screen"));
 }
 
-export async function openSettings() {
-  const status = await get("/api/status").catch(() => ({}));
-  const con = status.console || {};
-  const v = (state.snap && state.snap.venue) || {};
-  const room = v.room || {};
-  const auto = v.auto || !room.width;
-  const w = h("input", { type: "number", min: 4, step: 0.5, value: auto ? "" : room.width, placeholder: "auto" });
-  const d = h("input", { type: "number", min: 4, step: 0.5, value: auto ? "" : room.depth, placeholder: "auto" });
-  const ht = h("input", { type: "number", min: 2.2, step: 0.1, value: auto ? "" : room.height, placeholder: "auto" });
-  const tpl = h("select.select", ...VENUE_TEMPLATES.map(([k, label]) => h("option", { value: k }, label)));
-  tpl.value = v.template || "club";
+function screenPane() {
   const view3d = h("input", { type: "checkbox", checked: HAS_3D });
   view3d.addEventListener("change", () => set3d(view3d.checked));
   const gigBox = h("input", { type: "checkbox" });
@@ -250,106 +273,72 @@ export async function openSettings() {
     document.body.classList.toggle("gig", gigBox.checked);
     try { localStorage.setItem("haze.gig", gigBox.checked ? "1" : "0"); } catch (e) { /* ignore */ }
   });
-  const midi = status.midi || {};
-  // one section at a time, its name down the side: output first, it is
-  // what matters at a gig
-  const sections = [
-    ["output", "Output", [outputSection(con), strobeSafetyRow(), safeStartRow()]],
-    ["venue", "Venue", [
-      h("p.muted.small", auto ? "No room drawn yet: the 3D view sizes one around your lights."
-        : `${v.name || "Room"}: ${room.width} × ${room.depth} m, ${room.height} m ceiling · ${(v.rigging || []).length} rigging · ${(v.zones || []).length} zones`),
-      h("div.row-btns", h("button.btn.primary", { onclick: () => import("./roomdialog.js").then((m) => m.openRoomDialog()) }, "Make the room…"),
-        h("span.muted.small", "a shape and its sizes, described in words, a template, a floor plan, or drawn")),
-      h("div.row-btns", h("button.btn", { onclick: () => import("./venuepanel.js").then((m) => m.resetVenue()) }, "Clear the venue…"),
-        h("span.muted.small", "everything out of the room to design it again; the lights stay")),
-      h("h3", "Start from a template"),
-      h("div.form-grid",
-        h("label.field", h("span", "Template"), tpl),
-        h("div.field", h("span", " "), h("button.btn", {
-          onclick: async () => {
-            if (!(await confirmBox("Replace the venue", "Start from this template? The room, rigging and zones are replaced; your lights stay where they are (Undo takes it back).", { ok: "Replace" }))) return;
-            run("venue_template", { name: tpl.value, width: +w.value || null, depth: +d.value || null, height: +ht.value || null }, { toast: true });
-          },
-        }, "Use template"))),
-      h("h3", "Room size"),
-      h("div.form-grid",
-        h("label.field", h("span", "Width (m)"), w), h("label.field", h("span", "Depth (m)"), d), h("label.field", h("span", "Ceiling (m)"), ht),
-        h("div.field", h("span", " "), h("button.btn", {
-          onclick: () => run("venue_room", { width: +w.value || null, depth: +d.value || null, height: +ht.value || null }, { toast: true }),
-        }, "Resize room"))),
-      describeRoomRow(),
-      skyRow(v)]],
-    ["screen", "Screen & 3D", [
-      h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
-      // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
-      !shortcutsOn() ? null : (() => {
-        const box = h("input", { type: "checkbox" });
-        try { box.checked = localStorage.getItem("haze.digitsSelect") === "1"; } catch (e) { /* fine */ }
-        box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
-        return h("label.check", box, h("span", "Number keys pick lights 1-9 directly (the old way; normally they start a command: 1 THRU 4 @ 70)"));
-      })(),
-      themeRow(),
-      updateRow(),
-      h("h3", "3D view"),
-      window.hazeDesk && window.hazeDesk.win ? h("div.row-btns",
-        h("button.btn.primary", { onclick: () => window.hazeDesk.win.pick("stage") }, "Open the 3D window"),
-        h("button.btn", { onclick: () => window.hazeDesk.win.pick("ontop") }, "Keep it on top / not"),
-        h("span.muted.small", "its own window: put it on a second screen, or full screen")) : null,
-      h("label.check", view3d, h("span", "Also show the 3D in this window (the desk reloads)")),
-      h("p.muted.small", "The 3D always draws at its best, on any computer: beams as light in the haze, 16 lights casting shadows, "
-        + "mirror floors, smooth edges - on the screen, in films and in VR."),
-      calmRow()]],
-    ["video", "Video (NDI)", [ndiPanel()]],
-    ["midi", "MIDI & OSC", [
-      h("p.muted.small", "On the desk computer: " + (midi.enabled ? (midi.open ? `listening to ${midi.device}` : (midi.error || "no MIDI device found")) : "MIDI is off (MIDI_ENABLED=false).")),
-      webMidiRow(),
-      h("div.row-btns", h("button.btn", { onclick: () => openMidiMonitor() }, "MIDI monitor…"),
-        h("span.muted.small", "see what a controller sends and what it did")),
-      h("h3", "OSC"),
-      oscRow(),
-      h("h3", "OSC out"),
-      oscOutRow(),
-      h("h3", "Stream Deck"),
-      streamDeckRow()]],
-    ["library", "Fixture library", [
-      h("p.muted.small", `${status.fixtures ?? "?"} fixture types installed.`),
-      h("div.row-btns", h("button.btn", {
-        onclick: async () => {
-          const r = await post("/api/fixtures/import", {}).catch((e) => ({ error: e.message }));
-          if (r.error) toast(r.error, "bad");
-          else toast(`Imported ${(r.imported || []).length} file(s) from fixtures_inbox/` + ((r.errors || []).length ? ` · ${(r.errors || []).length} failed` : ""), (r.errors || []).length ? "bad" : "ok");
-        },
-      }, "Import fixture files from fixtures_inbox/"), h("span.muted.small", ".gdtf, .qxf or OFL .json"))]],
-    ["backup", "Show backups", [backupPanel()]],
-    ["hue", "Philips Hue", [huePanel()]],
-    ["standby", "Spare desk", [standbyPanel()]],
-    ["phone", "Phone & tablet", [remotePanel()]],
-    ["ai", "AI", [aiPanel(), trainingBlock()]],
+  // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
+  const digits = !shortcutsOn() ? null : (() => {
+    const box = h("input", { type: "checkbox" });
+    try { box.checked = localStorage.getItem("haze.digitsSelect") === "1"; } catch (e) { /* fine */ }
+    box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
+    return h("label.check", box, h("span", "Number keys pick lights 1-9 directly (the old way; normally they start a command: 1 THRU 4 @ 70)"));
+  })();
+  return [
+    h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
+    digits,
+    themeRow(),
+    updateRow(),
+    h("h3", "3D view"),
+    window.hazeDesk && window.hazeDesk.win ? h("div.row-btns",
+      h("button.btn.primary", { onclick: () => window.hazeDesk.win.pick("stage") }, "Open the 3D window"),
+      h("button.btn", { onclick: () => window.hazeDesk.win.pick("ontop") }, "Keep it on top / not"),
+      h("span.muted.small", "its own window: put it on a second screen, or full screen")) : null,
+    h("label.check", view3d, h("span", "Also show the 3D in this window (the desk reloads)")),
+    h("p.muted.small", "The 3D always draws at its best, on any computer: beams as light in the haze, 16 lights casting shadows, "
+      + "mirror floors, smooth edges - on the screen, in films and in VR."),
   ];
-  let last = "output";
-  try { last = localStorage.getItem("haze.settingsTab") || last; } catch (e) { /* fine */ }
-  if (!sections.some(([k]) => k === last)) last = "output";
+}
+
+function midiPane(midi) {
+  return [
+    h("p.muted.small", "On the desk computer: " + (midi.enabled ? (midi.open ? `listening to ${midi.device}` : (midi.error || "no MIDI device found")) : "MIDI is off (in the desk's settings file, .env).")),
+    webMidiRow(),
+    h("div.row-btns", h("button.btn", { onclick: () => openMidiMonitor() }, "MIDI monitor…"),
+      h("span.muted.small", "see what a controller sends and what it did"))];
+}
+
+function libraryPane(status) {
+  return [
+    h("p.muted.small", `${status.fixtures ?? "?"} fixture types installed.`),
+    h("div.row-btns", h("button.btn", {
+      onclick: async () => {
+        const r = await post("/api/fixtures/import", {}).catch((e) => ({ error: e.message }));
+        if (r.error) toast(r.error, "bad");
+        else toast(`Imported ${(r.imported || []).length} file(s) from fixtures_inbox/` + ((r.errors || []).length ? ` · ${(r.errors || []).length} failed` : ""), (r.errors || []).length ? "bad" : "ok");
+      },
+    }, "Import fixture files from fixtures_inbox/"), h("span.muted.small", ".gdtf, .qxf or OFL .json"))];
+}
+
+/** The Settings window, on one of its pages (else the one it was left on). */
+export async function openSettings(at) {
+  const keys = SETTINGS_PAGES.map(([k]) => k);
+  let last = typeof at === "string" ? at : "";
+  try { last = last || localStorage.getItem("haze.settingsTab") || ""; } catch (e) { /* fine */ }
+  if (!keys.includes(last)) last = "screen";
+  const panes = {};
   const nav = h("nav.set-nav", { role: "tablist", "aria-orientation": "vertical", "aria-label": "Settings sections" });
   const pane = h("div.set-pane");
-  const show = (key) => {
+  let shown = "";
+  const show = async (key) => {
+    shown = key;
     for (const b of nav.children) b.setAttribute("aria-selected", String(b.dataset.k === key));
-    const sec = sections.find(([k]) => k === key);
-    pane.replaceChildren(h("h2.set-title", sec[1]), ...sec[2]);
     try { localStorage.setItem("haze.settingsTab", key); } catch (e) { /* fine */ }
+    panes[key] = panes[key] || await settingsPane(key);
+    if (shown === key) pane.replaceChildren(h("h2.set-title", nameOf(key)), ...panes[key]);
   };
-  // grouped: the show, this computer, what plugs in, files and the AI
-  for (const [title, keys] of SETTINGS_GROUPS) {
-    nav.append(h("div.set-group", title));
-    for (const k of keys) {
-      const sec = sections.find(([x]) => x === k);
-      if (sec) nav.append(h("button", { role: "tab", dataset: { k }, onclick: () => show(k) }, sec[1]));
-    }
-  }
-  show(last);
-  const body = h("div.settings", nav, pane);
+  nav.append(...SETTINGS_PAGES.map(([k, name]) => h("button", { role: "tab", dataset: { k }, onclick: () => show(k) }, name)));
+  await show(last);
   let close = () => {};
-  close = modal({ title: "Settings", body, wide: true, foot: [
-    h("span.muted.small", "Changes apply straight away - the show's settings are kept with the show, this computer's on this computer."),
+  close = modal({ title: "Settings", body: h("div.settings", nav, pane), wide: true, foot: [
+    h("span.muted.small", "Changes apply straight away. What the desk talks to is on the Connect page."),
+    h("button.btn.ghost", { onclick: () => { close(); import("./workspaces.js").then((m) => m.usePage("connect")); } }, "Open Connect"),
     h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
 }
 
@@ -489,7 +478,7 @@ function huePanel() {
 const SKY_NAMES = [["night", "Night, with stars"], ["city", "Night in a city (an orange glow, few stars)"],
   ["dusk", "Sunset"], ["overcast", "Overcast"], ["day", "Daylight (the lights hardly show)"], ["picture", "Your own 360° picture…"]];
 
-function skyRow(v) {
+export function skyRow(v) {
   const room = (v && v.room) || {};
   const outdoor = room.ceiling === "none";
   const cur = String(room.sky || "night");
@@ -526,25 +515,6 @@ function skyRow(v) {
       h("label.field", h("span", "Sky"), sel),
       h("label.field", h("span", "Turn it (where the sun sets, or your picture's view)"), turn)),
     file);
-}
-
-function describeRoomRow() {
-  const text = h("textarea", { rows: 2, placeholder: "e.g. a 12 x 8 m club, 4 m ceiling, bar on the left, DJ booth on a 40 cm riser", style: { width: "100%" } });
-  const said = h("p.muted.small", "");
-  const check = async () => {
-    const r = await run("venue_describe", { text: text.value, apply: false }, { silentError: true });
-    said.textContent = r.ok ? `Understood: ${(r.understood || []).join(", ") || "nothing yet"}` + ((r.unsure || []).length ? ` · guessed: ${r.unsure.join(", ")}` : "") : (r.error || "");
-    return r;
-  };
-  return h("div",
-    h("h3", "Describe the room"),
-    text, said,
-    h("div.row-btns",
-      h("button.btn", { onclick: check }, "What would it build?"),
-      h("button.btn.primary", { onclick: async () => {
-        if (!(await confirmBox("Build the room", "Replace the room with this one? Your lights stay patched (Undo takes it back).", { ok: "Build" }))) return;
-        run("venue_describe", { text: text.value }, { toast: true });
-      } }, "Build it")));
 }
 
 // A backup desk: this computer follows the main desk live and takes over
@@ -687,7 +657,7 @@ function themeRow() {
     tips.addEventListener("change", () => setTips(tips.checked));
     box.replaceChildren(
       h("h3", "Look"),
-      h("p.muted.small", "This computer only. The side panel's width and the dock's height: drag their edges. Set up, Program and Live each keep how they were left."),
+      h("p.muted.small", "This computer only. The side panel's width and the dock's height: drag their edges. Each page keeps how you left it."),
       h("div.look-rows",
         h("div.look-row", h("span", "Text size"), seg(Object.entries(TEXT_SCALE), t.text, (k) => setTheme({ text: k })),
           h("span.muted.small", "every text on the desk bigger - buttons and rows grow with it, nothing gets cut off")),

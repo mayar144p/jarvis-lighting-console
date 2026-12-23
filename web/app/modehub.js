@@ -87,7 +87,7 @@ function paintSetup() {
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
           btn("Room shape…", lazy("./roomdialog.js", "openRoomDialog")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
-          btn("Describe it in words…", lazy("./settings.js", "openSettingsAt", "venue")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
+          btn("Describe it in words…", lazy("./roomdialog.js", "openRoomDialog", "describe")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
       { at: "room", title: "Line up the moving lights", status: mv.length ? `${lined} of ${mv.length} lined up with the real ones` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Line up…", lazy("./lineup.js", "openLineUp"))] },
       { at: "room", title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet - point a light to mark them")
@@ -135,7 +135,7 @@ function paintSetup() {
 export function tempoLine(s) {
   const t = s.tempo || {};
   const src = { prodj: "CDJs (Pro DJ Link)", link: "Ableton Link", midi: "MIDI clock", tap: "tapped", manual: "set by hand", sound: "the music" }[t.source] || t.source || "";
-  return `${Math.round(t.bpm || 0)} BPM${src ? ` from ${src}` : ""}` + ((s.osc || {}).on ? " · OSC in on" : "");
+  return `${Math.round(t.bpm || 0)} BPM${src ? (["tap", "manual"].includes(t.source) ? `, ${src}` : ` from ${src}`) : ""}` + ((s.osc || {}).on ? " · OSC in on" : "");
 }
 
 // -------------------------------------------------------------------- Live

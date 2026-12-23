@@ -7,11 +7,14 @@ whoever picks it up starts from the diagnosis, not from scratch.
 
 # Part A - the plan (open)
 
-## A20. UI/UX review (2026-12-22): what is wrong on screen - OPEN
+## A20. UI/UX review (2026-12-22): what is wrong on screen - redesign on `claude/serene-gates-72o24y`, waiting for the operator
 
 Found by running the desk (club night template and the 20-light test rig)
-at 1280x720, 1440x900 and 1920x1080, with no AI key.  Nothing here is
-fixed yet.
+at 1280x720, 1440x900 and 1920x1080, with no AI key.  The
+redesign on that branch (pages in a column on the left, the output on the
+right, 23 December) deals with the six faults and with most of the smaller
+ones below; the operator has yet to try it, so nothing here is closed.
+Still to check on a real graphics card: "Drop" close to white in the 3D.
 
 **Six faults, in this order:**
 

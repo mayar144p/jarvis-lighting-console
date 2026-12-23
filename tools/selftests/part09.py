@@ -573,7 +573,7 @@ def test_spatial_fx() -> None:
             e.shutdown()
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("running effects and movements can pick which way they run through the room",
-          '"fx_space"' in pj and "spaceSelect" in (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8"), "")
+          '"fx_space"' in pj and "cur.lib ? spaceSelect(cur) : null, beatSelect(cur)" in pj, "")
 
 
 def test_step_fx() -> None:
@@ -4988,8 +4988,8 @@ def test_workspaces() -> None:
     html = (web / "index.html").read_text(encoding="utf-8")
     src = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
     main = (web / "app" / "main.js").read_text(encoding="utf-8")
-    check("the switch is in the title bar and starts with the desk",
-          'id="mode-seg"' in html and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
+    check("the pages are down the left and start with the desk",
+          'id="nav"' in html and all(f'data-page="{k}"' in html for k in ("check", "lights", "room", "connect", "program", "cues", "buttons", "timeline", "play")) and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
     check("no layouts menu, floating panels or 'Workspace:' toast any more",
           "Workspace:" not in src and "floatAt" not in src and "Digit([1-9])" not in src)
     check("the frame: side panel, work area, master rail", 'id="work"' in html and 'id="rail"' in html
@@ -5006,7 +5006,7 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
   bad: W.clean({ mode: "<b>", sideW: 5000, workW: 10, tab: "<img>", by: { program: { bottom: "x", max: "yes" }, live: { bottom: "groups" } } }),
   none: W.clean(null),
   setup: f({}, "setup"), program: f({}, "program"), live: f({}, "live"),
-  max: f({ by: { program: { max: true } } }, "program"),
+  max: W.frameFor({}, "program", "buttons"), cues: W.frameFor({}, "program", "cues"),
   liveGroups: f({ by: { live: { bottom: "groups" } } }, "live"),
   progGroups: f({ by: { program: { bottom: "groups" } } }, "program") }));
 """
@@ -5022,18 +5022,18 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
     bad = got["bad"]
     check("a damaged save: widths kept in range, a known mode and tab, no stray markup",
           bad["mode"] == "program" and bad["sideW"] == 620 and bad["workW"] == 220 and bad["tab"] == ""
-          and bad["by"]["program"] == {"bottom": "buttons", "max": True, "fold": False} and bad["by"]["live"]["bottom"] == "groups", str(bad))
+          and bad["by"]["program"] == {"page": "program", "bottom": "buttons", "tray": False} and bad["by"]["live"]["bottom"] == "groups", str(bad))
     check("nothing saved: Program, the dock on Buttons", got["none"]["mode"] == "program"
           and got["none"]["by"]["program"]["bottom"] == "buttons", str(got["none"]))
     st, pr, lv = got["setup"], got["program"], got["live"]
-    check("Set up: its own screen (its patch lists the lights), no dock, no master - it is for patching",
-          not st["side"] and st["hub"] and not st["dock"] and not st["programmer"] and not st["rail"], str(st))
+    check("Set up: its own pages, no lights beside them and nothing to play",
+          not st["side"] and st["hub"] and not st["dock"] and not st["programmer"], str(st))
     check("Program: the lights, the programmer over the dock", pr["side"] and pr["programmer"] and pr["dock"] and not pr["max"], str(pr))
     check("Live: no side panel, the dock on the whole work area, the group faders as a strip, what plays now",
           not lv["side"] and lv["dock"] and lv["max"] and lv["strip"] and lv["now"] and not lv["programmer"], str(lv))
-    check("the master rail in Program and Live (Set up is for patching)", not st["rail"] and pr["rail"] and lv["rail"])
-    check("Program: the dock can have the whole work area (the programmer hides)",
-          got["max"]["max"] and not got["max"]["programmer"], str(got["max"]))
+    check("the output column (Go live, the master, BLACKOUT) on every page", st["rail"] and pr["rail"] and lv["rail"])
+    check("Buttons and Cues: pages of their own, the whole work area (no programmer)",
+          got["max"]["max"] and got["max"]["edit"] and not got["max"]["programmer"] and got["cues"]["bottom"] == "faders", str(got["max"]))
     check("Live has the group faders under every tab, so no Group faders tab there",
           got["liveGroups"]["bottom"] == "buttons" and got["progGroups"]["bottom"] == "groups", str(got["liveGroups"]))
 
@@ -7381,7 +7381,9 @@ def test_look_and_reach() -> None:
     # queries other screens answer, the assistant's building blocks, or Ready?'s Fix (fix_floating)
     elsewhere = {"cue_info", "fix_floating", "fx_status", "get_limits", "import_scan", "import_show", "load_show", "patch_clear",
                  "patch_from_csv", "patch_list", "rdm_compare", "remap_heads", "save_show", "set_venue",
-                 "songs_import", "venue_build", "venue_info"}
+                 "songs_import", "venue_build", "venue_info",
+                 # (a room in words: the Room dialog asks /api/console/room, which has the AI read it too)
+                 "venue_describe"}
     missing = sorted(a for a in engine_base.ACTIONS if a not in named and a not in elsewhere)
     check("every desk action has a button, menu or setting (a new one needs a way in on screen)", not missing, missing)
 
@@ -7398,10 +7400,10 @@ def test_modes_and_checkin() -> None:
 
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
-    check("the title bar switches Set up / Program / Live; Set up's screen sits where the programmer is",
-          'id="mode-seg"' in html and all(f'data-mode="{m}"' in html for m in ("setup", "program", "live"))
+    check("the pages by job - Set up, Build, Play; Set up's pages sit where the programmer is",
+          all(f">{m}<" in html for m in ("Set up", "Build", "Play"))
           and 'id="mode-hub"' in html and "b.dataset.mode = f.mode" in ws and "export function useMode" in ws, "")
-    check("a new, empty show opens in Set up", "useMode(\"setup\")" in ws and "(state.snap.patch || []).length" in ws, "")
+    check("a new, empty show opens in Set up", 'usePage("check")' in ws and "(state.snap.patch || []).length" in ws, "")
     node = shutil.which("node")
     if node:
         app = (ROOT / "web" / "app").as_uri()
@@ -8088,7 +8090,7 @@ def test_b4_movement() -> None:
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("the Move tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
-          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and '"Move speed"' in mv and "knobs.mult" in mv and "replace: true" in mv and "reapplying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const act = running().filter((f) => f.heads.some((n) => mine.has(n)))" in mv and '(f.from || "programmer") === "programmer");' in mv and "they will play the new one too" in mv and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
+          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and '"Move speed"' in mv and "knobs.mult" in mv and "replace: true" in mv and "reapplying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "return running().filter((f) => f.heads.some((n) => mine.has(n)))" in mv and '(f.from || "programmer") === "programmer");' in mv and "they will play the new one too" in mv and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
           and "degIn(knobs.arc" in mv and "degIn(knobs.spread" in mv, "")
     check("the head strip: copy to all, a gradient, tilt per head as a bar and a wave",
           "Copy head 1's colour to all" in pj and "Spread a gradient" in pj and "function headBar" in pj, "")
@@ -8168,9 +8170,9 @@ def test_b6_layouts() -> None:
     check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, the side panel's minimum",
           "--dock-def: clamp(" in css and 'id="grp-fold-btn"' in html and ".grp-dock.folded" in css
           and ".fx-table-wrap { position: relative; flex: 1; min-height: 150px;" in css and "--side-w: clamp(calc(264px * var(--ctl))" in css, "")
-    check("one BLACKOUT on screen, on the master rail (Program and Live; in Set up the X key and the status bar)", html.count('id="bo-btn"') == 1 and 'id="qb-bo"' not in html
+    check("one BLACKOUT on screen, in the output column on every page", html.count('id="bo-btn"') == 1 and 'id="qb-bo"' not in html
           and ".live-bo" not in css and html.index('id="rail"') < html.index('id="bo-btn"')
-          and 'body[data-mode="setup"] .workspace > .side, body[data-mode="setup"] .workspace > .rail { display: none; }' in css
+          and "> .rail { display: none" not in css
           and "if (s.blackout) item(out, \"bad\"" in (web / "topbar.js").read_text(encoding="utf-8"), "")
     pb = (web / "playbacks.js").read_text(encoding="utf-8")
     check("Theatre: the cue list beside the faders, a tap is GO to that cue", 'id="pb-cues"' in html and "function renderCues" in pb
@@ -8302,7 +8304,7 @@ def test_colour_row() -> None:
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     pjs = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("FX -> Running: a button's / cue's effect has Stop only, no knobs (no changing a playing button by accident)",
-          '(f.from || "programmer") === "programmer" ? fxKnobs(f)' in pjs, "")
+          "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "knobsBeside(cur) && !fxBeats(cur) ? null : fxKnobs(cur)" in pjs, "")
     check("the screen: + Colour row... in Edit, and on a light's menu",
           "export function makeColourRow" in qb and "makeColourRow" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
 
@@ -8508,28 +8510,41 @@ def test_lights_fader() -> None:
           '"Some lights"' in qb and '"Their brightness"' in qb and 'what === "lights"' in qb, "")
 
 
-def test_programmer_subtabs() -> None:
-    """The busy programmer tabs in parts: Position (Point / Move / Limits),
-    Beam (Quick / All channels), FX (Effects / Running / Step & paint);
-    every part of those tabs is on one of them, and the rarely used knobs
-    fold away."""
-    print("Programmer: Position, Beam and FX in parts")
+def test_programmer_pages() -> None:
+    """The programmer's tabs, each one page with nothing folded behind it:
+    Saved first; Position only aims; Beam has what a beam does beside every
+    channel; Effects has everything that runs on the left, its knobs and
+    what is running on the right.  Where beams may go is the Room page's."""
+    print("Programmer: one page per tab, one Save")
     import re
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    css = desk_css()
-    subs = {"position": ("point", "move", "limits"), "beam": ("quick", "all"), "fx": ("effects", "running", "paint")}
-    check("three tabs get sub-tabs, remembered on this computer", "const SUBS = {" in pj and "haze.sub." in pj
-          and all(f'["{k}",' in pj for ks in subs.values() for k in ks), "")
-    check("each sub-tab hides the others' parts",
-          all(f'.tab-pane[data-sub="{k}"] [data-in]:not([data-in="{k}"])' in css for ks in subs.values() for k in ks), "")
-    tagged = set(re.findall(r'data-in="([a-z]+)"', html)) | set(re.findall(r'tag\([a-zA-Z]+\([^)]*\), "([a-z]+)"\)', mv))
-    check("every part is on a sub-tab (the aim and pad on Point, movements on Move, limits on Limits)",
-          tagged >= {k for ks in subs.values() for k in ks}, str(sorted(tagged)))
-    check("FX shows how many effects run on its Running sub-tab", "sub-count" in pj, "")
-    check("direction, arc, lock in the Move tab's third column; the shutter's open-value finder once it is known",
-          'h("div.mv-col.mv-col-ab"' in mv and 'h("span.k", "Direction")' in mv and "Find its open value" in pj, "")
+    sp = (ROOT / "web" / "app" / "setuppages.js").read_text(encoding="utf-8")
+    tabs = re.findall(r'role="tab" data-tab="([a-z]+)"', html)
+    check("the tabs: Saved, Colour, Position, Beam, Effects, Laser, Special FX", tabs == ["desk", "colour", "position", "beam", "fx", "laser", "sfx"], str(tabs))
+    check("no sub-tabs left", "data-in=" not in html and "SUBS" not in pj and "data-sub" not in desk_css(), "")
+    pane = lambda k: html[html.index(f'data-pane="{k}"'):].split('class="tab-pane"')[0]
+    check("Position only aims; the movements are on Effects, with what is running beside them",
+          'id="move-panel"' not in pane("position") and 'id="move-aim"' in pane("position")
+          and all(f'id="{k}"' in pane("fx") for k in ("move-panel", "fx-grid", "stepfx-list", "pix-pane", "move-knobs", "fx-params", "fx-running")), "")
+    check("Beam: every channel once, its quick values under its slider", 'id="beam-quick"' in pane("beam") and 'id="attr-list"' in pane("beam")
+          and "const quick = heads ? null : quickValues(a);" in pj and "strobeRow = strobe && !mixed ? attrRow(strobe) : null" in pj, "")
+    check("Effects: what they change in front of each row; the one picked over what is running",
+          'const FX_FAMS = { colour: "Colour", dimmer: "Level"' in pj and pane("fx").index('id="fx-now"') < pane("fx").index('id="move-knobs"') < pane("fx").index('id="fx-running"'), "")
+    check("a movement's speed and size are shown once (its knobs), not on its Running row too", "const knobsBeside = (f) =>" in pj, "")
+    check("one speed knob: no second Speed master beside the movements", "speed_master" not in mv and "speedMaster" not in mv, "")
+    check("where the beams may go, the floor and a light's own range: the Room page", 'id: "room-rules"' in sp and "showRules()" in sp
+          and "zonesBlock(), floorBlock(), rangeBlock(sel)" in mv and '"move_range"' in mv, "")
+    check("the lasers' safe zone is on the Laser tab", 'id="laser-safe"' in pane("laser") and "laserBlock(ls)" in mv, "")
+    check("direction, arc and lock fold away; the shutter's open-value finder once it is known",
+          "Direction, arc, lock and fine speed" in mv and 'h("span.k", "Direction")' in mv and "Find its open value" in pj, "")
+    save = pj[pj.index("function saveMenu("):pj.index("export function initProgrammer()")]
+    check("one Save for all of it: button, cue, look, palettes, moves", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
+          "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a colour palette…", "As a position palette…",
+          "As a beam palette…", "As one of my moves…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
+    px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
+    check("the panel tools only with a panel or a pixel bar in the rig", '!selectedPanels().length ? null : h("div.pix-row", h("span.k", "Panels")' in px, "")
 
 
 def test_look_shares_the_frame() -> None:
@@ -9080,8 +9095,7 @@ def test_button_profiles() -> None:
         finally:
             e.shutdown()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    check("the buttons bar has the profile picker", "quick_profile_use" in qb and 'id="qb-profile"'
-          in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
+    check("the buttons bar has the profile picker", "quick_profile_use" in qb and "Button set: " in qb, "")
 
 
 def test_inverted_aim_matches() -> None:
@@ -9334,7 +9348,7 @@ def test_desk_view() -> None:
     check("the plot: Plan / Front / Side, head numbers / names / DMX, click and box select, Design mode moves lights",
           all(k in pl for k in ('"plan", "Plan"', '"front", "Front"', '"side", "Side"', '"nos", "Head numbers"',
                                 '"dmx", "DMX addresses"', '"set_place"', "Design mode", "pl-rect", "trussPath"))
-          and 'lazy("./plot.js", "openPlot")' in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8"), "")
+          and "plotView" in pl and "plotView(" in (ROOT / "web" / "app" / "setuppages.js").read_text(encoding="utf-8"), "")
 
 
 def _node_three(js: str) -> dict:
@@ -9457,7 +9471,7 @@ def test_vis_source() -> None:
             nf = feed()
             check("Next GO: the 3D shows cue 2 (blue) on head 1, the programmer still on top of head 2",
                   r["ok"] and nf[1]["hex"].lower() == "#0000ff" and nf[2]["hex"].lower() == "#00ff00"
-                  and "PB1" in r["summary"] and "cue 2" in r["summary"], str(nf) + r.get("summary", ""))
+                  and "cue list 1" in r["summary"] and "cue 2" in r["summary"], str(nf) + r.get("summary", ""))
             check("...the DMX still the output", wire() == out_wire, "")
             e.act("cue_go", playback=1)                       # now on cue 2: next GO is the top again? no loop: stays on 2
             check("after GO the preview moves on with it", feed()[1]["hex"].lower() == "#0000ff", "")
@@ -10173,7 +10187,7 @@ def test_screen_sizes() -> None:
     check("1440p-class and 4K-class breakpoints", "@media (min-width: 2200px) and (min-height: 1250px)" in css
           and "@media (min-width: 3000px) and (min-height: 1700px)" in css and "--ts-base: 1.15" in css and "--ts-base: 1.45" in css, "")
     check("...each with wider panels and a taller dock (they grow with the step)",
-          "--side-w: clamp(calc(264px * var(--ctl))" in css and css.count("--dock-def: clamp(calc(") >= 3 and "--rail-w: calc(104px * var(--ctl))" in css, "")
+          "--side-w: clamp(calc(264px * var(--ctl))" in css and css.count("--dock-def: clamp(calc(") >= 3 and "--rail-w: calc(112px * var(--ctl))" in css, "")
     left = re.findall(r"font-size: \d+(?:\.\d+)?px|font: [^;{}]*?(?<![\w.(])\d+(?:\.\d+)?px(?! \* var)", css)
     check("every text size follows the screen (no fixed px text left)", not left, str(left[:5]))
     check("control heights follow it too", "--h: calc(28px * var(--ctl))" in css and "--row: calc(28px * var(--ctl))" in css
@@ -10262,8 +10276,8 @@ def test_council_fixes() -> None:
     check("finger-sized faders and options; sliders let a scrolling finger pass",
           ".pb .vfader { width: calc(36px * var(--ctl));" in css and ".pb-top .btn.icon { opacity: 1; }" in css and ".row-menu { opacity: 1; }" in css
           and "touch-action: pan-y;" in css, "")
-    check("every programmer tab is named (Palettes, not an icon); the Rig tab's tools live where they are used",
-          ">Palettes</button>" in html and 'data-tab="tools"' not in html
+    check("every programmer tab is named (Saved, not an icon); the Rig tab's tools live where they are used",
+          ">Saved</button>" in html and 'data-tab="tools"' not in html
           and "#prog-tabs :is([data-tab=looks], [data-tab=tools]) span { display: none; }" not in css, "")
     rt = (ROOT / "web" / "app" / "rigtools.js").read_text(encoding="utf-8")
     check("...Fan on the value bar, limits and orientation on a light's menu, arranging in the side panel's tools, select by kind under the Lights ⋯",
@@ -10369,9 +10383,9 @@ def test_room_by_pointing() -> None:
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
           "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
           and "paletteTile(kind, p)" in pj, "")
-    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours squares (nine across, fewer where narrow)",
+    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours big (nine across, fewer where narrow)",
           "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".mv-pt .pad { width: 100%; aspect-ratio: 1.6;" in css
-          and ".swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30px * var(--ctl)), 1fr));" in css and ".swatches button { aspect-ratio: 1;" in css, "")
+          and ".swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));" in css and ".swatches button { aspect-ratio: 1.2;" in css, "")
 
     from app import engine as eng
     with tempfile.TemporaryDirectory() as td:
@@ -10389,8 +10403,8 @@ def test_room_by_pointing() -> None:
         finally:
             e.shutdown()
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    check("Zones & limits: where the beams may go first, the old Cues & aims too only while a show has it on",
-          "function zonesBlock" in mv and 'tag(zonesBlock(), "limits")' in mv and "snap.floor_lock ? toggle(" in mv, "")
+    check("Room: lights kept in a zone first, the old Cues & aims too only while a show has it on",
+          "function zonesBlock" in mv and "[zonesBlock(), floorBlock()," in mv and "snap.floor_lock ? toggle(" in mv, "")
 
     css = desk_css()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
@@ -10532,11 +10546,11 @@ def test_clarity() -> None:
     check("the 3D arranging tools are Arrange: ..., not Line up (that is matching the real lights)",
           "Arrange: in a row across the stage" in fx and "Line up in a row" not in fx, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
-          "SETTINGS_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
+          "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
           and all(t in cb for t in ("Make the room…", "Rigging…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
     check("...a query of several words finds by every word", "typed.every((w) => vocab.some((v) => v.startsWith(w)))" in cb, "")
-    check("Settings grouped; Show backups and Spare desk named apart",
-          "const SETTINGS_GROUPS" in st and '["backup", "Show backups"' in st and '["standby", "Spare desk"' in st
+    check("Settings keeps the desk's own, Connect has what it talks to; Show backups and Spare desk named apart",
+          "export const CONNECT_PAGES" in st and "Venue" not in st.split("export const SETTINGS_PAGES")[1].split("];")[0] and '["backup", "Show backups"' in st and '["standby", "Spare desk"' in st
           and '"Backup desk"' not in st, "")
     check("the status bar only shows what you did, not what the desk looked up", "const LOOKUPS" in ac and "!lookup(action, params)" in ac, "")
     check("a folded type row (8 movers as one) has its own menu", "function foldMenu(anchor, heads)" in fx
@@ -10573,7 +10587,7 @@ def test_visual_polish() -> None:
     ui = (web / "ui.js").read_text(encoding="utf-8")
     check("a menu item's description sits under it; a key or a count stays at the right",
           'h("small.mi-desc", it.hint)' in ui and "String(it.hint).length > 14" in ui, "")
-    check("Next GO names the playback it shows", "`Next GO (PB${pbN})`" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
+    check("Next GO names the playback it shows", "`Next GO (cue list ${pbN})`" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
     tc = (ROOT / "tools" / "touchcheck.mjs").read_text(encoding="utf-8")
     check("touchcheck: in Gig mode every control played at a show is 40 px or more", "const MIN = 40;" in tc and "#pb-relall" in tc, "")
 
@@ -10639,10 +10653,10 @@ def test_pages_and_venue_reset() -> None:
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
     check("Pages: any page there can be deleted (an empty one without asking); Remove the empty pages",
           "disabled: !used.has(p)" in qb and 'run("quick_page", { tidy: true }' in qb, "")
-    check("Clear the venue in the Venues menu, Settings, Set up and the command bar",
+    check("Clear the venue in the Venues menu, on Room and in the command bar",
           "export async function resetVenue" in vp and "Clear the venue to start again…" in vp
           and "resetVenue" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "resetVenue" in (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8"), "")
+          and "resetVenue" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
 
 
 def test_dock_and_desk_fit() -> None:
@@ -10676,9 +10690,8 @@ def test_dock_and_desk_fit() -> None:
     check("Settings keeps one size whichever page is open; a long page scrolls inside",
           ".modal:has(.modal-body > .settings) { width: min(980px, 94vw); height: min(760px, 88vh);" in css
           and ".settings > .set-pane { overflow-y: auto;" in css, "")
-    check("the pools: looks across, colours half the width, positions and beams a quarter each - on a narrow programmer the colours over them",
-          ".pool-colour { grid-column: span 6; }" in css and ".pool-position, .pool-beam { grid-column: span 3; }" in css
-          and "@container (max-width: 800px)" in css and ".pool-tile.on { box-shadow: inset 0 0 0 2px var(--lit); }" in css, "")
+    check("the pools: looks, colours, positions, beams, a row each with its name in front - over its tiles where it is narrow",
+          ".pool { display: grid; grid-template-columns: calc(104px * var(--ctl)) minmax(0, 1fr);" in css and "@container (max-width: 560px)" in css and ".pool-tile.on { box-shadow: inset 0 0 0 2px var(--lit); }" in css, "")
     check("the desk opens on Palettes", 'let tab = "desk";' in pj and 'showTab("desk");' in pj
           and 'data-tab="desk" aria-selected="true"' in html, "")
     check("a dialog that is one scrolling list scrolls once (no two-pixel scroll)",
@@ -10702,16 +10715,14 @@ def test_programmer_overhaul() -> None:
     af = (web / "aimfollow.js").read_text(encoding="utf-8")
     mv = (web / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("the tab's parts and its wheels share one row", 'id="prog-subslot"' in html and '$("#prog-subslot").append(nav)' in pj
-          and ".prog-strip {" in css, "")
-    check("Point: the map with its own menu, the spots beside it, the pad sized to the height",
+    check("Position: the map with its own menu, the spots beside it, the pad sized to the height",
           'h("div.aim-left"' in af and "mapMenu(e.currentTarget)" in af and "--ph" in css
-          and '.tab-pane[data-pane="position"][data-sub="point"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
-    check("Move in three columns, no folded rows", 'h("div.mv-col.mv-col-shapes"' in mv and 'h("div.mv-col.mv-col-knobs"' in mv
-          and "More: direction, arc, lock" not in mv, "")
+          and '.tab-pane[data-pane="position"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
+    check("Effects in two columns: what can run, and beside it its knobs and what runs",
+          ".fxp { display: grid;" in css and "function movementBlock()" in mv and "function knobsBlock()" in mv, "")
     check("the level a bar beside every tab (Full and Out under it, no fade box); Colour and Beam made for a wide panel", ".level .level-bar {" in css and 'id="int-full"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and 'id="int-fade"' not in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and ".col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, .92fr);" in css and ".picker canvas {" in css
-          and ".beam-quick { display: grid;" in css, "")
+          and ".col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css and ".picker canvas {" in css
+          and ".beam-cols { columns: calc(300px * var(--ctl)) 3;" in css, "")
     check("Text size: Standard / Large / Extra large, layout and all", ':root[data-textsize="xl"]' in css
           and "--ts: calc(var(--ts-base) * var(--ts-user) * var(--ts-gig))" in css
           and "TEXT_SCALE" in (web / "theme.js").read_text(encoding="utf-8"), "")
@@ -10721,9 +10732,9 @@ def test_programmer_overhaul() -> None:
     pj2 = (web / "programmer.js").read_text(encoding="utf-8")
     check("a colour effect (and Breathe) goes through the colours you pick, in order",
           "function colourPicker(fx, params, mine)" in pj2 and '"haze.fxColours"' in pj2, "")
-    check("Set up follows its panel: the patch and Before the show side by side, one under the other when it is narrow",
-          "container: hub / inline-size" in css and "@container hub (max-width: 900px)" in css
-          and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(360px * var(--ctl));" in css, "")
+    check("Set up follows its panel: the patch and the light picked side by side, one under the other when it is narrow",
+          "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
+          and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")
     check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
     af = (web / "aimfollow.js").read_text(encoding="utf-8")
     check("the map's DJ marker: an arrow with a head, its zone's label not drawn on top, a tooltip on each mark",
@@ -10800,7 +10811,7 @@ def test_shapes_drawn_palettes_fit() -> None:
           and '(fits === false ? ".na" : "")' in dv and ".pool-tile.na {" in css, "")
     pj = (web / "programmer.js").read_text(encoding="utf-8")
     check("...and the Beam / Colour / Position tabs list only the palettes the selected lights can take",
-          ".filter((p) => paletteFits(p) !== false).map((p) => paletteTile(kind, p))" in pj, "")
+          "const fit = (pals[kind] || []).filter((p) => paletteFits(p) !== false);" in pj and "fit.map((p) => paletteTile(kind, p))" in pj, "")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("the desktop app keeps one address, so the screen settings survive a restart", "function localPort()" in mj
           and "await localPort()" in mj and "saved._localPort" in mj, "")
@@ -12786,15 +12797,15 @@ def test_setup_screen() -> None:
           and ".su-uni-bar i.clash {" in css, "")
     check("...a click selects (Ctrl adds, Shift a run), a right-click is the light's menu",
           '"select_heads"' in ss and "e.shiftKey && anchorHead !== null" in ss and "rowMenu(atPointer(e)" in ss, "")
+    sp = (web / "setuppages.js").read_text(encoding="utf-8")
     check("Before the show: grouped, done of all, the next step lit, one key and a ⋯ each",
-          all(f'["{g}", [' in mh for g in ("The lights", "The room", "Connections", "On the day"))
-          and '"Before the show"' in ss and "of ${judged.length} done" in ss and 'h("div.su-step" + (isNext ? ".next" : "")' in ss
-          and "const [main, ...rest] = st.buttons.filter(Boolean);" in ss, "")
+          all(f'name: "{g}"' in mh for g in ("The lights", "The room", "Connections", "The show", "On the day"))
+          and '"Before the show"' in sp and "done" in sp and "ck-next" in sp and "const [main, ...rest] = st.buttons.filter(Boolean);" in sp, "")
     check("the light picked: name, mode, address and Pan / Tilt switches, each doing the real thing",
           all(k in ss for k in ('"rename_head"', '"change_type"', '"set_address"', '"set_orient"', '"Pan"', '"Tilt"', '"Test this light…"', '"Limits…"')), "")
     check("no side panel in Set up (the patch lists the lights), its width kept for Program",
-          'body[data-mode="setup"] .workspace > .side, body[data-mode="setup"] .workspace > .rail { display: none; }' in css and 'body[data-mode="setup"] .workspace { --side-w: 0px; }' in css
-          and 'saved.sideW && f.mode !== "setup"' in (web / "workspaces.js").read_text(encoding="utf-8"), "")
+          'body[data-page]:not([data-page="program"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w);' in css
+          and "saved.sideW" in (web / "workspaces.js").read_text(encoding="utf-8"), "")
 
 
 def test_shortcuts_off() -> None:
@@ -13264,47 +13275,47 @@ def test_easier_screens() -> None:
     ui = (web / "app" / "ui.js").read_text(encoding="utf-8")
     prog = (web / "app" / "programmer.js").read_text(encoding="utf-8")
     css = (web / "app" / "css" / "program.css").read_text(encoding="utf-8") + (web / "app" / "css" / "shell.css").read_text(encoding="utf-8")
-    check("the screens are Set up / Program / Play (the saved name stays 'live')",
-          re.search(r'data-mode="live"[^>]*>Play</button>', html) is not None and 'MODE_NAMES = { setup: "Set up", program: "Program", live: "Play" }'
+    check("the jobs are Set up / Build / Play (the saved name stays 'live')",
+          'MODE_NAMES = { setup: "Set up", program: "Build", live: "Play" }'
           in (web / "app" / "wslayouts.js").read_text(encoding="utf-8"), "")
     check("on Play with the output not live, a bar says the lights don't see it, with Go live",
           'hintBar("blind-play"' in ws and "goLive()" in ws and "outputState()" in ws, "")
     check("the lock is offered as a bar once the output is live - never a dialog over the show",
           'hintBar("lock"' in ws and "choiceBox(" not in ws and "Lock the show for tonight?" in ws, "")
-    check("a bar: one at a time, its own close, kept out of the controls (over the status bar)",
-          "export function hintBar(" in ui and "box.replaceChildren(bar)" in ui and 'id="hintbars"' in html
-          and re.search(r"\.hintbars \{[^}]*bottom: calc\(var\(--status\)", (web / "app" / "css" / "parts.css").read_text(encoding="utf-8")) is not None, "")
+    check("a bar: one at a time, its own close, over the ask box and nothing else",
+          "export function hintBar(" in ui and "bars.push(" in ui and re.search(r'cmd-group[\s\S]{0,1500}id="hintbars"', html) is not None
+          and re.search(r"\.hintbars \{[^}]*inset: 0", (web / "app" / "css" / "parts.css").read_text(encoding="utf-8")) is not None, "")
     check("the dock folds to its tabs in Program (kept per computer), a tab opens it again",
-          'id="dock-fold"' in html and "export function setDockFold(" in ws and "body.dock-fold .work > .dock > .dock-body" in css
+          'id="dock-fold"' in html and "export function setDockFold(" in ws and "body.dock-fold .work > .dock > :is(.dock-body" in css
           and "setDockFold(false)" in ws, "")
     check("a laptop's screen: the dock starts lower", "@media (max-height: 960px)" in css, "")
     check("the Level column: a word over Open / Closed, the sentence on hover",
           "box.title = why" in prog and '"Open"),' in prog and '"Closed"),' in prog and "Open - light on" not in prog, "")
-    check("the shutter warning: in full on Beam, a small chip elsewhere",
-          'box.hidden = !bad.length || tab !== "beam"' in prog and 'id="open-chip"' in html and "renderOpenWarning();" in prog, "")
+    check("the shutter warning once: the finder on Beam, a small chip elsewhere",
+          'chip.hidden = !bad.length || tab === "beam"' in prog and 'id="open-warn"' not in html and "Test this light…" in prog and 'id="open-chip"' in html and "renderOpenWarning();" in prog, "")
     check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
     check("one Save on the programmer: a button, the next cue, both, or a cue with its options",
           'id="prog-record"' in html and ">Save…</button>" in html and 'id="prog-make"' not in html
-          and all(w in prog for w in ('"As a button"', '"As the next cue"', '"Both: a button and the next cue"', '"A cue, with its options…"')), "")
+          and all(w in prog for w in ('"As a button…"', '"As the next cue"', '"Both: a button and the next cue"', '"A cue, with its options…"')), "")
     check("one box for the AI and commands (the Copilot beside it is its panel)",
-          "<span>Ask, or type a command…</span>" in html and "Command or ask" not in html, "")
-    setup = (web / "app" / "setupscreen.js").read_text(encoding="utf-8")
+          "Ask for a look, find anything, or type a command…" in html and "Command or ask" not in html, "")
+    setup = (web / "app" / "setuppages.js").read_text(encoding="utf-8")
     check("Set up: one Next step key to what is left (and Ready when it's all done)",
-          "function nextKey(" in setup and '"Next step"' in setup and "Ready: everything before the show is done" in setup, "")
+          "ck-next" in setup and "Next" in setup and "Ready: everything before the show is done" in setup, "")
     node = shutil.which("node")
     if not node:
         return
     js = """
 const W = await import(process.argv[1]);
-console.log(JSON.stringify({ fold: W.frameFor({ by: { program: { fold: true } } }, "program").fold,
-  foldMax: W.frameFor({ by: { program: { fold: true, max: true } } }, "program").fold,
-  foldPlay: W.frameFor({ by: { program: { fold: true } } }, "live").fold,
-  kept: W.clean({ by: { program: { fold: 1 } } }).by.program.fold }));
+console.log(JSON.stringify({ fold: W.frameFor({}, "program").fold,
+  foldOpen: W.frameFor({ by: { program: { tray: true } } }, "program").fold,
+  foldMax: W.frameFor({}, "program", "buttons").fold, foldPlay: W.frameFor({}, "live").fold,
+  kept: W.clean({ by: { program: { tray: true } } }).by.program.tray }));
 """
     r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "wslayouts.js").as_uri()], capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
-    check("folded in Program only, never with the dock over everything, and saved",
-          got == {"fold": True, "foldMax": False, "foldPlay": False, "kept": True}, str(got) + r.stderr[-200:])
+    check("the tray starts folded, on Program only, and stays as you leave it",
+          got == {"fold": True, "foldOpen": False, "foldMax": False, "foldPlay": False, "kept": True}, str(got) + r.stderr[-200:])
 
 
 def test_run_by_clock() -> None:
@@ -13424,8 +13435,8 @@ def test_run_by_clock() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web"
-    check("the screen: Play's By the clock…, the tempo menu and the command box open it",
-          'id="qb-clock"' in (web / "index.html").read_text(encoding="utf-8")
+    check("the screen: Play's Runs by itself, the tempo menu and the command box open it",
+          "By the clock…" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
           and "openSchedule" in (web / "app" / "quickbuttons.js").read_text(encoding="utf-8")
           and "Run by the clock…" in (web / "app" / "tempo.js").read_text(encoding="utf-8")
           and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
@@ -13643,7 +13654,7 @@ def test_night_recap() -> None:
             run = e.act("recap")["recap"]
             check("while live: the night so far", run and run.get("running") and run["counts"].get("cues") == 3
                   and run["counts"].get("blackouts") == 2, str(run)[:300])
-            check("the most played cue is named", run["top"]["cues"][0][0].startswith("PB1 cue")
+            check("the most played cue is named", run["top"]["cues"][0][0].startswith("cue list 1 cue")
                   and run["top"]["cues"][0][1] >= 1, str(run["top"]))
             check("what didn't work is kept with the time", len(run["errors"]) == 1
                   and run["errors"][0]["action"] == "cue_go" and run["errors"][0]["at"], str(run["errors"]))

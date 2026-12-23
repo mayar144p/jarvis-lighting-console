@@ -170,7 +170,7 @@ class ProgrammerMixin:
         """
         if name not in (None, ""):
             if _truthy(_.get("replace")) and str(name).lower() in motion_mod.KINDS:
-                # the Move tab changing a knob: the programmer's own movement on
+                # the Effects tab changing a knob: the programmer's own movement on
                 # these lights is replaced, never stacked (the screen asking to
                 # stop it by number raced its own last update and missed it)
                 want = {int(n) for n in (heads if heads is not None else self.selected)}

@@ -1,4 +1,4 @@
-// Aim in the Move tab: point the selected movers by where you are
+// Aim on the Position tab: point the selected movers by where you are
 // pointing.  "Follow me" - press and drag on the 3D view and the lights
 // follow the pointer over the floor (a ring marks the spot); the floor map
 // does the same from above, when the 3D angle is awkward.

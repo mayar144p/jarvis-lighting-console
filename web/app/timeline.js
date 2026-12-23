@@ -124,9 +124,9 @@ function render() {
   // a word on how, while it is new: no tracks yet, or no clips on them
   const hint = $("#tl-hint");
   const clips = d.tracks.some((tr) => tr.clips.length);
-  hint.hidden = clips;
-  hint.textContent = !d.tracks.length ? "No tracks yet: + Track adds one - cues, button hits, effects or a level (or ask the Copilot to build the show)."
-    : "Double-click a lane to add · drag a clip to move it, its edge to resize · right-click to edit · Alt: no snap";
+  hint.hidden = clips || !d.tracks.length;
+  hint.textContent = "Double-click a lane to add · drag a clip to move it, its edge to resize · right-click to edit · Alt: no snap";
+  drawStart(d);
   drawRuler(width);
   drawWave();
   drawHead();
@@ -369,14 +369,41 @@ function drawHead() {
   }
 }
 
+// ------------------------------------------------------ nothing on it yet
+/** The cue lists that have cues, as ways to fill the timeline. */
+const fromLists = () => ((state.snap && state.snap.playbacks) || []).filter((p) => (p.stack || []).length)
+  .map((p) => ({ label: `Cues from ${p.name || `cue list ${p.n}`}`, hint: `${p.stack.length} cues, timed by their fades and follows`,
+    run: () => run("timeline_from_playback", { playback: p.n }, { toast: true }) }));
+
+// An empty timeline offers three ways to start it.  With music on it but no
+// tracks, the music's own way is done and the other two stay.
+function drawStart(d) {
+  const box = $("#tl-start");
+  const empty = !d.tracks.length;
+  box.hidden = !empty;
+  $("#tl").classList.toggle("is-empty", empty && !d.audio);
+  if (!empty) { box.replaceChildren(); return; }
+  const lists = fromLists();
+  const way = (title, text, label, fn, off = "") => h("div.tl-way", h("b", title), h("p", off || text),
+    h("button.btn", { type: "button", disabled: !!off, onclick: fn }, label));
+  box.replaceChildren(
+    h("h3", d.audio ? "The music is on. Now the light:" : "Start the timeline"),
+    h("div.tl-ways", ...[
+      d.audio ? null : way("From the music", "Add the song. The desk finds its tempo and its parts, and you place cues against them.", "Add music…", () => $("#tl-audio-file").click()),
+      way("From a cue list", "Every cue in a row, timed by its own fades. Then drag them where you want them.", "Use a cue list…",
+        (e) => (lists.length === 1 ? lists[0].run() : menu(e.currentTarget, lists)), lists.length ? "" : "No cue list has cues yet. Record one on the Cues page first."),
+      way("With the Copilot", d.audio ? "It listens to the parts of this song and builds a show for it. You change what you like." : "Say what the show should be and it builds one. You change what you like.", "Build a show…",
+        () => import("./copilot.js").then((m) => m.openCopilot("design"))),
+    ].filter(Boolean)),
+    h("p.muted.small", "Or add an empty track with + Track."));
+}
+
 // ------------------------------------------------------------ editing
 function addTrackMenu(btn) {
-  const pbs = ((state.snap && state.snap.playbacks) || []).filter((p) => (p.stack || []).length);
   menu(btn, [
     ...KINDS.map(([k, l, hint]) => ({ label: l, hint, run: () => addTrack(k) })),
     "-",
-    ...pbs.map((p) => ({ label: `Cues from ${p.name || `cue list ${p.n}`}`, hint: `${p.stack.length} cues, timed by their fades and follows`,
-      run: () => run("timeline_from_playback", { playback: p.n }, { toast: true }) })),
+    ...fromLists(),
   ]);
 }
 

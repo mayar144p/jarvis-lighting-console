@@ -195,9 +195,14 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   `run(action, params)`, the only way the UI changes the desk.
 * Panels (`fixtures.js`, `programmer.js`, `playbacks.js`, `topbar.js`,
   `stagepanel.js`, `copilot.js`, `cmdbar.js`, `dialogs.js`) subscribe to
-  the store and render. Set up's screen is `setupscreen.js` (the patch
-  table, each universe, Before the show and the selected light), fed its
-  steps by `modehub.js`, which also draws Live's strip.
+  the store and render. The pages of the left column are `usePage()` in
+  `workspaces.js` (check, lights, room, connect, program, cues, buttons,
+  timeline, play). `setupscreen.js` is Lights (the patch, each universe, the
+  lights picked); `setuppages.js` is the Checklist, Room and Connect, fed
+  their steps by `modehub.js`. `settings.js` holds every settings page:
+  Settings shows the ones about this desk, Connect the ones about what it
+  talks to. The programmer's tabs are `palettes.js` (Saved), `programmer.js`
+  (Colour, Beam, Effects) and `movepanel.js` (Position, movements).
 * `js/stage/` is the visualiser:
   * `models.js` builds a procedural body for each physical type, styled by
     brand (colours, finish, badge texture).

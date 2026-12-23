@@ -1,4 +1,4 @@
-// Settings -> Phone & tablet: the remote's address and a QR code to scan.
+// Connect -> Phone or tablet: the remote's address and a QR code to scan.
 // The code in the QR is the desk's pairing code, so the phone signs in by
 // itself - anyone who scans it can play the show, so it shows only here.
 
@@ -56,7 +56,7 @@ export function remotePanel() {
         h("p", "Play the show's buttons, cues and timeline from a phone or tablet: big buttons, Blackout and the master always at the bottom, nothing that edits the show."),
         h("p.muted.small", window.hazeDesk
           ? "First let phones in: Desk → Other computers, phones and tablets… (the desk restarts once). Then come back here for the QR code."
-          : "This desk only answers on this computer. Start it with HOST=0.0.0.0 and a CONSOLE_TOKEN in .env to let phones in."));
+          : "This desk only answers on this computer. To let phones in: in the Haze app, Desk → Other computers, phones and tablets… (a desk started by hand: HOST=0.0.0.0 and a CONSOLE_TOKEN in its settings file, .env)."));
       return;
     }
     const all = r.addresses.length ? r.addresses : [{ address: location.hostname, tailscale: false }];
@@ -103,7 +103,7 @@ export async function openPhoneQr() {
       h("p", "Phones aren't let in yet: this desk only answers on this computer."),
       window.hazeDesk && window.hazeDesk.win
         ? h("button.btn.primary", { onclick: () => { close(); window.hazeDesk.win.pick("phones"); } }, "Allow phones and tablets…")
-        : h("p.muted.small", "Start the desk with HOST=0.0.0.0 and a CONSOLE_TOKEN in .env to let phones in."));
+        : h("p.muted.small", "To let phones in: in the Haze app, Desk → Other computers, phones and tablets… (a desk started by hand: HOST=0.0.0.0 and a CONSOLE_TOKEN in its settings file, .env)."));
     return;
   }
   const all = r.addresses.length ? r.addresses : [{ address: location.hostname, tailscale: false }];

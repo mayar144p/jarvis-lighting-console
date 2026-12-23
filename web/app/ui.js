@@ -50,7 +50,11 @@ export function h(tag, attrs, ...children) {
 }
 
 // ------------------------------------------------------------------ toasts
+/** What the desk did, for people: "4 head(s)" reads "4 lights". */
+export const plain = (text) => String(text).replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n, w) => `${n} ${w === "head" ? "light" : w}${n === "1" ? "" : "s"}`);
+
 export function toast(text, kind = "", ms = 2600) {
+  text = plain(text);
   const box = $("#toasts");
   // the same words already showing: one toast, kept a little longer
   const same = [...box.children].find((x) => x.textContent === String(text));
@@ -210,7 +214,9 @@ export function menu(anchor, items) {
   const w = box.offsetWidth, ht = box.offsetHeight;
   // (never over the output column - BLACKOUT stays in reach - unless it was opened there)
   const rail = document.getElementById("rail"), rr = rail && rail.getClientRects()[0];
-  const right = rr && !rail.contains(anchor) && rr.left > innerWidth / 2 ? rr.left : innerWidth;
+  // (a right-click's anchor is a point, not a button)
+  const inRail = rail && anchor instanceof Node && rail.contains(anchor);
+  const right = rr && !inRail && rr.left > innerWidth / 2 ? rr.left : innerWidth;
   box.style.left = Math.max(8, Math.min(r.left, right - w - 8)) + "px";
   box.style.top = (r.bottom + ht + 8 > innerHeight ? Math.max(8, r.top - ht - 4) : r.bottom + 4) + "px";
   const away = (e) => { if (!box.contains(e.target)) close(); };

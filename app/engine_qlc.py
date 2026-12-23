@@ -14,7 +14,7 @@ This reads the .qxw file (plain XML) and brings in:
   * the EFX (movement effects): circle, eight, line, square, diamond...
     each its own cue list of one cue that runs the movement on its
     lights, round the EFX's centre, its size and speed.  A square,
-    diamond or leaf becomes a movement shape (Move tab -> Shapes).
+    diamond or leaf becomes a movement shape (Effects -> Shapes).
   * the RGB matrices (pixel effects on a group of LEDs): each its own cue
     list of one cue running the nearest Haze pixel pattern (stripes,
     plasma, fill, balls, text...) in its colours, over the group's

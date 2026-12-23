@@ -1,4 +1,4 @@
-"""The Move tab: spots, formations, nudge, a light's own range.
+"""Moving lights: spots, formations, nudge, a light's own range.
 
 Part of the Engine class (see app/engine.py): a mixin, so `self` is the
 Engine and every other part is reachable through it.
@@ -94,7 +94,7 @@ class MoveMixin:
         return {"fx": fid, "heads": len(nums), "summary": f"{shp['name']} on {len(nums)} light(s)"}
 
     # ------------------------------------------------------------------
-    # the Move tab: one-tap spots, formations, nudge, a light's own range
+    # one-tap spots, formations, nudge, a light's own range
     # ------------------------------------------------------------------
     def _move_spots(self) -> list[dict]:
         """Named aim points from the venue: the dance floor (centre and its
@@ -419,7 +419,7 @@ class MoveMixin:
     def _a_nudge(self, axis="pan", step=0.01, attribute=None, heads=None, **_):
         """Move the selection's pan or tilt - or any attribute (`attribute`:
         dimmer, zoom, focus, red...) - by a fraction of its travel (+/-):
-        the arrows on the Move tab and the on-screen wheels, coarse 0.02 or
+        the arrows on the Position tab and the on-screen wheels, coarse 0.02 or
         fine 0.002.  `heads`: those lights instead of the selection (Line up
         moves the light it is lining up, whatever is selected)."""
         if attribute:

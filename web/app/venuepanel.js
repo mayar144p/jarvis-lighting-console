@@ -1117,7 +1117,7 @@ export async function resetVenue() {
 // Which way round: after the room is modelled, say where the DJ is - a
 // side of the plan, or a tap where the DJ stands - and the desk turns
 // everything that goes by it: the floor's DJ / back / left / right, the
-// Move tab's map and spots, "left" and "right" in Line up.
+// Position tab's map and spots, "left" and "right" in Line up.
 export function openWhichWay() {
   const v = venue();
   const pts = outlineOf(v.room ? v : { room: { width: 16, depth: 20, back: -1 } });
@@ -1173,7 +1173,7 @@ export function openWhichWay() {
     body: h("div.ww",
       h("div.ww-left", svg, h("p.muted.small", "The room from above. The dot is the DJ, the line the way the DJ faces (towards the crowd).")),
       h("div.ww-right",
-        h("p.small", "Where is the DJ? Everything that goes by it turns with it: the 3D floor's DJ / back / left / right, the Move tab's map and spots, left and right in Line up."),
+        h("p.small", "Where is the DJ? Everything that goes by it turns with it: the 3D floor's DJ / back / left / right, the Position tab's map and spots, left and right in Line up."),
         h("div.field", h("span", "The DJ is at the"), h("div.chip-row", ...[["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"]]
           .map(([k, l]) => h("button.chip", { onclick: () => side(k) }, `${l} of the plan`)))),
         h("div.field", h("span", "Or on the plan"), modeRow),

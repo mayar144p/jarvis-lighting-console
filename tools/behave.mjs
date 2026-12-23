@@ -139,7 +139,7 @@ await closeModals();
 
 // -- Settings: strobe safety; the update check ---------------------------------
 console.log("Settings");
-await p.evaluate(() => import("/app/settings.js").then((m) => m.openSettingsAt("output"))); await sleep(1200);
+await p.evaluate(() => import("/app/settings.js").then((m) => m.openSettingsAt("safety"))); await sleep(1200);
 const strobe = p.locator("label.check", { hasText: "Strobes at most 3 flashes" }).locator("input");
 check("the strobe safety switch is there", (await strobe.count()) === 1, "");
 if (await strobe.count()) {
@@ -247,7 +247,7 @@ check("...the first 4 steps show, the rest behind 'Show all'", (await card.locat
 await card.locator(".gc-more").click();
 await card.locator(".gc-tick input").first().check(); await card.locator(".gc-tick input").nth(1).check();
 check("...steps tick off and the bar shows how far you are", /2 of 5 done/.test(await card.locator(".gc-count").innerText()), "");
-await p.getByRole("button", { name: "Set up", exact: true }).first().click(); await sleep(800);
+await p.click('#nav [data-page="room"]'); await sleep(800);
 await card.locator(".gc-where .gc-ui", { hasText: "Line up…" }).click(); await sleep(300);
 check("...tapping a button name lights that button up on the screen",
   (await p.locator("button.gc-pulse", { hasText: "Line up…" }).count()) >= 1, "");
@@ -290,9 +290,9 @@ await closeModals();
 // a hint when it looks stuck: blackout on with lights up
 await act("select_heads", { heads: [5, 6] }); await act("set_intensity", { level: 80 }); await act("blackout", { state: 1 });
 await sleep(8500);
-const hint = await p.locator(".stuck-hint").innerText().catch(() => "");
+const hint = await p.locator('.hintbar[data-key^="stuck-"]').first().innerText({ timeout: 3000 }).catch(() => "");
 check("lights up under a blackout: a hint says so, with Release blackout", /Blackout is on/.test(hint), hint);
-if (hint) await p.locator(".stuck-hint button", { hasText: "Release blackout" }).click();
+if (hint) await p.locator('.hintbar[data-key^="stuck-"] button', { hasText: "Release blackout" }).click();
 await sleep(600);
 check("...and its button fixes it", (await snap()).blackout === false, "");
 await act("clear_programmer");
@@ -401,7 +401,7 @@ await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot()));
 // -- Show keys act when touched, and fast taps all count --
 console.log("Fast presses: BLACKOUT, GO, the programmer's contents");
 await closeModals();
-await p.evaluate(() => document.querySelector('#mode-seg [data-mode="program"]').click()); await sleep(600);
+await p.evaluate(() => document.querySelector('#nav [data-page="program"]').click()); await sleep(600);
 await act("blackout", { state: 0 }); await sleep(400);
 const bo = await p.locator("#bo-btn").boundingBox();
 await p.mouse.move(bo.x + bo.width / 2, bo.y + bo.height / 2);

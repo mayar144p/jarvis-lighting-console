@@ -1,8 +1,8 @@
-// Move tab -> Shapes: a movement of your own.  Put key points on the square
+// Effects -> Shapes: a movement of your own.  Put key points on the square
 // (where the beam goes, round where the light is aimed - up is tilt up):
 // click to add one, drag to move it, double-click to take it away.  The
 // lights go round the points in order, along a smooth curve through them
-// or straight from point to point, at the Size and Speed of the Move tab.
+// or straight from point to point, at the movement's Size and Speed.
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, modal, toast, confirmBox } from "./ui.js";
@@ -96,7 +96,7 @@ function overshoot(pts, smooth) {
 
 /** Draw a movement of your own.  The square is the light's movement box,
  *  seen from behind the light: right is pan right, up is tilt up, the
- *  middle is where the light is aimed.  The box is the Move tab's Size in
+ *  middle is where the light is aimed.  The box is the movement's Size in
  *  degrees each way (or, with Where: a zone, that zone on the floor). */
 export function openShapeEditor(shape) {
   const s = { name: shape ? shape.name : "", points: shape ? shape.points.map((p) => [...p]) : PRESETS.Triangle.map((p) => [...p]),
@@ -222,7 +222,7 @@ export function openShapeEditor(shape) {
   spin();
   const how = zone
     ? `The box is the ${zone} on the floor, seen from above: every beam draws this shape on it, wherever the light hangs.`
-    : `The box is what the light can reach round where it is aimed: ${deg}° each way (the Move tab's Size). Seen from behind the light - right is pan right, up is tilt up. The dot is the beam; the two tracks below are what the pan and the tilt motors do in one loop (${loopS} s at the Move tab's Speed).`;
+    : `The box is what the light can reach round where it is aimed: ${deg}° each way (the movement's Size). Seen from behind the light - right is pan right, up is tilt up. The dot is the beam; the two tracks below are what the pan and the tilt motors do in one loop (${loopS} s at the Move tab's Speed).`;
   const body = h("div.shape-ed",
     h("div.shape-left", svg, now,
       h("div.shape-tracks", panT.box, tiltT.box),
@@ -233,7 +233,7 @@ export function openShapeEditor(shape) {
       h("div.field", h("span", "Start from"), presets),
       h("p.small.shape-how", how),
       status,
-      h("p.muted.small", "Size, speed, a wave across the lights and Where are the Move tab's, used when the shape runs - change them there.")));
+      h("p.muted.small", "Size, speed, a wave across the lights and Where are the movement's, on the Effects tab, used when the shape runs - change them there.")));
   const save = async (andRun) => {
     const r = await run("shape_save", { id: shape ? shape.id : undefined, shape: { name: s.name || "Shape", points: s.points, smooth: s.smooth } }, { toast: true });
     if (r.ok) { close(); if (andRun) runShape(r.id); }
@@ -251,13 +251,13 @@ export function openShapeEditor(shape) {
 let knobsOf = () => ({});
 export function setShapeKnobs(fn) { knobsOf = fn; }
 
-/** Run a shape on the selected movers with the Move tab's knobs. */
+/** Run a shape on the selected movers with the movement's knobs. */
 export function runShape(id) {
   const k = knobsOf();
   return run("run_shape", { id, speed: k.speed, size: k.size, spread: k.spread, direction: k.direction, zone: k.zone }, { toast: true });
 }
 
-/** The Shapes row of the Move tab. */
+/** The Shapes row of the Effects tab. */
 export function shapesRow() {
   return h("div.mv-row", h("span.k", "Shapes"), h("span.chip-row",
     ...shapes().map((sh) => h("span.shape-chip",

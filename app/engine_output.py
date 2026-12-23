@@ -550,7 +550,7 @@ class OutputMixin:
 
     def network_info(self) -> dict:
         """The adapters, the output target and whether it can be reached
-        (the Settings -> Output page).  Runs the OS query: not for the
+        (the Connect -> Output page).  Runs the OS query: not for the
         output thread."""
         ifaces = netif.interfaces()
         self._refresh_auto_host(ifaces)

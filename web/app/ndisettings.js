@@ -1,4 +1,4 @@
-// Settings -> Video (NDI): the 3D view out as an NDI source (a media
+// Connect -> Video (NDI): the 3D view out as an NDI source (a media
 // server, an LED processor, OBS for a stream can take it), and what NDI
 // video is on the network to show on the screens and the lights.
 import { ndiHere, ndiSources, ndiStatus, ndiSetOut, ndiOnOut } from "/js/ndi.js";

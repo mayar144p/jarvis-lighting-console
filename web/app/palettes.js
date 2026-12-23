@@ -1,5 +1,5 @@
-// The Palettes tab: what the show has saved, in four fixed pools - the
-// looks (everything at once) across the top, then the colours, the
+// The Saved tab: what the show has saved, in four fixed pools, one
+// under the other - the looks (everything at once), the colours, the
 // positions and the beams.  A tile is numbered and named (a colour shows
 // its colour, a beam its gobo); tap one and the selection takes it; it is
 // lit while the selected lights hold it; right-click to update, rename or
@@ -116,11 +116,12 @@ function paletteMenu(anchor, kind, p) {
   ]);
 }
 
-const record = (kind) => async () => {
+/** Save the selection's colour, position or beam as a palette (Save…). */
+export async function savePalette(kind) {
   if (!selected().length) { toast("Select lights and set them first"); return; }
   const name = await promptBox(`Save a ${kind} palette`, "Name", "", { ok: "Save" });
   if (name) run("record_palette", { kind, name }, { toast: true });
-};
+}
 
 /** A palette's tile, the same wherever it shows (the Palettes pools, the
  *  Colour, Position and Beam tabs): its colour or gobo, its number and name;
@@ -145,14 +146,12 @@ export function paletteTile(kind, p) {
   }, paletteSwatch(kind, p), h("small.pool-n", String(p.n)), h("b", p.name));
 }
 
-/** The "+" tile after a kind's palettes: save the selection's as a new one. */
-export const saveTile = (kind) => h("button.pool-tile.pool-add", { type: "button", title: `Save the selection's ${kind} as a palette`,
-  "aria-label": `Save a ${kind} palette`, onclick: record(kind) }, "+");
+/** What a pool with nothing in it says. */
+export const noneYet = (kind) => h("p.muted.small.pool-none", `None yet: set the ${kind} on some lights, then Save…`);
 
 function poolTiles(kind) {
   const pals = (snap().palettes || {})[kind] || [];
   const tiles = pals.map((p) => paletteTile(kind, p));
-  tiles.push(saveTile(kind));
   if (!pals.length && canMake(kind) && !noOffer().includes(kind)) {
     const t = h("button.pool-tile.pool-add.pool-offer", { type: "button", title: "For this rig, each light its own values",
       onclick: () => run("palette_defaults", { kind }, { toast: true }) }, DEFAULTS_LABEL[kind]);
@@ -160,7 +159,7 @@ function poolTiles(kind) {
       onclick: (e) => { e.stopPropagation(); setNoOffer([...noOffer(), kind]); t.remove(); } }, "×"));
     tiles.push(t);
   }
-  return tiles;
+  return tiles.length ? tiles : [noneYet(kind)];
 }
 
 let lastKey = "";

@@ -6,7 +6,7 @@
 //             (dim when off, full / blinking when on);
 //   faders  = playbacks 1-8 and the grand master (motor faders follow);
 //   buttons = GO / release a playback, pick the buttons page.
-// Needs MIDI in the browser (Settings -> MIDI & OSC); the layouts are in
+// Needs MIDI in the browser (Connect -> MIDI controllers); the layouts are in
 // ctrlprofiles.js.
 import { state, on } from "./store.js";
 import { act } from "./api.js";

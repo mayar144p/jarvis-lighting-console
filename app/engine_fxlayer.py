@@ -1482,7 +1482,7 @@ class FxLayerMixin:
         its own pan/tilt travel, so twelve movers on three trusses all land
         on the same mark - the thing you would otherwise do head by head.
         `glide` (seconds): don't jump - glide there, the engine moving the
-        aim every frame (Move tab -> Follow speed), whatever the browser does.
+        aim every frame (Position tab -> Follow speed), whatever the browser does.
         """
         if zone is not None or (mark and not any(
                 o.get("kind") == "mark" and str(o.get("name") or "").lower() == str(mark).lower()

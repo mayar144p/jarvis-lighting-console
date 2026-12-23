@@ -461,7 +461,7 @@ async function steps() {
 
   console.log("8. Record a cue, clear, GO");
   await act("record_cue", { playback: 1, name: "Big look" });
-  await click('#prog-tabs [data-tab="intensity"]', "Level tab");
+  check(await p.isVisible("#int-fader"), `${tag}the level is on screen beside every tab`);
   // (recording empties the programmer: Clear is then rightly greyed out)
   if (await p.evaluate(() => !document.querySelector("#prog-clear").disabled)) await click("#prog-clear", "Clear");
   ({ F, V } = await layers("cleared"));

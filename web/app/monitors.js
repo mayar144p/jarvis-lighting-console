@@ -140,7 +140,7 @@ export function openMidiMonitor() {
     h("div.mm-cols",
       h("div", h("h3", "Desk computer"), deskState, desk),
       h("div", h("h3", "This device (browser)"),
-        h("p.muted.small", webMidiOn() ? "Browser MIDI is on." : "Browser MIDI is off: switch it on in Settings → MIDI to see a controller plugged in here."),
+        h("p.muted.small", webMidiOn() ? "Browser MIDI is on." : "Browser MIDI is off: switch it on in Connect → MIDI controllers to see a controller plugged in here."),
         here)));
   const close = modal({ title: "MIDI monitor", body, wide: true, onClose: () => { clearInterval(timer); off(); } });
   timer = setInterval(() => { if (!document.body.contains(body)) { clearInterval(timer); off(); return; } tick(); }, 300);

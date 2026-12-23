@@ -92,6 +92,8 @@ def test_web_app() -> None:
           and 'run("delete_cue"' in keys, "")
 
     ids = set(re.findall(r'\bid="([^"]+)"', html))
+    for s in srcs.values():                 # (and the ones a page draws itself)
+        ids |= set(re.findall(r'\bid: "([\w-]+)"', s))
     used = set()
     for s in srcs.values():
         used |= set(re.findall(r'\$\("#([\w-]+)', s))

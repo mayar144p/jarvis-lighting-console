@@ -6,7 +6,7 @@ import { h, menu, toast, confirmBox } from "./ui.js";
 import { state, on, selected } from "./store.js";
 import { run } from "./actions.js";
 import { get } from "./api.js";
-import { typeIcon, rowMenu, atPointer, shortName } from "./fixtures.js";
+import { typeIcon, rowMenu, foldMenu, selGroupMenu, atPointer, shortName } from "./fixtures.js";
 import { groupColour } from "./groupcolour.js";
 
 const snap = () => state.snap || {};
@@ -66,7 +66,9 @@ function patchMenu(anchor) {
     { label: "DMX map…", hint: "who uses which channels", run: lazy("./fixtures.js", "openDmxMap") },
     { label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: lazy("./fixtures.js", "openRdm") },
     { label: "Venue check-in…", hint: "the lights found here against the show", run: lazy("./checkin.js", "openCheckin") },
+    { label: "Match colours across brands…", hint: "LEDs differ: make one model's red the others' red", run: lazy("./colourmatch.js", "openColourMatch") },
     "-",
+    { label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
     { label: "Export the patch (CSV)", run: lazy("./fixtures.js", "exportCsv") },
   ]);
 }
@@ -191,9 +193,18 @@ function paintInspector(box) {
   }
   if (!hd) {
     const mv = hds.filter(moving);
+    // what they are, a line for each kind with its addresses; the row's
+    // own menu, for all of them, under the ⋯
+    const kinds = [...hds.reduce((m, x) => m.set(shortName(x), [...(m.get(shortName(x)) || []), x]), new Map())];
+    const all = hds.map((x) => x.head_no);
     box.replaceChildren(
-      h("div.su-insp-head", h("h3", `${hds.length} lights selected`)),
+      h("div.su-insp-head", h("h3", `${hds.length} lights selected`),
+        h("button.btn.ghost.small.icon", { type: "button", "aria-label": "More for these lights", onclick: (e) => foldMenu(e.currentTarget, all) }, "⋯")),
+      h("div.su-kinds", ...kinds.map(([name, of]) => h("button.su-kind", { type: "button", title: "Select only these",
+        onclick: () => run("select_heads", { heads: of.map((x) => x.head_no) }) },
+      h("b", name), h("span", `× ${of.length}`), h("small", of.length > 1 ? `${addr(of[0])} to ${lastAddr(of[of.length - 1])}` : `${addr(of[0])} to ${lastAddr(of[0])}`)))),
       h("div.su-insp-keys",
+        h("button.btn.small", { type: "button", title: "Make a group of them, or add them to one", onclick: (e) => selGroupMenu(e.currentTarget) }, "Group…"),
         h("button.btn.small", { type: "button", onclick: () => import("./rigtools.js").then((m) => m.openLimits(hds.map((x) => x.head_no))) }, "Limits…"),
         mv.length ? h("button.btn.small", { type: "button", onclick: () => import("./lineup.js").then((m) => m.openLineUp(mv.map((x) => x.head_no))) }, "Line up…") : null));
     return;

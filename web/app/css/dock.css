@@ -5,6 +5,15 @@
 .tl-time { font: 600 var(--t) var(--font); color: var(--text); min-width: calc(118px * var(--ctl)); }
 .tl-snap { display: inline-flex; gap: 5px; align-items: center; color: var(--text-3); font-size: var(--t-s); }
 .tl-body { flex: 1; display: grid; grid-template-columns: calc(200px * var(--ctl)) 1fr; min-height: 0; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--base); }
+.tl-start { flex: none; display: grid; gap: 12px; padding: calc(18px * var(--ctl)) var(--pad); }
+.tl.is-empty .tl-start { flex: 1; align-content: center; grid-template-columns: minmax(0, calc(920px * var(--ctl))); justify-content: center; overflow-y: auto; }
+.tl.is-empty .tl-body { display: none; }
+.tl-start :is(h3, p) { margin: 0; }
+.tl-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220px * var(--ctl)), 1fr)); gap: 12px; }
+.tl-way { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 8px; padding: calc(14px * var(--ctl)); border: 1px solid var(--line); border-radius: var(--r-float); background: var(--raised); }
+.tl-way b { font-weight: 600; }
+.tl-way .btn { background: var(--pressed); }
+.tl-way p { color: var(--text-2); font-size: var(--t-s); }
 .tl-heads { overflow: hidden; border-right: 1px solid var(--line); background: var(--base); }
 /* a track's head: its colour down the edge, its name, what it plays, Mute, ⋯ */
 .tl-head { --k: transparent; height: calc(46px * var(--ctl)); display: flex; align-items: center; gap: 2px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); box-shadow: inset 3px 0 var(--k); font-size: var(--t-s); }
