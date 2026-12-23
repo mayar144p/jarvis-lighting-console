@@ -251,7 +251,7 @@ export function vfader(el, { min = 0, max = 100, onInput, onChange } = {}) {
     const t = (v - min) / (max - min);
     const pct = Math.max(0, Math.min(1, t));
     cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`;
-    fill.style.height = `max(0px, calc((100% - var(--cap-h)) * ${pct} + var(--cap-h) / 2 - 4px))`;
+    fill.style.height = `max(0px, calc((100% - var(--cap-h)) * ${pct} + 3px))`;
   };
   const fromY = (y) => {
     const r = el.getBoundingClientRect();

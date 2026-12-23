@@ -155,6 +155,8 @@ leaves by the default route only.
 | `/api/console/stream` | GET | live server-sent events (below) |
 | `/api/console/ai` | POST | copilot: plan, or apply previewed `steps` |
 | `/api/console/generate` | POST | show concepts from a brief |
+| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`); changes nothing |
+| `/api/console/look_pics` | POST | the small pictures: `{want: {key: what}, have: {key: v}}` → those that changed |
 | `/api/console/doctor` | GET | show health findings |
 | `/api/console/scan`, `/patch`, `/save`, `/load`, `/import_show`, `/midi`, `/look` | POST | rig and show operations |
 | `/api/gdtf/*` | GET/POST | GDTF Share login, search, download, geometry and models |
@@ -198,11 +200,21 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   the store and render. The pages of the left column are `usePage()` in
   `workspaces.js` (check, lights, room, connect, program, cues, buttons,
   timeline, play). `setupscreen.js` is Lights (the patch, each universe, the
-  lights picked); `setuppages.js` is the Checklist, Room and Connect, fed
+  lights picked); `selbar.js` is the bar of what is selected on Program;
+  `setuppages.js` is the Checklist, Room and Connect, fed
   their steps by `modehub.js`. `settings.js` holds every settings page:
   Settings shows the ones about this desk, Connect the ones about what it
   talks to. The programmer's tabs are `palettes.js` (Saved), `programmer.js`
   (Colour, Beam, Effects) and `movepanel.js` (Position, movements).
+* The rig in pictures: `rigpic.js` draws the lights on a canvas (no three.js),
+  `rigfeed.js` runs the live ones (one loop, eased between the desk's reports),
+  `rigview.js` is the one over the pages, `rigthumb.js` the small ones on
+  cues, looks, positions and buttons. `peek.js` shows whatever the pointer
+  rests on (anything with `data-peek`) in the live one and the 3D. The desk
+  works both out in `app/engine_peek.py`, on a copy of itself with no outputs.
+  (`app/engine_rehang.py` gives every light its place when the room changes.)
+  The numbers behind a beam (travel, motors, strobe) are in
+  `js/stage/lightmath.js`, shared with the 3D.
 * Round the 3D: `stagepanel.js` is its toolbar and menus, `lightcard.js` the
   card of the light picked. `arrangepanel.js` is the panel Arrange opens
   beside the room; `venuepanel.js` fills it (Add, Draw, Room and the picked

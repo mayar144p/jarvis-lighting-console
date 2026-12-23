@@ -4,6 +4,7 @@
 // its colour, a beam its gobo); tap one and the selection takes it; it is
 // lit while the selected lights hold it; right-click to update, rename or
 // delete.  Nothing to arrange: each pool has its place.
+import { rigThumb } from "./rigthumb.js";
 import { state, selected, patch } from "./store.js";
 import { run } from "./actions.js";
 import { $, h, menu, toast, promptBox } from "./ui.js";
@@ -132,7 +133,7 @@ export function paletteTile(kind, p) {
   const on = paletteOn(kind, p);
   const per = p.per ? " (each light keeps its own)" : "";
   return h("button.pool-tile" + (on ? ".on" : "") + (fits === false ? ".na" : ""), {
-    type: "button", dataset: { kind }, "aria-pressed": String(on),
+    type: "button", dataset: { kind, peek: JSON.stringify({ palette: p.n, kind }) }, "aria-pressed": String(on),
     title: fits === false ? `${p.name}${per}: the selected lights can't take it (${p.per ? "it was recorded on other lights" : "they don't have its channels"}) · right-click for more`
       : on ? `${p.name}${per}: on the selected lights - tap to take it off · right-click for more`
         : `${p.name}${per}: tap to put it on the selected lights · right-click for more`,
@@ -143,7 +144,7 @@ export function paletteTile(kind, p) {
       else run("include_palette", { kind, palette: p.n });
     },
     oncontextmenu: (e) => { e.preventDefault(); paletteMenu(e.currentTarget, kind, p); },
-  }, paletteSwatch(kind, p), h("small.pool-n", String(p.n)), h("b", p.name));
+  }, kind === "position" ? h("span.pool-pic", rigThumb({ palette: p.n, kind })) : paletteSwatch(kind, p), h("small.pool-n", String(p.n)), h("b", p.name));
 }
 
 /** What a pool with nothing in it says. */

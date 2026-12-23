@@ -159,13 +159,27 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 
 /* ----------------------------------------------------------------- fader */
 /* a slot, a level line in the fader's own colour (--c), a cap */
-.vfader { --cap-h: var(--cap); position: relative; flex: none; width: calc(32px * var(--ctl)); height: 150px; border-radius: 3px; background: var(--well); touch-action: none; cursor: ns-resize; }
-.vfader::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 2px); width: 4px; background: var(--line-strong); }
-.vfader .fill { position: absolute; bottom: 0; left: calc(50% - 2px); width: 4px; background: var(--c, var(--text-2)); }
-.vfader .cap { position: absolute; left: 2px; right: 2px; height: var(--cap-h); border-radius: 2px; background: var(--lit-2); }
-.vfader .cap::after { content: ""; position: absolute; left: 3px; right: 3px; top: calc(50% - 1px); height: 2px; background: var(--line-strong); }
+/* a desk fader: a slot with its scale each side (a line every ten, longer at
+   the ends and the middle), lit up to where it stands, and a cap to take hold
+   of, with its line across the middle */
+.vfader { --cap-h: var(--cap); --tick: var(--line-strong); position: relative; flex: none; width: calc(32px * var(--ctl)); height: 150px; border-radius: 4px; background: var(--well); touch-action: none; cursor: ns-resize; }
+.vfader::before { content: ""; position: absolute; top: calc(var(--cap-h) / 2 - 4px); bottom: calc(var(--cap-h) / 2 - 4px); left: calc(50% - 3px); width: 6px; border-radius: 3px; background: var(--black); box-shadow: 0 0 0 1px var(--line); }
+.vfader::after { content: ""; position: absolute; top: calc(var(--cap-h) / 2); bottom: calc(var(--cap-h) / 2 - 1px); left: 3px; right: 3px; pointer-events: none;
+  background:
+    repeating-linear-gradient(var(--tick) 0 1px, transparent 1px calc((100% - 1px) / 2)) left / 7px 100% no-repeat,
+    repeating-linear-gradient(var(--tick) 0 1px, transparent 1px calc((100% - 1px) / 2)) right / 7px 100% no-repeat,
+    repeating-linear-gradient(var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) left / 4px 100% no-repeat,
+    repeating-linear-gradient(var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) right / 4px 100% no-repeat; }
+.vfader .fill { position: absolute; bottom: calc(var(--cap-h) / 2 - 3px); left: calc(50% - 2px); width: 4px; border-radius: 2px; background: var(--c, var(--text-2)); box-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--text-2)) 45%, transparent); }
+.vfader .cap { position: absolute; z-index: 1; left: 2px; right: 2px; height: var(--cap-h); border-radius: 4px;
+  background:
+    repeating-linear-gradient(transparent 0 2px, color-mix(in srgb, var(--black) 16%, transparent) 2px 3px) center 3px / calc(100% - 10px) 4px no-repeat,
+    repeating-linear-gradient(transparent 0 2px, color-mix(in srgb, var(--black) 16%, transparent) 2px 3px) center calc(100% - 2px) / calc(100% - 10px) 4px no-repeat,
+    linear-gradient(var(--lit), var(--lit-2) 42%, color-mix(in srgb, var(--lit-2) 78%, var(--black)) 50%, var(--lit-2) 58%, color-mix(in srgb, var(--lit-2) 72%, var(--black)));
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--black) 60%, transparent), 0 0 0 1px color-mix(in srgb, var(--black) 50%, transparent); }
+.vfader .cap::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--black); }
 /* the lights it holds are at different levels: the line is broken */
-.vfader.mixed .fill { width: 0; background: none; border-left: 4px dashed var(--c, var(--text-2)); }
+.vfader.mixed .fill { width: 0; background: none; box-shadow: none; border-left: 4px dashed var(--c, var(--text-2)); }
 .vfader.idle .cap { background: var(--text-3); }
 .vfader.big { width: calc(44px * var(--ctl)); height: 230px; }
 

@@ -574,9 +574,12 @@ class PatchMixin:
         if address not in (None, ""):
             entry["address"] = address
         plan = self.plan_addresses([entry])       # raises before state changes
-        if x is None and y is None and z is None and plan:
+        hang = x is None and y is None and z is None and bool(plan)
+        if hang:
             self._hang_plan(plan)
         added = self._apply_plan(plan)
+        if hang:
+            self._share_out(added)
         return {"heads": added, "patched": len(self.patch),
                 "summary": f"added {len(added)} x {plan[0]['model']}"}
 
@@ -744,6 +747,8 @@ class PatchMixin:
                     seen[row["name"]] = seen.get(row["name"], 0) + 1
                     row["name"] = f"{row['name']} {seen[row['name']]}"
         added = self._apply_plan(plan)
+        if hang:
+            self._share_out(added)
         return {"heads": added, "patched": len(self.patch), "plan": plan,
                 "summary": f"patched {len(added)} head(s) automatically"}
 

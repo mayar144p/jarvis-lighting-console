@@ -162,8 +162,10 @@ def test_venue() -> None:
             check("an unknown kind is refused",
                   e.act("venue_add", item={"kind": "spaceship"})["ok"] is False, "")
             r = e.act("venue_template", name="warehouse")
-            check("a template swap drops old mounts",
-                  r["ok"] and not any(h.get("mount") for h in e.patch), "")
+            rigs = {x["id"]: x for x in e.venue["rigging"]}
+            check("a template swap hangs the lights in the new room: each on a truss there, none in mid air",
+                  r["ok"] and all(h["mount"]["rig"] in rigs for h in e.patch if h.get("mount"))
+                  and e._floating() == ([], []), str([(h["head_no"], h["x"], h["y"], h["z"]) for h in e.patch]))
             check("an unknown template is refused, listing the real ones",
                   "club" in (e.act("venue_template", name="moon")["error"] or ""), "")
             r = e.act("venue_crowd", density=0.2, style="simple")
@@ -326,8 +328,11 @@ def test_quick_buttons() -> None:
                 o = [h["x"], h["y"] + (-piv if hung else piv), h["z"]]      # the model's tilt axis
                 v = [(1.0, 0.5, 9.0)[i] - o[i] for i in range(3)]
                 along = sum(v[i] * d[i] for i in range(3))
-                worst = max(worst, math.sqrt(max(0.0, sum(x * x for x in v) - along * along)))
-            check("each beam passes within 10 cm of the target", worst < 0.1, f"{worst:.3f} m")
+                off = math.sqrt(max(0.0, sum(x * x for x in v) - along * along))
+                # (half a step of an 8-bit pan and tilt is as near as the light can turn)
+                near = along * math.radians(math.hypot((pr[1] - pr[0]) / 510, (tr[1] - tr[0]) / 510)) + 0.02
+                worst = max(worst, off / near)
+            check("each beam passes the target as near as the light's own steps allow", worst <= 1.0, f"{worst:.2f} x")
             e.act("venue_add", item={"kind": "mark", "name": "Singer", "x": -2, "z": 2, "y": 0.8})
             r = e.act("aim_at", mark="singer")
             check("aim_at a performer mark by name", r["ok"] and r["target"][0] == -2, r.get("error") or "")

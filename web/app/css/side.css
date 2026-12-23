@@ -96,15 +96,38 @@ tr.parked td:first-child::after { content: " P"; color: var(--blind); font-weigh
 .fixtures:has(.fx-table-wrap.is-empty) .sel-bar { visibility: hidden; }
 
 /* ------------------------------------------------------- the selection */
-.sel-bar { display: grid; gap: 8px; flex: none; padding: 10px var(--pad) 12px; border-top: 1px solid var(--line); }
-.sel-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-#sel-count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--t-s); font-weight: 600; }
-.sel-row .btn .ic { width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); margin-right: 2px; }
-#hl-btn[hidden] { display: none; }
-/* the quick picks, side by side across the panel */
-.sel-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
-.sel-picks .btn { min-width: 0; padding: 0 2px; }
-body.gig .sel-picks .btn, body.gig .sel-row .btn { min-height: calc(40px * var(--ctl)); }
+.sel-bar { display: grid; gap: 10px; flex: none; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--raised); }
+.sel-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sel-say { flex: 1; display: grid; min-width: 0; line-height: 1.25; }
+.sel-say > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sel-count { color: var(--text); font-size: var(--t-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+#sel-what { color: var(--text-2); font-size: var(--t-s); }
+.sel-bar.none #sel-count { color: var(--text-2); }
+.sel-bar.none #sel-what { color: var(--text-3); }
+.sel-bar .btn { background: var(--pressed); }
+.sel-bar .btn:not(:disabled):hover { background: var(--line-strong); }
+.sel-bar .btn:disabled { background: none; }
+/* one light at a time */
+.sel-step { display: flex; flex: none; gap: 1px; overflow: hidden; border-radius: var(--r); }
+.sel-step button { display: grid; place-items: center; width: calc(34px * var(--ctl)); height: calc(34px * var(--ctl)); padding: 0; border: 0; background: var(--pressed); color: var(--text); }
+.sel-step button:hover { background: var(--line-strong); }
+.sel-step .ic { width: calc(15px * var(--ctl)); height: calc(15px * var(--ctl)); }
+/* part of them: the selection as dots, the ones that would stay lit */
+.sel-picks { display: grid; gap: 6px; }
+.pick-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.pick { display: grid; grid-template-rows: 1fr auto; gap: 3px; justify-items: center; height: calc(48px * var(--ctl)); min-width: 0; padding: 7px 4px 5px; border: 0; border-radius: var(--r); background: var(--well); color: var(--text); font-size: var(--t-s); font-weight: 600; line-height: 1.2; }
+.pick:not(:disabled):hover { background: var(--pressed); }
+.pick:not(:disabled):active { background: var(--lit); color: var(--lit-ink); }
+.pick:disabled { color: var(--text-3); }
+.pick-dots { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; }
+.pick-dots i { flex: none; width: calc(6px * var(--ctl)); height: calc(6px * var(--ctl)); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--text-3); }
+.pick-dots i.on { background: var(--lit); box-shadow: 0 0 6px color-mix(in srgb, var(--lit) 55%, transparent); }
+.pick:disabled .pick-dots i.on { background: var(--text-3); box-shadow: none; }
+.sel-acts { display: grid; grid-auto-flow: column; grid-auto-columns: auto; grid-template-columns: auto auto; gap: 4px; }
+.sel-acts .btn { min-width: 0; padding: 0 8px; }
+.sel-acts .btn .ic { width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); margin-right: 2px; }
+#hl-btn[hidden], #sel-all-again[hidden] { display: none; }
+body.gig .sel-acts .btn, body.gig .sel-step button { min-height: calc(40px * var(--ctl)); }
 
 body.gig .fx-table td { height: calc(40px * var(--ctl)); }
 body.gig .grp-row { height: calc(40px * var(--ctl)); }

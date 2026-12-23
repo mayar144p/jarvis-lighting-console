@@ -1,0 +1,265 @@
+"""Self-test suites, part 10: the rig in pictures, and seeing it before it plays."""
+from __future__ import annotations
+
+import copy
+import json
+import math
+import tempfile
+from pathlib import Path
+
+from app import fixtures
+from tools.selftests.common import ROOT, check
+from tools.selftests.part09 import _node_three
+
+
+def _rig(tmp: Path):
+    from app import engine as eng
+    db = tmp / "f.db"
+    fixtures.seed_generics(db)
+    e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+    e.act("add_heads", query="LED PAR 4ch", qty=4, universe=1, address=1)
+    e.act("add_heads", query="Moving Head Spot", qty=2, universe=1, address=101)
+    return e
+
+
+def test_peek() -> None:
+    """Resting the pointer on a cue, a look, a button or a palette: what it
+    would do, worked out on a copy of the desk - the desk itself, its
+    programmer, its undo and its DMX frames stay exactly as they were."""
+    print("Preview: a cue, a look, a button, a palette, without the lights")
+    with tempfile.TemporaryDirectory() as td:
+        e = _rig(Path(td))
+        try:
+            movers = [h["head_no"] for h in e.patch if "pan" in h["map"]]
+            e.act("select_heads", heads=[1, 2, 3, 4])
+            e.act("set_intensity", level=100)
+            e.act("set_colour", hex="#ff0000")
+            e.act("record_cue", playback=1, name="Red", keep=True)
+            e.act("set_colour", hex="#0000ff")
+            e.act("record_cue", playback=1, name="Blue", keep=True)
+            look = e.act("record_preset", name="Blue look")["n"]
+            e.act("run_fx", name="colour_chase")
+            e.act("record_preset", name="Chase")
+            e.act("clear_programmer")
+            e.act("clear_selection")
+            e.act("quick_set", page=1, slot=1, button={"kind": "colour", "label": "Green", "colour": "#00ff00", "target": {"all": True}})
+            e.act("quick_set", page=1, slot=2, button={"kind": "go", "label": "GO", "playback": 1})
+            e.act("quick_set", page=1, slot=3, button={"kind": "label", "label": "Words"})
+            ids = {b["label"]: b["id"] for b in e.quick}
+            e.act("select_heads", heads=movers)
+            e.act("set_intensity", level=100)
+            e.act("set_position", pan=20000, tilt=42000)
+            e.act("record_palette", kind="position", name="There")
+            e.act("clear_programmer")
+            e.act("select_heads", heads=[2])
+            pal = e.palettes["position"][0]["n"]
+
+            def desk():
+                return json.dumps([e.programmer, e.fx, e.playbacks, sorted(e.quick_active), e.selected, len(e._undo),
+                                   e.presets, e.palettes, e.quick, e.groups, e.patch], sort_keys=True, default=str)
+            def frame():
+                return {u: bytes(f) for u, f in e.build_frames().items()}
+            sent = frame()
+            red = e.peek({"cue": 1, "playback": 1})
+            check("a cue: its lights in its colour, its name",
+                  red["name"] == "Red" and all(r["hex"] == "#ff0000" and r["a"] > 0.9 for r in red["rows"] if r["n"] <= 4), str(red)[:300])
+            check("...and the ones it doesn't light are dark", all(r["a"] == 0 for r in red["rows"] if r["n"] in movers), "")
+            lk = e.peek({"look": look, "on": None})
+            check("a look, with a light selected: on that light, as a tap would", lk["name"] == "Blue look" and lk["lights"] == [2], str(lk["lights"]))
+            chase = e.peek({"look": e.presets[-1]["n"]})
+            check("a look that moves comes with its movement, to play over and over", len(chase["steps"]) > 10 and chase["dt"] > 0, str(len(chase["steps"])))
+            green = e.peek({"button": ids["Green"]})
+            check("a colour button on dark lights: shown lit, or there would be nothing to see",
+                  any(r["hex"] == "#00ff00" and r["a"] > 0.5 for r in green["rows"]) and green["lit"], str(green["lit"]))
+            check("a GO button: the cue it would play", e.peek({"button": ids["GO"]})["name"] == "Red", "")
+            e.act("clear_selection")
+            was = desk()
+            there = e.peek({"palette": pal, "kind": "position"})
+            check("a position, nobody selected: the lights it was saved on", there["lights"] == movers, str(there["lights"]))
+            check("the desk itself hasn't changed: programmer, effects, cue lists, buttons, undo", desk() == was, "")
+            check("nor has what goes to the lights", frame() == sent, "")
+            for bad in ({"cue": 99, "playback": 1}, {"button": ids["Words"]}, {}):
+                try:
+                    e.peek(bad)
+                    ok = False
+                except ValueError:
+                    ok = True
+                check(f"nothing to show for {bad or 'nothing'}: said in words", ok, "")
+
+            # the small pictures: only what changed is sent again
+            want = {"a": {"cue": 1, "playback": 1}, "b": {"look": look}, "c": {"button": ids["Words"]}}
+            got = e.look_pics(want, {})
+            have = {k: v["v"] for k, v in got["pics"].items() if v}
+            check("pictures: a cue and a look have one, a heading has none", set(have) == {"a", "b"}, str(got["pics"])[:200])
+            check("a picture row is short: number, level, colour...", got["pics"]["a"]["heads"][0][:3] == [1, 1, "#ff0000"], str(got["pics"]["a"]["heads"][0]))
+            check("how far the moving lights turn comes with them", set(map(int, got["spans"])) == set(movers), str(got["spans"]))
+            check("nothing changed: nothing sent", e.look_pics(want, have)["pics"] == {}, "")
+            e.act("select_heads", heads=[1, 2, 3, 4])
+            e.act("set_intensity", level=100)
+            e.act("set_colour", hex="#ffff00")
+            e.act("record_cue", playback=1, cue=1, mode="replace")
+            again = e.look_pics(want, have)["pics"]
+            check("a cue recorded over: that picture alone comes again", list(again) == ["a"] and again["a"]["heads"][0][2] == "#ffff00", str(again)[:200])
+
+            # one speed for all the lights: the picture shows the colours it goes through
+            e.act("quick_set", page=1, slot=4, button={"kind": "fx", "label": "Rainbow", "fx": "rainbow", "target": {"all": True}})
+            rid = next(b["id"] for b in e.quick if b["label"] == "Rainbow")
+            pic = e.look_pics({"r": {"button": rid}}, {})["pics"]["r"]["heads"]
+            check("a rainbow's picture has more than one colour", len({r[2] for r in pic if r[1] > 0.02}) > 2, str(pic)[:200])
+        finally:
+            e.shutdown()
+
+
+def test_rig_picture() -> None:
+    """The live picture (rigpic.js): every light in its place, and its beam
+    the way the desk says it points."""
+    print("The rig as a picture: places and beams agree with the desk")
+    with tempfile.TemporaryDirectory() as td:
+        e = _rig(Path(td))
+        try:
+            snap = e.snapshot()
+            movers = [h for h in e.patch if "pan" in h["map"]]
+            cases = []
+            for h in movers:
+                for hang in ("hung", "standing", "side_left"):
+                    m = {**copy.deepcopy(h), "hang": hang, "stance": hang}
+                    a = e._aim_span(m)
+                    for p, t in ((0.2, 0.7), (0.5, 0.5), (0.9, 0.3)):
+                        want = e._beam_ray(m, a[0] + (a[1] - a[0]) * p, a[2] + (a[3] - a[2]) * t)[1]
+                        pub = next(x for x in snap["patch"] if x["head_no"] == h["head_no"])
+                        cases.append({"hd": {**pub, "hang": hang, "stance": hang, "yaw": math.degrees(math.radians(e._head_yaw(m)))},
+                                      "pan": p, "tilt": t, "span": list(a), "want": list(want)})
+            src = (ROOT / "web" / "app" / "rigpic.js").as_uri()
+            got = _node_three(
+                f"const m=await import('{src}');const C={json.dumps(cases)};const P={json.dumps(snap['patch'])};"
+                "const d=C.map(c=>{const a=m.aimOf(c.hd,c.pan,c.tilt,c.span,{front:0,height:5});return Math.hypot(...a.map((x,i)=>x-c.want[i]))});"
+                f"const s=m.rigScene(P,{json.dumps(snap.get('venue') or {})},900,220);const t=m.rigScene(P,{{}},120,50,{{mini:true}});"
+                "const hit=(q)=>q.heads.some((a,i)=>q.heads.some((b,j)=>j>i&&Math.abs(a.y-b.y)<a.s*0.5&&Math.abs(a.x-b.x)<a.s*0.8));"
+                "console.log(JSON.stringify({worst:Math.max(...d),n:s.heads.length,inside:s.heads.concat(t.heads).every(o=>o.x>0&&o.y>0)"
+                "&&s.heads.every(o=>o.x<900&&o.y<220)&&t.heads.every(o=>o.x<120&&o.y<50),over:hit(s)}))")
+            if got.get("_skip"):
+                check("node isn't here: skipped", True, "")
+                return
+            check("a moving light's beam points where the desk points it, however it hangs", got.get("worst", 9) < 0.02, str(got))
+            check("every light is on the picture, big or small, none on top of another",
+                  got.get("n") == len(e.patch) and got.get("inside") and not got.get("over"), str(got))
+        finally:
+            e.shutdown()
+    app = ROOT / "web" / "app"
+    peek, view = (app / "peek.js").read_text(encoding="utf-8"), (app / "rigview.js").read_text(encoding="utf-8")
+    check("a press, a scroll or leaving the window ends a preview", all(k in peek for k in ('"pointerdown"', '"wheel"', '"pointerleave"', '"blur"')), "")
+    check("the preview only asks (/api/console/peek), it never runs an action", "/api/console/peek" in peek and "run(" not in peek and "act(" not in peek, "")
+    check("the live picture says that the lights don't change while it shows a preview", "the lights don't change" in view, "")
+    check("cues, looks, buttons and positions carry what to show",
+          all("peek:" in (app / f).read_text(encoding="utf-8") for f in ("cuedialogs.js", "playbacks.js", "programmer.js", "palettes.js", "quickbuttons.js")), "")
+    check("it can be turned off in Settings", "setPeek(" in (app / "settings.js").read_text(encoding="utf-8"), "")
+
+
+def test_cards() -> None:
+    """The cue cards' time bar, and the selection box: one light at a time,
+    and the four picks drawn on screen are the ones the desk takes."""
+    import subprocess
+    print("Cue cards and the selection: time left, one at a time, the picks")
+    with tempfile.TemporaryDirectory() as td:
+        e = _rig(Path(td))
+        t = [100.0]
+        e._clock = lambda: t[0]
+        e.act("select_all")
+        e.act("set_attribute", attribute="red", value=1.0)
+        e.act("set_attribute", attribute="dimmer", value=1.0)
+        e.act("record_cue", playback=1, name="Red", fade=4)
+        row = lambda: next(p for p in e.lite()["playbacks"] if p["n"] == 1)
+        check("nothing fades: no time bar", row()["fading"] is None, str(row()["fading"]))
+        e.act("cue_go", playback=1)
+        t[0] += 1.0
+        check("a cue coming in: how far, of how long", row()["fading"] == [1.0, 4.0], str(row()["fading"]))
+        t[0] += 4.0
+        check("...and gone once it is there", row()["fading"] is None, str(row()["fading"]))
+        e.act("select_heads", heads=[1, 2, 3])
+        check("several selected: not going through them yet", e.lite()["step"] is None, str(e.lite()["step"]))
+        e.act("select_step", step="next")
+        e.act("select_step", step="next")
+        check("one at a time: which one, of how many", e.lite()["step"] == [2, 3] and e.selected == [2], f"{e.lite()['step']} {e.selected}")
+        e.act("select_step", step="all")
+        check("all of them again", e.lite()["step"] is None and sorted(e.selected) == [1, 2, 3], str(e.selected))
+        # the same picks on screen as on the desk, lights hung in any order
+        for h, x in zip(e.patch, (3.0, -2.0, 0.5, -4.0, 1.0, 1.0)):
+            h["x"] = x
+        heads = [5, 1, 4, 2, 6]
+        rows = [{"head_no": h["head_no"], "x": h["x"]} for h in e.patch]
+        js = (ROOT / "web" / "app" / "selbar.js").read_text(encoding="utf-8")
+        fn = js[js.index("export function splitOf"):js.index("// the dots of a pick")].replace("export ", "").replace("rows = patch()", "rows")
+        code = fn + f"\nconst r = {json.dumps(rows)}; console.log(JSON.stringify(['odd','even','left','right'].map((s) => splitOf({heads}, s, r).sort((a, b) => a - b))));"
+        try:
+            got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30, check=True).stdout)
+        except FileNotFoundError:
+            check("node isn't here: skipped", True, "")
+            return
+        want = [sorted(e._split_heads(heads, s)) for s in ("odd", "even", "left", "right")]
+        check("Odd, Even, Left, Right: shown exactly as the desk takes them", got == want, f"{got} != {want}")
+
+
+def test_rehang() -> None:
+    """Another room under the same lights: each finds its place in it."""
+    from app import engine as eng, venue as V
+    print("Lights that go with the room")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.act("venue_template", name="club")
+        e.act("add_heads", query="LED PAR 4ch", qty=6)
+        e.act("add_heads", query="Moving Head Spot", qty=4)
+        strobes = e.act("add_heads", query="strobe", qty=2)["heads"]
+
+        def rows():
+            by: dict = {}
+            for h in e.patch:
+                if h.get("mount"):
+                    by.setdefault(h["mount"]["rig"], []).append(h)
+            return by
+        def even(hs, r):
+            t = sorted(h["mount"]["t"] for h in hs)
+            return all(abs(b - a - 1 / len(t)) < 0.002 for a, b in zip(t, t[1:])) and abs(t[0] - 0.5 / len(t)) < 0.002
+        check("lights just added share the truss out evenly, end to end",
+              rows() and all(even(hs, None) for hs in rows().values()), str({k: [h["mount"]["t"] for h in v] for k, v in rows().items()}))
+        movers = [h for h in e.patch if "Spot" in h["model"]]
+        check("numbered from left to right", [h["x"] for h in movers] == sorted(h["x"] for h in movers), str([h["x"] for h in movers]))
+        pars = [h["x"] for h in e.patch if "PAR" in h["model"]]
+        check("...the ones on the stage too, as far left as right", abs(sum(pars)) < 0.05 and max(pars) > 2.5, str(pars))
+        # a second row, further back in the room
+        far = max((r for r in e.venue["rigging"] if not V.is_vertical(r)), key=lambda r: r["a"][2])
+        e.act("attach_heads", heads=strobes, rig=far["id"])
+        was_far = {h["head_no"] for h in rows()[far["id"]]}
+        for name in V.TEMPLATES:
+            r = e.act("venue_template", name=name)
+            b = V.bounds(e.venue)
+            inside = all(b["x0"] <= h["x"] <= b["x1"] and b["z0"] <= h["z"] <= b["z1"] and h["y"] <= b["h"] for h in e.patch)
+            check(f"{name}: every light inside the room, on a truss, the stage or the floor",
+                  r["ok"] and inside and e._floating() == ([], []), str([(h["head_no"], h["x"], h["y"], h["z"]) for h in e.patch])[:300])
+            check(f"{name}: evenly along each truss", all(even(hs, None) for k, hs in rows().items()
+                  if not V.is_vertical(V.rig(e.venue, k))), "")
+        e.act("venue_template", name="warehouse")
+        z = {h["head_no"]: h["z"] for h in e.patch if h.get("mount")}
+        check("after all those rooms, the lights are still all there", len(e.patch) == 12 and len(z) == 6, str(z))
+        e.act("venue_template", name="club")
+        e.act("attach_heads", heads=sorted(was_far), rig=max((r for r in e.venue["rigging"] if not V.is_vertical(r)), key=lambda r: r["a"][2])["id"])
+        e.act("venue_template", name="warehouse")
+        z = {h["head_no"]: h["z"] for h in e.patch if h.get("mount")}
+        check("the row at the back of the room is the one at the back of the new room",
+              min(z[n] for n in was_far) > max(v for n, v in z.items() if n not in was_far), str(z))
+        before = [(h["head_no"], h["x"], h["y"], h["z"]) for h in e.patch]
+        e.act("venue_template", name="lounge")
+        e.act("undo")
+        check("one Undo: the old room, and every light where it was", [(h["head_no"], h["x"], h["y"], h["z"]) for h in e.patch] == before, "")
+        # by hand is by hand
+        n = movers[0]["head_no"]
+        rid = next(h for h in e.patch if h["head_no"] == n)["mount"]["rig"]
+        e.act("set_place", head=n, rig=rid, t=0.31)
+        e.act("add_heads", query="Moving Head Spot", qty=1)
+        check("a light placed by hand stays there when more are added",
+              abs(next(h for h in e.patch if h["head_no"] == n)["mount"]["t"] - 0.31) < 0.001, "")
+        # nothing patched, nothing to do
+        e2 = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s2")
+        check("a room chosen before there are lights", e2.act("venue_template", name="club")["ok"], "")

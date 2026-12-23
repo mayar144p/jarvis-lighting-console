@@ -8,6 +8,7 @@ import { post, get } from "./api.js";
 import { isDrawn, modelDefs } from "./real3d.js";
 import { openBugReport } from "./bugreport.js";
 import { groupColour } from "./groupcolour.js";
+import { initSelBar, renderSelBar } from "./selbar.js";
 
 let anchor = null;                 // last plain-clicked head, for shift ranges
 let filterText = "";
@@ -271,7 +272,7 @@ function render() {
   $("#fx-count").textContent = n;
   $(".fx-table-wrap").classList.toggle("is-empty", n === 0);
   renderGroups(sel);
-  renderSelBar(sel);
+  renderSelBar([...userGroups(), ...((state.snap && state.snap.auto_groups) || [])]);
   paintLamps();
   snugSoon();
 }
@@ -300,20 +301,6 @@ function snug() {
 }
 if (typeof ResizeObserver !== "undefined") {
   requestAnimationFrame(() => { const w = $(".fx-table-wrap"); if (w) new ResizeObserver(snugSoon).observe(w); });
-}
-
-// "6 selected · LED PARs" and, for two or more, the quick splits
-function renderSelBar(sel) {
-  const count = sel.size;
-  const user = userGroups();
-  const same = (heads) => heads.length === count && heads.every((x) => sel.has(x));
-  // named by its group when it is one: the operator's, or one the desk makes (by kind, by truss)
-  const autos = (state.snap && state.snap.auto_groups) || [];
-  const named = count ? user.find((g) => same(g.heads || [])) || autos.find((g) => same(g.heads || [])) : null;
-  const c = $("#sel-count");
-  c.textContent = count ? `${count} selected` : "Nothing selected";
-  c.title = named ? `${named.name}` : "";
-  for (const b of document.querySelectorAll("#sel-picks [data-split]")) b.disabled = count < 2;
 }
 
 // The selection's Group…: a new group of them, or add them to one, or take
@@ -849,12 +836,7 @@ export function initFixtures() {
   $("#fx-more").addEventListener("click", (e) => toolsMenu(e.currentTarget));
   $("#group-btn").addEventListener("click", makeGroup);
   $("#sel-group").addEventListener("click", (e) => selGroupMenu(e.currentTarget));
-  for (const b of document.querySelectorAll("#sel-picks [data-act]")) {
-    b.addEventListener("click", () => (b.dataset.act === "clear_selection" ? select([]) : run(b.dataset.act)));
-  }
-  for (const b of document.querySelectorAll("#sel-picks [data-split]")) {
-    b.addEventListener("click", () => run("select_split", { split: b.dataset.split }));
-  }
+  initSelBar();
   on("snapshot", () => { modelDefs(); render(); renderClashes(); });
   on("models3d", render);
   on("selection", () => { render(); });

@@ -6,6 +6,8 @@ import { initTopbar } from "./topbar.js";
 import { initFixtures } from "./fixtures.js";
 import { HAS_3D, stagePanel } from "./view3d.js";
 import { initProgrammer } from "./programmer.js";
+import { initRigView } from "./rigview.js";
+import { initPeek } from "./peek.js";
 import { initPlaybacks } from "./playbacks.js";
 import { initQuickButtons } from "./quickbuttons.js";
 import { initWebMidi } from "./webmidi.js";
@@ -91,6 +93,8 @@ async function boot() {
         textContent: "This computer's graphics can't draw the 3D view. Everything else works - the lights, the programmer and the cue lists." }));
     }
   }
+  if (WINDOW !== "stage") initRigView();
+  initPeek();
   initProgrammer();
   initTimeline();
   initPlaybacks();

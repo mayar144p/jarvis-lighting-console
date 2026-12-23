@@ -16,6 +16,7 @@ import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } 
 import { $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { lookPic } from "./lookpic.js";
+import { rigThumb } from "./rigthumb.js";
 
 // What a button is, as the editor offers it: nine kinds.  "look" is every
 // button that does something to lights: the desk keeps it as the simplest of
@@ -457,9 +458,16 @@ const fxArmed = () => !!(((state.lite && state.lite.sfx) || (state.snap && state
 // the tile: its name, and under it only a description the operator wrote
 // (what it reaches and how it plays are in its tooltip - "1 light · hold"
 // under CONFETTI FIRE read as if it were a light)
+// the rig as it looks with the button on (rigthumb.js); while it is being
+// set up, or with nothing for the lights in it, the drawn beams of lookpic.js
+const PLAYS = new Set(["preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
+function buttonPic(b) {
+  if (!b.id || b.id === "preview" || !PLAYS.has(b.kind) || b.kill) return lookPic(b);
+  return h("span.qrig", rigThumb({ button: b.id }));
+}
 function tileContent(b) {
   const name = b.icon_only && b.icon ? null : h("b", b.label);
-  return [b.icon_only && b.icon ? null : lookPic(b), h("span.qline", b.icon ? icon(b.icon) : null, name),
+  return [b.icon_only && b.icon ? null : buttonPic(b), h("span.qline", b.icon ? icon(b.icon) : null, name),
     b.plain || (b.icon_only && b.icon) || !b.note ? null : h("small", b.note)];
 }
 
@@ -538,7 +546,7 @@ function render(force = false) {
     const el = h("button.qbtn" + (b.kind === "estop" ? ".qestop" : "") + (active.has(b.id) ? ".on" : ""), {
       title: `${b.label} · ${targetText(b.target)} · ${modeText(b)}${b.keeps ? " · " + b.keeps : ""}${editing ? " (click to set it up, drag to move - Alt: a copy - and its corner to size it; right-click: copy / paste the look)" : ""}`,
       "aria-label": b.label,
-      dataset: { id: b.id, slot },
+      dataset: { id: b.id, slot, ...((PLAYS.has(b.kind) || b.kind === "go") ? { peek: JSON.stringify({ button: b.id }) } : {}) },
     }, ...tileContent(b),
     NEEDS_ARM.has(b.kind) ? h("small.qarm", "Arm FX first") : null,
     b.key || b.midi !== undefined ? h("kbd.qkey", [b.key ? b.key.toUpperCase() : "", b.midi !== undefined ? `♪${b.midi}` : ""].filter(Boolean).join(" ")) : null,

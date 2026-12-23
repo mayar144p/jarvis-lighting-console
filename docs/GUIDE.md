@@ -49,8 +49,27 @@ line each; a run of the same light folds into one line, and its numbers open
 it. The magnifier filters the list, **+** adds lights, **⋯** has the rest (the
 same type, every mover, one light at a time, Highlight, the DMX map, parking,
 arranging, limits). Drag a light onto a group to put it in. At the foot, the
-selection: how many, **Locate**, **Group…**, then **All**, **None**, **Odd**,
-**Even**, **Left**, **Right**.
+selection: how many lights and what they are, and arrows to go through them
+one at a time (**All … again** brings them all back). **Odd**, **Even**,
+**Left** and **Right** keep part of them; each is drawn as your own selection,
+the lights that stay lit, and resting the pointer on one shows it on the live
+picture first. Then **All**, **None**, **Locate** and **Group…**.
+
+### Your lights, live
+
+Over Program, Cues, Buttons and Play is a picture of your rig: every light
+where it hangs, in its real colour, level and beam, moving as the show moves.
+
+* **Click** a light to select it, again to let go; **Shift** adds one. **Drag**
+  a box round several. **Double-click** picks every light of that kind. The
+  numbers of the picked lights are lit.
+* **Rest the mouse** on a cue, a look, a saved position or a button and the
+  picture shows it, with an amber frame and its name. The real lights don't
+  change. (Off: Settings → Screen & 3D.) The 3D window shows it too.
+* **Its height**: drag its lower edge, double-click the edge for the usual
+  height. The small arrow at its corner puts it away and brings it back.
+
+Lights on the same spot are drawn beside each other, so each can be clicked.
 
 ### The programmer
 
@@ -81,7 +100,8 @@ live…**, top right). On Play with the output still Blind, a bar says so.
 
 Play has the cue lists that hold cues with their GO at the top, the buttons
 page under them, big enough to hit in the dark (a hit holds while your finger
-is on it), and the group faders. While something plays, a slim strip says
+is on it), and the group faders, each with its group's own lights, live, beside
+it. (With many groups the faders grow narrower and all stay in reach.) While something plays, a slim strip says
 what: the song (or the track on the master deck), the part it is in with a bar
 running to the next part, and the autopilot (a new look every so many bars,
 *the next now*, stop). **By itself**, under Play in the navigation, has everything
@@ -124,6 +144,11 @@ template (club, small club, warehouse, concert stage, theatre, ballroom,
 outdoor stage), resizes the room or builds it from words. To add a stage, a bar, speakers or
 walls: **Arrange the room**, then **Add**.
 
+* **The lights go with the room.** Choose another room and every light finds
+  its place in it: what hung goes on the truss that stands where its own one
+  stood, shared out evenly; what stood on the stage goes on the new stage. One
+  Undo brings the old room and the old places back. Lights you add share a
+  truss out evenly too; one you placed by hand stays where you put it.
 * **House lights** (bottom right of the 3D view, beside Haze and
   Exposure) make the room visible with the rig dark. Walls between you and the stage are cut away automatically.
 * **Exposure** (next to House and Haze) brightens or darkens the picture, the
@@ -460,10 +485,10 @@ Or take the look from somewhere else: **What's on now** (what these lights show
 on stage, as it is) or **A saved look**. If you give it no name, it is called
 what it does: "Red Circle", "Dim 30%".
 
-**The picture on a button** shows its look: the lights as beams, left to
-right, in the colours they get. They lean for a movement, are cut up for a
-strobe and grey for a light that keeps its own colour. While the button is on,
-a movement moves.
+**The picture on a button** is your own rig as it looks with the button on:
+each light in its place, with the colour and beam it gets. Rest the mouse on
+the button and the live picture above plays it, effects and all, without
+touching the lights.
 
 **How it plays:** **Hold** (on while pressed), **On / off**, or **Timed shot**.
 Buttons from older shows keep working as they did.
@@ -538,8 +563,9 @@ A palette is a colour, a position or a beam setting, saved once and used
 everywhere: cues and buttons point at it, so changing the palette changes
 every cue that uses it. A look is all of it together. The **Saved** tab keeps
 them in five rows: your looks, the colours, the positions, the beams and the
-effects (effects you saved by name, step effects, and the paths you drew). Each tile has its number (C1, P1, B1...) and its name; a colour
-shows its colour, a beam its gobo.
+effects (effects you saved by name, step effects, and the paths you drew). Each
+tile has its number and its name; a look and a position show your rig with it
+on, a colour its colour, a beam its gobo.
 
 1. Select lights and set the look in the programmer.
 2. **Save…** → **As a colour palette…** (or position, or beam), or **As a
@@ -574,7 +600,9 @@ it on your rig and says what your rig can't do.
 
 A cue is a look kept in a cue list (each list has a fader), played one after
 another with **GO**. The **Cues** page has every list, and the cues of the one
-picked.
+picked, each with a picture of your rig in that cue. A list's card shows the
+cue on now and the next one side by side, and how long is left: of a fade, or
+until the next cue when the list moves on by itself.
 
 1. Select lights and set the look (Level, Colour, Position, FX...).
 2. **Save…** on the programmer bar: **As the next cue** puts it at the end of

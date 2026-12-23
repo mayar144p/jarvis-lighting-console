@@ -491,7 +491,9 @@ console.log("Programming straight from the 3D");
   await act("clear_programmer"); await act("select_heads", { heads: mv.slice(0, 2) }); await sleep(900);
   const rings = () => p3.evaluate(() => [...document.querySelectorAll(".aim-ring")].filter((e) => !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, +e.dataset.head]; }));
   const lands = (n) => p3.evaluate((n) => { const s = window.hazeStage, l = s.landing(s.fixtures.get(n)); return [l.at.x, l.at.y, l.at.z]; }, n);
-  const rr = await rings();
+  // (the 3D draws in software here: give a busy computer time for the rings)
+  let rr = await rings();
+  for (let i = 0; i < 24 && rr.length < 2; i++) { await sleep(300); rr = await rings(); }
   check("each selected moving light has a ring where its beam lands, lit or not", rr.length === 2, JSON.stringify(rr));
   const from = [await lands(mv[0]), await lands(mv[1])];
   const ring = await p3.locator(`.aim-ring[data-head="${mv[0]}"]`).boundingBox();

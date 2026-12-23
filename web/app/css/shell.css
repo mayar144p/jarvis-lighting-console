@@ -372,7 +372,7 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 .grp-dock { display: none; position: relative; min-height: 0; }
 body[data-bottom="groups"]:not([data-mode="live"]) .dock-body { display: none; }
 body[data-bottom="groups"]:not([data-mode="live"]) .grp-dock { display: flex; flex: 1; }
-body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, calc(168px * var(--ctl))); border-top: 1px solid var(--line); }
+body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, calc(188px * var(--ctl))); border-top: 1px solid var(--line); }
 body[data-mode="live"] .grp-dock.none { display: none; }
 body[data-mode="live"] .grp-dock.folded { height: calc(12px * var(--ctl)); }
 .grp-dock.folded .grp-masters { display: none; }
@@ -382,20 +382,44 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 .grp-grip::after { content: ""; position: absolute; top: 3px; left: 50%; width: calc(48px * var(--ctl)); height: 3px; margin-left: calc(-24px * var(--ctl)); border-radius: 2px; background: var(--line-strong); opacity: 0; transition: opacity .15s; }
 .grp-dock.folded .grp-grip::after { top: calc(50% - 1.5px); opacity: 1; }
 .grp-grip:hover::after, .grp-grip.on::after, .grp-grip:focus-visible::after { opacity: 1; background: var(--lit); }
-.grp-masters { flex: 1; display: flex; gap: 8px; min-width: 0; padding: 10px var(--pad) 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.grp-masters { flex: 1; display: flex; gap: 6px; min-width: 0; padding: 10px var(--pad) 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .grp-masters.more-r { mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); }
 .grp-masters.more-l { mask-image: linear-gradient(to left, black calc(100% - 40px), transparent); }
 .grp-masters.more-l.more-r { mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent); }
 /* one group: its name on its colour, the fader in its colour, the level and how many lights */
-.master.grp { flex: 1 0 calc(118px * var(--ctl)); max-width: calc(220px * var(--ctl)); display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--base); }
-.master.grp .m-strip { display: flex; align-items: center; gap: 6px; flex: none; height: calc(24px * var(--ctl)); padding: 0 8px; background: color-mix(in srgb, var(--c) 24%, var(--raised)); box-shadow: inset 0 -2px var(--c); }
-.master.grp .m-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-s); font-weight: 600; }
-.master.grp .m-colour { flex: none; width: calc(12px * var(--ctl)); height: calc(12px * var(--ctl)); padding: 0; border: 0; border-radius: 2px; background: var(--c); }
-.master.grp .m-in { flex: 1; display: flex; justify-content: center; gap: 10px; min-height: 0; padding: 8px; }
-.master.grp .vfader { height: auto; align-self: stretch; }
-.master.grp .m-read { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-.master.grp .m-num { font-size: var(--t-l); font-weight: 600; }
-.master.grp .m-read small { color: var(--text-3); font-size: var(--t-xs); white-space: nowrap; }
+/* (the cards share the width: up to six are a fader with the group's lights
+   beside it, a dozen a slimmer one, and twenty a desk's channel strips - the
+   name, the fader and the level stay, the picture gives way first.  Only past
+   that does the strip scroll) */
+.master.grp { flex: 1 1 0; min-width: calc(58px * var(--ctl)); max-width: calc(340px * var(--ctl)); container: grp / inline-size; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+.m-card { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); gap: 0 calc(10px * var(--ctl)); height: 100%; padding: 8px; }
+.master.grp .vfader { grid-row: 1 / 3; width: calc(46px * var(--ctl)); height: auto; }
+.master.grp .m-pic { min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--r-s); background: var(--well); }
+.rig-live { display: block; width: 100%; height: 100%; }
+.master.grp .m-foot { display: flex; align-items: center; gap: 8px; min-width: 0; padding-top: 6px; line-height: 1; }
+.master.grp .m-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-l); font-weight: 600; line-height: 1.2; }
+.master.grp .m-colour { flex: none; width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); padding: 0; border: 0; border-radius: 3px; background: var(--c); }
+.master.grp .m-num { flex: none; font-size: var(--t-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.master.grp .m-num i { margin-left: 1px; color: var(--text-3); font-size: var(--t-s); font-style: normal; font-weight: 500; }
+/* eight or so: the name over the level, the picture above both */
+@container grp (max-width: 200px) {
+  .m-card { gap: 0 8px; }
+  .master.grp .vfader { width: calc(40px * var(--ctl)); }
+  .master.grp .m-foot { flex-wrap: wrap; gap: 2px 6px; }
+  .master.grp .m-name { font-size: var(--t); }
+  .master.grp .m-num { flex-basis: 100%; }
+}
+/* a dozen and more: a channel strip - the lights as dots, the fader, the
+   level, the name on its colour */
+@container grp (max-width: 124px) {
+  .m-card { display: flex; flex-direction: column; gap: 6px; padding: 5px; }
+  .master.grp .m-pic { order: -1; flex: none; width: 100%; height: calc(24px * var(--ctl)); }
+  .master.grp .vfader { flex: 1; width: min(100%, calc(46px * var(--ctl))); min-height: 0; align-self: center; }
+  .master.grp .m-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 3px; padding: 0; text-align: center; }
+  .master.grp .m-num { order: -1; flex: none; font-size: var(--t-l); }
+  .master.grp .m-num i, .master.grp .m-colour { display: none; }
+  .master.grp .m-name { flex: none; padding-top: 3px; box-shadow: inset 0 2px var(--c); font-size: var(--t-s); }
+}
 
 /* ----------------------------------------------------------- master rail */
 /* what reaches the lights and how to stop it, the same on every page:

@@ -485,6 +485,12 @@ def place_in_venue(kind: str, count: int, existing: list[dict],
         if kind == "atmos":
             row_z = [0.5]
         taken = [(float(h.get("x", 0)), float(h.get("z", 0))) for h in existing]
+        # a row of the stage with nothing on it yet: evenly across (2.2 m apart at most)
+        free = next((z for z in row_z if not any(abs(z - tz) < 0.4 for _tx, tz in taken)), None)
+        if kind != "atmos" and count > 1 and count * spacing <= width and free is not None:
+            step = min(width / count, max(spacing, 2.2))
+            return [{"x": round(cx + (i - (count - 1) / 2) * step, 2), "y": deck, "z": round(free, 2),
+                     "kind": "floor", "stance": "stand"} for i in range(count)]
         for z in row_z:
             k = 0
             while len(out) < count:
@@ -515,7 +521,7 @@ def place_in_venue(kind: str, count: int, existing: list[dict],
             out.append({"x": pos["x"], "y": pos["y"], "z": pos["z"],
                         "kind": "truss" if pos["orient"] == "hang" else "floor",
                         "stance": pos["orient"],
-                        "mount": {"rig": r["id"], "t": t}})
+                        "mount": {"rig": r["id"], "t": t, "auto": True}})
     if len(out) < count:
         out += place(kind, count - len(out), existing + out, w, d)
     return out

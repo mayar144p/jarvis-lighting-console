@@ -223,23 +223,45 @@ input.qfader-in::-moz-range-thumb { width: calc(16px * var(--ctl)); height: calc
 
 /* ------------------------------------------ the page's playbacks (Live) */
 /* this page's playbacks above the buttons: name, what is on, level, GO, Flash */
-.pb-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ctl)), 1fr)); gap: 4px; padding: 8px var(--pad) 4px; }
+.pb-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(118px * var(--ctl)), 1fr)); gap: 6px; padding: 8px var(--pad) 6px; }
 body:not([data-mode="live"]) .pb-mini { display: none; }
-.pbm { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 8px; border-radius: var(--r); background: var(--base); }
-.pbm.active { box-shadow: inset 2px 0 var(--go); }
-.pbm-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.pbm-n { color: var(--text-3); font-size: var(--t-xs); }
-.pbm-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-s); }
-.pbm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--t-xs); }
-.pbm-bar { height: 3px; overflow: hidden; border-radius: 2px; background: var(--well); }
+/* a cue list to play: a picture of what GO brings, its name and what is on,
+   GO as tall as the card */
+.pbm { container: pbm / inline-size; max-width: calc(520px * var(--ctl)); min-width: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+.pbm-in { position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / calc(104px * var(--ctl)) minmax(0, 1fr) auto; gap: 1px 10px; height: calc(72px * var(--ctl)); padding: 6px; }
+.pbm.active { box-shadow: inset 0 2px var(--go); }
+.pbm-pic { grid-row: 1 / 4; overflow: hidden; border-radius: var(--r-s); background: var(--well); }
+.pbm-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 2px; }
+.pbm-n { color: var(--text-3); font-size: var(--t-s); }
+.pbm-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t); font-weight: 600; }
+.pbm small { grid-column: 2; min-width: 0; color: var(--text-3); font-size: var(--t-s); line-height: 1.2; }
+.pbm small > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbm small b { color: var(--text); font-weight: 600; }
+.pbm.active small b { color: var(--go); }
+.pbm-bar { grid-column: 2; height: 3px; overflow: hidden; border-radius: 2px; background: var(--well); }
 .pbm-lvl { display: block; height: 100%; background: var(--text-2); }
-.pbm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.pbm-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: calc(32px * var(--ctl)); border: 0; border-radius: var(--r); background: var(--raised); font-weight: 600; font-size: var(--t-s); }
-.pbm-btns button:hover { background: var(--hover); }
-.pbm-go { background: var(--go-face); color: var(--go); }
-.pbm-go:hover { background: color-mix(in srgb, var(--go) 22%, var(--go-face)); }
-.pbm-go:active, .pbm-go.down { background: color-mix(in srgb, var(--go) 40%, var(--go-face)); }
-.pbm-flash.on { background: var(--lit); color: var(--lit-ink); }
+.pbm-btns { grid-column: 3; grid-row: 1 / 4; display: grid; grid-template-columns: auto auto; gap: 4px; }
+.pbm-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: calc(52px * var(--ctl)); height: 100%; border: 0; border-radius: var(--r); background: var(--pressed); font-weight: 600; font-size: var(--t-s); }
+.pbm-btns button:hover { background: var(--line-strong); }
+.pbm-btns .pbm-go { background: var(--go-face); color: var(--go); min-width: calc(64px * var(--ctl)); font-size: var(--t-l); font-weight: 700; }
+.pbm-btns .pbm-go:hover { background: color-mix(in srgb, var(--go) 22%, var(--go-face)); }
+.pbm-btns .pbm-go:active, .pbm-btns .pbm-go.down { background: var(--go); color: var(--go-ink); }
+.pbm-btns .pbm-flash.on { background: var(--lit); color: var(--lit-ink); }
+/* five lists and more, side by side in one row: the words on the picture, the keys under it */
+@container pbm (max-width: 330px) {
+  .pbm-in { grid-template: auto auto minmax(0, 1fr) auto calc(30px * var(--ctl)) / minmax(0, 1fr); gap: 0; height: calc(88px * var(--ctl)); padding: 4px; }
+  .pbm-pic { position: absolute; grid-area: 1 / 1 / 5 / 2; inset: 0 0 4px; }
+  .pbm-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--scrim) 35%, transparent); }
+  .pbm-pic .rig-thumb { opacity: .8; }
+  .pbm-top, .pbm small, .pbm-bar { position: relative; grid-column: 1; margin: 0 6px; }
+  .pbm small { font-size: var(--t-xs); }
+  .pbm small span { display: none; }
+  .pbm small span:only-child { display: block; }
+  .pbm-bar { grid-row: 4; margin: 0 0 4px; }
+  .pbm-btns { grid-column: 1; grid-row: 5; grid-template-columns: 1.4fr 1fr; }
+  .pbm-btns button, .pbm-btns .pbm-go { min-width: 0; font-size: var(--t); }
+  .pbm-btns .pbm-flash { font-size: var(--t-s); }
+}
 
 /* -------------------------------------------------------- the Edit page */
 /* the page stays on screen: a tile is clicked to set it up beside the grid,

@@ -324,7 +324,9 @@ export function initStage() {
   $("#drawn-chip").addEventListener("click", () => realBodies());
   on("selection", (sel) => stage.setSelected(sel));
   on("lite", (l) => { if (l.selected) stage.setSelected(l.selected); });
-  on("looks", (looks) => stage.setLooks(looks, 90));
+  // (a cue or look the pointer rests on is shown instead: peek.js)
+  on("looks", (looks) => { if (!state.peek) stage.setLooks(looks, 90); });
+  on("peek", (pk) => stage.setLooks(pk ? pk.looks : state.looks, 120));
 
   initVisBar();
   initLightCard(stage);

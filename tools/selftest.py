@@ -374,6 +374,12 @@ from tools.selftests.part09 import (  # noqa: E402
     test_step_fx,
     test_virtual_node,
 )
+from tools.selftests.part10 import (  # noqa: E402
+    test_peek,
+    test_rig_picture,
+    test_cards,
+    test_rehang,
+)
 
 
 def _suites():
@@ -529,6 +535,10 @@ def _standalone_suites():
     ("A wall of LED panels: one picture across them", test_panel_wall),
     ("Video across the LED panel wall", test_video_wall),
     ("Videos saved with the show, played by the desk itself", test_desk_video),
+    ("Seeing a cue, look or button before it plays", test_peek),
+    ("The rig as a picture", test_rig_picture),
+    ("Cue cards and the selection", test_cards),
+    ("Lights that go with the room", test_rehang),
     ("The offline AI's engine, fetched when the app has none", test_ai_engine_fetch),
     ("The AI runs the whole desk (A13)", test_ai_runs_desk),
     ("Button looks: size, shape, fill, text, icons; a page's grid", test_button_looks),

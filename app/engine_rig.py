@@ -641,12 +641,11 @@ class RigMixin:
         """Start from a ready-made room: club, small_club, warehouse,
         concert, theatre, ballroom or outdoor."""
         v = venue_mod.template(name, width, depth, height)
-        if not _truthy(keep_mounts):
-            for h in self.patch:
-                h.pop("mount", None)
+        old = venue_mod.normalise(self.venue)
+        got = self._rehang(old, v) if not _truthy(keep_mounts) else {"moved": 0, "left": 0}
         self._set_venue_doc(v)
         w, d, hh = venue_mod.dims(v)
-        return self._venue_result(f"{v['name']}: {w:g} x {d:g} x {hh:g} m",
+        return self._venue_result(f"{v['name']}: {w:g} x {d:g} x {hh:g} m" + self._rehung_words(got),
                                   templates=venue_mod.template_list())
 
     def _a_venue_reset(self, keep_room=True, **_):
@@ -699,47 +698,19 @@ class RigMixin:
             raise ValueError("spec is a dict: shape, width, depth, height, dj, bar, stage, ...")
         v = roomshape.build(spec)
         old = venue_mod.normalise(self.venue)
-        moved, left = self._remount_onto(old, v)
+        got = self._rehang(old, v)
         self._set_venue_doc(v)
         w, d, hh = venue_mod.dims(v)
-        said = (f"; {moved} light(s) moved onto the new rigging" if moved else "") \
-            + (f"; {left} light(s) had no rigging to go to and stay where they were" if left else "")
+        said = self._rehung_words(got)
         return self._venue_result(f"{v['name']}: {w:g} x {d:g} x {hh:g} m, {len(v['rigging'])} rigging, "
                                   f"{len(v['objects'])} objects, {len(v['zones'])} zones" + said,
                                   spec=roomshape.clean_spec(spec))
 
-    def _remount_onto(self, old: dict, new: dict) -> tuple[int, int]:
-        """A rebuilt room replaces its rigging: each light on an old truss
-        goes on the matching new one (old and new hung rigs paired front to
-        back, towers by side), at the same place along it.  (moved, left)."""
-        def hung(v):
-            return sorted((r for r in v.get("rigging") or [] if not venue_mod.is_vertical(r)),
-                          key=lambda r: -(r["a"][2] + r["b"][2]) / 2)
-        def towers(v):
-            return sorted((r for r in v.get("rigging") or [] if venue_mod.is_vertical(r)),
-                          key=lambda r: (r["a"][0], r["a"][2]))
-        pairs = {}
-        for olds, news in ((hung(old), hung(new)), (towers(old), towers(new))):
-            if not news:
-                continue
-            for i, r in enumerate(olds):
-                # the same rank front to back; extra old rigs share the last new one
-                j = min(len(news) - 1, round(i * (len(news) - 1) / max(1, len(olds) - 1))) if len(olds) > 1 else 0
-                pairs[r["id"]] = news[j]["id"]
-        new_ids = {r["id"] for r in new.get("rigging") or []}
-        moved = left = 0
-        for h in self.patch:
-            m = h.get("mount")
-            if not isinstance(m, dict) or m.get("rig") in new_ids:
-                continue
-            target = pairs.get(m.get("rig"))
-            if target:
-                h["mount"] = {"rig": target, "t": m.get("t", 0.5)}     # a new rig: its own turn
-                moved += 1
-            else:
-                h.pop("mount", None)
-                left += 1
-        return moved, left
+    @staticmethod
+    def _rehung_words(got: dict) -> str:
+        moved, left = got["moved"], got["left"]
+        return (f"; {moved} light(s) moved onto the new rigging" if moved else "") \
+            + (f"; {left} light(s) had nothing to hang from and stay where they were" if left else "")
 
     def _a_venue_preview(self, spec=None, text=None, **_):
         """What venue_build / venue_describe would make, without making it
@@ -1642,8 +1613,9 @@ class RigMixin:
                 self.programmer = {}
                 self.selected = []
                 self.fx = []
-            self.venue = venue
-            self.patch_rev += 1
+            else:
+                self._rehang(venue_mod.normalise(self.venue), venue)
+            self._set_venue_doc(venue)
         return {"name": data.get("name"), "lights": len(heads) if heads is not None else None,
                 "summary": f"opened venue {data.get('name')!r}"
                 + (f" with {len(heads)} light(s)" if heads is not None else "")}

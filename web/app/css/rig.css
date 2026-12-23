@@ -1,0 +1,49 @@
+/* Haze - the desk's look: your rig, live (rigview.js), and the small pictures
+ * of it on cues, looks and buttons (rigthumb.js). */
+
+.rig { --rig-def: clamp(calc(124px * var(--ctl)), 25vh, calc(300px * var(--ctl))); position: relative; flex: none; height: var(--rig-h, var(--rig-def)); min-height: 0; border-bottom: 1px solid var(--line); background: var(--well); overflow: hidden; }
+.rig-pic { display: block; width: 100%; height: 100%; touch-action: pan-y; outline: 0; }
+/* what the pointer is on, how many are picked, or what is being previewed */
+.rig-tag { position: absolute; left: 10px; bottom: 8px; display: flex; align-items: baseline; gap: 8px; max-width: calc(100% - 160px); padding: 3px 9px; border-radius: var(--r-s); background: var(--scrim); color: var(--text-2); font-size: var(--t-s); white-space: nowrap; pointer-events: none; }
+.rig-tag[hidden] { display: none; }
+.rig-tag b { overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+.rig-tag span { font-variant-numeric: tabular-nums; }
+.rig-tag.peek b { color: var(--blind); }
+.rig.peeking::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--blind); pointer-events: none; }
+/* its lower edge: drag for the height */
+.rig-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; touch-action: none; }
+.rig-grip:hover { background: linear-gradient(transparent 4px, var(--line-strong) 4px); }
+.rig-fold { position: absolute; right: 8px; bottom: 9px; display: flex; align-items: center; gap: 6px; height: calc(24px * var(--ctl)); padding: 0 7px; border: 0; border-radius: var(--r-s); background: var(--scrim); color: var(--text-3); font: inherit; font-size: var(--t-xs); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.rig-fold span { display: none; }
+.rig:hover .rig-fold, .rig-fold:focus-visible { opacity: 1; }
+.rig-fold:hover { color: var(--text); }
+.rig-fold .ic { width: 14px; height: 14px; }
+/* put away: a thin bar to bring it back */
+body.rig-away .rig { height: calc(26px * var(--ctl)); }
+body.rig-away .rig > :is(.rig-pic, .rig-tag, .rig-grip) { display: none; }
+body.rig-away .rig-fold { right: 0; left: 0; bottom: 0; top: 0; justify-content: center; height: 100%; background: none; opacity: 1; }
+body.rig-away .rig-fold span { display: inline; }
+body.rig-away .rig-fold .ic { transform: rotate(180deg); }
+/* where it is: the pages you build and play on; not with no lights, nor where
+   the 3D is on screen already */
+.rig { display: none; }
+body:is([data-page="program"], [data-page="cues"], [data-page="buttons"], [data-page="play"]):not(.no-rig) .rig { display: block; }
+:root.has3d body:is([data-page="program"], [data-page="play"]) .rig, :root[data-window="stage"] .rig { display: none; }
+/* on Play it is the show: taller */
+body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 28vh, calc(360px * var(--ctl))); }
+
+/* the small pictures */
+.rig-thumb { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--well); }
+.rig-thumb.none { opacity: .35; }
+
+/* on a button: over its whole face, its name on a dark foot */
+.qrig { position: absolute; inset: 0; pointer-events: none; }
+.qbtn:has(> .qrig) { justify-content: flex-end; padding: 0; }
+.qrig + .qline { position: relative; width: 100%; padding: 12px 8px 6px; background: linear-gradient(transparent, var(--scrim) 45%); color: var(--text); }
+.qrig ~ small { position: relative; width: 100%; padding: 0 8px 5px; background: var(--scrim); color: var(--text-2); }
+/* in a cue list */
+.cue-table .cue-pic { width: calc(118px * var(--ctl)); padding-block: 3px; }
+.cue-pic .rig-thumb { width: calc(108px * var(--ctl)); height: calc(50px * var(--ctl)); border-radius: var(--r-s); }
+.pb-cue-pic { width: calc(64px * var(--ctl)); height: calc(30px * var(--ctl)); }
+.pb-cue-pic .rig-thumb { border-radius: var(--r-s); }
+.pb-cues-list li:has(.pb-cue-pic) { grid-template-columns: 20px auto 1fr auto; }

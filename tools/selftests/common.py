@@ -236,7 +236,7 @@ def dialogs_js() -> str:
     return "\n".join((ROOT / "web" / "app" / f).read_text(encoding="utf-8") for f in DIALOG_FILES)
 
 
-STAGE_FILES = ("stage.js", "gpu.js", "look.js", "preview.js")
+STAGE_FILES = ("stage.js", "gpu.js", "look.js", "lightmath.js", "preview.js")
 
 
 def stage_js() -> str:

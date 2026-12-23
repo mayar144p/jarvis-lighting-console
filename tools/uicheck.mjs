@@ -410,6 +410,18 @@ const STEPS = [
   ["60d-room", async (p) => { await closeAll(p); await sel(H.movers)(p); await p.click('#nav [data-page="room"]'); await p.waitForTimeout(700); }],
   ["60e-connect", async (p) => { await closeAll(p); await p.click('#nav [data-page="connect"]'); await p.waitForTimeout(700); }, { click: ".cn-list" }],
   ["60f-cues", async (p) => { await closeAll(p); await p.click('#nav [data-page="cues"]'); await p.waitForTimeout(600); }],
+  // the live picture: a click selects the light under it, a cue the pointer
+  // rests on shows in it, and nothing on the desk changes by that
+  ["60g-live-rig", async (p) => { await closeAll(p); await p.click('#nav [data-page="cues"]'); await p.waitForTimeout(700);
+    const at = await p.evaluate(() => { const o = document.querySelector("#rig").rigState().scene.heads[0], r = document.querySelector("#rig canvas").getBoundingClientRect(); return { n: o.n, x: r.left + o.x, y: r.top + o.y }; });
+    await p.mouse.click(at.x, at.y); await p.waitForTimeout(600);
+    const store = () => p.evaluate(async () => { const s = (await import("/app/store.js")).state; return { sel: s.snap.selected, peek: s.peek && s.peek.name, prog: JSON.stringify(s.snap.programmer.values || {}) }; });
+    const a = await store();
+    if (!(a.sel || []).includes(at.n)) throw new Error(`a click on light ${at.n} in the live picture selected ${a.sel}`);
+    await p.hover(".cue-table tbody tr:nth-child(2) .cue-pic"); await p.waitForTimeout(1200);
+    const b = await store();
+    if (!b.peek) throw new Error("the pointer rests on a cue: no preview in the live picture");
+    if (b.prog !== a.prog) throw new Error("a preview changed the programmer"); }],
   ["61-gig-live", async (p) => { await closeAll(p); await p.click('#nav [data-page="play"]'); await p.waitForTimeout(600); await closeAll(p); }],
   ["62-stage-full", async (p) => { await closeAll(p); await p.click("#fullscreen-btn"); await p.waitForTimeout(600); }],
   ["63-end", async (p) => {

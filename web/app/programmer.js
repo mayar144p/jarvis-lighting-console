@@ -4,6 +4,7 @@ import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
 import { paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
+import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { MOVE_FX, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
@@ -1276,7 +1277,6 @@ function renderLooks(force = false) {
 
 // A look's tile: its colours, name and what it holds; tap plays it.
 function lookTile(p) {
-  const hexes = p.hexes && p.hexes.length ? p.hexes : [];
   const more = h("button.look-more", { "aria-label": `${p.name} options`, title: "Update, rename, make a button, delete",
     onclick: (e) => {
       e.stopPropagation();
@@ -1294,10 +1294,10 @@ function lookTile(p) {
         { label: "Delete…", danger: true, run: () => deleteSaved("look", p.n, p.name, () => run("delete_preset", { preset: p.n })) },
       ]);
     } }, "⋯");
-  return h("div.look",
+  return h("div.look", { dataset: { peek: JSON.stringify({ look: p.n }) } },
     h("button.look-play", { title: `Play ${p.name}${hasSel() ? " on the selected lights" : ` on its ${p.heads} light(s)`}`,
       onclick: () => run("include_preset", { preset: p.n }, { toast: true }) },
-    h("div.look-sw", ...(hexes.length ? hexes.map((c) => h("i", { style: { background: c } })) : [h("i.none")])),
+    h("div.look-pic", rigThumb({ look: p.n })),
     h("b", p.name),
     h("small", [...(p.tags || []), `${p.heads} light${p.heads === 1 ? "" : "s"}`].join(" · "))),
     more);

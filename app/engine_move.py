@@ -387,6 +387,13 @@ class MoveMixin:
             raise ValueError("none of the selected lights can pan")
         return {"heads": done, "summary": f"mirrored the pan of {len(done)} light(s)"}
 
+    def _step_public(self) -> list | None:
+        """[which one, of how many] while the selection is gone through one
+        light at a time (select_step), else None."""
+        keep = self.__dict__.get("step_set") or []
+        cur = self.selected
+        return [keep.index(cur[0]) + 1, len(keep)] if len(keep) > 1 and len(cur) == 1 and cur[0] in keep else None
+
     def _a_select_step(self, step="next", **_):
         """Next / Prev / All: work on one light of the selection at a time
         (what you set goes to that light only); All brings them all back."""

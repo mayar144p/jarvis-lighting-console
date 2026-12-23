@@ -9772,7 +9772,7 @@ def test_hang_types() -> None:
     check("a boom light's head points sideways (left / right as the audience sees it), on its back towards the audience",
           venue_mod.hang_turn("boom_left", (0, 1, 0)) == (-1, 0, 0) and venue_mod.hang_turn("boom_right", (0, 1, 0)) == (1, 0, 0)
           and venue_mod.hang_turn("bottom_front", (0, 1, 0)) == (0, 0, 1) and venue_mod.hang_turn("top_rear", (0, 1, 0)) == (0, 0, -1), "")
-    look_js = (ROOT / "web" / "js" / "stage" / "look.js").read_text(encoding="utf-8")
+    look_js = (ROOT / "web" / "js" / "stage" / "lightmath.js").read_text(encoding="utf-8")
     for name, m in venue_mod.HANG_BASE.items():
         row = f"{name}: [[{m[0][0]}, {m[0][1]}, {m[0][2]}], [{m[1][0]}, {m[1][1]}, {m[1][2]}], [{m[2][0]}, {m[2][1]}, {m[2][2]}]]"
         if row not in look_js:
@@ -10339,7 +10339,7 @@ def test_council_fixes() -> None:
     check("Update next to Record cue; Live shows the playbacks with GO", 'id="prog-update"' in html and 'id="pb-mini"' in html
           and "function renderMini" in pb, "")
     check("finger-sized faders and options; sliders let a scrolling finger pass",
-          ".pb .vfader { width: calc(36px * var(--ctl));" in css and ".pb-top .btn.icon { opacity: 1; }" in css and ".row-menu { opacity: 1; }" in css
+          ".pb .vfader { width: calc(46px * var(--ctl));" in css and ".pb-top .btn.icon { opacity: 1; }" in css and ".row-menu { opacity: 1; }" in css
           and "touch-action: pan-y;" in css, "")
     check("every programmer tab is named (Saved, not an icon); the Rig tab's tools live where they are used",
           ">Saved</button>" in html and 'data-tab="tools"' not in html
@@ -10746,7 +10746,7 @@ def test_dock_and_desk_fit() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
     check("group faders: a finger's width each, full names, a strip that scrolls and fades where more wait",
-          ".master.grp { flex: 1 0 calc(118px * var(--ctl));" in css and 'h("span.m-name", g.name)' in pb
+          ".master.grp { flex: 1 1 0; min-width: calc(58px * var(--ctl));" in css and "@container grp" in css and 'h("span.m-name"' in pb
           and "function scrollHints()" in pb and ".grp-masters.more-r" in css, "")
     check("only the playbacks in use show, and one + after them; a card never taller than the dock",
           "const shown = new Set(page.filter((pb) => (pb.stack || []).length || pb.n === plus)" in pb

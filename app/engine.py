@@ -57,6 +57,8 @@ from app.engine_attrs import AttrMixin
 from app.engine_cues import CueMixin
 from app.engine_fxlayer import FxLayerMixin
 from app.engine_looks import LooksMixin
+from app.engine_peek import PeekMixin
+from app.engine_rehang import RehangMixin
 from app.engine_move import MoveMixin
 from app.engine_output import OutputMixin
 from app.engine_patch import PatchMixin
@@ -120,7 +122,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -1336,6 +1338,16 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         cue = pb["stack"][idx]
         return {"n": cue["n"], "name": cue["name"], "fade_s": cue["fade_s"]}
 
+    def _pb_fading(self, pb: dict) -> list | None:
+        """[seconds into the running fade, how long it takes], or None: what
+        the screen's time bar shows while a cue comes in."""
+        f = pb.get("fade")
+        if not f or not pb["active"]:
+            return None
+        dur = max([float(f.get("dur") or 0)] + [float(v or 0) for v in (f.get("parts") or {}).values()])
+        at = self._clock() - f["t0"]
+        return [round(at, 1), round(dur, 1)] if 0 <= at < dur else None
+
     def _pb_public(self, pb: dict) -> dict:
         # `follow_s` has to be in here or the cue's follow cannot be shown,
         # let alone edited.  It was missing, so the whole per-cue follow
@@ -1503,6 +1515,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "lock": self.lock_state,
                 "lock_has_password": bool(getattr(self, "_lock_hash", "")),
                 "selected": list(self.selected),
+                "step": self._step_public(),
                 "quick_active": sorted(self.quick_active),
                 "quick_pending": sorted(self.__dict__.get("quick_pending") or {}),
                 "aim_glide": self.aim_glide_public(),
@@ -1527,6 +1540,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "playbacks": [{"n": pb["n"], "active": pb["active"],
                                "level": pb["level"], "index": pb["index"],
                                "cue": self._pb_cue(pb),
+                               "fading": self._pb_fading(pb),
                                "follow": self._follow_public(pb)}
                               for pb in self.playbacks],
                 "attrs": self._touched_attrs(),

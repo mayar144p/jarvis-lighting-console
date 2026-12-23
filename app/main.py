@@ -925,7 +925,7 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/console/autoshow", "/api/console/rdm", "/api/console/rekordbox",
                          "/api/console/look", "/api/console/room", "/api/console/sound",
                          "/api/console/media_frame", "/api/console/assistant", "/api/console/transcribe",
-                         "/api/console/requests"):
+                         "/api/console/requests", "/api/console/peek", "/api/console/look_pics"):
                 return self._console_post(route, body, query)
         except ValueError as exc:
             # "can't do that" said back (a show needs the AI, nothing patched):
@@ -971,6 +971,11 @@ class Handler(BaseHTTPRequestHandler):
                 if warn:
                     res = {**res, "warning": warn}
             return self._console_result(eng, res)
+        if route == "/api/console/peek":
+            # what a cue, a look or a button would look like (nothing is played)
+            return self._json(eng.peek(body))
+        if route == "/api/console/look_pics":
+            return self._json(eng.look_pics(body.get("want") or {}, body.get("have") or {}))
         if route == "/api/console/underlay":
             return self._json(save_underlay(body))
         if route == "/api/console/shell":

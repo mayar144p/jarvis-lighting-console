@@ -6,6 +6,7 @@ import { state, on, emit } from "./store.js";
 import { run } from "./actions.js";
 import { h, modal, promptBox, menu } from "./ui.js";
 import { icon } from "./icons.js";
+import { rigThumb } from "./rigthumb.js";
 
 /** What a cue list is called: its own name, else its number. */
 export const listName = (pb) => (pb && pb.name) || `Cue list ${pb ? pb.n : 1}`;
@@ -241,10 +242,11 @@ export function cueEditor(n) {
       nm.addEventListener("change", () => run("rename_cue", { playback: n, cue: c.n, name: nm.value }));
       fd.addEventListener("change", () => run("edit_cue", { playback: n, cue: c.n, fade: +fd.value }).then(refresh));
       hd.addEventListener("change", () => run("edit_cue", { playback: n, cue: c.n, hold: +hd.value }).then(refresh));
-      const tr = h("tr" + (i === pb.index ? ".sel" : ""), { draggable: "true", title: "Drag to reorder" },
+      const tr = h("tr" + (i === pb.index ? ".sel" : ""), { draggable: "true", dataset: { peek: JSON.stringify({ cue: c.n, playback: n }) } },
         h("td.mono.cue-grip", { title: i === pb.index ? "Playing now - drag to reorder" : "Drag to reorder" },
           h("span.cue-grip-h", i === pb.index ? "▶" : "⋮⋮"), " ", c.n, c.block ? h("span.chip", { title: "Block: starts afresh" }, "B") : null,
-          (c.actions || []).length ? h("span.chip", { title: c.actions.map((a) => a.action).join(", ") }, "▶" + c.actions.length) : null), h("td", nm, cueTimeline(c, longest),
+          (c.actions || []).length ? h("span.chip", { title: c.actions.map((a) => a.action).join(", ") }, "▶" + c.actions.length) : null),
+        h("td.cue-pic", rigThumb({ cue: c.n, playback: n })), h("td", nm, cueTimeline(c, longest),
           (c.fx || []).length ? h("div.cue-fx", { title: "Effects this cue runs (they stop at the next cue or on release)" },
             "⚡ " + c.fx.join(", ")) : null),
         h("td", h("div.cue-fadecell", fd, partTimes(n, c, () => refresh()))), h("td", delayFan(n, c, () => refresh())), h("td", hd),
@@ -294,7 +296,7 @@ export function cueEditor(n) {
           mode("Tracking", pb.tracking, "On: a cue holds only what it changes, the rest carries on from the cues before. Off (cue only): each cue is the whole look.", { tracking: !pb.tracking }),
           mode("Move in black", pb.mib, "Lights that are dark now and on in the next cue move there while they are dark", { mib: !pb.mib })),
         h("button.btn.primary", { type: "button", title: "What the programmer holds, as a cue in this list", onclick: () => openCueDialog(n) }, "Record a cue…")),
-      rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th", "No."), h("th", "Name"), h("th", icon("fadein"), " Fade, s"), h("th", "Delay"), h("th", icon("delay"), " Hold, s"),
+      rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th", "No."), h("th.cue-pic", "Look"), h("th", "Name"), h("th", icon("fadein"), " Fade, s"), h("th", "Delay"), h("th", icon("delay"), " Hold, s"),
         h("th", { title: "As the list: by itself if the list is on Auto-follow, else it waits for GO" }, "Then the next cue"), h("th", ""))),
         h("tbody", ...rows)))
         : h("div.cl-none", h("b", "No cues in this list yet"),

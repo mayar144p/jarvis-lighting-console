@@ -4,6 +4,7 @@
 // (The room's own settings are on the Room page, the fixture library's on
 // Lights.)
 
+import { peekOff, setPeek } from "./peek.js";
 import { timecodePanel } from "./timecode.js";
 import { get, post, token } from "./api.js";
 import { aiPanel, trainingBlock } from "./aisettings.js";
@@ -267,6 +268,13 @@ function calmRow() {
     box, h("span", "Calm flashing: strobes in the 3D shimmer instead of flashing the screen"));
 }
 
+/** Resting the pointer on a cue, a look or a button shows it in the live
+ *  picture (peek.js).  Kept on this computer. */
+function peekRow() {
+  const box = h("input", { type: "checkbox", checked: !peekOff(), onchange: () => setPeek(box.checked) });
+  return h("label.check", box, h("span", "Show a cue, look or button in the live picture while the pointer rests on it (the lights don't change)"));
+}
+
 function screenPane() {
   const view3d = h("input", { type: "checkbox", checked: HAS_3D });
   view3d.addEventListener("change", () => set3d(view3d.checked));
@@ -285,6 +293,7 @@ function screenPane() {
   })();
   return [
     h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
+    peekRow(),
     digits,
     themeRow(),
     updateRow(),

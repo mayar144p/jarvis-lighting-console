@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/app/css/shell.css">
 <link rel="stylesheet" href="/app/css/buttons.css">
 <link rel="stylesheet" href="/app/css/program.css">
+<link rel="stylesheet" href="/app/css/rig.css">
 <link rel="stylesheet" href="/app/css/side.css">
 <link rel="stylesheet" href="/app/css/palettes.css">
 <link rel="stylesheet" href="/app/css/dock.css">
@@ -160,21 +161,30 @@
           </div>
         </div>
       </div>
-      <!-- the selection: how many, find them, group them; and pick from it -->
+      <!-- the selection: how many and what they are, one at a time, part of them (selbar.js) -->
       <div class="sel-bar" id="sel-bar">
         <div class="sel-row">
-          <b id="sel-count">Nothing selected</b>
-          <button class="btn small on" id="hl-btn" hidden title="Highlight is on: the selection at full, open white. Click to turn it off">Highlight</button>
-          <button class="btn small" id="locate-btn" title="Find them: full, open white, centred"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.2" class="fill"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"/></svg>Locate</button>
-          <button class="btn small" id="sel-group" title="Make a group of them, or add them to one or take them out" aria-haspopup="menu">Group…</button>
+          <div class="sel-say"><b id="sel-count">Nothing selected</b><span id="sel-what"></span></div>
+          <button class="btn small" id="sel-all-again" hidden title="All of them again ( { or } )"></button>
+          <div class="sel-step" role="group" aria-label="One light at a time">
+            <button id="sel-prev" title="One at a time: the light before ( [ )" aria-label="The light before"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+            <button id="sel-next" title="One at a time: the next light ( ] )" aria-label="The next light"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
+          </div>
         </div>
         <div class="sel-picks" id="sel-picks">
-          <button class="btn small" data-act="select_all" title="Every light">All</button>
-          <button class="btn small" data-act="clear_selection" title="None">None</button>
-          <button class="btn small" data-split="odd" title="Keep the odd ones of the selection">Odd</button>
-          <button class="btn small" data-split="even" title="Keep the even ones of the selection">Even</button>
-          <button class="btn small" data-split="left" title="Keep the left half of the selection">Left</button>
-          <button class="btn small" data-split="right" title="Keep the right half of the selection">Right</button>
+          <div class="pick-row">
+            <button class="pick" data-split="odd" title="Keep only every other light, starting with the first"><span class="pick-dots" aria-hidden="true"></span>Odd</button>
+            <button class="pick" data-split="even" title="Keep only every other light, starting with the second"><span class="pick-dots" aria-hidden="true"></span>Even</button>
+            <button class="pick" data-split="left" title="Keep only the left half"><span class="pick-dots" aria-hidden="true"></span>Left</button>
+            <button class="pick" data-split="right" title="Keep only the right half"><span class="pick-dots" aria-hidden="true"></span>Right</button>
+          </div>
+          <div class="sel-acts">
+            <button class="btn small" data-act="select_all" title="Every light">All</button>
+            <button class="btn small" data-act="clear_selection" title="Let go of them all">None</button>
+            <button class="btn small on" id="hl-btn" hidden title="Highlight is on: the selection at full, open white. Click to turn it off">Highlight</button>
+            <button class="btn small" id="locate-btn" title="Find them: full, open white, centred"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.2" class="fill"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"/></svg>Locate</button>
+            <button class="btn small" id="sel-group" title="Make a group of them, or add them to one or take them out" aria-haspopup="menu">Group…</button>
+          </div>
         </div>
       </div>
     </section>
@@ -264,6 +274,8 @@
     <!-- ------------------------------------------------------ work area -->
     <!-- one page at a time (wslayouts.js: frameFor) -->
     <div class="work" id="work">
+    <!-- your rig, live (rigview.js): over the pages you build and play on -->
+    <section class="rig" id="rig" aria-label="Your lights, live"></section>
     <!-- ----------------------------------------------------- programmer -->
     <section class="panel programmer" id="programmer" aria-label="Programmer">
       <!-- the tabs, and what is selected (and which of its heads) on the same line -->
