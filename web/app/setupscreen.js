@@ -6,7 +6,7 @@ import { h, menu, toast, confirmBox } from "./ui.js";
 import { state, on, selected } from "./store.js";
 import { run } from "./actions.js";
 import { get } from "./api.js";
-import { typeIcon, rowMenu, foldMenu, selGroupMenu, atPointer, shortName } from "./fixtures.js";
+import { typeIcon, rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup } from "./fixtures.js";
 import { groupColour } from "./groupcolour.js";
 
 const snap = () => state.snap || {};
@@ -70,6 +70,8 @@ function patchMenu(anchor) {
     "-",
     { label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
     { label: "Export the patch (CSV)", run: lazy("./fixtures.js", "exportCsv") },
+    "-",
+    ...patchCleanup(),
   ]);
 }
 

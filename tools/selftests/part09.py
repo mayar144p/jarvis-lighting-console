@@ -5463,8 +5463,9 @@ def test_fixture_requests() -> None:
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the desk serves the request link", '"/api/fixtures/request"' in main)
     dlg = dialogs_js()
-    check("Add fixtures offers 'Request it...' (and when nothing matches)",
-          "export function requestFixture" in dlg and dlg.count("requestFixture(") >= 3)
+    check("Add lights offers 'Request it...' with the others, behind Can't find it?",
+          "export function requestFixture" in dlg and '"Can\'t find it?"' in dlg
+          and all(f'label: "{t}…"' in dlg for t in ("From its manual", "Build it yourself", "Request it")))
     libs = {x["src"]: x for x in fixlib.libraries()}
     check("each open library says when it was last updated",
           all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", libs[s].get("built") or "") for s in ("ofl", "qlc")),
@@ -6473,8 +6474,8 @@ def test_gdtf_own_3d_and_placeholders() -> None:
     check("the stage says 'placeholder 3D' on the light's tag, and a chip counts them (click: the makers' 3D)",
           "placeholder 3D" in sj and "setDrawn(" in sj and 'id="drawn-chip"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "realBodies()" in sp)
-    check("the fixture list marks a drawn light's icon, and the Add preview says placeholder 3D",
-          'classList.add("drawn")' in fx and "placeholder 3D (no 3D model came with this light)" in dj)
+    check("the fixture list marks a drawn light's icon, and the Add preview says when it is a stand-in",
+          'classList.add("drawn")' in fx and "A stand-in: no 3D model came with this light" in dj)
     mj = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
     check("placeholders differ per model (shape, ribs, base, size from the name), the same model always the same",
           "export function variantOf" in mj and "v: variantOf(family)" in mj and '"square"' in mj and '"tapered"' in mj)
@@ -10286,11 +10287,12 @@ def test_council_fixes() -> None:
           ">Saved</button>" in html and 'data-tab="tools"' not in html
           and "#prog-tabs :is([data-tab=looks], [data-tab=tools]) span { display: none; }" not in css, "")
     rt = (ROOT / "web" / "app" / "rigtools.js").read_text(encoding="utf-8")
-    check("...Fan on the value bar, limits and orientation on a light's menu, arranging in the side panel's tools, select by kind under the Lights ⋯",
+    check("...Fan on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
           'm.openFan(' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
-          and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits", "openArrange"))
+          and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
           and "...selectItems()," in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") and "export function selectItems()" in rt
-          and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"', '"distribute"', '"select_query"', '"select_step"')), "")
+          and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"', '"select_query"', '"select_step"'))
+          and all(f'"{a}"' in (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
     check("...and Fan offers what the desk does (no 'center' / 'mirror' it would refuse)",
           all(f'["{m}",' in rt for m in ("normal", "reverse", "centre_out", "into_centre", "random")) and '"center"' not in rt, "")
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -10419,7 +10421,7 @@ def test_room_by_pointing() -> None:
 
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the button editor in three tabs (what it does / look / how it plays), Timing explained, Try it",
-          '["does", "What it does"], ["look", "Look"], ["play", "How it plays"]' in qb and 'row("Timing"' in qb
+          '["does", "What it does"], ["look", "How it looks"], ["play", "How it plays"]' in qb and 'row("Timing"' in qb
           and "When a press takes effect" in qb and "function tryIt(btn, save)" in qb and 'row("Fires"' not in qb, "")
 
     pb = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
@@ -10530,7 +10532,7 @@ def test_show_safety_speed() -> None:
     check("F1-F3 switch the modes; [ and ] step through the lights",
           '{ F1: "setup", F2: "program", F3: "live" }' in keys and 'k === "[" || k === "]"' in keys, "")
     check("the patch deletes say how many lights, in red, last on the menu",
-          "Remove ${lights(sel.length)} from the patch" in fx and "Remove all ${lights(n)}" in fx, "")
+          "label: `Remove ${n} from the patch`, danger: true" in fx and "Remove all ${lights(n)}" in fx and "...patchCleanup()," in (web / "setupscreen.js").read_text(encoding="utf-8"), "")
     check("going Live offers the lock once a session (Don't ask again kept)", "async function offerLock()" in ws and '"haze.noLockAsk"' in ws, "")
 
 
@@ -10543,14 +10545,15 @@ def test_clarity() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     fx = (web / "fixtures.js").read_text(encoding="utf-8")
     cb = (web / "cmdbar.js").read_text(encoding="utf-8")
+    lc = (web / "lightcard.js").read_text(encoding="utf-8")
     st = (web / "settings.js").read_text(encoding="utf-8")
     ac = (web / "actions.js").read_text(encoding="utf-8")
     every = "".join(p.read_text(encoding="utf-8") for p in web.glob("*.js")) + html
     check("one name each: Add lights, Find nodes, Copilot, Program",
           "Add fixtures" not in every and "Scan the network" not in every and "Ask AI" not in every
           and 'name: "Programming"' not in every, "")
-    check("the 3D arranging tools are Arrange: ..., not Line up (that is matching the real lights)",
-          "Arrange: in a row across the stage" in fx and "Line up in a row" not in fx, "")
+    check("placing lights is in the 3D (Arrange on the light card), apart from Line up (that is matching the real lights)",
+          "In a row across the stage" in lc and '"Arrange ▾"' in lc and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
           and all(t in cb for t in ("Make the room…", "Rigging…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")

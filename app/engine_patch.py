@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv as csvmod
 import io
+import itertools
 import json
 import re
 from pathlib import Path
@@ -516,6 +517,43 @@ class PatchMixin:
         self.patch_rev += 1
         return added
 
+    def _hang_plan(self, plan: list[dict]) -> None:
+        """Hang planned lights where their kind goes, beside the others of
+        their kind (one type after another), instead of on (0, 0, 0)."""
+        there = list(self.patch)
+        for _, group in itertools.groupby(plan, key=lambda r: (r["model"], r["mode"])):
+            rows = list(group)
+            kind_now = fixture_kind.describe(rows[0])["type"]
+            for row, spot in zip(rows, fixture_kind.place_in_venue(kind_now, len(rows), there, self.venue)):
+                row.update(spot)
+            there += rows
+
+    def _a_lights_plan(self, fixtures=None, **_):
+        """Where a list of lights would go, line by line, before anything is
+        added: {from, to, channels, qty} or {error} for each entry of
+        `fixtures` (as patch_list takes them).  Changes nothing."""
+        entries = [e for e in (fixtures or []) if isinstance(e, dict)][:100]
+        taken = [(_pos(int(h["universe"]), int(h["address"])), int(h["channels"])) for h in self.patch]
+        lines, cursor, lights = [], None, 0
+        for e in entries:
+            try:
+                rows = self.plan_addresses([e], start=cursor)
+                spans = [(_pos(r["universe"], r["address"]), r["channels"]) for r in rows]
+                mine = []
+                for pos, n in spans:
+                    if any(pos < p + m and p < pos + n for p, m in taken + mine):
+                        raise ValueError("another light on this list is there")
+                    mine.append((pos, n))
+            except (ValueError, TypeError) as exc:
+                lines.append({"error": str(exc)})
+                continue
+            taken += mine
+            cursor = max(p + n for p, n in mine)
+            lights += len(rows)
+            lines.append({"qty": len(rows), "channels": rows[0]["channels"],
+                          "heads": [[r["universe"], r["address"]] for r in rows]})
+        return {"lines": lines, "lights": lights, "summary": f"{lights} light(s) planned, nothing added"}
+
     def _a_add_heads(self, query="", fixture_id=None, mode=None, qty=1,
                      universe=None, address=None, x=None, y=None, z=None,
                      role=None, kind=None, name=None, **_):
@@ -537,13 +575,7 @@ class PatchMixin:
             entry["address"] = address
         plan = self.plan_addresses([entry])       # raises before state changes
         if x is None and y is None and z is None and plan:
-            # No position given: hang it where that kind of light goes,
-            # beside the others of its kind, instead of on (0, 0, 0).
-            kind_now = fixture_kind.describe(plan[0])["type"]
-            spots = fixture_kind.place_in_venue(
-                kind_now, len(plan), self.patch, self.venue)
-            for row, spot in zip(plan, spots):
-                row.update(spot)
+            self._hang_plan(plan)
         added = self._apply_plan(plan)
         return {"heads": added, "patched": len(self.patch),
                 "summary": f"added {len(added)} x {plan[0]['model']}"}
@@ -685,14 +717,15 @@ class PatchMixin:
         return {"universes": self._universe_count(),
                 "summary": f"auto-patched {len(self.patch)} heads"}
 
-    def _a_patch_list(self, fixtures=None, start=None, plan_only=False, **_):
+    def _a_patch_list(self, fixtures=None, start=None, plan_only=False, hang=False, **_):
         """Auto-patch a list of desired fixtures with computed addresses.
 
         fixtures: the list plan_addresses accepts (query/fixture_id/
         footprint + qty per entry, one head per qty unit).  Addresses are
         sequential, overlap-checked and roll over at the universe
         boundary.  plan_only=True returns the address plan without
-        patching anything - a dry run of the auto-patcher.
+        patching anything - a dry run of the auto-patcher.  hang=True puts
+        each kind of light where it goes in the room (Add lights does).
         """
         plan = self.plan_addresses(fixtures, start=start)
         if plan_only:
@@ -701,6 +734,15 @@ class PatchMixin:
                                f"nothing patched"}
         if not plan:
             raise ValueError("fixtures list is empty")
+        if hang:
+            self._hang_plan(plan)
+            # "Front" for four lights: Front 1, Front 2...
+            count = {n: sum(1 for r in plan if r["name"] == n) for n in {r["name"] for r in plan if r["name"]}}
+            seen: dict = {}
+            for row in plan:
+                if count.get(row["name"], 0) > 1:
+                    seen[row["name"]] = seen.get(row["name"], 0) + 1
+                    row["name"] = f"{row['name']} {seen[row['name']]}"
         added = self._apply_plan(plan)
         return {"heads": added, "patched": len(self.patch), "plan": plan,
                 "summary": f"patched {len(added)} head(s) automatically"}

@@ -29,7 +29,7 @@ const ICONS = {
   other: '<rect x="4" y="4" width="10" height="10" rx="2"/>',
 };
 
-function iconFor(body) {
+export function iconFor(body) {
   const t = (body && body.type) || "";
   const k = t === "moving_wash" ? "wash" : t === "moving_beam" ? "beam" : t.startsWith("moving") ? "spot"
     : t.startsWith("laser") ? "laser"
@@ -687,6 +687,24 @@ export async function openRdm() {
 const parked = () => (state.snap && state.snap.parked) || [];
 const lights = (n) => `${n} light${n === 1 ? "" : "s"}`;
 
+/** The rest of the patch's tools (the Lights page ⋯): old copies and an empty rig. */
+export const patchCleanup = () => [
+  ...(autoCopies().length ? [{ label: `Tidy ${autoCopies().length} auto group copies`,
+    hint: "old “Auto ·” copies the show builder made", run: async () => {
+      const n = autoCopies().length;
+      if (await confirmBox("Tidy auto groups", `Delete the ${n} “Auto ·” group copies the show builder made? Your own groups, cues and buttons stay. Undo brings them back.`, { ok: "Tidy away", danger: true })) {
+        run("group_delete", { auto: true }, { toast: true });
+      }
+    } }] : []),
+  // takes every light out of the show: last, in red, the count said here and
+  // again on the button that does it
+  { label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
+    const n = patch().length;
+    if (await confirmBox("Clear the whole patch", `Remove all ${lights(n)} from the patch? Every cue and palette loses them. Undo brings them back.`, { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
+  } },
+];
+
+// the picked lights, and only them: the patch's own tools are on the Lights page
 async function toolsMenu(btn) {
   const sel = selected();
   const { selectItems } = await import("./rigtools.js");
@@ -698,49 +716,15 @@ async function toolsMenu(btn) {
     { label: "Solo the selection", hint: "the rest dark", disabled: !sel.length,
       run: () => run("highlight", { state: true, solo: true }, { toast: true }) },
     "-",
-    { label: "Add lights…", run: () => openAddDialog() },
-    { label: "DMX map…", hint: clashes().length ? `${clashes().length} clash(es)` : "who uses which channels", run: openDmxMap },
-    { label: "Find nodes", hint: "the DMX nodes on the network", run: () => scanRig() },
-    { label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: () => openRdm() },
-    ...(autoCopies().length ? [{ label: `Tidy ${autoCopies().length} auto group copies`,
-      hint: "old “Auto ·” copies the show builder made", run: async () => {
-        const n = autoCopies().length;
-        if (await confirmBox("Tidy auto groups", `Delete the ${n} “Auto ·” group copies the show builder made? Your own groups, cues and buttons stay. Undo brings them back.`, { ok: "Tidy away", danger: true })) {
-          run("group_delete", { auto: true }, { toast: true });
-        }
-      } }] : []),
-    { label: "Auto-address the patch", run: async () => {
-      if (await confirmBox("Auto-address", "Re-address every fixture from 1.001 with no gaps or overlaps?\nUndo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });
-    } },
-    "-",
-    { label: "Export patch as CSV", run: () => exportCsv() },
-    { label: "Import patch from CSV…", run: () => openCsvImport() },
-    { label: "DMX channels of the selection", disabled: !sel.length, run: () => openChannels(sel) },
-    "-",
     { label: "Park the selection dark", hint: "held off whatever runs", disabled: !sel.length, run: () => run("park", { heads: sel, mode: "dark" }, { toast: true }) },
     { label: "Park the selection as it is", hint: "frozen, whatever runs", disabled: !sel.length, run: () => run("park", { heads: sel, mode: "hold" }, { toast: true }) },
     { label: "Unpark the selection", disabled: !sel.length || !sel.some((n) => parked().includes(n)), run: () => run("unpark", { heads: sel }, { toast: true }) },
     { label: `Unpark all${parked().length ? ` (${parked().length})` : ""}`, disabled: !parked().length, run: () => run("unpark", { all: true }, { toast: true }) },
     { label: "Clear the selection's values", hint: "the rest of the programmer stays", disabled: !sel.length, run: () => run("clear_heads", { heads: sel }, { toast: true }) },
     "-",
-    // arranging the selected lights in the room (one Ctrl+Z each)
-    { label: "Arrange: in a row across the stage", hint: "same distance from the front", disabled: sel.length < 2, run: () => run("align", { heads: sel, axis: "z" }, { toast: true }) },
-    { label: "Arrange: all at the same height", disabled: sel.length < 2, run: () => run("align", { heads: sel, axis: "y" }, { toast: true }) },
-    { label: "Arrange the selection…", hint: "line up, spread, mirror", disabled: sel.length < 2, run: () => import("./rigtools.js").then((m) => m.openArrange()) },
     { label: "Limits and orientation…", hint: "how far it may go, which way up", disabled: !sel.length, run: () => import("./rigtools.js").then((m) => m.openLimits(sel)) },
-    { label: "Arrange: space evenly left to right", hint: "between the outermost two", disabled: sel.length < 3, run: () => run("distribute", { heads: sel, axis: "x" }, { toast: true }) },
-    { label: "Arrange: space evenly front to back", disabled: sel.length < 3, run: () => run("distribute", { heads: sel, axis: "z" }, { toast: true }) },
-    { label: "Arrange: flip left ↔ right", hint: "about its own middle", disabled: sel.length < 2, run: () => run("mirror", { heads: sel, axis: "x" }, { toast: true }) },
     "-",
-    // the two that take lights out of the show: last, in red, the count said
-    // on the menu and again on the button that does it
-    { label: sel.length ? `Remove ${lights(sel.length)} from the patch` : "Remove the selection from the patch", danger: true, disabled: !sel.length, run: async () => {
-      if (await confirmBox("Remove from the patch", `Remove ${lights(sel.length)} from the patch? Their cues and palettes forget them. Undo brings them back.`, { ok: `Remove ${lights(sel.length)}`, danger: true })) run("remove_heads", { heads: sel }, { toast: true });
-    } },
-    { label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
-      const n = patch().length;
-      if (await confirmBox("Clear the whole patch", `Remove all ${lights(n)} from the patch? Every cue and palette loses them. Undo brings them back.`, { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
-    } },
+    { label: "Everything about the patch…", hint: "addresses, DMX, import: the Lights page", run: () => import("./workspaces.js").then((m) => m.usePage("lights")) },
   ]);
 }
 

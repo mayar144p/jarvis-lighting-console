@@ -218,7 +218,7 @@ def _which(prog: str) -> str | None:
     return which(prog)
 
 
-DIALOG_FILES = ("dialogs.js", "cuedialogs.js", "settings.js", "lightdialogs.js")
+DIALOG_FILES = ("dialogs.js", "addlights.js", "cuedialogs.js", "settings.js", "lightdialogs.js")
 
 
 def desk_css() -> str:

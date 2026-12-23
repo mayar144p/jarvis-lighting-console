@@ -93,7 +93,7 @@ UNDO_EXCLUDED = frozenset({
     "line_up_marks", "status", "undo", "redo", "cue_go", "cue_back", "cue_forward", "quick_fader", "show_templates", "beam_spot",
     # quick buttons are played, not edited: a flash is not an undo step
     "quick_press", "quick_release_all", "quick_rate", "group_flash", "quick_profile_use", "quick_alive",
-    "ready_check", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info", "pod_list", "pod_save",
+    "ready_check", "lights_plan", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info", "pod_list", "pod_save",
     # the timeline's transport is playing the show, not editing it
     "timeline_play", "timeline_pause", "timeline_stop", "timeline_seek",
     "blackout", "master", "playback_level", "playback_activate",
@@ -141,7 +141,7 @@ _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_l
                         "export_patch", "venue_info", "pod_list", "motion_get", "output_get", "recap", "media_get", "wall_size",
                         "fx_status", "ready_check", "show_versions", "show_export", "show_files", "rdm_compare",
                         "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_lights", "hue_flash",
-                        "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get"})
+                        "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "lights_plan"})
 
 # Actions where a run of calls is one intent, so they collapse into a
 # single step.  Only genuinely CONTINUOUS ones belong here: a value the
@@ -675,7 +675,7 @@ ACTIONS = (
     "cue_info", "set_attr_range", "remap_heads",
     "follow_set", "group_create", "group_edit", "group_delete", "import_scan",
     "import_show", "include_palette", "palette_defaults", "palette_edit", "locate", "load_show", "master",
-    "patch_clear", "patch_from_csv", "patch_list",
+    "patch_clear", "patch_from_csv", "patch_list", "lights_plan",
     "playback_activate", "playback_level", "playback_release", "playback_release_all", "playback_bind",
     "record_cue", "record_palette", "remove_heads", "run_command",
     "run_fx", "save_show", "fx_available",

@@ -311,11 +311,51 @@ await fetch(BASE + "api/howto?q=" + encodeURIComponent("how do I connect to spot
 const un = await fetch(BASE + "api/howto?unanswered=1").then((r) => r.json());
 check("a question the guide couldn't answer is kept for filling the guide in", (un.unanswered || []).some((r) => /spotify/.test(r.q)), "");
 
+// -- The button editor: buttons of every kind, from before there was one Look ---
+console.log("The button editor");
+{
+  const T = { all: true };
+  const old = [
+    { kind: "flash", label: "F", level: 80, colour: "#ff0000", fade_in: 0.5, target: T }, { kind: "strobe", label: "S", hz: 7, follow_fader: true, target: { all: true, split: "odd" } },
+    { kind: "colour", label: "C", colour: "#0033ff", exclusive: "colours", target: T }, { kind: "kill", label: "K", fade_out: 1, target: T },
+    { kind: "fx", label: "E", fx: "circle", params: { size: 40, arc: 180 }, order: "reverse", offset: { pan: 20 }, target: T },
+    { kind: "custom", label: "D", dim: 25, mode: "latch", target: T }, { kind: "custom", label: "M", level: 90, dim: 95, colour: "#00ff40", hz: 5, mode: "latch", fx_list: [{ name: "rainbow", params: { speed: 2 } }], target: T },
+    { kind: "custom", label: "V", values: { 1: { red: 200 } }, mode: "latch", hold: true, keeps: "Colour", target: T }, { kind: "preset", label: "P", preset: 3 },
+    { kind: "blackout", label: "B" }, { kind: "fxkill", label: "X" }, { kind: "estop", label: "Z" }, { kind: "go", label: "G", playback: 2, cue: 3 }, { kind: "release", label: "R", playback: 2 },
+    { kind: "cuelist", label: "Q", playback: 1 }, { kind: "folder", label: "O", to_page: 3 }, { kind: "label", label: "H", sits: "side" }, { kind: "fog", label: "Y", level: 40, seconds: 3 },
+    { kind: "arm", label: "A" }, { kind: "tempo", label: "T" }, { kind: "fader", label: "N", control: { what: "speed" } }, { kind: "xy", label: "J", target: T },
+  ];
+  for (let i = 0; i < old.length; i++) await act("quick_set", { page: 20, slot: i + 1, button: old[i] });
+  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("buttons")));
+  await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.setPage(20))); await sleep(500);
+  const mine = async () => (await snap()).quick.buttons.filter((x) => x.page === 20).map(({ pic, ...b }) => JSON.stringify(b, Object.keys(b).sort()) + JSON.stringify([b.target, b.params, b.fx_list, b.values, b.offset, b.control]));
+  const before = await mine();
+  for (let i = 1; i <= old.length; i++) {
+    await p.locator(`#qb-grid [data-slot="${i}"]`).click(); await sleep(120);
+    await p.locator("button.primary", { hasText: "Save" }).last().click(); await sleep(160);
+  }
+  const after = await mine();
+  const off = before.filter((x, i) => x !== after[i]);
+  check("a button of every kind, opened and saved, stays exactly what it was", before.length === old.length && !off.length, `${off[0]} -> ${after[before.indexOf(off[0])]}`);
+  await p.locator(`#qb-grid [data-slot="${old.length + 1}"]`).click(); await sleep(200);
+  check("a new button: nine kinds, Look first", (await p.locator(".qe-kind-opt").count()) === 9 && /^Look/.test(await p.locator(".qe-kind-opt").first().innerText()), "");
+  await p.locator(".qe-kind-opt").first().click(); await sleep(150);
+  await p.locator(".qe-seg button", { hasText: "Leave it" }).first().click();
+  await p.locator('.qe-sw[title="#ff0000"]').first().click();
+  await p.locator("select[aria-label='Add an effect']").selectOption({ label: "Circle" }); await sleep(150);
+  await p.locator("button.primary", { hasText: "Save" }).last().click(); await sleep(400);
+  const made = (await snap()).quick.buttons.find((x) => x.page === 20 && x.slot === old.length + 1) || {};
+  check("a red circle from three taps, named by what it does, with its picture", made.label === "Red Circle" && made.colour === "#ff0000" && made.mode === "latch"
+    && (made.fx_list || [])[0].name === "circle" && (made.pic || {}).lights.every((x) => x === "#ff0000"), JSON.stringify(made));
+  await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.setPage(1)));
+}
+
 // -- Build a fixture yourself: no library file, no manual ----------------------
 console.log("Build a fixture yourself");
 await closeModals();
 await p.evaluate(() => import("/app/dialogs.js").then((m) => m.openAddDialog())); await sleep(800);
-await p.locator(".modal button", { hasText: "Build it yourself" }).click(); await sleep(500);
+await p.locator(".modal button", { hasText: "Can't find it?" }).click(); await sleep(200);
+await p.locator(".menu button", { hasText: "Build it yourself" }).click(); await sleep(500);
 const bm = p.locator(".modal").last();
 await bm.locator('input[placeholder^="e.g. Generic"]').fill("Behave");
 await bm.locator('input[placeholder^="e.g. 7x10W"]').fill("Hand PAR");

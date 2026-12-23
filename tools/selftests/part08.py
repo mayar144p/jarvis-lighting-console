@@ -197,8 +197,8 @@ def test_fixture_search() -> None:
         check("deleting one that isn't there says so", fixtures.delete(db, 99999) is None, "")
     js = dialogs_js()
     check("the Add dialog can delete an installed fixture and shows channel counts",
-          "/api/fixtures/delete" in js and "chCounts(" in js, "")
-    check("only the newest search may fill the list", js.count("if (my !== seq) return;") >= 5, str(js.count("if (my !== seq) return;")))
+          "/api/fixtures/delete" in js and "modesText(it.modes)" in js, "")
+    check("only the newest search may fill the list", js.count("if (my !== seq || shut) return;") >= 3, str(js.count("if (my !== seq || shut) return;")))
 
 
 def test_light_test() -> None:

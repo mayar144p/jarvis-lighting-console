@@ -1,15 +1,34 @@
 // The light you clicked in the 3D: a small card with its name, address and
 // level, and the three keys you want while looking at it - Full, Out and
-// Locate.  Several selected: the same keys for all of them.
+// Locate.  Several selected: the same keys for all of them, and Arrange -
+// where they hang, in a line, evenly spaced or mirrored.
 import { state, on, patch } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, h, pressNow } from "./ui.js";
+import { $, h, menu, pressNow } from "./ui.js";
 import { typeIcon } from "./fixtures.js";
 
 const addr = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 const keyOf = (heads) => heads.map((x) => [x.head_no, x.name, x.model, x.universe, x.address].join()).join("|");
 
 const isLight = (x) => !["sfx", "laser"].includes((x.body || {}).class);
+
+/** Where the picked lights are: each line one move, Undo takes it back. */
+function arrangeMenu(anchor, heads) {
+  const go = (action, axis) => () => run(action, { heads, axis }, { toast: true });
+  const three = heads.length < 3;
+  menu(anchor, [
+    { label: "In a row across the stage", hint: "same distance from the front", run: go("align", "z") },
+    { label: "In a row front to back", hint: "same left-right place", run: go("align", "x") },
+    { label: "All at the same height", run: go("align", "y") },
+    "-",
+    { label: "Space evenly left to right", hint: "between the outermost two", disabled: three, run: go("distribute", "x") },
+    { label: "Space evenly front to back", disabled: three, run: go("distribute", "z") },
+    { label: "Space evenly in height", disabled: three, run: go("distribute", "y") },
+    "-",
+    { label: "Flip left ↔ right", hint: "about their own middle", run: go("mirror", "x") },
+    { label: "Flip front ↔ back", run: go("mirror", "z") },
+  ]);
+}
 
 let drawn = "";
 let swatch = null, level = null, bar = null;
@@ -46,6 +65,7 @@ function draw() {
   box.hidden = !heads.length;
   if (!heads.length) { box.replaceChildren(); level = null; return; }
   const one = heads.length === 1 ? heads[0] : null;
+  box.classList.toggle("many", !one);
   swatch = h("i.lc-dot", { "aria-hidden": "true" });
   level = h("b.lc-level", "0%");
   bar = h("i");
@@ -61,7 +81,8 @@ function draw() {
     h("div.lc-keys",
       key("Full", "Level to 100%", () => run("set_intensity", { level: 100 })),
       key("Out", "Level to 0%", () => run("set_intensity", { level: 0 })),
-      key("Locate", "Open white at full, so you can see which one it is", () => run("locate"))));
+      key("Locate", "Open white at full, so you can see which one it is", () => run("locate"))),
+    one ? null : h("button.btn.lc-arr", { type: "button", "aria-haspopup": "menu", title: "In a line, evenly spaced or mirrored, in the room", onclick: (e) => arrangeMenu(e.currentTarget, heads.map((x) => x.head_no)) }, "Arrange ▾"));
   paintLevel(heads);
 }
 

@@ -1422,6 +1422,23 @@ def test_custom_buttons() -> None:
             check("a Mix button combines colour, strobe and an effect", r.get("ok") and r["button"]["hz"] == 8
                   and r["button"]["fx_list"][0]["params"] == {"arc": 90.0}, str(r.get("button")))
 
+            # the picture on a tile: its lights left to right, in the colours they get
+            pics = {b["id"]: b.get("pic") for b in e.snapshot()["quick"]["buttons"]}
+            check("a Look button has its picture (lights in their colours, its effects); saved shows don't keep it",
+                  set((pics["q1-3"] or {}).get("lights") or []) == {"#0033ff"} and pics["q1-3"]["fx"] == ["pan_sweep"]
+                  and not any("pic" in b for b in e.quick), str(pics.get("q1-3")))
+            e.moves = [{"id": "m9", "name": "Wide", "lib": "circle", "params": {"size": 30}}]
+            r = e.act("quick_set", page=1, slot=30, button={"kind": "custom", "label": "Red wide", "colour": "#ff0000",
+                                                            "mode": "latch", "fx_list": [{"name": "move:m9"}]})
+            e.act("quick_press", id="q1-30")
+            check("one of My moves mixes with a colour on one button", r.get("ok") and [f.get("lib") for f in e.fx] == ["circle"], str(r))
+            e.act("quick_press", id="q1-30")
+            e.moves = []
+            e.act("quick_press", id="q1-30")
+            check("...and a move deleted since leaves the colour", "q1-30" in e.quick_active and not e.fx, str(e.fx))
+            e.act("quick_press", id="q1-30")
+            e.act("quick_set", page=1, slot=30, clear=True)
+
             e.act("quick_set", page=1, slot=4, button={"kind": "flash", "label": "Odd", "mode": "tap", "seconds": 0.3,
                                                        "target": {"all": True, "split": "odd"}})
             e.act("quick_press", id="q1-4")
@@ -1467,8 +1484,12 @@ def test_custom_buttons() -> None:
             e.shutdown()
     js = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the editor offers every option as a tap",
-          all(k in js for k in ('"capture"', '"dim"', "SPLITS", "exclusive", "quick_move",
-                                "quick_page", "Timed shot", "Keep their colour")), "")
+          all(k in js for k in ('b.capture = true', '"Hold down"', "SPLITS", "exclusive", "quick_move",
+                                "quick_page", "Timed shot", '"Leave it"')), "")
+    kinds = re.search(r"const BUTTONS = \[(.*?)\n\];", js, re.S).group(1)
+    check("nine kinds of button, one of them for everything lights do (Look); STOP covers E-stop and KILL FX",
+          len(re.findall(r'^  \["(\w+)", "', kinds, re.M)) == 9 and '["look", "Look"' in kinds
+          and 'does === "fxkill" ? "stop"' in js and "function kindOf(s)" in js, "")
 
 
 def test_button_fades() -> None:

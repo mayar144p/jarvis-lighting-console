@@ -4,9 +4,6 @@
 //    out, into the centre, at random).
 //  * Limits and orientation - each light's menu and the side panel's tools:
 //    how far an attribute may go, which way pan and tilt run, line up.
-//  * Arrange - the side panel's tools: line the selected lights up, spread
-//    them evenly or mirror them, across the stage, front to back or in
-//    height.
 //  * The selection's shortcuts - the Lights ⋯: the same type as the
 //    first, the movers, the lights with gobos, one light at a time.
 import { run } from "./actions.js";
@@ -91,26 +88,6 @@ export function openLimits(heads = selected()) {
         orient("swap", "Swap pan / tilt", "Its pan and tilt are swapped"), h("span.grow"), orient("clear", "Back to normal", "No inverting or swapping")) : null,
       moving ? h("div.row-btns", h("button.btn#lineup-btn", { title: "Point the real light at marks on the floor: the desk learns where it really points, so aims and the 3D match it",
         onclick: () => { close(); import("./lineup.js").then((m) => m.openLineUp(heads)); } }, "Line up with the real light…")) : null),
-    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")],
-  });
-}
-
-/** Arrange the selected lights on the stage (their places in the 3D). */
-export function openArrange() {
-  const heads = selected();
-  if (heads.length < 2) { toast("Select two lights or more to arrange them"); return; }
-  const axis = choice("arr-axis", [["x", "Across the stage (left - right)"], ["z", "Front to back (up - downstage)"], ["y", "In height"]]);
-  const act = (name, label, title) => h("button.btn", { title, onclick: () => run(name, { heads, axis: axis.value }, { toast: true }) }, label);
-  let close = () => {};
-  close = modal({
-    title: `Arrange ${heads.length} lights`,
-    body: h("div.rig-form",
-      h("p.muted.small", "Where the selected lights sit in the room - the 3D and the plot follow; Undo puts them back."),
-      field("Which way", axis),
-      h("div.row-btns",
-        act("align", "Line them up", "All at the same place that way (the first light's)"),
-        act("distribute", "Spread them evenly", "Even gaps between the first and the last"),
-        act("mirror", "Mirror them", "Swap them round the middle"))),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")],
   });
 }

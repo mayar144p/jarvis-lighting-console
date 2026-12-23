@@ -386,22 +386,41 @@ when the 3D is on WebGPU the desk offers to switch it and reload, then choose
 *Where:* Buttons
 
 **Buttons** is a grid of instant buttons on up to 32
-named pages (double-click a page in Edit to name it), like a MagicQ execute
-window. Each one is **hold** (on while pressed),
-**latch** (press on, press off) or **tap**:
+named pages (double-click a page in Edit to name it). Press an empty place to
+make one. There are nine kinds:
 
 | kind | does |
 |---|---|
-| Flash | the target to full, optionally in a colour |
-| Strobe | the target strobes, 1–20 flashes a second |
-| Colour bump | overrides the target's colour |
-| Kill / Blackout | the target, or everything, off while held |
-| Effect | runs an effect on the target |
-| GO / Release | a cue list (GO can jump to a cue) |
-| Preset | applies a recorded preset |
-| Heading | words only, over a row of buttons; pressing does nothing |
-| Go to page | shows another page |
-| Folder | opens a page with a ◂ Back to the one you came from |
+| **Look** | everything lights do: brightness, colour, strobe, effects, in any mix |
+| **Cue list** | **GO** (the next cue, or one you choose), **Release**, or **Now and next** (a tile with the cue now and the one after) |
+| **Special effect** | **Fire** (confetti, CO2, flames, sparks), **Fog**, **Laser** or **ARM** |
+| **Stop** | **Everything dark** while held, or **Effects and lasers**: stops every special effect and laser at once, and disarms |
+| **Fader** | the master, the Speed master, a cue list, a group, or some lights |
+| **XY pad** | drag to point lights |
+| **Tempo** | the BPM and the beat; tap it on the beat |
+| **Page** | opens another page of buttons, or a folder with a ◂ Back |
+| **Heading** | a name for a row of buttons; pressing it does nothing |
+
+**A Look.** Pick **Which lights**, then say what they do. Each part starts at
+**Leave it**, so it only touches what you set:
+
+* **Brightness:** **Bring up** (a flash), **Hold down** (never brighter than
+  this) or **Dark**.
+* **Colour**, and **Strobe** with its speed.
+* **Effects:** up to four at once, each with its own size and speed. Your own
+  moves and step effects are in the same list.
+
+Or take the look from somewhere else: **What's on now** (what these lights show
+on stage, as it is) or **A saved look**. If you give it no name, it is called
+what it does: "Red Circle", "Dim 30%".
+
+**The picture on a button** shows its look: the lights as beams, left to
+right, in the colours they get. They lean for a movement, are cut up for a
+strobe and grey for a light that keeps its own colour. While the button is on,
+a movement moves.
+
+**How it plays:** **Hold** (on while pressed), **On / off**, or **Timed shot**.
+Buttons from older shows keep working as they did.
 
 A **Fader** tile can also be **Some lights**: pick the lights (the
 selection, a group, a type, odd / even...) and whether the fader is
@@ -434,7 +453,7 @@ puts its lights and values in the programmer; change them, then press
 is patched. Blackout and the grand master still win over a flash. Pressing a
 button is never an undo step; setting one up is. Buttons save with the show.
 
-**How they look** (Edit -> a button -> *Look*, with a live preview of the
+**How they look** (a button → **How it looks**, with a live preview of the
 tile off and on): its colour; its size, 1-4 buttons across and 1-4 down;
 its shape (rounded, square, pill, circle); its fill (outline, solid, glow);
 text size S-XL; *Name only* (no small line under it); *Blink while on*
@@ -978,7 +997,7 @@ stays a line.
 * A cue records a pattern or a drawing like any effect, and a button made
   from the programmer keeps it: press the button and it runs again.
 * A panel the fixture library doesn't have: build it yourself (Fixtures →
-  + Add → Build it yourself…) and start from the usual layout "LED panel
+  + Add lights → Can't find it? → Build it yourself…) and start from the usual layout "LED panel
   5 x 5", "6 x 6", "8 x 8" or "Pixel bar": one red, green and blue channel
   per pixel.
 
@@ -1003,8 +1022,8 @@ session's tempo and its place in the bar, and joins no session of its own).
   beat, 2 beats, bar, 2 bars, 4 bars or the phrase). A press waits for the next one, and the tile blinks
   while it waits. Pressed just after the beat, it fires at once. A quick tap
   between beats still gives a hit on the beat. Each button can say
-  otherwise in Edit (*Fires*: like the page, as pressed, on the beat, on the
-  bar, on the phrase). Kill, ARM, E-stop, tempo, faders and XY pads always act at once.
+  otherwise (**How it plays** → **Timing**: like the page, straight away, on the next beat,
+  bar or phrase). Stop, ARM, tempo, faders and XY pads always act at once.
 * **The sound** (tempo menu -> *Sound*): pick the input (a line in from the
   mixer is steadier than a microphone). A link can move the effects' **size**
   as well as their speed and the brightness: loud is the effect as made,
@@ -1526,11 +1545,16 @@ one Undo, and that brings back the show that was open.
 - **Hover help:** rest the pointer on any control for what it does (on by
   default). **Look back to how it came** undoes all of it.
 
-**Arranging lights:** select some, then the Lights **⋯** →
-**Arrange the selection…**: line them up, spread them evenly or mirror
-them - across the stage, front to back or in height (or the quick *in a
-row across the stage* / *all at the same height*). **Clear the
-selection's values** takes only those lights out of the programmer.
+**Placing several lights at once:** select them, then press **Arrange** on
+the light card in the 3D view: in a row across the stage or front to back,
+all at the same height, spaced evenly, or flipped left to right. Each is one
+move, and Undo takes it back.
+
+**The Lights ⋯ in Program** has what you do with the picked lights: pick by
+kind, **Highlight**, **Solo**, **Park**, **Limits and orientation…** and
+**Clear the selection's values** (takes only those lights out of the
+programmer). Addresses, DMX and import are on the Lights page;
+**Everything about the patch…** goes there.
 **Room → Describe it in words…** builds a room from words ("a 12 x
 8 m club, bar on the left, DJ booth on a 40 cm riser"); *What would it
 build?* shows what it understood first.
@@ -1734,7 +1758,7 @@ the panels. The whole import is one Undo.
 
 ### Build a fixture yourself
 
-*Where:* Lights → + Add lights → Build it yourself…
+*Where:* Lights → + Add lights → Can't find it? → Build it yourself…
 
 For a light with no library file and no manual to hand: type it in.
 
@@ -1754,19 +1778,42 @@ For a light with no library file and no manual to hand: type it in.
 
 *Where:* Lights → + Add lights
 
-**Add lights** searches everything at once in the **All** tab, and
-also has separate tabs:
+Type a brand, a model or a type of light. One search looks everywhere:
 
-* **Installed:** everything already in your library.
-* **Libraries:** the [Open Fixture Library](https://open-fixture-library.org)
+* **your library:** the lights this desk already has;
+* **the open libraries:** the [Open Fixture Library](https://open-fixture-library.org)
   (MIT) and the [QLC+](https://www.qlcplus.org) fixture definitions
   (Apache 2.0). Together that's about 2,400 lights, including budget DJ
-  fixtures that aren't on GDTF Share (for example the Chauvet Intimidator
-  Wave 360). Both ship with Haze, so they're searchable offline at a
-  venue. **Install and add** puts the fixture in your library and patches
-  it.
-* **GDTF Share:** [GDTF Share](https://gdtf-share.com), the manufacturers'
-  own files (free account). You can search and download in the app.
+  fixtures. They ship with Haze, so you can search them offline at a venue;
+* **[GDTF Share](https://gdtf-share.com):** the manufacturers' own files.
+  It needs a free account; press **Also search GDTF Share** under the results
+  once to sign in.
+
+Under each light it says where it comes from and which DMX modes it has.
+Press the star to keep a light at the top: your **Favourites** and the lights
+you **Used lately** are there before you type anything.
+
+**One light.** Pick it, set the **Mode, as set on the light** and **How many**,
+and press **Add it**. Typing the number works too: "6x slimpar" adds six.
+
+**A whole rig.** Press **+** on each kind of light to put it on **Your list**.
+The list shows how many of each, their mode and the DMX addresses they'll get,
+with the universe drawn underneath: what is there now, and what is coming.
+Press an address to choose the universe and first address yourself, or to give
+those lights a name ("Back truss" becomes Back truss 1, Back truss 2…). A line
+that doesn't fit says why. Then press **Add lights** once for all of them; one
+**Undo** takes them all back.
+
+**Have the list already?** Paste it into the search, a line for each kind:
+"6 SlimPAR 64", "4x Sharpy", "2 LED Bar 12". Each line's best match goes on the
+list. Where the name isn't quite what you wrote, it says so: check that one.
+
+New lights hang where that kind of light goes in the room. Move them in the
+3D view.
+
+**Can't find it?** has the other ways: **From its manual…** (paste the DMX
+chart or give it the PDF), **Build it yourself…** (type in the channels) and
+**Request it…**.
 
 You can also drop `.gdtf`, QLC+ `.qxf` or Open Fixture Library `.json` files
 into `fixtures_inbox/` and press **Import** in Lights → ⋯ → *Fixture library…*, or run
@@ -1777,12 +1824,10 @@ the newest Open Fixture Library and QLC+ fixtures, checks every light
 against the desk's rules and runs the self-test, then opens a pull request
 listing what's new (only when something changed). Once it's merged, every
 desk gets the new lights the next time it starts, and they're still
-searchable offline. The **Libraries** tab says when each library was last
-updated.
+searchable offline.
 
 **Request a fixture.** A light none of the libraries has? In **Add
-fixtures**, press **Request it…** (or **Can't find it? Request it…** under
-an empty search). Fill in the brand, model, mode and a link to the manual.
+lights**, press **Can't find it?** → **Request it…**. Fill in the brand, model, mode and a link to the manual.
 It opens a filled-in request on the desk's GitHub page; press Submit there
 (that needs a GitHub account) and drag in the manual's PDF. Can't wait?
 **From its manual…** adds the light yourself straight away.

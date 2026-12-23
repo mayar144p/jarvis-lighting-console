@@ -297,7 +297,8 @@ body.arranging #stage-look { right: calc(var(--arr-w) + 10px); }
 
 /* the light you clicked */
 .light-card { position: absolute; left: 10px; bottom: 10px; z-index: 5; display: grid; gap: 9px; width: calc(264px * var(--ctl)); padding: 10px 12px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-float); background: color-mix(in srgb, var(--panel) 96%, transparent); box-shadow: var(--shadow); }
-body.arranging .light-card { display: none; }
+/* (arranging: only for several lights, for their Arrange) */
+body.arranging .light-card:not(.many) { display: none; }
 /* (beside the programmer: its level, Full, Out and Locate are right there) */
 :root:not([data-window="stage"]) body[data-page="program"]:not(.stage-full) .light-card { display: none; }
 .stage-wrap:has(> :is(.light-card, .draw-hint):not([hidden])) #stage-hint { display: none; }

@@ -325,6 +325,9 @@ class QuickMixin:
             if not any(f["id"] == name[5:] for f in self._steps()):
                 raise ValueError(f"no step effect {name[5:]!r}")
             p = {}
+        elif name.startswith("move:"):
+            # one of My moves, by its id (an edit to the move reaches it)
+            return name[:40], {}
         elif name.startswith("pix:"):
             # a painting: a gradient, a picture or drawing, a pixel pattern
             if name[4:] not in self.PIX_KINDS:
@@ -1059,8 +1062,10 @@ class QuickMixin:
                 wanted = [{"name": btn["fx"], "params": btn.get("params") or {}}]
             else:
                 wanted = btn.get("fx_list") or []
-            for item in wanted:
+            for item in [self._quick_move_item(i) for i in wanted]:
                 try:
+                    if item is None:                    # a move deleted since
+                        continue
                     ip = item.get("params") or {}
                     if item["name"] == "roam":
                         r = self._a_roam(zones=ip.get("zones"), heads=run["heads"], speed=ip.get("speed", 1.0),
@@ -1425,7 +1430,51 @@ class QuickMixin:
         if btn.get("kind") == "move":
             return True
         names = [btn.get("fx")] if btn.get("kind") == "fx" else [i.get("name") for i in btn.get("fx_list") or []]
-        return any(n and (n in motion_mod.ALL_KINDS or n == "roam" or str(n).startswith("shape:")) for n in names)
+        return any(n and (n in motion_mod.ALL_KINDS or n == "roam" or str(n).startswith(("shape:", "move:"))) for n in names)
+
+    def _quick_move_item(self, item: dict) -> dict | None:
+        """An effect on a button as it runs: "move:ID" becomes that one of My
+        moves as it is now (None when it was deleted), the rest as they are."""
+        if not str(item.get("name") or "").startswith("move:"):
+            return item
+        mv = next((m for m in self.moves if m["id"] == item["name"][5:]), None)
+        return {"name": mv["lib"], "params": mv["params"]} if mv else None
+
+    PIC_LIGHTS = 9                          # lights on a tile's picture
+
+    def _quick_pic(self, btn: dict) -> dict | None:
+        """What the small picture on a button shows: its lights left to right
+        (at most nine, evenly picked), each in the colour the button gives it
+        ("" = it keeps its own), and the effects it runs.  The screen draws
+        them as beams."""
+        if btn["kind"] not in self.LIGHT_KINDS:
+            return None
+        cache = self.__dict__.setdefault("_pic_cache", {})
+        groups = [(g["n"], tuple(g.get("heads") or ())) for g in self.groups]
+        key = (self.patch_rev, hash(tuple(groups)), hash(repr(btn)), len(self.moves))
+        hit = cache.get(btn["id"])
+        if hit and hit[0] == key:
+            return hit[1]
+        rows = sorted((self._head(n) for n in self._quick_heads(btn)), key=lambda h: (h.get("x") or 0, h["head_no"]))
+        if len(rows) > self.PIC_LIGHTS:
+            step = (len(rows) - 1) / (self.PIC_LIGHTS - 1)
+            rows = [rows[round(i * step)] for i in range(self.PIC_LIGHTS)]
+        dots = []
+        for h in rows:
+            vals = (btn.get("values") or {}).get(str(h["head_no"])) or {}
+            hx = btn.get("colour") or ""
+            if any(self._family(r) == "colour" for r in vals):
+                hx = self._hex_for(h, vals)
+            dims = [v for r, v in vals.items() if r in HTP_ROLES]
+            dots.append("#000000" if dims and not max(dims) else hx)
+        if btn["kind"] == "fx":
+            names = [btn["fx"]]
+        else:
+            items = [{"name": f"move:{btn['move']}"}] if btn["kind"] == "move" else btn.get("fx_list") or []
+            names = [i["name"] for i in map(self._quick_move_item, items) if i]
+        pic = {"lights": dots, "fx": names}
+        cache[btn["id"]] = (key, pic)
+        return pic
 
     def _quick_offset(self, btn: dict, heads: list[int]) -> dict:
         """{head: {pan, tilt}} a button's movement is moved by, as a
@@ -1539,7 +1588,7 @@ class QuickMixin:
     def _fx_family(self, name: str) -> str:
         if str(name).startswith("pix:"):
             return "colour"             # a painting: colour, pixel by pixel
-        if name in motion_mod.ALL_KINDS or name == "roam" or str(name).startswith("shape:"):
+        if name in motion_mod.ALL_KINDS or name == "roam" or str(name).startswith(("shape:", "move:")):
             return "position"
         grp = (fxlib_mod.FX.get(name) or {}).get("group")
         return {"colour": "colour", "dimmer": "intensity"}.get(grp, "beam")
@@ -1587,11 +1636,13 @@ class QuickMixin:
                 what.append("roam")
             elif n.startswith("shape:"):
                 what.append("shape")
+            elif n.startswith("move:"):
+                what.append("movement")
             elif n.startswith("step:"):
                 what.append("step effect")
             elif n.startswith("pix:"):
                 what.append({"pix:gradient": "gradient", "pix:media": "picture"}.get(n, "pixel pattern"))
-        if self._button_moves(btn) and not any(n == "roam" or n.startswith("shape:") or n in motion_mod.ALL_KINDS for n in names):
+        if self._button_moves(btn) and not any(n == "roam" or n.startswith(("shape:", "move:")) or n in motion_mod.ALL_KINDS for n in names):
             what.append("movement")
         elif roles & set(self.MOVE_ROLES) and not self._button_moves(btn):
             what.append("position")
@@ -1682,7 +1733,7 @@ class QuickMixin:
         if btn["kind"] == "move":
             mv = next((m for m in self.moves if m["id"] == btn.get("move")), None)
             wanted = [{"name": mv["lib"], "params": mv["params"]}] if mv else []
-        for item in wanted:
+        for item in [i for i in map(self._quick_move_item, wanted) if i]:
             ip = item.get("params") or {}
             try:
                 if item["name"] == "roam":

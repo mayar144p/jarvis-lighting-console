@@ -36,7 +36,7 @@ def _key(action: str, p: dict) -> tuple | None:
         return ("timeline",)
     if action.startswith("venue_") and action not in ("venue_info", "venue_preview", "venue_camera"):
         return ("room",)
-    if action in ("add_heads", "remove_heads", "patch_move_free", "set_address", "change_type", "remap_heads"):
+    if action in ("add_heads", "patch_list", "remove_heads", "patch_move_free", "set_address", "change_type", "remap_heads"):
         return ("patch",)
     return None
 

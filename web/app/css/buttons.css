@@ -57,6 +57,18 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .qbtn small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: max(9px, min(var(--t-xs), 24cqh, 16cqi)); font-weight: 500; }
 .qbtn.qwide b, .qbtn.qbig b { font-size: max(11px, min(var(--t-l), 30cqh, 19cqi)); }
+/* the picture of what it does: its lights as beams across the top, the name under them */
+.qpic { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; gap: 2%; height: 46%; padding: 0 9%; pointer-events: none; --pic-own: color-mix(in srgb, var(--lit) 62%, var(--raised)); }
+.qpic i { position: relative; flex: 1 1 0; max-width: 16%; height: 100%; transform: rotate(var(--lean, 0deg)); transform-origin: 50% 0;
+  background: linear-gradient(var(--b), color-mix(in srgb, var(--b) 45%, transparent) 45%, transparent); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+.qpic i.out { height: 4px; background: var(--line-strong); clip-path: none; border-radius: 2px; }
+.qpic.strobe i { mask-image: repeating-linear-gradient(var(--black) 0 3px, transparent 3px 6px); }
+.qpic + .qline { margin-top: 38cqh; }
+.qbtn:has(> .qpic):is([data-mode="hold"], .on)::before { z-index: 1; top: 0; right: 0; padding: 5px 6px 4px 5px; border-bottom-left-radius: var(--r); background: inherit; }
+.qbtn.on > .qpic { --pic-own: var(--lit-ink); }
+.qbtn.on > .qpic.moves i { animation: qb-sway 2s ease-in-out var(--at, 0s) infinite alternate; }
+@keyframes qb-sway { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@container (max-height: 40px) { .qpic { height: 30%; } }
 .qline { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
 .qbtn.qbig .qline { flex-direction: column; gap: 4px; }
 .qicon { flex: none; width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -330,6 +342,13 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .qe-kind-opt.on { background: var(--lit); color: var(--lit-ink); }
 .qe-kind-opt.on small { color: inherit; opacity: .7; }
 .qe-kind-keep { align-self: flex-start; }
+.qe-kind > svg, .qe-kind-opt > svg { flex: none; width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); color: var(--text-2); }
+.qe-kind-opt.on > svg { color: inherit; }
+.qe-kind-opt.main { grid-column: 1 / -1; }
+/* one effect of a Look: which, and its own knobs */
+.qe-fx { display: grid; gap: 8px; padding: 8px; border-radius: var(--r); background: var(--raised); }
+.qe-fx-head { display: flex; align-items: center; gap: 6px; }
+.qe-fx-head .qe-select { flex: 1; }
 /* Pages…: a page per line - its number, name, how many buttons, its keys */
 .pages-list { display: flex; flex-direction: column; gap: 2px; }
 .page-row { display: grid; grid-template-columns: calc(24px * var(--ctl)) minmax(0, 1fr) calc(84px * var(--ctl)) repeat(4, auto); align-items: center; gap: 6px; padding: 2px 0; }

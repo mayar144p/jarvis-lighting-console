@@ -94,7 +94,7 @@ _UNDO_WORDS = {
     "set_attr_range": "A setting", "set_attr": "A setting", "clear_programmer": "Clear the programmer",
     "select_heads": "Selection", "select_all": "Select all", "select_group": "Select a group",
     "record_cue": "Record a cue", "update_cue": "Update a cue", "delete_cue": "Delete a cue", "cue_go": "GO",
-    "record_palette": "Record a palette", "palette_edit": "Change a palette", "add_heads": "Add lights",
+    "record_palette": "Record a palette", "palette_edit": "Change a palette", "add_heads": "Add lights", "patch_list": "Add lights",
     "remove_heads": "Remove lights", "group_make": "Make a group", "group_edit": "Change a group",
     "group_delete": "Delete a group", "quick_set": "Make / change a button", "quick_edit": "Change a button",
     "quick_update": "Update a button", "run_fx": "Start an effect", "stop_fx": "Stop effects",

@@ -13,7 +13,7 @@ const LABELS = {
 // What the desk looks up by itself (the templates, the Hue bridge, a
 // backup's state...) is not something you did: it never takes the status
 // bar's "last thing done" (it read "6 templates", "no Hue bridge paired")
-const LOOKUPS = /(_info|_get|_list|_status|_templates|_versions|_files|_shows|_available|_report|_compare)$|^(status|paperwork|export_patch|ready_check)$/;
+const LOOKUPS = /(_info|_get|_list|_status|_templates|_versions|_files|_shows|_available|_report|_compare)$|^(status|lights_plan|paperwork|export_patch|ready_check)$/;
 const ASKING = new Set(["hue", "hue_lights", "hue_find", "backup", "standby", "osc_send", "midi"]);
 const lookup = (action, params) => LOOKUPS.test(action) || (ASKING.has(action) && !Object.keys(params || {}).length);
 

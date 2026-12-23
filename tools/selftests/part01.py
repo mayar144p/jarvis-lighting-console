@@ -1,6 +1,7 @@
 """Self-test suites, part 1: gdtf, gdtf_spec, db, showdesign, artnet, artnet_discovery, channel_roles, engine, ...."""
 from __future__ import annotations
 
+import itertools
 import json
 import zipfile
 from pathlib import Path
@@ -807,6 +808,27 @@ def test_autopatch(tmp: Path) -> None:
           r["ok"] and r["heads"] == [2, 3]
           and [(h["universe"], h["address"]) for h in e.patch[1:]]
           == [(1, 5), (1, 21)], str(r))
+    # --- a whole rig on one list: where each line goes, then all at once ---
+    rig = [{"query": "Moving Head", "qty": 2}, {"footprint": 7, "qty": 3}]
+    before = len(e.patch)
+    r = e.act("lights_plan", fixtures=rig)
+    spans = [(u * 512 + a, r["lines"][i]["channels"]) for i in range(2) for u, a in r["lines"][i].get("heads", [])]
+    spans.sort()
+    check("lights_plan: every line's addresses, none on top of another, nothing added",
+          r["ok"] and len(spans) == 5 and r["lights"] == 5 and len(e.patch) == before
+          and all(a + n <= b for (a, n), (b, _) in itertools.pairwise(spans)), str(r)[:300])
+    taken = e.patch[0]
+    r = e.act("lights_plan", fixtures=[rig[0], {"footprint": 4, "universe": taken["universe"], "address": taken["address"]}, rig[1]])
+    check("...a line that doesn't fit says why, the others are still planned",
+          r["ok"] and "error" in r["lines"][1] and r["lines"][0].get("heads") and r["lines"][2].get("heads"), str(r)[:300])
+    undo_before = len(e._undo)
+    r = e.act("patch_list", fixtures=[{"query": "Moving Head", "qty": 2, "name": "Front"}, {"query": "Moving Head", "qty": 1, "name": "Mid"}], hang=True)
+    new = [h for h in e.patch if h["head_no"] in r.get("heads", [])]
+    check("the list is added in one go, named in turn, hung apart, one Undo for all",
+          [h["name"] for h in new] == ["Front 1", "Front 2", "Mid"] and len({(h["x"], h["y"], h["z"]) for h in new}) == 3
+          and len(e._undo) == undo_before + 1, str([(h["name"], h["x"], h["y"], h["z"]) for h in new]))
+    e.act("undo")
+    check("...and that Undo takes them all back", len(e.patch) == before, str(len(e.patch)))
     r = e.act("patch_list", fixtures="not a list")
     check("patch_list rejects a non-list",
           not r["ok"] and "list" in str(r["error"]), str(r["error"]))

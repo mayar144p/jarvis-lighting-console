@@ -1206,7 +1206,7 @@ class FxLayerMixin:
         return {"summary": f"#{n} back to what it was doing"}
 
     def _quick_public(self) -> dict:
-        return {"buttons": [dict(b) for b in self.quick],
+        return {"buttons": [{**b, "pic": pic} if (pic := self._quick_pic(b)) else dict(b) for b in self.quick],
                 "active": sorted(self.quick_active),
                 "names": dict(getattr(self, "quick_names", {}) or {}),
                 "profile": self._profiles()["active"], "profiles": list(self._profiles()["order"]),

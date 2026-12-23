@@ -1,8 +1,9 @@
 // Quick buttons: a grid of instant buttons, as customisable as a button can
-// be.  Any button picks its lights (all, the selection, a group, a type -
-// or just the odd / even / left / right half of them), what it does (flash,
-// dim, colour, strobe, blackout, effects, a mix of all of those, or the look
-// on stage captured as it is), how it behaves (hold, on/off, a timed shot,
+// be.  A Look button picks its lights (all, the selection, a group, a type -
+// or just the odd / even / left / right half of them) and what they do
+// (brightness, colour, strobe, effects - set here, taken from the stage as it
+// is, or a saved look) and carries a small picture of it; the others are cue
+// lists, faders, pages, special effects and the stops.  How it behaves (hold, on/off, a timed shot,
 // turn off after N seconds, one-at-a-time with its radio group) and how it
 // looks (its name and tile colour).  Pages have names; in Edit, drag a
 // button onto another slot to move it.  Pressing is live (never an undo
@@ -13,37 +14,35 @@ import { post } from "./api.js";
 import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } from "./webmidi.js";
 import { $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { lookPic } from "./lookpic.js";
 
-// what a button does, as the editor offers it (engine kinds + two made of
-// "custom": dim, and the look captured from the stage)
-const DOES = [
-  ["flash", "Flash", "Full on while held - keeps moving"],
-  ["dim", "Dim", "Holds the lights down to a level"],
-  ["colour", "Colour", "Changes their colour"],
-  ["strobe", "Strobe", "Strobes them"],
-  ["kill", "Blackout lights", "Turns these lights off"],
-  ["fx", "Effect", "Runs one effect (circle, rainbow, chase…)"],
-  ["move", "My move", "Plays one of your saved moves (Effects tab)"],
-  ["custom", "Mix", "Any mix of level, dim, colour, strobe and effects"],
-  ["capture", "From the stage", "Whatever is on stage now: colours, positions, effects"],
-  ["go", "GO", "GO on a playback"],
-  ["release", "Release", "Releases a playback"],
-  ["preset", "Preset", "Applies a recorded preset"],
-  ["fader", "Fader", "A fader tile: the master, the Speed master, a playback, a group - or some lights' brightness, effect speed or strobe speed"],
-  ["xy", "XY pad", "Drag to point these lights (pan / tilt)"],
-  ["tempo", "Tempo", "Shows the BPM and the beat; tap it on the beat"],
-  ["cuelist", "Cue list", "A playback's cue now and next; tap = GO"],
-  ["estop", "E-stop", "Stops every special effect and laser at once, disarms"],
-  ["blackout", "Blackout all", "Everything off while held"],
-  ["label", "Heading", "A label only: a heading for a row of buttons"],
-  ["page", "Go to page", "Opens another page of buttons"],
-  ["folder", "Folder", "Opens a page as a folder, with a Back button"],
-  ["sfx", "Fire SFX", "Confetti / CO2 / flame / sparks (needs ARM)"],
-  ["fog", "Fog / haze", "Fog or haze output"],
-  ["laser", "Laser", "Laser output (needs ARM)"],
-  ["arm", "ARM FX", "Arms fire and lasers"],
-  ["fxkill", "KILL FX", "Stops every effect, disarms"],
+// What a button is, as the editor offers it: nine kinds.  "look" is every
+// button that does something to lights: the desk keeps it as the simplest of
+// its own kinds that does it (kindOf below), so buttons from old shows open
+// here as what they are.
+const BUTTONS = [
+  ["look", "Look", "Pick the lights, then what they do: brightness, colour, strobe, effects", "bulb"],
+  ["cues", "Cue list", "GO, release, or a tile showing the cue now and next", "play"],
+  ["special", "Special effect", "Confetti, CO2, flames, sparks, fog, lasers, and the ARM key", "fire"],
+  ["stop", "Stop", "Everything dark while held, or every effect and laser stopped", "stop"],
+  ["fader", "Fader", "The master, a cue list, a group, or some lights' brightness or speed", "up"],
+  ["xy", "XY pad", "Drag to point lights", "target"],
+  ["tempo", "Tempo", "Shows the BPM and the beat; tap it on the beat", "music"],
+  ["page", "Page", "Opens another page of buttons, or a folder with a way back", "diamond"],
+  ["label", "Heading", "A name for a row of buttons", "star"],
 ];
+// which of the desk's kinds each one covers, the first one to start with
+const COVERS = {
+  look: [["look"], ["preset"]],
+  cues: [["go", "GO", "The next cue, or one you choose"], ["release", "Release", "Lets the cue list go"], ["cuelist", "Now and next", "Shows the cue now and next; tap = GO"]],
+  special: [["sfx", "Fire", "Confetti, CO2, flames, sparks (needs ARM)"], ["fog", "Fog", "Fog or haze"], ["laser", "Laser", "Laser output (needs ARM)"], ["arm", "ARM", "Arms fire and lasers"]],
+  stop: [["blackout", "Everything dark", "The whole rig off while held"], ["estop", "Effects and lasers", "Stops every special effect and laser at once, and disarms"]],
+  page: [["page", "Go to page", "Shows that page"], ["folder", "Folder", "Opens it with a ◂ Back to this one"]],
+};
+// (KILL FX of old shows is the same button as Stop: effects and lasers)
+const typeOf = (does) => (does === "fxkill" ? "stop" : (Object.entries(COVERS).find(([, ks]) => ks.some(([k]) => k === does)) || [does])[0]);
+const KIND_NAME = { sfx: "Fire", fog: "Fog", laser: "Laser", arm: "ARM", go: "GO", release: "Release", cuelist: "Cue list", blackout: "BLACKOUT",
+  estop: "STOP FX", fxkill: "KILL FX", fader: "Fader", xy: "XY pad", tempo: "Tempo", page: "Page", folder: "Folder", label: "Heading", macro: "Macro" };
 const KIND_COLOUR = { flash: "#f8fafc", strobe: "#fde047", colour: null, kill: "#64748b", fx: "#a78bfa",
   custom: "#38bdf8", move: "#a78bfa", go: "#22c55e", release: "#f97316", preset: "#38bdf8", blackout: "#ef4444",
   sfx: "#f97316", fog: "#cbd5e1", laser: "#22d3ee", arm: "#ef4444", fxkill: "#ef4444",
@@ -62,16 +61,18 @@ const TINTS = ["#38bdf8", "#22c55e", "#f59e0b", "#ef4444", "#a78bfa", "#ec4899",
 const SPLITS = [["", "All of them"], ["odd", "Odd"], ["even", "Even"], ["left", "Left half"], ["right", "Right half"]];
 const FX_KINDS = new Set(["sfx", "fog", "laser", "arm", "fxkill"]);
 // a button that can be the show's base look (Going off: its lights' colour buttons too)
-const BASE_KINDS = new Set(["custom", "capture", "dim", "fx", "move", "colour", "flash", "strobe"]);
+const BASE_KINDS = new Set(["custom", "fx", "move", "colour", "flash", "strobe"]);
 const NO_TARGET = new Set(["go", "release", "preset", "blackout", "arm", "fxkill", "fader", "tempo", "cuelist", "estop", "label", "page", "folder"]);
 // page tiles: a heading, a jump to a page, a folder (a page with a way back)
 const PAGE_TILES = new Set(["label", "page", "folder"]);
 // buttons that open in the programmer (Edit -> Open in the programmer)
-const EDITABLE = new Set(["flash", "colour", "custom", "dim", "capture", "fx", "move"]);
+const EDITABLE = new Set(["flash", "colour", "custom", "fx", "move"]);
 // the lights in a pattern (2 on, 2 off...) and the order an effect runs through them
 const PATTERNS = [["", "Every light"], ["1100", "2 on, 2 off"], ["0011", "2 off, 2 on"], ["100", "1 in 3"], ["1000", "1 in 4"], ["1110", "3 on, 1 off"]];
 const ORDERS = [["forward", "1 → last"], ["reverse", "Last → 1"], ["centre_out", "Centre out"], ["ends_in", "Ends in"]];
 const folderBack = [];
+// the desk's kinds a Look is kept as
+const LOOKS = new Set(["flash", "strobe", "colour", "kill", "fx", "move", "custom", "preset"]);
 const ONE_SHOT = new Set(["go", "release", "preset", "arm", "fxkill", "fader", "xy", "tempo", "cuelist", "estop", "label", "page", "folder"]);
 // tiles that are a control, not a button (drawn live, see controlTile)
 const CONTROL = new Set(["fader", "xy", "tempo", "cuelist"]);
@@ -133,12 +134,12 @@ function icon(name) {
 }
 
 // kinds that run effects, so have a speed of their own
-const PACED = new Set(["fx", "move", "custom", "capture"]);
+const PACED = new Set(["fx", "move", "custom"]);
 const RATES = [[0.25, "¼×"], [0.5, "½×"], [0.75, "¾×"], [1, "1×"], [1.5, "1½×"], [2, "2×"], [3, "3×"], [4, "4×"]];
 const rateText = (r) => (RATES.find(([v]) => v === r) || [0, `${r}×`])[1];
 
 // kinds whose brightness can fade in / out
-const FADES = new Set(["flash", "dim", "custom", "capture", "kill"]);
+const FADES = new Set(["flash", "custom", "kill"]);
 // the console's own keys a button may not take
 export const RESERVED = new Set(["b", "x", "a", "l", "c", "r", "o", "i", "d", "g", "f", "/", "?", " "]);
 
@@ -246,6 +247,9 @@ window.addEventListener("pointercancel", liftFinger, true);
 // Edit: a button whose lights aren't its row's - a Spot colour slipped into
 // the row headed "COBRA 100'S".  The row's heading names a group; a button
 // in that row for lights outside the group gets a warning (only in Edit).
+const targetHeads = (t, everyone = ((state.snap && state.snap.patch) || []).map((x) => x.head_no)) => (t.all ? everyone
+  : t.group !== undefined ? (groups().find((x) => x.n === t.group) || {}).heads
+    : t.auto ? (autoGroups().find((x) => x.key === t.auto) || {}).heads : t.heads) || [];
 const nameKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function rowChecker(byslot, cols) {
   const rows = new Map();
@@ -261,8 +265,7 @@ function rowChecker(byslot, cols) {
     const g = rows.get(Math.floor((slot - 1) / cols));
     const t = b.target;
     if (!g || !t || (NO_TARGET.has(b.kind) && !(b.kind === "fader" && b.control && b.control.what === "lights"))) return null;
-    const heads = t.all ? everyone : t.group !== undefined ? (groups().find((x) => x.n === t.group) || {}).heads
-      : t.auto ? (autoGroups().find((x) => x.key === t.auto) || {}).heads : t.heads;
+    const heads = targetHeads(t, everyone);
     if (!heads || !heads.length) return null;          // (a light type: can't tell)
     const mine = new Set(g.heads);
     if (heads.every((n) => mine.has(n))) return null;
@@ -466,7 +469,7 @@ const fxArmed = () => !!(((state.lite && state.lite.sfx) || (state.snap && state
 // under CONFETTI FIRE read as if it were a light)
 function tileContent(b) {
   const name = b.icon_only && b.icon ? null : h("b", b.label);
-  return [h("span.qline", b.icon ? icon(b.icon) : null, name),
+  return [b.icon_only && b.icon ? null : lookPic(b), h("span.qline", b.icon ? icon(b.icon) : null, name),
     b.plain || (b.icon_only && b.icon) || !b.note ? null : h("small", b.note)];
 }
 
@@ -798,29 +801,21 @@ function pickList(groupsOf, value, pick, label = "") {
 // a short name before a control on the same line ("Part", "Pattern")
 const pair = (label, el) => h("div.qe-pair", h("span.qe-mini", label), el);
 
-// What a button does, in groups - the editor shows the one it does now and
-// opens these to change it (26 kinds in one block of chips was a wall)
-const KIND_GROUPS = [
-  ["Light the rig", ["flash", "strobe", "colour", "dim", "kill", "fx", "move", "custom", "capture"]],
-  ["Cue lists", ["go", "release", "preset", "cuelist"]],
-  ["Controls on the page", ["fader", "xy", "tempo"]],
-  ["The page", ["label", "page", "folder"]],
-  ["Special effects", ["sfx", "fog", "laser", "arm", "fxkill"]],
-  ["Safety", ["blackout", "estop"]],
-];
+// What a button is: the editor shows the kind it is now and opens the nine to change it
 function kindPicker(s, draw, existing) {
-  const cur = DOES.find(([k]) => k === s.does) || DOES[0];
+  const cur = BUTTONS.find(([k]) => k === typeOf(s.does)) || [s.does, KIND_NAME[s.does] || "Button", "", "star"];
   if (!s.pickKind) {
-    return h("button.qe-kind", { type: "button", title: "Change what this button does", onclick: () => { s.pickKind = true; draw(); } },
-      h("span.qe-kind-text", h("b", cur[1]), h("small", cur[2])), h("span.qe-kind-change", "Change"));
+    return h("button.qe-kind", { type: "button", title: "Change what this button is", onclick: () => { s.pickKind = true; draw(); } },
+      icon(cur[3]), h("span.qe-kind-text", h("b", cur[1]), h("small", cur[2])), h("span.qe-kind-change", "Change"));
   }
   return h("div.qe-kinds",
-    ...KIND_GROUPS.map(([title, kinds]) => h("section.qe-kind-group", h("h4", title),
-      h("div.qe-kind-list", ...kinds.map((k) => {
-        const d = DOES.find(([x]) => x === k);
-        return d ? h("button.qe-kind-opt" + (k === s.does ? ".on" : ""), { type: "button", "aria-pressed": String(k === s.does),
-          onclick: () => { s.does = k; s.pickKind = false; draw(); } }, h("b", d[1]), h("small", d[2])) : null;
-      })))),
+    h("div.qe-kind-list", ...BUTTONS.map(([k, name, what, pic]) => h("button.qe-kind-opt" + (existing && k === cur[0] ? ".on" : "") + (k === "look" ? ".main" : ""), {
+      type: "button", "aria-pressed": String(existing && k === cur[0]),
+      onclick: () => {
+        if (k !== typeOf(s.does)) s.does = COVERS[k] ? COVERS[k][0][0] : k;
+        s.pickKind = false;
+        draw();
+      } }, icon(pic), h("b", name), h("small", what)))),
     existing ? h("button.link.qe-kind-keep", { type: "button", onclick: () => { s.pickKind = false; draw(); } }, `Keep it as ${cur[1]}`) : null);
 }
 // the effects, by what they change
@@ -830,23 +825,60 @@ const FX_GROUPS = [
   ["Movement", ["circle", "pan_sweep", "tilt_bounce", "figure_eight", "fan_pan"]],
   ["Beam", ["gobo_spin", "prism_fan", "zoom_pulse"]],
 ];
-const fxName = (k) => (FX.find(([x]) => x === k) || [0, k])[1];
+const COLOUR_NAME = { "#ffffff": "White", "#ff0000": "Red", "#ff5a00": "Orange", "#ffb000": "Amber", "#ffe600": "Yellow", "#00ff40": "Green",
+  "#00ffcc": "Turquoise", "#00c8ff": "Cyan", "#0033ff": "Blue", "#7a00ff": "Purple", "#ff00cc": "Magenta", "#ff3c8c": "Pink" };
+const saved = (k) => (state.snap && state.snap[k]) || [];
+const fxName = (k) => {
+  const named = (list, id) => (saved(list).find((x) => x.id === id) || {}).name;
+  if (k.startsWith("step:")) return named("step_fx", k.slice(5)) || "Step effect";
+  if (k.startsWith("move:")) return named("moves", k.slice(5)) || "My move (deleted)";
+  if (k.startsWith("pix:")) return "A painting";
+  return k === "roam" ? "Roam" : k.startsWith("shape:") ? "Shape" : (FX.find(([x]) => x === k) || [0, k])[1];
+};
+
+/** The desk's own kind for the button being set up; null while a Look has
+ *  nothing to do yet. */
+function kindOf(s) {
+  if (s.does !== "look") return s.does;
+  if (s.from === "saved") return "preset";
+  if (s.from === "stage" || s.keepMix) return "custom";
+  const fx = s.fxList.length, others = (s.bright ? 1 : 0) + (s.tone ? 1 : 0) + (s.hz ? 1 : 0);
+  if (fx === 1 && !others) return s.fxList[0].startsWith("move:") ? "move" : /^pix:/.test(s.fxList[0]) ? "custom" : "fx";
+  if (fx || others > 2) return "custom";
+  if (s.hz) return s.bright ? "custom" : "strobe";
+  if (s.bright === "up") return "flash";
+  if (s.bright) return s.bright === "off" && !s.tone ? "kill" : "custom";
+  return s.tone ? "colour" : null;
+}
+/** What it is called while it has no name: what it does, in a word or three. */
+function autoName(s) {
+  if (s.does !== "look") return KIND_NAME[s.does] || "Button";
+  if (s.from === "saved") return (saved("presets").find((p) => p.n === +s.preset) || {}).name || "Look";
+  const tone = s.tone ? COLOUR_NAME[s.tone.toLowerCase()] || "Colour" : "";
+  const bits = [tone, s.bright === "off" ? "Dark" : s.bright === "down" ? `Dim ${s.dim}%` : "", s.hz ? "Strobe" : "", ...s.fxList.map(fxName)].filter(Boolean);
+  if (!bits.length || (s.bright === "up" && !s.fxList.length && !s.hz)) bits.push(s.bright === "up" ? (s.level < 100 ? `${s.level}%` : tone ? "flash" : "Flash") : "Look");
+  return bits.join(" ").slice(0, 24);
+}
+// a new Look is a hold for a hit (bright, dark, strobe), on / off for the rest
+const usualMode = (s) => (s.does === "look" ? (s.from === "build" && !s.fxList.length && (s.bright || s.hz) ? "hold" : "latch")
+  : ["arm"].includes(s.does) ? "latch" : "hold");
 
 function fromButton(b) {
   // the editor's working copy of a button
   const s = {
-    does: b ? b.kind : "flash", sits: b ? b.sits || "above" : "side", label: b ? b.label : "", note: b ? b.note || "" : "", tint: b ? b.tint || null : null,
-    mode: b ? b.mode : "hold", seconds: b && b.seconds ? b.seconds : "", exclusive: b ? b.exclusive || "" : "",
+    does: b ? (LOOKS.has(b.kind) ? "look" : b.kind) : "look", sits: b ? b.sits || "above" : "side", label: b ? b.label : "", note: b ? b.note || "" : "", tint: b ? b.tint || null : null,
+    mode: b ? b.mode : "", seconds: b && b.seconds ? b.seconds : "", exclusive: b ? b.exclusive || "" : "",
     quant: b && b.quant !== undefined ? b.quant : "",
     target: b ? { ...(b.target || { all: true }) } : { all: true },
-    colour: b ? b.colour || null : null, level: b && b.level !== undefined ? b.level : 100,
-    dim: b && b.dim !== undefined ? b.dim : 30, hz: b ? b.hz || 10 : 10, followFader: !!(b && b.follow_fader), base: !!(b && b.base),
-    fx: b && b.fx ? b.fx : "rainbow", params: b && b.params ? { ...b.params } : {},
-    mix: { level: b && b.level !== undefined, dim: b && b.dim !== undefined, colour: !!(b && b.colour),
-      strobe: !!(b && b.hz), kill: !!(b && b.kill) },
-    fxList: b && b.fx_list ? b.fx_list.map((f) => f.name) : [], fxListParams: b && b.fx_list ? b.fx_list : [],
+    // a Look: where it comes from, then what its lights do
+    from: b && b.kind === "preset" ? "saved" : b && (b.values || b.attrs) ? "stage" : "build",
+    bright: !b ? "up" : b.kill || b.kind === "kill" ? "off" : b.dim !== undefined ? "down" : b.kind === "flash" || (b.kind === "custom" && b.level !== undefined) ? "up" : "",
+    tone: b ? b.colour || null : null, level: b && b.kind !== "fog" && b.level !== undefined ? b.level : 100,
+    dim: b && b.dim !== undefined ? b.dim : 30, hz: b ? b.hz || 0 : 0, keepMix: !!(b && b.kind === "custom"), was: b, followFader: !!(b && b.follow_fader), base: !!(b && b.base),
+    fxList: !b ? [] : b.kind === "fx" ? [b.fx] : b.kind === "move" ? [`move:${b.move}`] : (b.fx_list || []).map((f) => f.name),
+    fxParams: Object.fromEntries(!b ? [] : b.kind === "fx" ? [[b.fx, { ...(b.params || {}) }]] : (b.fx_list || []).map((f) => [f.name, { ...(f.params || {}) }])),
     values: b ? b.values || null : null, attrs: b ? b.attrs || null : null, recapture: !b,
-    move: b ? b.move || "" : "", rate: b && b.rate ? b.rate : 1, free: !!(b && b.free), icon: b ? b.icon || "" : "",
+    rate: b && b.rate ? b.rate : 1, free: !!(b && b.free), icon: b ? b.icon || "" : "",
     w: b ? spanOf(b)[0] : 1, h: b ? spanOf(b)[1] : 1, shape: (b && b.shape) || "rounded", fill: (b && b.fill) || "outline",
     text: (b && b.text) || "m", plain: !!(b && b.plain), blink: !!(b && b.blink), iconOnly: !!(b && b.icon_only),
     midi: b && b.midi !== undefined ? b.midi : "",
@@ -858,21 +890,15 @@ function fromButton(b) {
     toPage: b && b.to_page ? b.to_page : (page < (quick().pages || 32) ? page + 1 : 1),
     releaseHere: !!(b && b.release_here), turnOn: b && b.turn_on ? [...b.turn_on] : [],
     order: (b && b.order) || "forward", offset: { pan: 0, tilt: 0, ...((b && b.offset) || {}) },
+    macro: b ? b.macro || "" : "",
   };
-  if (b && b.kind === "custom") {
-    const only = Object.keys(b).filter((k) => ["level", "hz", "kill", "attrs", "values", "fx_list", "colour"].includes(k) && b[k]);
-    if (b.dim !== undefined && !only.length) s.does = "dim";
-    else if (b.values || b.attrs) s.does = "capture";
-    else s.does = "custom";
-  }
   return s;
 }
 
 function toButton(s) {
-  const d = s.does;
-  const kind = d === "dim" || d === "capture" ? "custom" : d;
-  const label = s.label.trim() || (DOES.find(([k]) => k === d) || [0, "Button"])[1];
-  const b = { kind, label, mode: ONE_SHOT.has(d) ? "tap" : s.mode };
+  const kind = kindOf(s) || "flash", d = kind;
+  const label = s.label.trim() || autoName(s);
+  const b = { kind, label, mode: ONE_SHOT.has(d) ? (s.was && s.was.kind === d ? s.was.mode : "tap") : s.mode || usualMode(s) };
   if (s.note.trim()) b.note = s.note.trim();
   if (s.tint) b.tint = s.tint;
   if (s.w !== 1 || s.h !== 1) { b.w = s.w; b.h = s.h; }
@@ -892,27 +918,34 @@ function toButton(s) {
   }
   if (d === "label" && s.sits === "side") b.sits = "side";
   if (s.base && BASE_KINDS.has(d)) b.base = true;
-  if (d === "flash") { b.level = s.level; if (s.colour) b.colour = s.colour; }
-  if (d === "dim") b.dim = s.dim;
-  if (d === "colour") b.colour = s.colour || "#ffffff";
-  if (d === "strobe") { b.hz = s.hz; b.follow_fader = s.followFader; if (s.colour) b.colour = s.colour; }
-  if (d === "fx") { b.fx = s.fx; b.params = s.params; }
-  if (d === "move") b.move = s.move;
+  const items = s.fxList.map((name) => ({ name, params: s.fxParams[name] || {} }));
+  if (d === "flash") b.level = s.level;
+  if (["flash", "strobe", "colour", "custom"].includes(d) && s.tone) b.colour = s.tone;
+  if (d === "strobe") { b.hz = s.hz; b.follow_fader = s.followFader; }
+  if (d === "fx") { b.fx = items[0].name; b.params = items[0].params; }
+  if (d === "move") b.move = s.fxList[0].slice(5);
   if (FADES.has(d)) { if (s.fadeIn) b.fade_in = s.fadeIn; if (s.fadeOut) b.fade_out = s.fadeOut; }
   if (s.key) b.key = s.key;
   if (s.midi !== "" && s.midi !== null) b.midi = +s.midi;
-  if (d === "custom" || d === "capture") {
-    if (s.mix.level) b.level = s.level;
-    if (s.mix.dim) b.dim = s.dim;
-    if (s.mix.colour && s.colour) b.colour = s.colour;
-    if (s.mix.strobe) b.hz = s.hz;
-    if (s.mix.kill) b.kill = true;
-    if (s.fxList.length) b.fx_list = s.fxList.map((name) => s.fxListParams.find((f) => f.name === name) || { name });
+  if (d === "custom") {
+    if (s.bright === "up") b.level = s.level;
+    // (an old mix that both lifts and holds down keeps doing both until its brightness is changed)
+    else if (s.was && s.was.level !== undefined && !s.brightSet) b.level = s.was.level;
+    if (s.bright === "down") b.dim = s.dim;
+    if (s.bright === "off") b.kill = true;
+    if (s.hz) b.hz = s.hz;
+    if (items.length) b.fx_list = items;
+    if (s.from === "stage") {
+      if (s.recapture) b.capture = true;
+      else {
+        if (s.values) b.values = s.values;
+        if (s.attrs) b.attrs = s.attrs;
+        // (one made from the programmer still holds what it holds)
+        for (const k of ["hold", "keeps", "keep"]) if (s.was && s.was[k]) b[k] = s.was[k];
+      }
+    }
   }
-  if (d === "capture") {
-    if (s.recapture) b.capture = true;
-    else { if (s.values) b.values = s.values; if (s.attrs) b.attrs = s.attrs; }
-  }
+  if (d === "macro") b.macro = s.macro;
   if (d === "go" || d === "release") b.playback = +s.playback || 1;
   if (d === "go" && s.cue !== "") b.cue = +s.cue;
   if (d === "preset") b.preset = +s.preset;
@@ -929,7 +962,7 @@ function toButton(s) {
     const ons = s.turnOn.filter((x) => there.has(x));
     if (ons.length) b.turn_on = ons;
   }
-  if (["fx", "move", "custom", "capture"].includes(d)) {
+  if (["fx", "move", "custom"].includes(d)) {
     if (s.order !== "forward") b.order = s.order;
     if (s.offset.pan || s.offset.tilt) b.offset = { pan: +s.offset.pan || 0, tilt: +s.offset.tilt || 0 };
   }
@@ -946,6 +979,12 @@ const TEXTS = [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]];
 function lookSection(s, slot, btn, draw) {
   const lay = layoutOf(page);
   const b = { ...toButton(s), id: "preview" };
+  // its picture as it will be (the desk works out the real one when it is saved)
+  if (LOOKS.has(b.kind) && b.kind !== "preset") {
+    const same = btn && btn.pic && s.from === "stage" && !s.recapture;
+    const n = same ? 0 : Math.max(1, Math.min(9, targetHeads(s.target).length));
+    b.pic = { lights: same ? btn.pic.lights : Array.from({ length: n }, () => s.tone || ""), fx: s.fxList.map((x) => (x.startsWith("move:") ? (saved("moves").find((m) => `move:${m.id}` === x) || {}).lib || "circle" : x)) };
+  }
   const prev = (on) => {
     const el = paintTile(h("div.qbtn" + (on ? ".on" : ""), { "aria-hidden": "true" }, ...tileContent(b)), b);
     el.classList.add(...(s.h > 1 ? ["qbig"] : s.w > 1 ? ["qwide"] : []));
@@ -1263,6 +1302,79 @@ function wireResize(grip, el, b, slot) {
   });
 }
 
+// What a Look does to its lights, each part "leave it" until you say so:
+// brightness, colour, strobe, then up to four effects with their own knobs.
+function lookRows(s, draw, btn, kind) {
+  const out = [];
+  if (s.from === "stage") {
+    const n = s.values ? Object.keys(s.values).length : 0;
+    out.push(row("From the stage", h("div.qe-note",
+      s.recapture || !btn ? "Takes what these lights show in the programmer (colour, position, gobo…) and the effects running on them when you press Save."
+        : `Holds ${n} light${n === 1 ? "" : "s"}${s.fxList.length ? ` and ${s.fxList.map(fxName).join(", ")}` : ""}.`,
+      btn && s.values ? h("button.chip" + (s.recapture ? ".on" : ""), { type: "button",
+        onclick: () => { s.recapture = !s.recapture; draw(); } }, s.recapture ? "Taken again on Save" : "Take it again now") : null)));
+  }
+  const setBright = (v) => { s.bright = v; s.brightSet = true; draw(); };
+  out.push(row("Brightness", seg([["", "Leave it"], ["up", "Bring up", "At least this bright, whatever else they do"],
+    ["down", "Hold down", "Never brighter than this"], ["off", "Dark", "These lights off"]], s.bright, setBright),
+    s.bright === "up" ? slider(s.level, 5, 100, 5, (v) => { s.level = v; }) : s.bright === "down" ? slider(s.dim, 0, 100, 5, (v) => { s.dim = v; }) : null));
+  out.push(row("Colour", swatches(SWATCH, s.tone, (v) => { s.tone = v; draw(); }, { none: "Leave it" })));
+  out.push(row("Strobe", chips([[0, "None"], [2, "Slow"], [5, "Medium"], [10, "Fast"], [18, "Very fast"], [30, "Fastest"]], s.hz, (v) => { s.hz = v; draw(); }),
+    s.hz ? slider(s.hz, 1, 30, 0.5, (v) => { s.hz = v; }, " Hz") : null,
+    kind === "strobe" ? pair("Speed from", seg([[false, "Set above"], [true, "The strobe-speed fader", "The speed of a strobe-speed fader on these lights (a group's own strobe)"]], s.followFader, (v) => { s.followFader = v; draw(); })) : null,
+    s.hz ? h("span.qe-note", "On each light's own strobe channel when it has one; a light without one is switched by the desk, 20 a second at most. "
+      + "The newest strobe on a light sets its speed.") : null));
+  if (s.from === "stage" && (s.recapture || !btn)) return out;
+  // the effects: each with its own knobs, one more while there are fewer than four
+  const steps = saved("step_fx"), mv = saved("moves");
+  const free = (list) => list.filter(([k]) => !s.fxList.includes(k));
+  const all = [["Your moves", mv.map((m) => [`move:${m.id}`, m.name])], ...FX_GROUPS.map(([g, ks]) => [g, ks.map((k) => [k, fxName(k)])]),
+    ["Your step effects", steps.map((f) => [`step:${f.id}`, f.name])]];
+  s.fxList.forEach((name, i) => {
+    const params = s.fxParams[name] || (s.fxParams[name] = {});
+    out.push(row(i ? null : "Effects", h("section.qe-fx",
+      h("div.qe-fx-head", pickList([[null, [[name, fxName(name)]]], ...all.map(([g, ks]) => [g, free(ks)])], name, (v) => {
+        s.fxList[i] = v;
+        draw();
+      }, "Effect"), h("button.icon-x", { type: "button", "aria-label": `Take ${fxName(name)} off`, title: `Take ${fxName(name)} off`,
+        onclick: () => { s.fxList.splice(i, 1); draw(); } }, "×")),
+      ...fxKnobs(name, params, draw))));
+  });
+  if (s.fxList.length < 4) {
+    out.push(row(s.fxList.length ? null : "Effects", pickList([[null, [["", s.fxList.length ? "+ Another effect…" : "None: pick one to add it"]]], ...all.map(([g, ks]) => [g, free(ks)])], "",
+      (v) => { if (v) { s.fxList.push(v); draw(); } }, "Add an effect")));
+  }
+  if (s.fxList.length || (s.from === "stage" && s.fxList.length)) {
+    out.push(row("Order", pickList([[null, ORDERS]], s.order, (v) => { s.order = v; draw(); }, "Order"),
+      h("span.qe-note", "Which way the effect runs through the lights (a chase, a wave).")));
+    if (s.fxList.some((x) => MOVES.has(x) || /^(move|shape):|^roam$/.test(x))) {
+      out.push(row("Pan offset", slider(s.offset.pan, -180, 180, 5, (v) => { s.offset.pan = v; }, "°")));
+      out.push(row("Tilt offset", slider(s.offset.tilt, -90, 90, 5, (v) => { s.offset.tilt = v; }, "°"),
+        h("span.qe-note", "Moves the whole movement by these degrees (each light's own travel).")));
+    }
+  }
+  return out;
+}
+/** One effect's knobs on a button. */
+function fxKnobs(name, p, draw) {
+  if (name.startsWith("move:")) return [h("span.qe-note", "As you saved it: change the move on Program and this button follows.")];
+  if (name === "roam" || /^(shape|pix):/.test(name)) {
+    return [h("span.qe-note", `Made on the Effects tab${name === "roam" ? `, over ${(p.zones || []).length} zone(s)` : ""}${p.beats ? `, a round per ${p.beats} beat(s)` : ""}. To change it, set it up again there, then Save… → As a button.`)];
+  }
+  if (name.startsWith("step:")) {
+    return [pair("On the beat", pickList([[null, [[0, "Its own times"], [1, "A round a beat"], [2, "A round in 2 beats"], [4, "A round a bar"], [8, "A round in 2 bars"]]]],
+      p.beats ?? 0, (v) => { if (v) p.beats = v; else delete p.beats; draw(); }, "On the beat"))];
+  }
+  if (MOVES.has(name)) {
+    const secs = p.speed ? Math.round(1 / p.speed) : 8;
+    return [pair("Size", seg([[10, "Small"], [20, "Medium"], [40, "Large"]], p.size ?? 20, (v) => { p.size = v; draw(); })),
+      pair("Direction", seg([[1, "Clockwise"], [-1, "Counter-clockwise"]], p.direction ?? 1, (v) => { p.direction = v; draw(); })),
+      pair("Arc", seg([[90, "90°"], [180, "180°"], [270, "270°"], [360, "Full"]], p.arc ?? 360, (v) => { p.arc = v; draw(); })),
+      pair("Speed", slider(secs, 2, 30, 1, (v) => { p.speed = +(1 / v).toFixed(4); }, " s per turn"))];
+  }
+  return [pair("Speed", slider(p.speed ?? 1, 0.1, 4, 0.1, (v) => { p.speed = v; }, "×"))];
+}
+
 // The button editor in three tabs - what it does, how it looks, how it
 // plays - so nothing needs scrolling: each tab fits the screen.
 let qeTab = "does";
@@ -1275,7 +1387,7 @@ function editButton(slot, btn) {
   const tags = [...new Set(quick().buttons.map((b) => b.exclusive).filter(Boolean))];
 
   const draw = () => {
-    const d = s.does;
+    const isLook = s.does === "look", d = kindOf(s) || "flash", type = typeOf(s.does);
     const fxKind = FX_KINDS.has(d);
     const t = s.target;
     const tv = t.group !== undefined ? "g" + t.group : t.auto ? "a" + t.auto : t.type ? "t" + t.type : t.heads ? "sel" : "all";
@@ -1292,12 +1404,32 @@ function editButton(slot, btn) {
         h("span.qe-note", "Pick another page and Save: the button moves there (in Edit you can also drag it onto a page's tab).")) : null,
     ];
     const kids = [
-      row("Does", kindPicker(s, draw, !!btn)),
-      row("Name", h("input.qe-name", { type: "text", value: s.label, maxlength: 24, placeholder: "e.g. Flash red",
-        oninput: (e) => { s.label = e.target.value; body.querySelectorAll(".qe-preview .qline b").forEach((x) => { x.textContent = s.label || "Button"; }); } })),
+      row("It is a", kindPicker(s, draw, !!btn)),
+      // the kinds with a few forms: which one
+      COVERS[type] && !isLook ? row(type === "stop" ? "Stops" : type === "special" ? "Which" : "It does",
+        seg(COVERS[type].map(([k, l, t]) => [k, l, t]), s.does === "fxkill" ? "estop" : s.does, (v) => { s.does = v; if (!btn) s.mode = ""; draw(); }),
+        h("span.qe-note", (COVERS[type].find(([k]) => k === (s.does === "fxkill" ? "estop" : s.does)) || [])[2])) : null,
+      row("Name", h("input.qe-name", { type: "text", value: s.label, maxlength: 24, placeholder: autoName(s),
+        oninput: (e) => { s.label = e.target.value; body.querySelectorAll(".qe-preview .qline b").forEach((x) => { x.textContent = s.label || autoName(s); }); } })),
       row("Description", h("input.qe-name", { type: "text", value: s.note, maxlength: 40, placeholder: "optional - shown under the name",
         oninput: (e) => { s.note = e.target.value; } })),
     ];
+    if (isLook) {
+      kids.push(row("The look", seg([["build", "Set it here", "Brightness, colour, strobe and effects, below"],
+        ["stage", "What's on now", "What these lights do on stage now: colours, positions, effects"],
+        ["saved", "A saved look", "One of the looks on Program, Saved"]], s.from, (v) => {
+        s.from = v;
+        if (v === "stage" && !btn) { s.bright = ""; s.recapture = true; }
+        if (v === "build" && !s.bright && !s.tone && !s.hz && !s.fxList.length) s.bright = "up";
+        draw();
+      })));
+      if (s.from === "saved") {
+        const presets = saved("presets");
+        if (!presets.some((p) => p.n === +s.preset) && presets.length && !btn) s.preset = presets[0].n;
+        kids.push(row("Which look", presets.length ? pickList([[null, presets.map((p) => [p.n, p.name])]], +s.preset, (v) => { s.preset = v; draw(); }, "Which look")
+          : h("div.qe-note", "No looks yet - save one with Save… → As a look.")));
+      }
+    }
     if (!NO_TARGET.has(d) || (d === "fader" && s.control.what === "lights")) {
       const mine = t.heads && tv === "sel" ? `${t.heads.length} chosen light${t.heads.length === 1 ? "" : "s"}` : `The selected lights (${selected.length})`;
       const who = fxKind
@@ -1334,22 +1466,7 @@ function editButton(slot, btn) {
         ["above", "Above its row", "A small heading above a row of buttons"]], s.sits, (v) => { s.sits = v; draw(); })));
       kids.push(h("div.qe-note", "Only its name shows; pressing it does nothing."));
     }
-    if (["fx", "move", "custom", "capture"].includes(d)) {
-      kids.push(row("Order", pickList([[null, ORDERS]], s.order, (v) => { s.order = v; draw(); }, "Order"),
-        h("span.qe-note", "Which way the effect runs through the lights (a chase, a wave).")));
-      const moving = d === "move" || (d === "fx" && MOVES.has(s.fx)) || ((d === "custom" || d === "capture") && s.fxList.some((x) => MOVES.has(x)));
-      if (moving) {
-        kids.push(row("Pan offset", slider(s.offset.pan, -180, 180, 5, (v) => { s.offset.pan = v; }, "°")));
-        kids.push(row("Tilt offset", slider(s.offset.tilt, -90, 90, 5, (v) => { s.offset.tilt = v; }, "°"),
-          h("span.qe-note", "Moves the whole movement by these degrees (each light's own travel).")));
-      }
-    }
-    // what it does, in detail
-    if (d === "flash") {
-      kids.push(row("Level", slider(s.level, 5, 100, 5, (v) => { s.level = v; })));
-      kids.push(row("Colour", swatches(SWATCH, s.colour, (c) => { s.colour = c; draw(); }, { none: "Keep their colour" })));
-    }
-    if (d === "dim") kids.push(row("Dim to", slider(s.dim, 0, 100, 5, (v) => { s.dim = v; })));
+    if (isLook && s.from !== "saved") kids.push(...lookRows(s, draw, btn, d));
     if (d === "fader") {
       const c = s.control;
       kids.push(row("Moves", pickList([[null, [["master", "The grand master"], ["speed", "The Speed master"], ["playback", "A playback"], ["group", "A group master"],
@@ -1371,79 +1488,10 @@ function editButton(slot, btn) {
         : h("div.qe-note", "No groups yet - make one from a selection (Group).")));
     }
     if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
-    if (d === "colour") kids.push(row("Colour", swatches(SWATCH, s.colour || "#ffffff", (c) => { s.colour = c; draw(); })));
     if (BASE_KINDS.has(d)) {
       kids.push(row("Going off", seg([[false, "Only itself"], [true, "Its colour buttons too",
         "A base look (the show's default): turning it off also turns off the colour buttons on its lights"]], s.base,
       (v) => { s.base = v; draw(); })));
-    }
-    if (d === "strobe") {
-      kids.push(row("Speed", chips([[2, "Slow"], [5, "Medium"], [10, "Fast"], [18, "Very fast"], [30, "Fastest"]], s.hz,
-        (v) => { s.hz = v; draw(); }), slider(s.hz, 1, 30, 0.5, (v) => { s.hz = v; }, " Hz")));
-      kids.push(row("Speed from", seg([[false, "Its own (above)"], [true, "The strobe-speed fader"]], s.followFader,
-        (v) => { s.followFader = v; draw(); })));
-      kids.push(h("div.qe-note", "The newest strobe button on a light sets its speed - let go and the one under it is back. "
-        + "\"The strobe-speed fader\": the speed of a strobe-speed fader on these lights (a group's own strobe)."));
-      kids.push(h("div.qe-note", "On each light's own strobe channel when it has one (even flashes, up to what that light can do); "
-        + "a light without one is switched on and off by the desk, 20 a second at most."));
-      kids.push(row("Colour", swatches(SWATCH, s.colour, (c) => { s.colour = c; draw(); }, { none: "Keep their colour" })));
-    }
-    if (d === "fx") {
-      // the library by what it changes, then the show's own step effects (FX tab -> Step effects)
-      const steps = (state.snap && state.snap.step_fx) || [];
-      const made = s.fx === "roam" || s.fx.startsWith("shape:") ? [[s.fx, s.fx === "roam" ? "A roam (made on Position)" : "A shape (made on Position)"]] : [];
-      kids.push(row("Effect", pickList([[null, made], ...FX_GROUPS.map(([g, ks]) => [g, ks.map((k) => [k, fxName(k)])]),
-        ["Your step effects", steps.map((f) => [`step:${f.id}`, f.name])]], s.fx, (v) => { s.fx = v; s.params = {}; draw(); }, "Effect")));
-      if (s.fx === "roam" || s.fx.startsWith("shape:")) {
-        const p = s.params || {};
-        const what = s.fx === "roam" ? `a roam over ${(p.zones || []).length} zone(s)` : "a shape";
-        kids.push(row("Movement", h("div.qe-note", `Made on the Effects tab: ${what}, its speed and size${p.beats ? `, a round per ${p.beats} beat(s)` : ""}. `
-          + "To change it, set it up again on the Effects tab, then Save… → As a button - or pick another effect above.")));
-      } else if (s.fx.startsWith("step:")) {
-        kids.push(row("On the beat", pickList([[null, [[0, "Its own times"], [1, "A round a beat"], [2, "A round in 2 beats"], [4, "A round a bar"], [8, "A round in 2 bars"]]]],
-          s.params.beats ?? 0, (v) => { s.params = v ? { beats: v } : {}; draw(); }, "On the beat")));
-      } else if (MOVES.has(s.fx)) {
-        kids.push(row("Direction", seg([[1, "Clockwise"], [-1, "Counter-clockwise"]], s.params.direction ?? 1,
-          (v) => { s.params.direction = v; draw(); })));
-        kids.push(row("Arc", seg([[90, "90°"], [180, "180°"], [270, "270°"], [360, "Full"]], s.params.arc ?? 360,
-          (v) => { s.params.arc = v; draw(); })));
-        kids.push(row("Size", seg([[10, "Small"], [20, "Medium"], [40, "Large"]], s.params.size ?? 20, (v) => { s.params.size = v; draw(); })));
-        const secs = s.params.speed ? Math.round(1 / s.params.speed) : 8;
-        kids.push(row("Speed", slider(secs, 2, 30, 1, (v) => { s.params.speed = +(1 / v).toFixed(4); }, " s per turn")));
-      } else {
-        kids.push(row("Speed", slider(s.params.speed ?? 1, 0.1, 4, 0.1, (v) => { s.params.speed = v; }, "×")));
-      }
-    }
-    if (d === "move") {
-      const mv = (state.snap && state.snap.moves) || [];
-      if (!s.move && mv.length) s.move = mv[0].id;
-      kids.push(row("Move", mv.length ? pickList([[null, mv.map((m) => [m.id, m.name])]], s.move, (v) => { s.move = v; draw(); }, "Move")
-        : h("div.qe-note", "No saved moves yet - start one on the Effects tab, then Save… → As one of my moves.")));
-    }
-    if (d === "custom" || d === "capture") {
-      if (d === "capture") {
-        const n = s.values ? Object.keys(s.values).length : 0;
-        kids.push(row("From the stage", h("div.qe-note",
-          s.recapture || !btn
-            ? "Saves the programmer's values (colour, position, gobo…) and the effects running on these lights when you press Save."
-            : `Holds ${n} light${n === 1 ? "" : "s"} and ${s.fxList.length} effect${s.fxList.length === 1 ? "" : "s"}. `,
-          btn ? h("button.chip" + (s.recapture ? ".on" : ""), { type: "button",
-            onclick: () => { s.recapture = !s.recapture; draw(); } }, s.recapture ? "Will re-capture on Save" : "Re-capture now") : null)));
-      }
-      const tog = (k, label) => h("button.chip" + (s.mix[k] ? ".on" : ""), { type: "button",
-        onclick: () => { s.mix[k] = !s.mix[k]; draw(); } }, label);
-      kids.push(row(d === "capture" ? "Also" : "Mix", h("div.chip-row", tog("level", "Level"), tog("dim", "Dim"),
-        tog("colour", "Colour"), tog("strobe", "Strobe"), tog("kill", "Blackout"))));
-      if (s.mix.level) kids.push(row("Level", slider(s.level, 5, 100, 5, (v) => { s.level = v; })));
-      if (s.mix.dim) kids.push(row("Dim to", slider(s.dim, 0, 100, 5, (v) => { s.dim = v; })));
-      if (s.mix.colour) kids.push(row("Colour", swatches(SWATCH, s.colour || "#ff0000", (c) => { s.colour = c; draw(); })));
-      if (s.mix.strobe) kids.push(row("Strobe", slider(s.hz, 1, 30, 0.5, (v) => { s.hz = v; }, " Hz")));
-      if (d === "custom" || !s.recapture) {
-        kids.push(row("Effects (up to 4)", chips(FX, s.fxList, (v) => {
-          s.fxList = s.fxList.includes(v) ? s.fxList.filter((x) => x !== v) : [...s.fxList, v].slice(-4);
-          draw();
-        }, { multi: true })));
-      }
     }
     if (d === "go" || d === "release") {
       const pbs = (state.snap && state.snap.playbacks) || [];
@@ -1452,19 +1500,14 @@ function editButton(slot, btn) {
       if (d === "go") kids.push(row("Cue", h("input.qe-num", { type: "number", min: 1, value: s.cue, placeholder: "next",
         oninput: (e) => { s.cue = e.target.value; } })));
     }
-    if (d === "preset") {
-      const presets = (state.snap && state.snap.presets) || [];
-      kids.push(row("Preset", presets.length ? pickList([[null, presets.map((p) => [p.n, p.name])]], +s.preset, (v) => { s.preset = v; draw(); }, "Preset")
-        : h("div.qe-note", "No looks yet - save one with Save… → As a look.")));
-    }
     if (d === "fog") kids.push(row("Output", slider(s.fogLevel, 5, 100, 5, (v) => { s.fogLevel = v; })));
-    if (PACED.has(d)) {
+    if (PACED.has(d) && (s.fxList.length || s.from === "stage")) {
       kids.push(row("Button speed", h("div.qe-line", pickList([[null, RATES]], s.rate, (v) => { s.rate = v; draw(); }, "Button speed"),
         h("label.check", h("input", { type: "checkbox", checked: !!s.free, onchange: (e) => { s.free = e.target.checked; } }),
           h("span", { title: "Ignore the Speed master: this button keeps its own speed" }, "Its own speed"))),
         h("span.qe-note", "Multiplies its effects' speed. Live: scroll on the tile, or right-click it.")));
     }
-    if (FADES.has(d)) {
+    if (FADES.has(d) && (s.bright || s.from === "stage")) {
       const fades = [[0, "None"], [0.5, "0.5 s"], [1, "1 s"], [2, "2 s"], [5, "5 s"]];
       kids.push(row("Fade in", seg(fades, s.fadeIn, (v) => { s.fadeIn = v; draw(); })));
       kids.push(row("Fade out", seg(fades, s.fadeOut, (v) => { s.fadeOut = v; draw(); })));
@@ -1495,14 +1538,14 @@ function editButton(slot, btn) {
     if (!ONE_SHOT.has(d)) {
       const modes = [["hold", "Hold", "On while pressed"], ["latch", "On / off", "Press on, press again off"],
         ["tap", "Timed shot", "One press runs it for the seconds below"]];
-      kids.push(row("Press", seg(modes, s.mode, (v) => {
+      kids.push(row("Press", seg(modes, s.mode || usualMode(s), (v) => {
         s.mode = v;
         if (v === "tap" && s.seconds === "") s.seconds = fxKind ? 1 : 2;
         draw();
       })));
       const secs = s.seconds === "" ? "" : +s.seconds;
-      const SECS = [["", s.mode === "tap" ? "Choose…" : "Never"], [1, "1 second"], [3, "3 seconds"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"]];
-      kids.push(row(s.mode === "tap" ? "Runs for" : "Turn off after", h("div.qe-line",
+      const SECS = [["", (s.mode || usualMode(s)) === "tap" ? "Choose…" : "Never"], [1, "1 second"], [3, "3 seconds"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"]];
+      kids.push(row((s.mode || usualMode(s)) === "tap" ? "Runs for" : "Turn off after", h("div.qe-line",
         pickList([[null, SECS.some(([v]) => v === secs) ? SECS : [...SECS, [secs, `${secs} seconds`]]]], secs, (v) => { s.seconds = v; draw(); }, "Seconds"),
         pair("or", h("input.qe-num", { type: "number", min: 0.1, max: 3600, step: 0.1, value: s.seconds, placeholder: "seconds", "aria-label": "Seconds",
           oninput: (e) => { s.seconds = e.target.value; } })))));
@@ -1517,7 +1560,7 @@ function editButton(slot, btn) {
     }
     if (s.pickKind) qeTab = "does";
     const tabs = { does: s.pickKind ? kids.slice(0, 1) : kids.slice(0, playFrom), look, play: kids.slice(playFrom) };
-    tabsBar.replaceChildren(...[["does", "What it does"], ["look", "Look"], ["play", "How it plays"]].map(([k, l]) =>
+    tabsBar.replaceChildren(...[["does", "What it does"], ["look", "How it looks"], ["play", "How it plays"]].map(([k, l]) =>
       h("button" + (qeTab === k ? ".on" : ""), { role: "tab", "aria-selected": String(qeTab === k), onclick: () => { qeTab = k; draw(); } }, l)));
     body.replaceChildren(tabsBar, h("div.qe-tab", ...tabs[qeTab].filter(Boolean)));
   };
@@ -1527,6 +1570,7 @@ function editButton(slot, btn) {
   const was = JSON.stringify(toButton(s));
 
   const save = async (toSlot = slot) => {
+    if (!kindOf(s)) { toast("Say what it does first: a brightness, a colour, a strobe or an effect", "bad"); return false; }
     const r = await run("quick_set", { page, slot: toSlot, button: toButton(s) });
     // another page picked: it moves there (the first free place)
     if (r.ok && s.toPageOf && s.toPageOf !== page) {
@@ -1550,7 +1594,7 @@ function editButton(slot, btn) {
         await run("quick_move", { page, slot, to_slot: to, copy: true });
         close();
       } }, "Duplicate") : null,
-      btn && EDITABLE.has(s.does) ? h("button.btn", { title: "Its lights and values go into the programmer: change them on stage, then press Update button there",
+      btn && EDITABLE.has(btn.kind) ? h("button.btn", { title: "Its lights and values go into the programmer: change them on stage, then press Update button there",
         onclick: async () => {
           const r = await run("quick_edit", { id: btn.id }, { toast: true });
           if (!r.ok) return;
