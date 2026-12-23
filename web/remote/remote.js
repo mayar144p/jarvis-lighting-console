@@ -8,6 +8,7 @@
 // for a finger; past that it flows like a phone.
 
 import { groupColour } from "../app/groupcolour.js";
+import { matchView } from "./match.js";
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -167,7 +168,21 @@ function setHidden(v, hide) {
   render(true);
 }
 function viewsThere() {
-  return viewsInShow().filter(([k]) => k === "buttons" || !hidden.includes(k));
+  const match = lite.matching ? [["match", "Match"]] : [];
+  return [...match, ...viewsInShow().filter(([k]) => k === "buttons" || !hidden.includes(k))];
+}
+// the desk started (or ended) matching the lights to the real room: this
+// phone turns to it by itself, and back to what it showed
+let matching = false, before = "buttons", matchPage = null;
+function followMatch() {
+  if (!snap || !!lite.matching === matching) return;
+  matching = !!lite.matching;
+  if (matching) { before = view === "match" ? "buttons" : view; setView("match"); }
+  else { matchPage = null; if (view === "match") setView(before); else render(true); }
+}
+function renderMatch(grid) {
+  matchPage = matchPage || matchView(h, act, () => ({ m: lite.matching, snap, lite }));
+  if (!grid.contains(matchPage.el)) grid.replaceChildren(matchPage.el);
 }
 function setView(v) {
   view = v;
@@ -398,6 +413,7 @@ function render(force = false) {
   if (view === "faders") { grid.dataset.key = ""; renderFaders(grid); live(); return; }
   if (view === "cues") { grid.dataset.key = ""; renderCues(grid); live(); return; }
   if (view === "timeline") { grid.dataset.key = ""; renderTimeline(grid); live(); return; }
+  if (view === "match") { grid.dataset.key = ""; renderMatch(grid); live(); return; }
   renderTabs();
   const w = grid.clientWidth || innerWidth;
   const { lay, bs } = pageItems(page);
@@ -837,6 +853,8 @@ function renderTabs() {
 
 // what's on, what's held, the masters - many times a second, no redraw
 function live() {
+  if (!!lite.matching !== matching) followMatch();
+  if (view === "match" && matchPage) matchPage.draw();
   if (view === "faders") liveFaders();
   if (view === "cues") liveCues();
   if (view === "timeline") liveTimeline();

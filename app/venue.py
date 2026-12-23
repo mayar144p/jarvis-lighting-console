@@ -122,7 +122,7 @@ def empty() -> dict:
             "stage": None, "zones": [], "rigging": [], "objects": [],
             "cameras": [], "crowd": {"style": "varied", "density": 0.45,
                                      "show": True},
-            "underlay": None, "shell": None, "orient": {}, "seq": 0}
+            "underlay": None, "shell": None, "orient": {}, "marks": [], "seq": 0}
 
 
 def _next_id(v: dict, prefix: str) -> str:
@@ -421,6 +421,9 @@ def normalise(raw) -> dict:
     v["underlay"] = clean_underlay(raw.get("underlay"))
     v["shell"] = clean_shell(raw.get("shell"))
     v["orient"] = clean_orient(raw.get("orient"))
+    # the crosses taped on the floor to match the lights by (app/engine_match.py)
+    v["marks"] = [[round(_num(p[0], 0, -100, 100), 2), round(_num(p[1], 0, -100, 100), 2)]
+                  for p in raw.get("marks") or [] if isinstance(p, (list, tuple)) and len(p) >= 2][:6]
     return v
 
 

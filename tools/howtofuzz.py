@@ -33,7 +33,7 @@ from app import assistant, console_ai, howto  # noqa: E402
 
 # (the guide section that must answer it - a regex on its title, what the operator wants to do)
 TOPICS: list[tuple[str, list[str]]] = [
-    (r"Lining up", ["align the lights", "line up my moving heads", "calibrate the movers to the room",
+    (r"Matching the real room", ["match the real room", "align the lights", "line up my moving heads", "calibrate the movers to the room",
                     "make the real lights point where the 3d says", "line up the rig with the venue",
                     "get my movers aimed right in a new venue", "fix lights pointing at the wrong spot"]),
     (r"Fixture library", ["patch a light", "add a fixture", "add my chauvet spots", "find a light that isnt in the list",

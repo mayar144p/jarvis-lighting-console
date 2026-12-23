@@ -151,7 +151,7 @@ class ZoneMixin:
         b = venue_mod.bounds(venue_mod.normalise(self.venue))
         inside = b["x0"] - 0.05 <= hit[0] <= b["x1"] + 0.05 and b["z0"] - 0.05 <= hit[1] <= b["z1"] + 0.05
         return {"head": h["head_no"], "x": round(hit[0], 2), "z": round(hit[1], 2), "in_room": inside,
-                "lined_up": bool(h.get("align")),
+                "matched": bool(h.get("match")),
                 "summary": f"the beam lands at {hit[0]:.1f}, {hit[1]:.1f} m" + ("" if inside else " - outside the room drawn")}
 
     # ------------------------------------------------------------------

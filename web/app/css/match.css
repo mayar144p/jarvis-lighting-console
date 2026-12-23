@@ -1,0 +1,95 @@
+/* Match the real room: the window on the desk (matchroom.js) and the same on
+   a phone (remote/match.js), which loads this file too. */
+
+/* the plan */
+.mp-box { position: relative; min-width: 0; min-height: 0; width: 100%; height: 100%; }
+.mp { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.mp-room { fill: color-mix(in srgb, var(--text) 3%, var(--well)); stroke: var(--line-strong); stroke-width: 2; }
+.mp-grid { stroke: color-mix(in srgb, var(--text) 4%, transparent); stroke-width: 1; fill: none; }
+.mp-floor { fill: color-mix(in srgb, var(--text) 3%, transparent); stroke: var(--line-strong); stroke-dasharray: 2 5; }
+.mp-stage { fill: var(--raised); stroke: var(--line-strong); }
+.mp-thing { fill: var(--panel); stroke: var(--line); }
+.mp-word { fill: var(--text-3); font-size: var(--t-s); text-anchor: middle; }
+.mp-truss { stroke: color-mix(in srgb, var(--text-3) 28%, transparent); }
+.mp-light { fill: var(--well); stroke: var(--text-3); stroke-width: 1.5; }
+.mp-light.done { fill: var(--go); stroke: none; }
+.mp-light.now { fill: var(--lit); stroke: color-mix(in srgb, var(--lit) 30%, transparent); stroke-width: 6; }
+.mp-beam { fill: color-mix(in srgb, var(--lit) 16%, transparent); pointer-events: none; }
+.mp-beam.all { fill: color-mix(in srgb, var(--lit) 7%, transparent); }
+.mp-pool { fill: color-mix(in srgb, var(--lit) 34%, transparent); pointer-events: none; }
+.mp-dim { stroke: var(--blind); stroke-width: 1; stroke-dasharray: 4 3; }
+.mp-tag { fill: var(--well); }
+.mp-tag-txt { fill: var(--blind); font-size: var(--t-s); font-weight: 600; text-anchor: middle; }
+.mp-light-no { fill: var(--text); font-size: var(--t-s); font-weight: 600; text-anchor: middle; }
+.mp-mark path { stroke: var(--text-2); stroke-width: 3; stroke-linecap: round; fill: none; }
+.mp-mark circle { fill: var(--raised); }
+.mp-mark text { fill: var(--text-2); font-size: var(--t-xs); font-weight: 600; text-anchor: middle; }
+.mp-mark .mp-hit { fill: transparent; }
+.mp-mark.on path { stroke: var(--blind); }
+.mp-mark.on circle:not(.mp-hit) { fill: var(--blind); }
+.mp-mark.on text { fill: var(--on-colour); }
+.mp-mark.got path { stroke: var(--go); }
+.mp-mark.got circle:not(.mp-hit) { fill: var(--go); }
+.mp-mark.got text { fill: var(--go-ink); }
+
+/* the arrows */
+.mp-pad { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 6px; width: 212px; height: 176px; margin: 0 auto; }
+.mp-arrow { display: grid; place-items: center; min-width: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--raised); color: var(--text); cursor: pointer; touch-action: none; }
+.mp-arrow:hover { background: var(--hover); }
+.mp-arrow:active { background: var(--pressed); }
+.mp-arrow svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.mp-arrow.up { grid-area: 1 / 2; }
+.mp-arrow.left { grid-area: 2 / 1; }
+.mp-arrow.right { grid-area: 2 / 3; }
+.mp-arrow.down { grid-area: 3 / 2; }
+.mp-mid { grid-area: 2 / 2; align-self: center; text-align: center; font-size: var(--t-xs); line-height: 1.2; color: var(--text-3); }
+
+/* the window on the desk */
+.modal:has(.mr) { width: min(1160px, 96vw); height: min(780px, 92vh); display: flex; flex-direction: column; }
+.modal-body:has(> .mr) { flex: 1; min-height: 0; padding: 0; overflow: hidden; }
+.mr { display: grid; grid-template-columns: minmax(0, 1fr) calc(360px * var(--ctl)); height: 100%; min-height: 0; }
+.mr-left { min-width: 0; min-height: 0; background: var(--well); }
+.mr-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 18px 18px 16px; border-left: 1px solid var(--line); overflow-y: auto; }
+.mr-side h3 { margin: 0; font-size: var(--t-xl); font-weight: 600; color: var(--text); }
+.mr-side p { margin: 0; }
+.mr-side .grow { flex: 1; }
+.mr-say { color: var(--text-2); }
+.mr-tip { color: var(--text-3); font-size: var(--t-s); }
+.mr-count { margin-bottom: -10px; color: var(--text-3); font-size: var(--t-s); }
+.mr-big { font-size: var(--t-l); color: var(--text-2); }
+.mr-big b { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; margin-left: 2px; border-radius: 50%; background: var(--blind); color: var(--on-colour); }
+.mr-go { flex: none; min-height: calc(48px * var(--ctl)); font-size: var(--t-l); font-weight: 600; }
+.mr-way { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: var(--t-s); line-height: 1.3; }
+.mr-way span { flex: 1; }
+.mr-way .btn { flex: none; }
+.mr-row { display: flex; gap: 6px; justify-content: space-between; }
+.mr-note { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--blind-line); border-radius: var(--r); background: var(--blind-face); color: var(--blind); font-size: var(--t-s); line-height: 1.3; }
+.mr-note span { flex: 1; }
+.mr-note .btn { flex: none; }
+.mr-news { padding: 8px 10px; border-left: 3px solid var(--line-strong); color: var(--text-2); font-size: var(--t-s); }
+.mr-marks { display: flex; flex-direction: column; gap: 4px; }
+.mr-mark { display: flex; align-items: center; gap: 10px; min-height: calc(38px * var(--ctl)); padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: var(--raised); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.mr-mark:hover { background: var(--hover); }
+.mr-mark b { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--pressed); font-size: var(--t-s); }
+.mr-mark.on { border-color: var(--blind-line); }
+.mr-mark.on b { background: var(--blind); color: var(--on-colour); }
+.mr-lights { flex: 1 1 132px; min-height: 96px; overflow-y: auto; margin: 0 -6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.mr-light { display: flex; align-items: center; gap: 8px; width: 100%; min-height: calc(30px * var(--ctl)); padding: 0 6px; border: 0; border-radius: var(--r); background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
+.mr-light:hover { background: var(--hover); }
+.mr-light.on { background: var(--select); color: var(--text); }
+.mr-no { flex: none; min-width: 22px; color: var(--text-3); }
+.mr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-off { flex: none; color: var(--text-3); font-size: var(--t-s); }
+.mr-off.good { color: var(--go); }
+.mr-off.bad { color: var(--blind); }
+.mr-dots { display: flex; gap: 4px; flex: none; }
+.mr-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--pressed); }
+.mr-dots i.on { background: var(--blind); }
+.mr-dots i.got { background: var(--go); }
+.mr-steps { display: flex; gap: 4px; margin: 0 auto 0 12px; padding: 0; list-style: none; counter-reset: st; }
+.mr-steps button { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--text-3); font: inherit; font-size: var(--t-s); cursor: pointer; }
+.mr-steps button::before { counter-increment: st; content: counter(st); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--pressed); color: var(--text-2); font-size: var(--t-xs); }
+.mr-steps .on button { color: var(--text); opacity: 1; }
+.mr-steps .on button::before { background: var(--lit); color: var(--lit-ink); }
+.mr-steps .done button::before { background: var(--go); color: var(--go-ink); content: "✓"; }
+.modal-head:has(.mr-steps) h2 { flex: none; }

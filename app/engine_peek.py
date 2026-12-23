@@ -48,6 +48,7 @@ class PeekMixin:
             for k, v in list(d.items()):
                 if type(v) in (dict, list, set):
                     d[k] = copy.copy(v)
+            d["matching"] = None                     # (matching the lights is the desk's, not a picture's)
             d["prog_refs"] = copy.deepcopy(d.get("prog_refs") or {})
             s.programmer = {} if bare else {n: dict(r) for n, r in self.programmer.items()}
             s.fx = [] if bare else [self._fx_copy(f) for f in self.fx]

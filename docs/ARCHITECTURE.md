@@ -200,7 +200,8 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   the store and render. The pages of the left column are `usePage()` in
   `workspaces.js` (check, lights, room, connect, program, cues, buttons,
   timeline, play). `setupscreen.js` is Lights (the patch, each universe, the
-  lights picked); `selbar.js` is the bar of what is selected on Program;
+  lights picked; the pictures are `lightpics.js`: each light's 3D photographed
+  once by `web/js/stage/portrait.js` and kept in the browser); `selbar.js` is the bar of what is selected on Program;
   `setuppages.js` is the Checklist, Room and Connect, fed
   their steps by `modehub.js`. `settings.js` holds every settings page:
   Settings shows the ones about this desk, Connect the ones about what it
@@ -213,6 +214,13 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   rests on (anything with `data-peek`) in the live one and the 3D. The desk
   works both out in `app/engine_peek.py`, on a copy of itself with no outputs.
   (`app/engine_rehang.py` gives every light its place when the room changes.)
+* Matching the real room: a pan / tilt in a cue or the programmer means the
+  light *as drawn*. `app/match.py` (pure) works out from two to four marks how
+  the real light hangs; `app/engine_match.py` holds the session (one, whoever
+  shows it) and gives each light a sender that `merge.py` calls last, so what
+  goes out lights the same spot in the real room. `web/app/matchplan.js` is
+  the plan and the arrows, used by the window (`matchroom.js`) and the
+  phone (`web/remote/match.js`).
 * Starter looks: `app/starters.py` (the recipes), `app/engine_starters.py`
   (offering and keeping them, worked out on a copy of the desk),
   `web/app/starters.js` (the window).

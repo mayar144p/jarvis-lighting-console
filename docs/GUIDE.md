@@ -11,8 +11,8 @@ runs it.
 | Page | What it is for |
 |---|---|
 | **Checklist** | what is still to do before the show, in order, with the next thing at the top |
-| **Lights** | every light: number, name, maker, mode, address, with a strip for each universe. **+ Add lights**, **Import** (a plot, a CSV, a fixture file), **Auto-address**, **Find nodes**; **⋯** has the DMX map, RDM, *Match colours across brands…* and the *Fixture library…*. Pick a light and its settings are beside the list |
-| **Room** | the room from above with every light where it hangs, and beside it the room's shape and rigging, lining up, the zones, where beams may go, each light's own range and the sky |
+| **Lights** | every kind of light with its picture and its lights by number and address (**Table** has them one on a line), with a strip for each universe. **+ Add lights**, **Import** (a plot, a CSV, a fixture file), **Auto-address**, **Find nodes**; **⋯** has the DMX map, RDM, *Match colours across brands…* and the *Fixture library…*. Pick a light, or a kind for all of its lights: where they hang and their settings are beside the list, and **Light it up** shows which one it is in the real room |
+| **Room** | the room from above with every light where it hangs, and beside it the room's shape and rigging, matching it with the real lights, the zones, where beams may go, each light's own range and the sky |
 | **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, songs, MIDI controllers, phones, requests, Stream Deck and OSC, a spare desk. **Something else…** adds what most desks don't have: Philips Hue lamps, video over the network (NDI), timecode. Pick one and its settings are beside the list |
 | **Program** | pick lights on the left, set them in the middle: *Saved*, *Colour*, *Position*, *Beam*, *Effects* (and *Laser* or *Special FX* when one is picked). **Level** with **Full** and **Out** stands beside every tab |
 | **Cues** | the cue lists, and every cue of the one picked |
@@ -910,46 +910,52 @@ the trusses at their real angle, and each light turned with its truss
 (selected lights in yellow). Drag on it and every selected light points at
 that spot. The pan/tilt dials still move each light's own pan and tilt.
 
-### Lining up a venue (the real lights match the desk)
+### Matching the real room (line up the lights)
 
-*Where:* Room → Line up…
+*Where:* Room → Match…
 
-The desk aims a light from where it thinks the light hangs and which way it
-faces. In a real venue those are never exact, so line the rig up once per
-venue; it's saved with the show.
+In a new venue a moving light never hangs exactly as it is drawn: a little to
+the side, not quite level, turned round. So it isn't aimed right, and your
+movers miss. Match the rig once per venue and the desk knows how each light really hangs. From then on a light you move in the
+3D goes to that same place in the real room, and so do your saved cues,
+buttons and effects, also the ones you made at home. It is saved with the
+show.
 
-1. **Build the room roughly.** Room → Choose a room… (club,
-   concert...), with its real size. In **Arrange**, put the trusses at their
-   real height and position (measure from the middle of the back wall:
-   x across, z towards the audience, metres) and draw the dance floor zone.
-2. **Hang each light where it really is.** Drag it onto its truss, or type
-   its position; set its **Hang** (hung, standing, on a boom...). A light hung
-   the other way round to the rest: **Invert pan / Invert tilt** in its
-   menu (right-click it), or **Limits and orientation…** there.
-3. **Mark the floor.** Two or three spots far apart: the middle of the dance
-   floor, its left and right, the DJ booth - the desk lists the room's own
-   spots - or tape a cross somewhere and keep it as a room mark.
-4. **Line up.** Room → **Line up…** (or a light's own
-   menu). One step at a time: the light comes on alone and the desk points it
-   at a mark by itself (the two marks furthest apart). Nudge the REAL light
-   onto it with the arrows (**Fine** for the last bit) and press **It's on
-   the mark ✓**; then the second mark. The desk works it out, says
-   **Lined up**, and **Next light ▶** goes on; a tick shows each light done.
-   If the arrows move it the wrong way, that link has Invert / Swap; another
-   spot is under **Use a different spot**.
-5. **Check.** Aim the whole rig at a spot (Position → room map, or a
-   palette like Spread out) and look at the floor. If the box said the marks
-   disagree by more than a few degrees, that light's height or position in
-   the room is off: fix it in Arrange and line it up again.
+1. **Draw the room.** Room → Choose a room…, with its real width and depth,
+   and in **Arrange** the lights about where they hang. Half a metre off is
+   fine: the desk finds the rest by itself.
+2. **Put the crosses down.** Room → **Match…** shows four crosses on the plan
+   and how far each one is from the wall and the stage. Tape them on the real
+   floor. Drag a cross on the plan if something stands there, then press
+   **The crosses are down**.
+3. **Put each light on its cross.** The desk is live and one light comes on
+   alone, already near the cross. Move the real beam onto it with the
+   arrows (a tap is 5 cm, held down it runs; the keyboard's arrows work too)
+   or drag on the plan, and press **It's on the cross**. The desk goes to the
+   next cross, and to the next light as soon as it is sure: two to four
+   crosses each.
+4. **Nowhere near it, or the arrows send it the wrong way?** Press
+   **Try another way round** until the beam comes close. The light hangs back
+   to front or runs backwards, and the desk remembers which. A cross it can't
+   get to: **It can't reach this one**.
+5. **Check.** Click anywhere on the plan and every light goes there. If one
+   lands beside the others, click it in the list to match it again.
 
-The **Plot** (Windows → Plot) shows the rig flat with every light's number -
-handy to walk the room and tick lights off.
+**From a phone.** **Do it from a phone…** at the top of the window shows the
+code to scan. The phone follows the desk's step and has the arrows, so you can
+stand at the cross instead of running back to the desk.
+
+The list says how close each light comes ("within 4 cm"). Lights with only
+coarse pan and tilt move in steps and land within 10 to 50 cm. If a whole truss
+hangs somewhere else than drawn, the desk says by how much and allows for it.
+A light you hang somewhere else in Arrange has to be matched again. **Forget
+the matches**, under the list, puts these lights back as they are drawn.
 
 ### The room the lights know: teach it by pointing
 
 *Where:* Room → Teach by pointing…
 
-Once a light is lined up, the desk knows exactly where its beam lands on the
+Once a light is matched, the desk knows exactly where its beam lands on the
 floor - so the light itself can show the desk the room. **Room → Zones →
 Teach by pointing…** (or the command bar, or Arrange → Add):
 
@@ -1574,6 +1580,9 @@ python tools/artnet_loopback.py   # local receiver: bytes, sequence, 40 Hz
 
 then an Art-Net viewer or Wireshark, then one cheap fixture, then the rig.
 
+**Matching the lights.** While the desk matches the lights to the real room, the
+phone shows a **Match** page with the arrows: see *Matching the real room*.
+
 ### Safety
 
 * `CONSOLE_DRY_RUN=true` (default): frames are built and counted, never sent.
@@ -1736,14 +1745,14 @@ show.
 
 *Where:* Help (?)
 
-1. **Ask the copilot.** "How do I line up the lights?", "what is a gobo?" - the
+1. **Ask the copilot.** "How do I match the real room?", "what is a gobo?" - the
    answer comes from this guide, as numbered steps with the real button names.
    Tap a button name to see it lit up on the screen; tick the steps as you go.
 2. **Open it for me.** On an answer, it opens the window it is about.
 3. **Show me step by step.** One step at a time over the real screen, with the
    button to press lit up; pressing it moves on. Esc stops.
 4. **Search.** Type in the command bar (/): a topic ("strobe safety"), a word
-   ("gobo") or a button's name ("line up") finds it.
+   ("gobo") or a button's name ("match") finds it.
 5. **What's this?** Help (?) → **What's this?** (or Shift+F1), then click
    anything to see what it is; **Explain this screen** explains where you are.
 6. **Hints.** When something looks stuck (blackout on, the master at 0, a

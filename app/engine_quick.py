@@ -1371,6 +1371,8 @@ class QuickMixin:
         self._sound_overrides(out)
         self._desk_overrides(out, skip_parked=skip_parked)
         self._own_strobes(out)
+        if self.__dict__.get("matching"):
+            self._match_overrides(out)
         return out
 
     def _quick_override_vals(self) -> dict:

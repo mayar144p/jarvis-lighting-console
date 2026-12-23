@@ -1310,144 +1310,6 @@ class FxLayerMixin:
                       and tr.get("min") is not None else (-135.0, 135.0))
         return float(pmin), float(pmax), float(tmin), float(tmax)
 
-    # spots that make good line-up marks: the dance floor, the DJ, the stage,
-    # the operator's own taped marks - where this light plays; the bar or the
-    # VIP (maybe another room) only when nothing else is reachable
-    LINEUP_MAIN = ("floor", "front", "back", "left", "right", "middle", "dj", "stage")
-
-    def _lineup_marks(self, h: dict, avoid: tuple | None = None) -> list[dict]:
-        """The two marks this light should be lined up on: ones it can really
-        reach at a steep enough angle (a beam skimming the floor far away is
-        a long smear, no good to aim by), as far apart as such marks go.
-        `avoid` (x, z): the first mark is already there - one second mark,
-        well away from it (two marks at the same place tell nothing)."""
-        import math
-        hy = float(h.get("y") or 0) or 3.0
-
-        def reachable(limit: float) -> list[dict]:
-            out = []
-            for s in self._move_spots():
-                if str(s["key"]).startswith("cell"):
-                    continue
-                try:
-                    got = self._aim_solve(h, float(s["x"]), 0.0, float(s["z"]))
-                except Exception:  # noqa: BLE001 - a spot the maths can't do is just not a mark
-                    got = None
-                if got is None:
-                    continue
-                d = math.hypot(float(s["x"]) - float(h.get("x") or 0), float(s["z"]) - float(h.get("z") or 0))
-                if d > limit:
-                    continue
-                main = s["key"] in self.LINEUP_MAIN or str(s["key"]).startswith("mark:")
-                out.append({**s, "main": main, "d": d})
-            return out
-        good = reachable(max(4.0, hy * 2.75))          # (more than ~70 degrees off straight down)
-        if avoid is not None:
-            ax, az = float(avoid[0]), float(avoid[1])
-            gap = lambda s: math.hypot(float(s["x"]) - ax, float(s["z"]) - az)  # noqa: E731
-            # a second mark well away from the first: the furthest the light can
-            # reach (a little further out when nothing near is far enough)
-            for pool in (good, reachable(max(6.0, hy * 4.0))):
-                far = [s for s in pool if gap(s) >= 2.5]
-                if far:
-                    best = max(far, key=lambda s: (s["main"], gap(s)))
-                    good = [best]
-                    break
-            else:
-                return []
-
-        def pair(cands):
-            best, far = [], 1.5                       # (two marks at least 1.5 m apart)
-            for a in range(len(cands)):
-                for b in range(a + 1, len(cands)):
-                    gap = math.hypot(cands[a]["x"] - cands[b]["x"], cands[a]["z"] - cands[b]["z"])
-                    if gap > far:
-                        far, best = gap, [cands[a], cands[b]]
-            return best
-        mine = [s for s in good if str(s["key"]).startswith("mark:")]
-        out = good[:1] if avoid is not None else (pair(mine) or pair([s for s in good if s["main"]]) or pair(good))
-        if not out:
-            out = sorted(good, key=lambda s: (not s["main"], s["d"]))[:1]
-        # said in full here: "Back" alone could be anywhere
-        whole = {"floor": "the middle of the dance floor", "front": "the front of the dance floor",
-                 "back": "the back of the dance floor", "left": "the left of the dance floor",
-                 "right": "the right of the dance floor", "middle": "the middle of the room", "dj": "the DJ",
-                 "stage": "the stage"}
-        return [{"key": s["key"], "label": whole.get(s["key"], s["label"]), "x": s["x"], "z": s["z"]} for s in out]
-
-    def _a_line_up_marks(self, head=None, avoid_x=None, avoid_z=None, **_):
-        """The two marks to line this light up on (a question: changes nothing).
-        With avoid_x / avoid_z (the first mark): one second mark, well away."""
-        rows = [self._head(int(head))] if head not in (None, "") else self._require_selection()[:1]
-        if not rows:
-            raise ValueError("select the light to line up")
-        h = rows[0]
-        avoid = (float(avoid_x), float(avoid_z)) if avoid_x not in (None, "") and avoid_z not in (None, "") else None
-        ms = self._lineup_marks(h, avoid)
-        name = h.get("name") or f"light {h['head_no']}"
-        return {"head": h["head_no"], "marks": ms,
-                "summary": f"{name}: line it up on " + (" and ".join(m["label"] for m in ms) or "a spot you tap on the plan")}
-
-    def _a_line_up(self, head=None, x=None, z=None, y=0.0, solve=False, clear=False, undo_mark=False, **_):
-        """Line a light up with the real one: point the REAL light at a mark
-        on the floor (the Position controls), say where the mark is (`x`
-        across, `z` from the back wall, metres) - repeat for 2-3 marks -
-        then `solve`: the desk learns where that light's pan and tilt zero
-        really are, and from then on every aim, spot, move and the 3D agree
-        with it.  `clear` forgets it; `undo_mark` drops the last mark."""
-        import math
-        rows = [self._head(int(head))] if head not in (None, "") else self._require_selection()[:1]
-        if not rows:
-            raise ValueError("select the light to line up")
-        h = rows[0]
-        if "pan" not in h["map"] or "tilt" not in h["map"]:
-            raise ValueError(f"{h.get('name') or h['head_no']} can't pan and tilt")
-        name = h.get("name") or f"light {h['head_no']}"
-        if _truthy(clear):
-            h.pop("align", None)
-            h.pop("align_marks", None)
-            return {"head": h["head_no"], "summary": f"{name}: line-up forgotten"}
-        marks = list(h.get("align_marks") or [])
-        if _truthy(undo_mark):
-            marks = marks[:-1]
-            h["align_marks"] = marks
-            return {"head": h["head_no"], "marks": len(marks), "summary": f"{name}: {len(marks)} mark(s)"}
-        if not _truthy(solve):
-            if x in (None, "") or z in (None, ""):
-                raise ValueError("say where the mark is: x (across) and z (from the back wall), in metres")
-            pmin, pmax, tmin, tmax = self._aim_span(h)
-            fp = self._move_now(h, "pan") / max(1, attr_domain(h, "pan"))
-            ft = self._move_now(h, "tilt") / max(1, attr_domain(h, "tilt"))
-            marks.append({"x": float(x), "y": float(y or 0.0), "z": float(z),
-                          "pan": round(pmin + fp * (pmax - pmin), 3), "tilt": round(tmin + ft * (tmax - tmin), 3)})
-            h["align_marks"] = marks[-6:]
-            n = len(h["align_marks"])
-            return {"head": h["head_no"], "marks": n,
-                    "summary": f"{name}: mark {n} kept" + (" - one more makes it surer" if n < 2 else "")}
-        if not marks:
-            raise ValueError("point the real light at a mark and keep it first")
-        bare = {k: v for k, v in h.items() if k not in ("align", "align_marks")}
-        dps, dts = [], []
-        for m in marks:
-            got = self._aim_solve(bare, m["x"], m["y"], m["z"], near=(m["pan"], m["tilt"]), closest=True)
-            if got is None:
-                continue
-            dps.append((got[2] - m["pan"] + 180.0) % 360.0 - 180.0)
-            dts.append(got[3] - m["tilt"])
-        if not dps:
-            raise ValueError("those marks can't be reached from where this light is placed - check its position")
-        op = round(sum(dps) / len(dps), 2) or 0.0          # (never "-0.0")
-        ot = round(sum(dts) / len(dts), 2) or 0.0
-        err = max(math.hypot(a - op, b - ot) for a, b in zip(dps, dts))
-        h["align"] = {"pan": round(op, 2), "tilt": round(ot, 2)}
-        h.pop("align_marks", None)
-        warn = ""
-        if len(dps) > 1 and err > 3.0:
-            warn = (f" - the marks disagree by up to {err:.1f} degrees: check where the light is placed "
-                    "(height, position) and which way up it hangs")
-        return {"head": h["head_no"], "align": dict(h["align"]), "spread": round(err, 2), "marks": len(dps),
-                "summary": f"{name} lined up: pan {op:+.1f} deg, tilt {ot:+.1f} deg from {len(dps)} mark(s)" + warn}
-
     def _aim_heads(self, h: dict, tx: float, ty: float, tz: float, near=None,
                    spread: float = 0.0, cells=None):
         """Per-head tilts for a multi-head light (a Wave 360: one bar that
@@ -1622,7 +1484,9 @@ class FxLayerMixin:
             return {}
         import time as _t
         now = _t.monotonic()
-        got = self._resolve_head(h, self._programmer_now(now).get(n) or {}, self._active_playbacks(now))
+        # (as it was asked for: the output turns an upside-down light round itself)
+        bare = {k: v for k, v in h.items() if k != "orient"}
+        got = self._resolve_head(bare, self._programmer_now(now).get(n) or {}, self._active_playbacks(now))
         return self._pt_keys(got)
 
     def _pt_glide_start(self, nums, tau: float, before: dict | None = None) -> None:

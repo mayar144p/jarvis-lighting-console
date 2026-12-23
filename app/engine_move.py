@@ -295,11 +295,11 @@ class MoveMixin:
         """The patch as the frame builder sees it: with floor_lock on, each
         mover carries its floor range as its limits, so cues and aims can't
         leave the dance floor either."""
-        conf = self._confiners()
-        if not self.floor_lock and not conf:
+        conf, real = self._confiners(), self._matchers()
+        if not self.floor_lock and not conf and not real:
             return self.patch
         fl = self._floor_limits() if self.floor_lock else {}
-        key = (self.patch_rev, id(fl), id(conf))
+        key = (self.patch_rev, id(fl), id(conf), id(real))
         cache = getattr(self, "_frame_patch_cache", None)
         if cache and cache[0] == key:
             return cache[1]
@@ -308,6 +308,9 @@ class MoveMixin:
             if h["head_no"] in conf:
                 # keep-out / stay-in zones: the frame merge holds its beam
                 h = dict(h, confine=conf[h["head_no"]])
+            if h["head_no"] in real:
+                # matched to the real light: its pan and tilt, made the real one's
+                h = dict(h, to_real=real[h["head_no"]])
             if h["head_no"] not in fl:
                 out.append(h)
                 continue

@@ -30,8 +30,8 @@ _HOWTO = re.compile(
 
 # operator words -> the guide's words (whole words, lower case)
 SYNONYMS: dict[str, str] = {
-    "align": "line up lining mark marks", "alignment": "line up lining mark", "calibrate": "line up lining",
-    "calibration": "line up lining", "line": "line up lining", "lineup": "line up lining", "focus": "line up aim",
+    "align": "match matching real line mark marks", "alignment": "match matching real line mark", "calibrate": "match matching real line",
+    "calibration": "match matching real line", "aimed": "match matching aim position", "line": "match matching real line", "lineup": "match matching real line", "focus": "match line up aim",
     "aim": "aim aiming position point follow", "point": "aim position", "patch": "add fixture library patch address",
     "patching": "add fixture library patch address", "address": "address dmx patch", "fixture": "fixture library add",
     "fixtures": "fixture library add", "light": "fixture", "lights": "fixture", "add": "add fixture",
@@ -169,7 +169,7 @@ PHRASES: dict[str, str] = {
     "check for updates": "newer haze update", "room size": "venue room size arrange",
     "screen darker": "look themes dark show dark", "slower when following": "follow speed slow",
     "when following": "follow speed", "3d camera": "visualiser camera view", "new version": "newer haze update", "two desks": "backup desk",
-    "timecode": "timeline timecode ltc", "wrong spot": "line up lining mark", "window layout": "workspaces",
+    "timecode": "timeline timecode ltc", "wrong spot": "match matching real line mark", "window layout": "workspaces",
     "hide the 3d": "workspaces no 3d", "earlier version": "shows versions", "acts weird": "report problem light",
     "problem report": "report bug", "tips off": "look help tips", "circle movement": "effects movement circle",
     "colour chase": "effects chase", "color chase": "effects chase", "dimmer chase": "effects chase dimmer",
@@ -268,7 +268,7 @@ def card(title: str, body: str, where: list | None = None) -> dict:
     is (the first menu path), the steps (each a short bold lead and its
     text) and anything else as notes - so an answer reads at a glance.
 
-        {"topic", "summary", "where": ["Set up", "Line up with the real lights…"],
+        {"topic", "summary", "where": ["Set up", "Match…"],
          "steps": [{"title", "text"}], "notes": [str]}
     """
     paras = [p for p in reflow(body).split("\n") if p.strip()]

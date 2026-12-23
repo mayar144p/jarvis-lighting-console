@@ -853,8 +853,8 @@ page overwrite.
   fixture name the desk doesn't know is no longer patched as a PAR because
   "par" is inside it ("Sparkular").  **ADJ Encore FR150z** (and FR50z / FR
   Pro) is a fresnel, not a strobe unit; its strobe ranges were already right.
-- **Line up:** two marks the light can reach (taped marks, the dance floor,
-  the DJ), never the bar / VIP, each step shown.
+- **Line up** (now Match the real room): two marks the light can reach (taped
+  marks, the dance floor, the DJ), never the bar / VIP, each step shown.
 - **A newer Haze is out:** a version tag builds and publishes the
   installers; the installed desk says so (it never installs by itself).
 - **Screens clicked through** in a real browser (`tools/behave.mjs`, in CI).

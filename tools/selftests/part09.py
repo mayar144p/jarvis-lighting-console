@@ -9198,11 +9198,84 @@ def test_inverted_aim_matches() -> None:
             e.shutdown()
 
 
-def test_line_up() -> None:
-    """Line up with the real light: a light whose pan/tilt zero is off (+7
-    / -3 degrees) pointed at three floor marks by hand - the desk learns the
-    error, then aims it onto any spot and the 3D draws it there."""
-    print("Line up a light with the real one")
+class _RealRig:
+    """A pretend real rig: each light hung a bit off, leaning, its zero
+    anywhere, some turned round or running backwards.  All it knows is the
+    DMX on the cable, and all it tells is where each beam lands - what an
+    operator sees."""
+
+    def __init__(self, e, seed=5, off=0.3, tip=1.5):
+        import random
+        from app import match
+        self.e, self.m, r = e, match, random.Random(seed)
+        self.truth, rigs = {}, {}
+        for h in e.patch:
+            if "pan" not in h["map"]:
+                continue
+            rig = rigs.setdefault((h.get("mount") or {}).get("rig"), {
+                "at": [r.uniform(-off, off) for _ in range(3)], "lean": [r.uniform(-tip, tip), r.uniform(-tip, tip)],
+                "turn": r.choice([0, 180]), "back": r.random() < 0.4, "swap": r.random() < 0.3})
+            self.truth[h["head_no"]] = {**match.START, "pan": rig["turn"] + r.uniform(-5, 5), "tilt": r.uniform(-2, 2),
+                                        "at": tuple(c + r.uniform(-0.05, 0.05) for c in rig["at"]),
+                                        "lean": tuple(c + r.uniform(-0.3, 0.3) for c in rig["lean"]),
+                                        "swap": rig["swap"], "pan_back": rig["back"]}
+
+    def wire(self, n, frames=None):
+        h = self.e._head(n)
+        buf = (frames or self.e.build_frames())[h["universe"]]
+        out = []
+        for role in ("pan", "tilt"):
+            i = h["address"] - 1 + h["map"].index(role)
+            if role + "_fine" in h["map"]:
+                out.append((buf[i] * 256 + buf[h["address"] - 1 + h["map"].index(role + "_fine")]) / 65535)
+            else:
+                out.append(buf[i] / 255)
+        return out
+
+    def lands(self, n, y=0.0, frames=None):
+        """(x, z) where the real light's beam meets the level y, or None."""
+        o, d = self.m.Light.ray(self.e._match_light(self.e._head(n)), self.wire(n, frames), self.truth[n])
+        k = (y - o[1]) / d[1] if d[1] < -1e-4 else -1
+        return (o[0] + d[0] * k, o[2] + d[2] * k) if k > 0 else None
+
+    def operator(self, n_max=400):
+        """Someone who looks at the floor and presses what the window offers."""
+        e, others, here = self.e, 0, 0
+        for _ in range(n_max):
+            s = e.matching_public()
+            if not s or s["step"] != "aim":
+                return {"others": others, "here": here}
+            m = s["marks"][s["mark"]]
+
+            def far():
+                p = self.lands(s["head"])
+                return math.hypot(p[0] - m["x"], p[1] - m["z"]) if p else 99
+
+            for _way in range(17):                  # not near it, or the arrows send it away: another way round
+                start = far()
+                if start < 1.5 or not s["first"] or _way > 8:
+                    for _k in range(12):            # the arrows, until it is on the cross
+                        hit = self.lands(s["head"])
+                        dx, dz = (m["x"] - hit[0], m["z"] - hit[1]) if hit else (0.5, 0.5)
+                        if math.hypot(dx, dz) < 0.03 or _k > 1 and far() > start + 0.3:
+                            break
+                        e.act("match_room", step="move", right=round(dx, 2), away=round(dz, 2))
+                    if far() < (0.4 if "pan_fine" in e._head(s["head"])["map"] else 0.8):
+                        break
+                e.act("match_room", step="other")
+                others += 1
+            e.act("match_here")
+            here += 1
+        return {"others": others, "here": here, "stuck": True}
+
+
+def test_match_room() -> None:
+    """Match the real room: with a rig that hangs beside its drawing, leans,
+    and has lights turned round, running backwards and swapped, the operator
+    puts the beams on a few marks - and from then on what is put somewhere in
+    the 3D lands there for real: aims, cues made before, effects; the 3D shows
+    where the real beams are."""
+    print("Match the desk to the real room")
     from app import engine as eng
 
     with tempfile.TemporaryDirectory() as td:
@@ -9210,53 +9283,130 @@ def test_line_up() -> None:
         db = tmp / "a.db"
         fixtures.seed_generics(db)
         fixtures.create_profile(db, "TestCo", "Mover2", "5ch",
-                                ["Pan = -270..270", "Pan fine", "Tilt = -117..117", "Tilt fine", "Dimmer"])
+                                ["Pan = -270..270", "Pan fine", "Tilt = -135..135", "Tilt fine", "Dimmer"])
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
-            e.act("add_heads", query="Mover2", mode="5ch", qty=1, universe=1, address=1)
-            h = e.patch[0]
-            n = h["head_no"]
-            e.act("set_place", head=n, x=-1, y=6, z=2)
-            e.act("select_heads", heads=[n])
-            r = e.act("line_up", solve=True)
-            check("no marks: it asks for one", not r.get("ok", True), str(r))
-            for x, z in ((0, 6), (3, 8), (-3, 5)):
-                e.patch[0]["align"] = {"pan": 7, "tilt": -3}       # the real light, on the mark
+            e.act("venue_template", name="club")
+            e.act("add_heads", query="Mover2", mode="5ch", qty=8, universe=1, address=1)
+            nums = [h["head_no"] for h in e.patch]
+            e.act("select_heads", heads=nums)
+            # a cue made at home, on the drawing
+            e.act("aim_at", x=1.5, y=0, z=8)
+            e.act("set_intensity", level=100)
+            e.act("record_cue", playback=1, name="On the floor")
+            e.act("clear_programmer")
+            rig = _RealRig(e)
+            before = e.build_frames()
+            e.act("match_room", step="start", heads=nums)
+            s = e.matching_public()
+            check("it offers four marks, well apart, on the free floor", len(s["marks"]) == 4
+                  and min(math.hypot(a["x"] - b["x"], a["z"] - b["z"]) for a in s["marks"] for b in s["marks"] if a is not b) > 2.5
+                  and all(m["deep"] == "stage" and m["deep_m"] > 0 and m["side"].endswith("wall") for m in s["marks"]), str(s["marks"]))
+            check("putting the marks down changes nothing the lights do", e.build_frames() == before, "")
+            e.act("match_room", step="go")
+            s = e.matching_public()
+            e.act("select_heads", heads=[nums[-1]])
+            vals = {h["head_no"]: e.build_frames()[h["universe"]][h["address"] - 1 + h["map"].index("dimmer")] for h in e.patch}
+            check("the light at its mark is on, alone, whatever is selected", vals[s["head"]] == 255 and sum(vals.values()) == 255, str(vals))
+            undo = len(e._undo)
+            was = rig.wire(s["head"])
+            e.act("match_room", step="move", right=0.3)
+            check("an arrow moves the real light, and is no Ctrl+Z", rig.wire(s["head"]) != was and len(e._undo) == undo, "")
+            did = rig.operator()
+            s = e.matching_public()
+            check("the lights are matched, one after the other, in a few marks each", s and s["step"] == "check" and not did.get("stuck")
+                  and all(e._head(n).get("match") for n in nums) and did["here"] <= 4 * len(nums), str(did))
+            check("a neighbour needs fewer: the desk knows how the truss hangs", did["here"] < 3.6 * len(nums), str(did))
+            hits = [rig.lands(n) for n in nums]
+            check("all at one spot, to see it: the real beams meet there",
+                  all(math.dist(p, s["spot"]) < 0.15 for p in hits), f"{s['spot']} {hits}")
+            check("it says what the truss does beside the drawing", all("than drawn" in x for x in s["news"]), str(s["news"]))
+            e.act("match_room", step="stop")
+            check("closed: the lights go back to the show", e.matching_public() is None, "")
+
+            worst = {}
+            e.act("select_heads", heads=nums)
+            for x, z in ((0, 6), (2.5, 9), (-3, 7), (1, 11), (-2, 5)):
                 e.act("aim_at", x=x, y=0, z=z)
-                e.patch[0].pop("align")
-                e.act("line_up", x=x, z=z)
-            check("three marks kept", len(e.patch[0].get("align_marks") or []) == 3, str(e.patch[0].get("align_marks")))
-            r = e.act("line_up", solve=True)
-            check("it learns the light's real zero", r.get("align") == {"pan": 7.0, "tilt": -3.0}
-                  and r.get("spread", 9) < 0.1, str(r))
-            e.act("aim_at", x=2, y=0, z=7)
-            got = dict(e.programmer[n])
-            e.patch[0]["align"] = {"pan": 7, "tilt": -3}
-            e.act("aim_at", x=2, y=0, z=7)
-            check("a new spot: the DMX the real light needs", got == dict(e.programmer[n]), f"{got} {e.programmer[n]}")
-            look = [r for r in e._looks() if r["n"] == n][0]
-            check("the 3D draws it from the real zero", look.get("deg", {}).get("pan") == [-263.0, 277.0]
-                  and look["deg"]["tilt"] == [-120.0, 114.0], str(look.get("deg")))
-            e.act("save_show", name="lined")
+                for n in nums:
+                    worst[n] = max(worst.get(n, 0), math.dist(rig.lands(n), (x, z)))
+            check("put somewhere in the 3D, the real beam lands there (within 25 cm, anywhere on the floor)",
+                  max(worst.values()) < 0.25, str(worst))
+            e.act("aim_at", x=1, y=0, z=8)
+            look = {r["n"]: r for r in e._looks()}
+
+            def drawn(n):
+                h = e._head(n)
+                a = e._aim_span(h)
+                return e._beam_hit(h, a[0] + look[n]["pan"] * (a[1] - a[0]), a[2] + look[n]["tilt"] * (a[3] - a[2]))
+            check("the 3D draws each beam where it was asked to be", all(math.dist(drawn(n), (1, 8)) < 0.03 for n in nums),
+                  str([drawn(n) for n in nums]))
+            check("the desk's own words for where a beam lands agree", math.dist((e.act("beam_spot", head=nums[0])["x"],
+                  e.act("beam_spot", head=nums[0])["z"]), (1, 8)) < 0.03, "")
+            e.act("clear_programmer")
+            e.act("cue_go", playback=1)
+            time.sleep(0.05)
+            e.playbacks[0]["fade_start"] = 0
+            f = e.build_frames(time.monotonic() + 30)
+            check("a cue made on the drawing, before any of this, lands too",
+                  all(math.dist(rig.lands(n, frames=f), (1.5, 8)) < 0.25 for n in nums), str([rig.lands(n, frames=f) for n in nums]))
+            e.act("playback_release_all")
+            e.act("save_show", name="matched")
+            kept = [dict(h["match"]) for h in e.patch]
             e.act("show_new")
-            e.act("load_show", name="lined")
-            check("saved with the show", e.patch[0].get("align") == {"pan": 7.0, "tilt": -3.0}, str(e.patch[0].get("align")))
-            e.act("line_up", head=n, clear=True)
-            check("Forget the line-up", "align" not in e.patch[0], "")
+            e.act("load_show", name="matched")
+            check("saved with the show, the marks with the room", [h.get("match") for h in e.patch] == kept
+                  and len(e.venue.get("marks") or []) == 4, str(e.patch[0].get("match")))
+            e.act("match_room", step="start", heads=nums[:1])
+            check("the same marks next time", [[m["x"], m["z"]] for m in e.matching_public()["marks"]] == e.venue["marks"], "")
+            e.act("match_room", step="stop")
+            e.act("match_forget", heads=nums[:1])
+            check("Forget: as drawn again, and Ctrl+Z brings it back", "match" not in e.patch[0]
+                  and e.act("undo")["ok"] and e.patch[0].get("match") == kept[0], "")
+            e.act("venue_template", name="warehouse")
+            check("another room: the lights hang from another rig, to be matched again", not any(h.get("match") for h in e.patch), "")
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "lineup.js").read_text(encoding="utf-8")
-    # (the line-up box itself - two marks, each step, lined up - is clicked
-    # through in a real browser: tools/behave.mjs)
+        # a coarse light (8 bits: 2 degrees a step) and the small things
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s2")
+        try:
+            check("no moving lights: it says so", "no moving lights" in str(e.act("match_room").get("error")), "")
+            e.act("venue_template", name="small_club")
+            e.act("add_heads", query="Moving Head", qty=3)
+            rig = _RealRig(e, seed=2)
+            check("nothing waits at a mark yet: it says so", not e.act("match_here").get("ok"), "")
+            e.act("match_room", step="start")
+            e.act("match_room", step="marks", marks=[[-2, 4], [2, 4], [2, 7], [-2, 7]])
+            e.act("match_room", step="go")
+            n = e.matching_public()["head"]
+            a = rig.wire(n)
+            e.act("match_room", step="move", right=0.02)
+            check("a coarse light: even the smallest arrow takes a step", rig.wire(n) != a, "")
+            did = rig.operator()
+            e.act("match_room", step="stop")
+            e.act("select_all")
+            e.act("aim_at", x=0.5, y=0, z=5)
+            far = [math.dist(rig.lands(h["head_no"]), (0.5, 5)) for h in e.patch if "pan" in h["map"]]
+            check("...and it lands within a step or two", max(far) < 0.45, f"{far} {did}")
+            e.act("match_room", step="start")
+            e.act("match_room", step="go")
+            s = e.matching_public()
+            e.act("match_here")
+            e.act("match_room", step="back")
+            check("Back: the mark before, again", e.matching_public()["mark"] == s["mark"], "")
+            e.act("match_room", step="skip")
+            check("Skip: the next mark", e.matching_public()["mark"] != s["mark"] or e.matching_public()["head"] != s["head"], "")
+            e.matching["at"] -= 3600
+            check("forgotten about for a while: the lights go back to the show", e.matching_public() is None, "")
+        finally:
+            e.shutdown()
     app_dir = ROOT / "web" / "app"
-    check("Which way up (Invert pan / tilt, Swap) is a link in the Line up box", '"set_orient"' in pj and "Invert pan" in pj
-          and "Invert tilt" in pj and "Swap pan/tilt" in pj and "The arrows move it the wrong way?" in pj, "")
     fx = (app_dir / "fixtures.js").read_text(encoding="utf-8")
-    check("each moving light's own menu: Line up and Invert", "Line up with the real light" in fx
+    check("each moving light's own menu: Match and Invert", "Match with the real light" in fx
           and '"set_orient", { heads: sameSelection(head), invert_pan' in fx and "Invert tilt" in fx, "")
-    check("Line up is on the Set up screen, the command bar and each moving light's menu",
-          "lineup.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
-          and "lineup.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "lineup.js" in fx, "")
+    check("Match is on the Set up screen, the command bar and each moving light's menu",
+          "matchroom.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
+          and "matchroom.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "matchroom.js" in fx, "")
 
 
 def test_programmer_pro_tools() -> None:
@@ -10515,15 +10665,15 @@ def test_room_by_pointing() -> None:
     dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
     check("Help in tabs: Getting started, Command line - and the keys, grouped, only while the shortcuts are on",
           '[["start", "Getting started"], ...(keysOn ? [["keys", "Keys"]] : []), ["cmd", "Command line"]]' in dj and "KEY_GROUPS" in dj, "")
-    lu = (ROOT / "web" / "app" / "lineup.js").read_text(encoding="utf-8")
-    check("Line up: another spot is tapped on a plan of the room (the metres typed only if wanted, explained)",
-          "Tap the plan where the spot is" in lu and "0 = the middle, minus = left, plus = right" in lu, "")
+    mp = (ROOT / "web" / "app" / "matchplan.js").read_text(encoding="utf-8")
+    check("Match the real room: the crosses are dragged on a plan of the room, with how far each is from the wall and the stage",
+          "onMark(held.mark" in mp and "from the ${m.side}" in mp and "from the ${m.deep}" in mp, "")
 
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     rd = (ROOT / "web" / "app" / "roomdialog.js").read_text(encoding="utf-8")
     check("which end is which: the 3D writes DJ / STAGE END, BACK OF THE ROOM, LEFT, RIGHT on the floor while arranging; the plans and Make the room say it",
           "function sideLabels(R, orient, outline)" in st and '"BACK OF THE ROOM"' in st and "this.sideLabels.visible = this.editing" in st
-          and "Which way round: " in rd and "export function roomSides" in (ROOT / "web" / "app" / "lineup.js").read_text(encoding="utf-8"), "")
+          and "Which way round: " in rd and "function roomSides" in (ROOT / "web" / "app" / "roomteach.js").read_text(encoding="utf-8"), "")
 
 
 def test_show_safety_speed() -> None:
@@ -12037,36 +12187,6 @@ def test_ai_storm_fixes() -> None:
             config.DATA = old
 
 
-def test_lineup_marks() -> None:
-    """Line up: the desk picks each light's two marks - ones it can reach, where it plays (the dance
-    floor, the DJ, taped marks), never two at the same spot, not the bar unless nothing else - and the
-    box shows both marks as steps and says what happened after each."""
-    from pathlib import Path
-    from app import config
-    from app import engine as eng_mod
-    old = config.DATA
-    with tempfile.TemporaryDirectory() as td:
-        config.DATA = Path(td)
-        e = eng_mod.Engine(dry_run=True, show_dir=Path(td) / "s")
-        try:
-            e.act("venue_template", name="lounge")
-            e.act("add_heads", query="moving head", qty=2)
-            n0 = len(e._undo)
-            r = e.act("line_up_marks", head=1)
-            ms = r.get("marks") or []
-            check("two marks, far enough apart to check each other", r["ok"] and len(ms) == 2
-                  and ((ms[0]["x"] - ms[1]["x"]) ** 2 + (ms[0]["z"] - ms[1]["z"]) ** 2) ** 0.5 > 1.5, str(ms))
-            check("...where the light plays - not the bar or the VIP", not any(m["key"] in ("bar", "vip") for m in ms), str(ms))
-            check("...each one this light can reach", all(e._aim_solve(e.patch[0], m["x"], 0.0, m["z"]) for m in ms), "")
-            check("...said in full ('the back of the dance floor', not 'Back')", all(" " in m["label"] for m in ms), str(ms))
-            check("asking for the marks is no Ctrl+Z", len(e._undo) == n0, "")
-        finally:
-            e.shutdown()
-            config.DATA = old
-    # (the box showing them as steps, and what happened after each press, is
-    # clicked through in a real browser: tools/behave.mjs)
-
-
 def test_storm_leftovers() -> None:
     """The storm's last two: Ctrl+Z leaves the timeline's own effects to the timeline (it put back
     or left running effects of a show it had just taken back), and a show opened again keeps a
@@ -12339,7 +12459,7 @@ def test_howto_questions() -> None:
           howto.is_howto("help me align the lights") and not howto.is_howto("make it blue")
           and not howto.is_howto("can you make it red"), "")
     top = howto.find("help me align the lights", 1)
-    check("...and the guide's line-up steps answer it", bool(top) and "Lining up" in top[0]["title"], str(top[:1]))
+    check("...and the guide's line-up steps answer it", bool(top) and "Matching the real room" in top[0]["title"], str(top[:1]))
     r = console_ai.plan("how do I make the lights red", offline=True)
     check("the no-AI copilot answers 'how do I make the lights red' from the guide - it doesn't turn them red",
           not r["steps"] and r["reply"].startswith("From the guide"), str(r)[:200])
@@ -12395,33 +12515,6 @@ def test_help_everywhere() -> None:
     check("the help card has Open it for me, the step-by-step coach and 'Not what I asked'",
           all(w in gc for w in ("Open it for me", "Show me step by step", "Not what I asked")), "")
     del os
-
-
-def test_lineup_arrows() -> None:
-    """Line up's arrows move the light being lined up, whatever is selected (they nudged the selection:
-    with nothing or another light selected, the light on the mark didn't move)."""
-    from app import engine as eng_mod
-    e = eng_mod.Engine(dry_run=True)
-    try:
-        e.act("venue_template", name="club")
-        e.act("add_heads", query="moving head", qty=2)
-        h = e.patch[0]
-        pan = h["address"] - 1 + h["map"].index("pan")
-        e.act("aim_at", x=0, y=0, z=3, heads=[1])
-        before = e.build_frames()[h["universe"]][pan]
-        e.act("select_heads", heads=[2])
-        e.act("nudge", axis="pan", step=0.02, heads=[1])
-        check("an arrow moves the light it names, not the selection", e.build_frames()[h["universe"]][pan] != before, "")
-        e.act("set_place", heads=[1], x=0.5, y=2.6, z=2.5)            # hung near the DJ
-        dj = next(s for s in e._move_spots() if s["key"] == "dj")
-        far = e.act("line_up_marks", head=1, avoid_x=dj["x"], avoid_z=dj["z"])["marks"]
-        check("the first mark at the DJ: the second is somewhere else, well away (not 'the DJ' again)",
-              len(far) == 1 and far[0]["key"] != "dj"
-              and ((far[0]["x"] - dj["x"]) ** 2 + (far[0]["z"] - dj["z"]) ** 2) ** 0.5 >= 2.5, str(far))
-        lu = (Path(__file__).resolve().parents[2] / "web" / "app" / "lineup.js").read_text(encoding="utf-8")
-        check("...and Line up's arrows name their light", 'run("nudge", {' in lu and "heads: [head()]" in lu.split('run("nudge"')[1][:120], "")
-    finally:
-        e.stop() if hasattr(e, "stop") else None
 
 
 def test_build_fixture_yourself() -> None:
@@ -12858,6 +12951,12 @@ def test_setup_screen() -> None:
     check("the patch: every column, + Add lights, Import, Auto-address, Find nodes",
           all(f'"{c}"' in ss for c in ("No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"))
           and all(k in ss for k in ('"+ Add lights"', '"Import ▾"', '"Auto-address"', '"Find nodes"', '"auto_patch"')), "")
+    lp, pt = (web / "lightpics.js").read_text(encoding="utf-8"), (ROOT / "web" / "js" / "stage" / "portrait.js").read_text(encoding="utf-8")
+    check("...or as pictures: each kind of light once with its own 3D photographed, its lights a key each with the address",
+          "function kindCard(of)" in ss and "kindsOf(list).map(kindCard)" in ss and '"haze.lightsView"' in ss and "h(\"b\", String(y.head_no))" in ss
+          and "indexedDB.open(" in lp and "buildGdtf(" in pt and "buildFixture(" in pt, "")
+    check("...nothing picked: the rig as it hangs and what it still needs; a light picked lit where it hangs",
+          "function paintOverview(box)" in ss and "No two lights share an address" in ss and "function whereBox(" in ss, "")
     check("...each universe in use (one strip for one), its DMX map… opening the map at that universe",
           "unis.map((u, ui) =>" in ss and "m.openDmxMap(u)" in ss
           and "export function openDmxMap(atUniverse = null)" in (web / "fixtures.js").read_text(encoding="utf-8"), "")

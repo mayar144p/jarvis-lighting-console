@@ -331,7 +331,14 @@ def resolve_head(head: dict, prog: dict, pb_vals: list[tuple[int, dict]],
             if hi is not None and v > hi:
                 v = hi
             resolved[role] = v
+    # matched to the real light (app/engine_match.py): everything above speaks
+    # of the light as drawn; from here on it is the one that hangs there
+    real = head.get("to_real")
+    if real is not None:
+        real.send(resolved)
     flags = head.get("orient")
+    if real is not None and hasattr(real, "wire"):
+        flags = None                                # (held at a mark: sent as it is)
     if flags and (flags.get("swap") or flags.get("invert_pan")
                   or flags.get("invert_tilt")):
         # Swap first, then invert, so `swap` + `invert` means the same

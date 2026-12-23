@@ -112,7 +112,7 @@ function headRow(hd, child = false) {
         h("b", { title: [hd.name || hd.model, ...[b.brand_name && b.brand_name !== "Generic" ? b.brand_name : hd.manufacturer, b.label, hd.mode]
           .filter(Boolean)].join(" · ") }, shortName(hd))),
       hd.unverified ? h("span.warn-ic", { title: "Generic channel layout - check it matches the real fixture" }, "⚠") : null,
-      h("button.btn.ghost.small.icon.row-menu", { title: "This light: test, line up, limits, rename, change type…", "aria-label": "This light's menu" }, "⋯"))),
+      h("button.btn.ghost.small.icon.row-menu", { title: "This light: test, match, limits, rename, change type…", "aria-label": "This light's menu" }, "⋯"))),
     h("td.c-addr", addr(hd)));
 }
 
@@ -504,7 +504,7 @@ export function rowMenu(btn, head) {
       run: () => import("./lightdialogs.js").then((m) => m.openLightOutput(hd)) }] : []),
     ...((hd.map || []).some((r) => r === "pan" || r === "tilt")
       ? [{ label: "Calibrate movement speed…", run: () => openMotionCalibration(hd) },
-        { label: "Line up with the real light…", hint: hd.align ? "lined up" : "point it at floor marks", run: () => import("./lineup.js").then((m) => m.openLineUp(sameSelection(head))) },
+        { label: "Match with the real light…", hint: hd.match ? "matched" : "so it lands where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(sameSelection(head))) },
         { label: ((hd.orient || {}).invert_pan ? "✓ " : "") + "Invert pan", hint: "it pans the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_pan: !(hd.orient || {}).invert_pan }, { toast: true }) },
         { label: ((hd.orient || {}).invert_tilt ? "✓ " : "") + "Invert tilt", hint: "it tilts the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_tilt: !(hd.orient || {}).invert_tilt }, { toast: true }) }] : []),
     { label: "Limits and orientation…", hint: "how far it may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(sameSelection(head))) },
@@ -537,7 +537,7 @@ export function foldMenu(anchor, heads) {
     { label: "Limits and orientation…", run: () => import("./rigtools.js").then((m) => m.openLimits(heads)) },
     { label: "Change their fixture type…", run: () => openChangeType(heads) },
     ...(moving ? [
-      { label: "Line up with the real lights…", run: () => import("./lineup.js").then((m) => m.openLineUp(heads)) },
+      { label: "Match with the real lights…", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(heads)) },
       { label: (o.invert_pan ? "✓ " : "") + "Invert pan, all of them", run: () => run("set_orient", { heads, invert_pan: !o.invert_pan }, { toast: true }) },
       { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt, all of them", run: () => run("set_orient", { heads, invert_tilt: !o.invert_tilt }, { toast: true }) }] : []),
     { label: "Make a group of them…", run: async () => {

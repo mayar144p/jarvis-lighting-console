@@ -60,6 +60,7 @@ from app.engine_looks import LooksMixin
 from app.engine_peek import PeekMixin
 from app.engine_rehang import RehangMixin
 from app.engine_starters import StartersMixin
+from app.engine_match import MatchMixin
 from app.engine_move import MoveMixin
 from app.engine_output import OutputMixin
 from app.engine_patch import PatchMixin
@@ -103,7 +104,7 @@ _UNDO_WORDS = {
     "group_delete": "Delete a group", "quick_set": "Make / change a button", "quick_edit": "Change a button",
     "quick_update": "Update a button", "run_fx": "Start an effect", "stop_fx": "Stop effects",
     "venue_update": "Change the room", "venue_template": "Room template", "set_place": "Move a light",
-    "attach_heads": "Hang lights", "set_orient": "Turn a light", "fader": "Fader", "master": "Master",
+    "attach_heads": "Hang lights", "set_orient": "Turn a light", "match_here": "Match a light", "match_forget": "Forget a match", "fader": "Fader", "master": "Master",
     "blackout": "Blackout", "macro": "Macro", "command": "Command", "load_show": "Open a show",
     "spread": "Spread", "nudge": "A setting",
     "design_show": "AI: design a show", "restyle_show": "AI: restyle a show", "timeline_edit": "Change the timeline",
@@ -123,7 +124,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, StartersMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, MatchMixin, StartersMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -330,7 +331,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             # other, and this is the only record of it.
             "patch_extra": {h["head_no"]: {
                 k: v for k, v in h.items()
-                if k in ("limits", "orient", "mount", "rot", "stance", "hang", "align", "align_marks", "stay", "fire_max")} for h in self.patch},
+                if k in ("limits", "orient", "mount", "rot", "stance", "hang", "align", "align_marks", "match", "stay", "fire_max")} for h in self.patch},
             # the programmer's own effects (not a button's, not a cue's):
             # recording a cue takes them off, so undo must put them back
             "prog_fx": [dict(f, params=dict(f.get("params") or {}), heads=list(f.get("heads") or []))
@@ -396,7 +397,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         extra = state.get("patch_extra") or {}
         for head in self.patch:
             got = extra.get(head["head_no"]) or {}
-            for key in ("limits", "orient", "mount", "rot", "stance", "hang", "align", "align_marks", "stay", "fire_max"):
+            for key in ("limits", "orient", "mount", "rot", "stance", "hang", "align", "align_marks", "match", "stay", "fire_max"):
                 if key in got:
                     head[key] = got[key]
                 else:
@@ -1507,6 +1508,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "held": self.held_public(),
                 "blind": self.blind_public(),
                 "highlight": dict(self.__dict__.get("highlight") or {"on": False, "solo": False}),
+                "matching": self.matching_public(),
                 "desk_strobe": {str(k): v for k, v in (self.__dict__.get("desk_strobe") or {}).items()},
                 "parked": sorted(int(k) for k in (self.__dict__.get("parked") or {})),
                 "blackout": self.blackout,

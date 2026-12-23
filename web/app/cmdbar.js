@@ -46,7 +46,7 @@ const ACTIONS = [
   { t: "Macros…", k: "macros macro script sequence", run: () => openMacros() },
   { t: "Undo", k: "undo oops", run: () => run("undo") },
   ...(HAS_3D ? [{ t: "Stage full screen", k: "full screen stage view", run: () => stagePanel().then((m) => m.toggleFull()) }] : []),
-  { t: "Line up with the real lights", k: "line up align calibrate real lights invert pan tilt which way up offset", run: () => import("./lineup.js").then((m) => m.openLineUp()) },
+  { t: "Match the real room (line up the lights)…", k: "match line up align calibrate real lights invert pan tilt which way up offset", run: () => import("./matchroom.js").then((m) => m.openMatchRoom()) },
   { t: "Teach the room by pointing", k: "zone dance floor bar mark out corners teach room point walls", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
   { t: "Not here - keep beams out", k: "keep out no go wall avoid never forbid not here mirror eyes", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("keepout")) },
   { t: "Keep lights in a zone", k: "stay in zone confine dance floor only bar only", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) },
@@ -77,7 +77,7 @@ const ACTIONS = [
   { t: "Stop everything that runs by itself", k: "stop autopilot ai songs clock take over by itself i've got it", run: () => lazy("./runsby.js", "stopAll") },
   { t: "Run by the clock…", k: "schedule clock time timer opening hours night every day automatic unattended doors close", run: () => lazy("./schedule.js", "openSchedule") },
   { t: "MIDI monitor…", k: "midi monitor controller see notes", run: () => lazy("./monitors.js", "openMidiMonitor") },
-  { t: "Invert pan / tilt (Line up)…", k: "invert pan tilt flip upside down swap", run: () => lazy("./lineup.js", "openLineUp") },
+  { t: "Invert pan / tilt (Match the real room)…", k: "invert pan tilt flip upside down swap", run: () => lazy("./matchroom.js", "openMatchRoom") },
   { t: "Venue check-in…", k: "check in venue arrive lights found", run: () => lazy("./checkin.js", "openCheckin") },
   { t: "Test a light…", k: "test light check channels lamp", run: () => {
     const sel = new Set((state.snap && state.snap.selected) || []);

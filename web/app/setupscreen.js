@@ -1,13 +1,15 @@
-// The Lights page: the patch - every light on one line (its number, kind,
-// name, maker, mode, address, channels and groups) with each universe drawn
-// under it - and on the right the selected light: its name, mode, address
-// and which way it is hung.
+// The Lights page: the patch, as pictures (each kind of light once, with its
+// lights by number and address) or as a table (every light on one line), with
+// each universe drawn under it - and on the right the selected light: what
+// it is, where it hangs, its name, mode, address and which way it is hung.
 import { h, menu, toast, confirmBox } from "./ui.js";
 import { state, on, selected } from "./store.js";
 import { run } from "./actions.js";
 import { get } from "./api.js";
-import { typeIcon, rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup } from "./fixtures.js";
+import { rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup } from "./fixtures.js";
 import { groupColour } from "./groupcolour.js";
+import { lightPic } from "./lightpics.js";
+import { rigScene, drawRoom, drawLights } from "./rigpic.js";
 
 const snap = () => state.snap || {};
 const patch = () => snap().patch || [];
@@ -33,7 +35,10 @@ export function paintSetupScreen(box) {
           h("button.btn", { type: "button", title: "Every light from 1.001 on, no gaps or overlaps (Undo takes it back)", onclick: autoAddress }, "Auto-address"),
           h("button.btn", { type: "button", title: "The DMX nodes on the network", onclick: lazy("./fixtures.js", "scanRig") }, "Find nodes"),
           h("span.grow"),
+          h("div.seg.su-view", { role: "group", "aria-label": "How the lights are shown" }, ...VIEWS.map(([k, label, tip]) =>
+            h("button", { type: "button", title: tip, dataset: { view: k }, onclick: () => setView(k) }, label))),
           h("button.btn.ghost.icon", { type: "button", "aria-label": "More for the patch", title: "DMX map, ask the lights (RDM), venue check-in, export the patch", onclick: (e) => patchMenu(e.currentTarget) }, "⋯")),
+        h("div.su-kindlist#su-kindlist", { "aria-label": "The lights, kind by kind" }),
         h("div.su-table-wrap", h("table.su-table",
           h("thead", h("tr", ...["No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"].map((t, i) =>
             h("th" + (i === 0 ? ".c-no" : i === 5 ? ".c-addr" : i === 6 ? ".c-ch" : ""), t)))),
@@ -45,11 +50,25 @@ export function paintSetupScreen(box) {
         h("section.su-insp#su-insp", { "aria-label": "The selected light" })));
     box.replaceChildren(grid);
     rowsKey = unisKey = inspKey = "";
-    wireRows(grid.querySelector("#su-rows"));
+    for (const list of grid.querySelectorAll("#su-rows, #su-kindlist")) wireRows(list);
+    setView(view);
   }
   paintRows(grid);
   paintUniverses(grid.querySelector("#su-unis"));
   paintInspector(grid.querySelector("#su-insp"));
+}
+
+// pictures or a table: as this screen was left
+const VIEWS = [["pictures", "Pictures", "Each kind of light once, with its lights"], ["table", "Table", "Every light on one line, with all its columns"]];
+let view = "pictures";
+try { view = localStorage.getItem("haze.lightsView") === "table" ? "table" : "pictures"; } catch (e) { /* as it comes */ }
+function setView(k) {
+  view = k;
+  try { localStorage.setItem("haze.lightsView", k); } catch (e) { /* this visit only */ }
+  const grid = document.querySelector(".su-grid");
+  if (!grid) return;
+  grid.dataset.view = k;
+  for (const b of grid.querySelectorAll(".su-view button")) { b.classList.toggle("on", b.dataset.view === k); b.setAttribute("aria-pressed", String(b.dataset.view === k)); }
 }
 
 // ------------------------------------------------------------- the patch
@@ -96,7 +115,7 @@ function paintRows(grid) {
       const gs = groupsOf(hd.head_no);
       return h("tr", { dataset: { head: hd.head_no }, title: [hd.model, maker(hd), hd.mode].filter(Boolean).join(" · ") },
         h("td.c-no", String(hd.head_no)),
-        h("td.c-name", h("div.su-name", typeIcon(hd.body || {}, hd.head_no), h("b", shortName(hd)))),
+        h("td.c-name", h("div.su-name", lightPic(hd), h("b", shortName(hd)))),
         h("td.c-maker", maker(hd)),
         h("td.c-kind", kindOf(hd)),
         h("td.c-mode", hd.mode || ""),
@@ -106,13 +125,54 @@ function paintRows(grid) {
           ...gs.slice(0, 2).map(([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), g.name)),
           gs.length > 2 ? h("span.su-more", "…") : null));
     }));
+    grid.querySelector("#su-kindlist").replaceChildren(...kindsOf(list).map(kindCard));
   }
   markSelected();
 }
 
+// the same light in the same mode, together, in the order they are numbered
+function kindsOf(list) {
+  const out = new Map();
+  for (const x of list) {
+    const k = [x.manufacturer, x.model, x.mode].join("|");
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push(x);
+  }
+  return [...out.values()];
+}
+// what most of them are called; a light with a name of its own shows it on its key
+const nameOf = (of) => {
+  const n = new Map();
+  for (const x of of) n.set(shortName(x), (n.get(shortName(x)) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0][0];
+};
+const groupTag = ([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), g.name);
+
+function kindCard(of) {
+  const x = of[0], name = nameOf(of), mk = maker(x), all = of.map((y) => y.head_no);
+  // the groups they all are in: said once, for all of them
+  const each = of.map((y) => groupsOf(y.head_no)), shared = each[0].filter(([g]) => each.every((gs) => gs.some(([q]) => q === g)));
+  const facts = [mk, kindOf(x), x.mode && x.mode !== name ? x.mode : "", x.channels && !/\d\s*-?\s*ch/i.test(x.mode || "") ? `${x.channels} channels` : ""].filter(Boolean);
+  return h("section.su-card" + (of.length > 12 ? ".many" : of.length === 1 ? ".one" : ""), { "aria-label": `${of.length} × ${name}` },
+    h("button.su-card-head", { type: "button", title: "Select them all", onclick: (e) => pick(all, e.ctrlKey || e.metaKey || e.shiftKey),
+      oncontextmenu: (e) => { e.preventDefault(); foldMenu(atPointer(e), all); } },
+    lightPic(x, "big"),
+    h("span.su-card-text", h("b", name), h("small", [...new Set(facts)].join(" · ")),
+      shared.length ? h("span.su-card-groups", ...shared.slice(0, 3).map(groupTag)) : null),
+    of.length > 1 ? h("span.su-count", `×${of.length}`) : null),
+    h("div.su-keys", ...of.map((y, i) => {
+      const own = shortName(y) !== name, gs = each[i].filter(([g]) => !shared.some(([q]) => q === g));
+      return h("button.su-light" + (own ? ".named" : ""), { type: "button", dataset: { head: y.head_no },
+        title: `${y.head_no} ${y.name || y.model}: ${addr(y)} to ${lastAddr(y)}${gs.length ? ` · ${gs.map(([g]) => g.name).join(", ")}` : ""}` },
+      h("b", String(y.head_no)), h("span", own ? shortName(y) : addr(y)),
+      gs.length ? h("i.su-dots", ...gs.slice(0, 4).map(([g, k]) => h("i", { style: `--c:${groupColour(g, k)}` }))) : null);
+    })));
+}
+
 function markSelected() {
   const s = sel();
-  for (const tr of document.querySelectorAll("#su-rows tr")) tr.classList.toggle("sel", s.has(+tr.dataset.head));
+  for (const el of document.querySelectorAll("#su-rows tr, #su-kindlist .su-light")) el.classList.toggle("sel", s.has(+el.dataset.head));
+  for (const c of document.querySelectorAll("#su-kindlist .su-card")) c.classList.toggle("has-sel", !!c.querySelector(".su-light.sel"));
 }
 
 // a click picks a light (Ctrl adds or takes it out, Shift a run of them);
@@ -120,12 +180,12 @@ function markSelected() {
 let anchorHead = null;
 function wireRows(tbody) {
   tbody.addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-head]");
+    const tr = e.target.closest("[data-head]");
     if (!tr) return;
     const n = +tr.dataset.head;
     const cur = sel();
     if (e.shiftKey && anchorHead !== null) {
-      const nums = patch().map((x) => x.head_no);
+      const nums = view === "table" ? patch().map((x) => x.head_no) : [...document.querySelectorAll("#su-kindlist .su-light")].map((x) => +x.dataset.head);
       const a = nums.indexOf(anchorHead), b = nums.indexOf(n);
       if (a >= 0 && b >= 0) { pick(nums.slice(Math.min(a, b), Math.max(a, b) + 1), e.ctrlKey || e.metaKey); return; }
     }
@@ -134,8 +194,12 @@ function wireRows(tbody) {
       if (cur.has(n)) { cur.delete(n); pick([...cur]); } else pick([n], true);
     } else pick([n]);
   });
+  // a light pointed at shows where its channels are, too
+  const hot = (n) => { for (const el of document.querySelectorAll(".su-uni-bar i")) el.classList.toggle("hot", n !== null && +el.dataset.head === n); };
+  tbody.addEventListener("pointerover", (e) => { const el = e.target.closest("[data-head]"); hot(el ? +el.dataset.head : null); });
+  tbody.addEventListener("pointerleave", () => hot(null));
   tbody.addEventListener("contextmenu", (e) => {
-    const tr = e.target.closest("tr[data-head]");
+    const tr = e.target.closest("[data-head]");
     if (!tr) return;
     e.preventDefault();
     rowMenu(atPointer(e), +tr.dataset.head);
@@ -153,10 +217,12 @@ function paintUniverses(box) {
   const list = patch();
   const s = sel();
   const clashes = snap().clashes || [];
-  const key = JSON.stringify([list.map((x) => [x.head_no, x.universe, x.address, x.channels]), [...s], clashes]);
+  const key = JSON.stringify([list.map((x) => [x.head_no, x.universe, x.address, x.channels]), [...s], clashes, (snap().groups || []).map((g) => [g.colour, g.heads])]);
   if (key === unisKey) return;
   unisKey = key;
   const unis = [...new Set(list.map((x) => x.universe || 1))].sort((a, b) => a - b);
+  const tint = new Map();
+  (snap().groups || []).forEach((g, i) => { if (!/^auto\s*·/i.test(g.name || "")) for (const n of g.heads || []) if (!tint.has(n)) tint.set(n, groupColour(g, i)); });
   const clashHeads = new Set(clashes.flatMap((c) => [c.a, c.b, c.head, ...(c.heads || [])].filter((x) => x !== undefined)));
   // several universes: slimmer strips, the key once at the top, the scale under the last
   box.classList.toggle("many", unis.length > 1);
@@ -165,9 +231,11 @@ function paintUniverses(box) {
     const used = on.reduce((n, x) => n + Math.max(1, x.channels || 1), 0);
     const nClash = clashes.filter((c) => (c.universe || u) === u).length;
     const blocks = on.map((x) => h("i" + (s.has(x.head_no) ? ".sel" : "") + (clashHeads.has(x.head_no) ? ".clash" : isFx(x) ? ".fx" : ""), {
-      style: `left:${((x.address - 1) / 512) * 100}%;width:${(Math.max(1, x.channels || 1) / 512) * 100}%`,
+      dataset: { head: x.head_no },
+      style: `left:${((x.address - 1) / 512) * 100}%;width:${(Math.max(1, x.channels || 1) / 512) * 100}%${tint.has(x.head_no) ? `;--c:${tint.get(x.head_no)}` : ""}`,
       title: `#${x.head_no} ${x.name || x.model}: ${addr(x)}-${lastAddr(x).split(".")[1]}`,
-      onclick: () => pick([x.head_no]) }));
+      onclick: (e) => pick([x.head_no], e.ctrlKey || e.metaKey) },
+    (x.channels || 1) > 11 ? h("b", String(x.head_no)) : null));
     return h("div.su-uni",
       h("div.su-uni-head", h("b", `Universe ${u}`),
         h("span", `${used} of 512 channels used, ${nClash ? `${nClash} clash${nClash === 1 ? "" : "es"}` : "no clashes"}`),
@@ -186,11 +254,11 @@ function paintInspector(box) {
   const s = sel();
   const hds = patch().filter((x) => s.has(x.head_no));
   const hd = hds.length === 1 ? hds[0] : null;
-  const key = JSON.stringify(hd ? [hd.head_no, hd.name, hd.model, hd.mode, hd.universe, hd.address, hd.channels, hd.orient] : hds.map((x) => x.head_no));
+  const key = !hds.length ? overviewKey() : JSON.stringify(hd ? [hd.head_no, hd.name, hd.model, hd.mode, hd.universe, hd.address, hd.channels, hd.orient, hd.x, hd.z, !!hd.match] : hds.map((x) => [x.head_no, x.name, x.x, x.z, !!x.match]));
   if (key === inspKey && box.firstChild) return;
   inspKey = key;
   if (!hds.length) {
-    box.replaceChildren(h("p.su-insp-none", "Pick a light for its name, mode, address and which way it is hung."));
+    paintOverview(box);
     return;
   }
   if (!hd) {
@@ -204,11 +272,12 @@ function paintInspector(box) {
         h("button.btn.ghost.small.icon", { type: "button", "aria-label": "More for these lights", onclick: (e) => foldMenu(e.currentTarget, all) }, "⋯")),
       h("div.su-kinds", ...kinds.map(([name, of]) => h("button.su-kind", { type: "button", title: "Select only these",
         onclick: () => run("select_heads", { heads: of.map((x) => x.head_no) }) },
-      h("b", name), h("span", `× ${of.length}`), h("small", of.length > 1 ? `${addr(of[0])} to ${lastAddr(of[of.length - 1])}` : `${addr(of[0])} to ${lastAddr(of[0])}`)))),
-      h("div.su-insp-keys",
+      lightPic(of[0]), h("b", name), h("span", `×${of.length}`), h("small", of.length > 1 ? `${addr(of[0])} to ${lastAddr(of[of.length - 1])}` : `${addr(of[0])} to ${lastAddr(of[0])}`)))),
+      whereBox(hds),
+      h("div.su-insp-keys", findBtn(),
         h("button.btn.small", { type: "button", title: "Make a group of them, or add them to one", onclick: (e) => selGroupMenu(e.currentTarget) }, "Group…"),
         h("button.btn.small", { type: "button", onclick: () => import("./rigtools.js").then((m) => m.openLimits(hds.map((x) => x.head_no))) }, "Limits…"),
-        mv.length ? h("button.btn.small", { type: "button", onclick: () => import("./lineup.js").then((m) => m.openLineUp(mv.map((x) => x.head_no))) }, "Line up…") : null));
+        mv.length ? h("button.btn.small", { type: "button", onclick: () => import("./matchroom.js").then((m) => m.openMatchRoom(mv.map((x) => x.head_no))) }, "Match…") : null));
     return;
   }
   const n = hd.head_no;
@@ -242,7 +311,8 @@ function paintInspector(box) {
   const sw = (key2, label) => h("label.su-switch", h("input", { type: "checkbox", checked: !!o[key2],
     onchange: (e) => run("set_orient", { heads: [n], [key2]: e.target.checked }, { toast: true }) }), h("span", label));
   box.replaceChildren(
-    h("div.su-insp-head", h("h3", `${n} ${shortName(hd)}`),
+    lightPic(hd, "hero"),
+    h("div.su-insp-head", h("h3", `${n} ${shortName(hd)}`, h("small", [...new Set([maker(hd), kindOf(hd)].filter(Boolean))].join(" · "))),
       h("button.btn.ghost.small.icon", { type: "button", "aria-label": "More for this light", onclick: (e) => rowMenu(e.currentTarget, n) }, "⋯")),
     h("div.su-form",
       h("span.su-k", "Name"), name,
@@ -250,10 +320,57 @@ function paintInspector(box) {
       h("span.su-k", "Address"), h("div.su-addr-row", at, h("span.muted", `to ${lastAddr(hd)}`)),
       moving(hd) ? h("span.su-k", "Invert") : null,
       moving(hd) ? h("div.su-inv", sw("invert_pan", "Pan"), sw("invert_tilt", "Tilt")) : null),
-    h("div.su-insp-keys",
+    whereBox([hd]),
+    h("div.su-insp-keys", findBtn(),
       h("button.btn.small", { type: "button", onclick: () => import("./lightdialogs.js").then((m) => m.openLightTest(hd)) }, "Test this light…"),
-      moving(hd) ? h("button.btn.small", { type: "button", onclick: () => import("./lineup.js").then((m) => m.openLineUp([n])) }, "Line up…") : null,
+      moving(hd) ? h("button.btn.small", { type: "button", onclick: () => import("./matchroom.js").then((m) => m.openMatchRoom([n])) }, "Match…") : null,
       h("button.btn.small", { type: "button", onclick: () => import("./rigtools.js").then((m) => m.openLimits([n])) }, "Limits…")));
+}
+
+// nothing picked: the rig as a whole, and what it still needs
+const unmatched = () => patch().filter((x) => (x.map || []).includes("pan") && !x.match && !x.align);
+const overviewKey = () => JSON.stringify(["all", patch().map((x) => [x.head_no, x.x, x.z, x.channels, x.universe]), (snap().clashes || []).length, unmatched().length]);
+function paintOverview(box) {
+  const list = patch();
+  if (!list.length) { box.replaceChildren(); return; }
+  const s = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+  const nClash = (snap().clashes || []).length, todo = unmatched().length;
+  const line = (ok, text, label, fn) => h("div.su-state" + (ok ? ".ok" : ""), h("span.lamp" + (ok ? ".go" : ".blind")), h("span", text),
+    label ? h("button.btn.small", { type: "button", onclick: fn }, label) : null);
+  box.replaceChildren(
+    h("div.su-insp-head", h("h3", s(list.length, "light"), h("small", [s(kindsOf(list).length, "kind"),
+      s(list.reduce((n, x) => n + Math.max(1, x.channels || 1), 0), "channel"), s(new Set(list.map((x) => x.universe || 1)).size, "universe")].join(" · ")))),
+    whereBox(list, "Where they hang"),
+    h("div.su-states",
+      nClash ? line(false, `${s(nClash, "address clash", "address clashes")}`, "DMX map…", lazy("./fixtures.js", "openDmxMap")) : line(true, "No two lights share an address"),
+      list.some((x) => (x.map || []).includes("pan")) ? (todo ? line(false, `${s(todo, "moving light")} not matched with the real room`, "Match…", lazy("./matchroom.js", "openMatchRoom"))
+        : line(true, "The moving lights land where the 3D shows")) : null),
+    h("p.su-insp-none", "Pick a light for its name, mode and address, or a kind for all of its lights."));
+}
+
+// the rig as it hangs, the picked lights lit; pressed, the room's own page
+function whereBox(hds, label = "Where it hangs") {
+  const cv = h("canvas", { "aria-hidden": "true" }), on2 = new Set(hds.map((x) => x.head_no));
+  const el = h("button.su-where", { type: "button", title: "Open the room", "aria-label": hds.length > 1 ? "Where they hang" : label, onclick: () => import("./workspaces.js").then((m) => m.usePage("room")) }, cv);
+  const draw = () => {
+    const w = el.clientWidth, hh = el.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!w || !hh) return;
+    cv.width = w * dpr; cv.height = hh * dpr;
+    const ctx = cv.getContext("2d"), scene = rigScene(patch(), snap().venue, w, hh);
+    ctx.scale(dpr, dpr);
+    drawRoom(ctx, scene);
+    drawLights(ctx, scene, new Map([...on2].map((n) => [n, { a: hds.length > 12 ? 0.4 : 0.8, rgb: [255, 226, 176], pan: null, tilt: null }])), hds.length < patch().length ? { only: on2 } : {});
+  };
+  new ResizeObserver(draw).observe(el);
+  return el;
+}
+
+// the real light full up, to see which one it is
+function findBtn() {
+  const lit = () => !!(((state.lite || {}).highlight || snap().highlight || {}).on);
+  const b = h("button.btn.small" + (lit() ? ".on" : ""), { type: "button", "aria-pressed": String(lit()), title: "The real light goes full up, white, to see which one it is. Press again to let it go.",
+    onclick: () => { const now = !lit(); run("highlight", { state: now }); b.classList.toggle("on", now); b.setAttribute("aria-pressed", String(now)); } }, "Light it up");
+  return b;
 }
 
 // the installed fixture a patched light comes from, with its modes

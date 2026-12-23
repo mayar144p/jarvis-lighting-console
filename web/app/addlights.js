@@ -5,7 +5,7 @@ import { HAS_3D } from "./view3d.js";
 import { patch, state } from "./store.js";
 import { run } from "./actions.js";
 import { h, menu, modal, toast, confirmBox } from "./ui.js";
-import { iconFor } from "./fixtures.js";
+import { lightPic } from "./lightpics.js";
 import { requestFixture, openManualFixture, openFixtureBuilder, offerLightTest } from "./lightdialogs.js";
 
 const MAX = 64;
@@ -56,6 +56,11 @@ export function howMany(text, list = false) {
 }
 
 /** The Add lights window.  `query` starts the search. */
+// nothing typed yet: the kinds of light there are, each with what finds it
+const BASE = { brand: "generic", brand_name: "Generic", class: "light", cells: 1, style: { body: "#26282c", accent: "#9aa4b2", finish: "matte" }, beam: { min: 12, max: 36 }, features: [] };
+const KINDS = [["Moving spots", "moving head", "moving_spot"], ["Moving washes", "wash moving", "moving_wash"], ["Beams", "beam", "moving_beam"], ["PARs", "par", "par"],
+  ["LED bars", "led bar", "bar"], ["Strobes", "strobe", "strobe"], ["Blinders", "blinder", "blinder"], ["Profiles", "profile", "profile"], ["Lasers", "laser", "laser"], ["Haze and fog", "hazer", "atmos"]];
+
 export function openAddDialog(query = "") {
   let shown = null;                 // the light looked at
   let lines = [];                   // the rig: {item, qty, mode, universe, address, name, asked}
@@ -91,7 +96,7 @@ export function openAddDialog(query = "") {
     const fav = starred(it);
     const el = h("div.al-row" + (same(it, shown) ? ".on" : ""), { role: "listitem" },
       h("button.al-pick", { type: "button", onclick: () => show(it), ondblclick: () => put(it) },
-        iconFor(it.body || {}), h("span.al-name", h("b", who(it)),
+        lightPic(it), h("span.al-name", h("b", who(it)),
           h("small", [it.close ? "close match" : "", (it.body && it.body.label) || it.type || "", modesText(it.modes), fromOf(it)].filter(Boolean).join(" · ")))),
       h("button.al-star" + (fav ? ".on" : ""), { type: "button", title: fav ? "Take it off your favourites" : "Keep it at the top", "aria-label": "Favourite", "aria-pressed": String(fav),
         onclick: () => { star(it); find(); } }, fav ? "★" : "☆"),
@@ -111,7 +116,10 @@ export function openAddDialog(query = "") {
       const fav = read("fav"), recent = read("recent").filter((x) => !fav.some((y) => same(x, y)));
       const rest = mine.filter((x) => ![...fav, ...recent].some((y) => same(x, y)));
       results.replaceChildren(...section("Favourites", fav), ...section("Used lately", recent), ...section("In your library", rest));
-      if (!results.children.length) results.append(h("p.al-none", "Type a brand or a model. Thousands of lights are here, with no internet needed."));
+      results.append(h("h3.al-h", "By kind"), h("div.al-kinds", { role: "group", "aria-label": "By kind" }, ...KINDS.map(([label, words, type]) =>
+        h("button.al-kind", { type: "button", onclick: () => { search.value = words; search.focus(); find(); } },
+          lightPic({ body: { ...BASE, type, moving: type.startsWith("moving"), cells: type === "bar" ? 12 : 1 } }), h("b", label)))));
+      if (!fav.length && !recent.length && !rest.length) results.append(h("p.al-none", "Or type a brand or a model. Thousands of lights are here, with no internet needed."));
       if (!shown) keep([...fav, ...recent, ...rest]);
       return;
     }
@@ -219,7 +227,8 @@ export function openAddDialog(query = "") {
   }
   // its own 3D when it has one, else the drawn stand-in (three.js loads now)
   async function drawPreview(it) {
-    if (!preview) return;
+    if (!preview) { pv.replaceChildren(lightPic(it, "hero")); return; }
+    pv.querySelectorAll(".lp").forEach((x) => x.remove());
     preview.clear();
     let real = false;
     try {
@@ -236,8 +245,8 @@ export function openAddDialog(query = "") {
       if (shut) return;
       preview = new m.FixturePreview(pv);
       if (shown) drawPreview(shown);
-    }).catch(() => { pv.hidden = true; });
-  } else pv.hidden = true;
+    }).catch(() => { if (shown) drawPreview(shown); });
+  }
 
   // ------------------------------------------------------------- the rig list
   function put(it, n = 1, asked = "", mode = "") {

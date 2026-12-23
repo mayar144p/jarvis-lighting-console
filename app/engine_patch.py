@@ -618,7 +618,8 @@ class PatchMixin:
                 if was.get("name") and was["name"] != f"{was.get('model') or 'Head'} {n}":
                     new["name"] = was["name"]                  # a name the operator gave it
                 for k, v in was.items():
-                    if k not in self._TYPE_KEYS and k not in ("kind", "role", "x", "y", "z"):
+                    # (what matching learned was of the old light)
+                    if k not in self._TYPE_KEYS and k not in ("kind", "role", "x", "y", "z", "match"):
                         new[k] = v
                 for k in ("kind", "role", "x", "y", "z"):
                     new[k] = was.get(k, new.get(k))

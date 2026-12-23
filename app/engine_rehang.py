@@ -54,6 +54,9 @@ class RehangMixin:
         there, and how many had nothing to go to."""
         if not self.patch:
             return {"moved": 0, "left": 0}
+        for h in self.patch:                         # another rig: what was learned of the old one says nothing here
+            h.pop("match", None)
+        self.matching = None
         hung: dict[object, list[dict]] = {}
         towers, floor = [], []
         for h in self.patch:

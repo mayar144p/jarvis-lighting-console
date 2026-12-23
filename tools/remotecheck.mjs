@@ -456,6 +456,37 @@ console.log("The desk's phone button");
   await dctx.close();
 }
 
+console.log("Matching the lights to the real room from the phone");
+{
+  await act("add_heads", { query: "moving head", qty: 2 });
+  for (const [name, d] of [SIZES[0], SIZES[3], SIZES[5], SIZES[7]]) {
+    const mctx = await browser.newContext(d), mp = await mctx.newPage();
+    const errs = [];
+    mp.on("pageerror", (e) => errs.push(e.message));
+    await mp.addInitScript(() => { try { localStorage.setItem("haze.remote.tip", "1"); localStorage.setItem("haze.remote.autofull", "0"); } catch (e) { /* fine */ } });
+    await mp.goto(BASE + "remote.html"); await sleep(1500);
+    const fits = () => mp.evaluate(() => { const strip = document.querySelector("#rm-strip").getBoundingClientRect();
+      const bs = [...document.querySelectorAll(".rm-mr button")].filter((b) => !b.closest(".rm-mr-marks")).map((b) => b.getBoundingClientRect());
+      return bs.length > 0 && document.documentElement.scrollWidth <= innerWidth + 1 && bs.every((r) => r.width >= 40 && r.height >= 38 && r.top >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1
+        && (r.bottom <= strip.top + 1 || r.right <= strip.left + 1)); });
+    await act("match_room", { step: "start" }); await sleep(900);
+    check(`${name}: the desk starts it and the phone turns to it, everything on the screen`, await fits());
+    await mp.locator(".rm-mr-go").click(); await sleep(900);
+    check(`${name}: ...the arrows and "It's on the cross" on the screen`, (await mp.locator(".mp-arrow").count()) === 4 && await fits());
+    let moves = 0;
+    mp.on("request", (r) => { if (/"step":"move"/.test(r.postData() || "")) moves++; });
+    const pt = async () => JSON.stringify((((await fetch(BASE + "api/console/channels?heads=5,6").then((r) => r.json())).heads) || []).map((x) => x.channels.filter((k) => /^(pan|tilt)/.test(k.role)).map((k) => k.value)));
+    const pt0 = await pt();
+    const arrow = mp.locator(".mp-arrow.right");
+    await arrow.dispatchEvent("pointerdown", { pointerId: 11, button: 0 }); await sleep(900); await arrow.dispatchEvent("pointerup", { pointerId: 11, button: 0 }); await sleep(400);
+    check(`${name}: ...an arrow held moves the real light`, moves > 1 && (await pt()) !== pt0, `${moves} moves, ${pt0}`);
+    await mp.locator(".rm-mr-go").click(); await sleep(700);
+    check(`${name}: ...pressed, the desk goes on`, ((await lite()).matching || {}).heads.some((x) => x.got.length || x.off !== null));
+    await act("match_room", { step: "stop" }); await sleep(900);
+    check(`${name}: ...ended on the desk, the phone is back at its buttons`, (await mp.locator(".rm-mr").count()) === 0 && (await mp.locator(".rm-btn").count()) > 0 && !errs.length, errs.join(" | "));
+    await mctx.close();
+  }
+}
 await browser.close();
 
 // One home-screen icon for every venue: a desk letting phones in answers to

@@ -47,7 +47,8 @@ class DeskMixin:
             fxv = self._fx_values(now, rig=True)
             over = self._override_vals(skip_parked=True)
             for n in nums:
-                vals = self._resolve_head(by_no[n], prog, pbs, fxv.get(n), over.get(n))
+                bare = {k: v for k, v in by_no[n].items() if k != "orient"}    # (turned round on the way out, once)
+                vals = self._resolve_head(bare, prog, pbs, fxv.get(n), over.get(n))
                 parked[str(n)] = {"mode": "hold", "values": {r: int(v) for r, v in vals.items()
                                                              if isinstance(v, (int, float))}}
         else:

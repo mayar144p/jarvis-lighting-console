@@ -1,6 +1,6 @@
 // The rig tools, each where it is wanted rather than on a tab of its own:
 //  * Limits and orientation - each light's menu and the side panel's tools:
-//    how far an attribute may go, which way pan and tilt run, line up.
+//    how far an attribute may go, which way pan and tilt run, match with the real light.
 //  * The selection's shortcuts - the Lights ⋯: the same type as the
 //    first, the movers, the lights with gobos, one light at a time.
 import { run } from "./actions.js";
@@ -48,8 +48,8 @@ export function openLimits(heads = selected()) {
       moving ? h("div.row-btns",
         orient("invert_pan", "Invert pan", "It pans the other way"), orient("invert_tilt", "Invert tilt", "It tilts the other way"),
         orient("swap", "Swap pan / tilt", "Its pan and tilt are swapped"), h("span.grow"), orient("clear", "Back to normal", "No inverting or swapping")) : null,
-      moving ? h("div.row-btns", h("button.btn#lineup-btn", { title: "Point the real light at marks on the floor: the desk learns where it really points, so aims and the 3D match it",
-        onclick: () => { close(); import("./lineup.js").then((m) => m.openLineUp(heads)); } }, "Line up with the real light…")) : null),
+      moving ? h("div.row-btns", h("button.btn#match-btn", { title: "Point the real light at a few crosses on the floor: the desk learns how it really hangs, so it lands where the 3D shows",
+        onclick: () => { close(); import("./matchroom.js").then((m) => m.openMatchRoom(heads)); } }, "Match with the real light…")) : null),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")],
   });
 }

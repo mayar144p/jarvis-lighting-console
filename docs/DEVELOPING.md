@@ -74,6 +74,7 @@ is the 15-minute check with real lights.
 │   │                      move, timeline, program, cues, output, cmdline, looks, shows
 │   ├── engine_support.py  DMX vocabulary, 16-bit maths, curves (pure)
 │   ├── merge.py           the 40 Hz core: resolve and build frames (pure)
+│   ├── match.py           how a real light hangs, worked out from its beam on a few marks (pure)
 │   ├── fx.py, fxlib.py    waveform engine and named effects
 │   ├── artnet.py, sacn.py output senders and discovery
 │   ├── dmxin.py, midi.py  inputs
@@ -128,7 +129,8 @@ look of one part of the desk:
 | `palettes.css` | the Palettes tab: the looks and the colour, position and beam pools |
 | `dock.css` | the dock: Cues (the playbacks, the cue list) and the Timeline |
 | `setup.css`, `settings.css` | the Set up screen; Settings |
-| `dialogs.css` | the windows (adding lights, cues, the DMX map, Check the show, line up, the room...) |
+| `dialogs.css` | the windows (adding lights, cues, the DMX map, Check the show, the room...) |
+| `match.css` | Match the real room: the window and the phone's page |
 | `copilot.css`, `help.css` | the Copilot drawer; Help, the tour and the coach |
 | `stage.css` | the 3D view and its window's toolbar |
 

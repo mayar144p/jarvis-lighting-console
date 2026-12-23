@@ -51,54 +51,42 @@ await p.addInitScript(() => { try { sessionStorage.setItem("haze.venuepick", "1"
 await p.goto(BASE); await sleep(3500);
 const closeModals = async () => { for (const x of await p.locator(".modal .icon-x").all()) await x.click().catch(() => {}); await sleep(300); };
 
-// -- Line up: two marks where the light plays, every step shown -------------
-console.log("Line up");
-await p.evaluate(() => import("/app/lineup.js").then((m) => m.openLineUp([1])));
+// -- Match the real room: crosses, light by light, and the phone's part --------
+console.log("Match the real room");
+await p.evaluate(() => { import("/app/matchroom.js").then((m) => m.openMatchRoom([1])); });
 await sleep(1500);
-const steps = async () => p.locator(".lineup-step").allInnerTexts();
-let s0 = await steps();
-check("both marks show as steps before the first press", s0.length === 3 && !/bar|vip/i.test(s0.join(" ")), s0.join(" | "));
+check("first the crosses, each with how far it is from the wall and the stage", (await p.locator(".mr-mark").count()) === 4
+  && /m from the (left|right) wall/.test(await p.locator(".mr-mark").first().innerText()), await p.locator(".mr-side").innerText().catch(() => "no window"));
+{ // a cross dragged on the plan is measured anew
+  const where = async () => p.locator(".mr-mark").first().innerText();
+  const w0 = await where(), bx = await p.locator('.mp [data-mark="0"] .mp-hit').boundingBox();
+  await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down();
+  await p.mouse.move(bx.x + bx.width / 2 + 40, bx.y + bx.height / 2 + 30, { steps: 4 }); await p.mouse.up(); await sleep(700);
+  check("...a cross dragged somewhere free is measured anew", (await where()) !== w0, w0);
+}
+await p.locator(".mr-go").click(); await sleep(900);
 // the arrows move THIS light - not the selection (another light selected here)
 await act("select_heads", { heads: [3] }); await sleep(400);
-const panOf = async () => {
+const channelsOf = async () => {
   const r = await fetch(BASE + "api/console/channels?heads=1").then((x) => x.json());
-  return (((r.heads || [])[0] || {}).channels || []).find((c) => c.role === "pan").value;
+  return JSON.stringify((((r.heads || [])[0] || {}).channels || []).filter((c) => /^(pan|tilt)/.test(c.role)).map((c) => c.value));
 };
-const pan0 = await panOf();
-await p.locator(".lineup-arrow.right").click(); await sleep(400);
-await p.locator(".lineup-arrow.right").click(); await sleep(400);
-const pan1 = await panOf();
-check("the arrows move the light being lined up, even with another light selected", pan1 !== pan0, `${pan0} -> ${pan1}`);
-const title0 = await p.locator(".lineup-title").innerText();
-await p.locator(".lineup-go").click(); await sleep(1500);
-const s1 = await steps(), title1 = await p.locator(".lineup-title").innerText();
-check("after the first press: mark 1 ticked, the second named, the box says so",
-  s1[0].startsWith("✓") && title1 !== title0 && /Mark 1 kept/.test(await p.locator(".lineup-said").innerText()), `${s1} / ${title1}`);
-await p.locator(".lineup-go").click(); await sleep(1500);
-check("after the second: lined up, and the light knows it", /lined up/i.test(await p.locator(".lineup-title").innerText())
-  && !!((await snap()).patch || []).find((h) => h.head_no === 1 && h.align), "");
-await closeModals();
-
-// spot 1 picked by hand as the DJ: spot 2 is never the DJ again ("1 DJ, 2 the DJ")
-await closeModals();
-await act("line_up", { head: 1, clear: true }); await sleep(800);       // (the screen hears the cleared line-up first)
-await p.evaluate(() => import("/app/lineup.js").then((m) => m.openLineUp([1])));
-const otherLink = p.locator(".modal details.lineup-link summary", { hasText: "Use a different spot" }).last();
-let djOpt, sd = [];
-try {
-  await otherLink.waitFor({ state: "visible", timeout: 15000 });
-  await otherLink.click(); await sleep(300);
-  const spotSel = p.locator(".modal details.lineup-link[open] select").last();
-  djOpt = await spotSel.locator("option").evaluateAll((os) => (os.find((o) => /^DJ$/i.test(o.textContent.trim())) || {}).value);
-  if (djOpt !== undefined) { await spotSel.selectOption(djOpt); await sleep(1200); }
-  sd = await steps();
-} catch (e) {
-  // what the window showed instead (so a failure says why, not just "timeout")
-  sd = [`(no "Use a different spot": ${await p.locator(".lineup-title").last().innerText().catch(() => "no window")} / `
-    + `${(await steps().catch(() => [])).join(" | ")})`];
-}
-check("spot 1 picked as the DJ: spot 2 is somewhere else, well away", djOpt !== undefined && /DJ/i.test(sd[0]) && !/DJ/i.test(sd[1] || "DJ"), sd.join(" | "));
-await closeModals();
+const pan0 = await channelsOf();
+await p.locator(".mp-arrow.right").click(); await sleep(300); await p.locator(".mp-arrow.right").click(); await sleep(700);
+check("the arrows move the light being matched, even with another light selected", (await channelsOf()) !== pan0, pan0);
+const pan1 = await channelsOf();
+await p.keyboard.press("ArrowDown"); await sleep(700);
+check("...the keyboard's arrows too", (await channelsOf()) !== pan1, pan1);
+const markNow = async () => p.locator(".mr-big b").innerText().catch(() => "");
+const m0 = await markNow();
+await p.locator(".mr-go").click(); await sleep(900);
+check("'It's on the cross' goes on to the light's next cross", (await markNow()) !== m0 && (await p.locator(".mr-dots .got").count()) === 1, `${m0} -> ${await markNow()}`);
+for (let i = 0; i < 6 && (await p.locator(".mr-big").count()); i++) { await p.locator(".mr-go").click(); await sleep(700); }
+check("once it is sure: the check, and the light keeps how it really hangs", /Do they all meet/.test(await p.locator(".mr-side").innerText())
+  && !!((await snap()).patch || []).find((x) => x.head_no === 1 && x.match), await p.locator(".mr-side").innerText());
+await closeModals(); await sleep(500);
+check("closing the window gives the light back", !((await fetch(BASE + "api/console?lite=1").then((r) => r.json())).matching), "");
+await act("match_forget", { heads: [1] });
 
 // -- the Copilot's first look ------------------------------------------------
 console.log("Copilot");
@@ -240,7 +228,7 @@ await p.locator("#ai-send").click(); await sleep(1500);
 const card = p.locator(".guide-card").last();
 const ans = await card.innerText().catch(() => "");
 check("'help me align the lights' gets a card: the topic, where it is, and numbered steps",
-  /Lining up/.test(ans) && (await card.locator(".gc-where .gc-ui", { hasText: "Line up…" }).count()) === 1
+  /Matching the real room/.test(ans) && (await card.locator(".gc-where .gc-ui", { hasText: "Match…" }).count()) === 1
   && (await card.locator(".gc-step").count()) >= 5 && !/\*\*/.test(ans), ans.slice(0, 200));
 check("...the first 4 steps show, the rest behind 'Show all'", (await card.locator(".gc-step:visible").count()) === 4
   && (await card.locator(".gc-more").count()) === 1, "");
@@ -248,9 +236,9 @@ await card.locator(".gc-more").click();
 await card.locator(".gc-tick input").first().check(); await card.locator(".gc-tick input").nth(1).check();
 check("...steps tick off and the bar shows how far you are", /2 of 5 done/.test(await card.locator(".gc-count").innerText()), "");
 await p.click('#nav [data-page="room"]'); await sleep(800);
-await card.locator(".gc-where .gc-ui", { hasText: "Line up…" }).click(); await sleep(300);
+await card.locator(".gc-where .gc-ui", { hasText: "Match…" }).click(); await sleep(300);
 check("...tapping a button name lights that button up on the screen",
-  (await p.locator("button.gc-pulse", { hasText: "Line up…" }).count()) >= 1, "");
+  (await p.locator("button.gc-pulse", { hasText: "Match…" }).count()) >= 1, "");
 check("...and nothing on the rig changed", JSON.stringify(((await snap()).patch || []).map((x) => [x.head_no, x.x, x.y, x.z])) === rigBefore, "");
 // -- help wherever you are ------------------------------------------------------
 console.log("Help: the card's buttons, the coach, search, What's this?, hints, undo history");
@@ -267,7 +255,7 @@ check("...Next goes to step 2", /step 2 of 5/i.test(await p.locator(".coach").in
 await p.keyboard.press("Escape"); await sleep(300);
 check("...Esc stops it, and nothing stays lit", (await p.locator(".coach").count()) === 0 && (await p.locator(".coach-lit").count()) === 0, "");
 await card.locator("button", { hasText: "Open it for me" }).click(); await sleep(1200);
-check("Open it for me opens the Line up window", (await p.locator(".lineup-title").count()) === 1, "");
+check("Open it for me opens the Match window", (await p.locator(".mr").count()) === 1, "");
 await closeModals();
 await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot())); await sleep(300);
 const cmd = async (text) => {
@@ -278,7 +266,7 @@ const cmd = async (text) => {
 };
 check("the command bar finds a guide topic ('strobe safety')", /How to: Strobe safety/.test(await cmd("strobe safety")), "");
 check("...a lighting word ('gobo')", /What is .gobo.\?/.test(await cmd("gobo")), "");
-check("...and a button on the screen now ('line up')", /Show me: Line up/.test(await cmd("line up")), "");
+check("...and a button on the screen now ('teach')", /Show me: Teach/.test(await cmd("teach")), "");
 await p.evaluate(() => import("/app/helpmode.js").then((m) => m.whatsThis())); await sleep(300);
 await p.getByRole("button", { name: "Arrange the room", exact: true }).first().click(); await sleep(1200);
 const wt = await p.locator(".modal .guide-card").innerText().catch(() => "");
@@ -497,8 +485,7 @@ console.log("Programming straight from the 3D");
   for (let i = 0; i < 24 && rr.length < 2; i++) { await sleep(300); rr = await rings(); }
   check("each selected moving light has a ring where its beam lands, lit or not", rr.length === 2, JSON.stringify(rr));
   const from = [await lands(mv[0]), await lands(mv[1])];
-  const ring = await p3.locator(`.aim-ring[data-head="${mv[0]}"]`).boundingBox();
-  const cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2;
+  const [cx, cy] = rr.find((r) => r[2] === mv[0]);
   await p3.mouse.move(cx, cy); await p3.mouse.down();
   for (let i = 1; i <= 8; i++) { await p3.mouse.move(cx - i * 5, cy + i * 2); await sleep(40); }
   await p3.mouse.up(); await sleep(3000);

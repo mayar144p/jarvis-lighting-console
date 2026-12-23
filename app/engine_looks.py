@@ -261,6 +261,9 @@ class LooksMixin:
                    "hex": self._hex_for(head, values),
                    "on": pct > 0}
             pan, tilt = self._unorient(head, self._aim01(head, values, "pan"), self._aim01(head, values, "tilt"))
+            real = head.get("to_real")
+            if real is not None:                    # the real light's aim, on the drawing
+                pan, tilt = real.show(pan, tilt)
             if pan is not None:
                 row["pan"] = pan
             if tilt is not None:

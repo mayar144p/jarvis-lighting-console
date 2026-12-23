@@ -489,7 +489,7 @@ let helpTab = "start";
 export function openHelp() {
   const rows = (list) => h("div.help-rows", ...list.map(([k, v]) => h("div.help-row", h("kbd", k), h("span", v))));
   const steps = [
-    ["Set up", "Add your lights (Set up → Add lights), make the room (pick one by its picture, give the sizes, or point a light at its corners), put each light where it hangs, then Line up with the real lights so the beams land where the 3D shows."],
+    ["Set up", "Add your lights (Set up → Add lights), make the room (pick one by its picture, give the sizes, or point a light at its corners), put each light where it hangs, then Match the real room so the beams land where the 3D shows."],
     ["Mark the room", "Teach the room by pointing: the dance floor, the bar, and Not here on walls and the DJ - no beam goes there."],
     ["Program", "Select lights, set level, colour, position, beam; save palettes; Save… records them as a cue, a look or a button."],
     ["Play", "GO on the cue lists, the buttons for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],

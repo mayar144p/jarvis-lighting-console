@@ -339,7 +339,7 @@ class RigMixin:
         "add_heads", "remove_heads", "patch_clear", "auto_patch", "change_type",
         "set_address", "patch_from_csv", "import_scan",
         "remap_heads", "patch_list", "rename_head",
-        "set_limits", "clear_limits", "set_orient", "line_up", "keep_out_here", "stay_in", "room_fit",
+        "set_limits", "clear_limits", "set_orient", "match_room", "match_here", "match_forget", "keep_out_here", "stay_in", "room_fit",
         "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_set", "venue_set_move", "venue_set_apart", "venue_update", "keep_facing", "venue_rig", "venue_orient",
@@ -774,6 +774,7 @@ class RigMixin:
                 base = re.sub(r"\s*\d+$", "", str(src.get("name") or src.get("model") or "Head"))
                 new["name"] = f"{base} {no}"
                 new.pop("mount", None)
+                new.pop("match", None)               # (another light: not matched to the real one yet)
                 if mounts and src["head_no"] in mounts:
                     new["mount"] = dict(mounts[src["head_no"]])
                 for k, d in (("x", dx), ("y", dy), ("z", dz)):

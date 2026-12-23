@@ -2,7 +2,7 @@
 //
 //   [📖 GUIDE]  Lining up a venue
 //   What it's for, in one line
-//   Where:  Set up › Line up with the real lights…        <- the real buttons
+//   Where:  Set up › Match the real room…        <- the real buttons
 //   ▓▓▓▓░░░░░░  2 of 5 done
 //   ① Build the room roughly          [✓]
 //      Settings › Venue … the text, with **names** as button chips
@@ -94,7 +94,7 @@ export function pointAt(name) {
 // button does (and for a topic without one, its Where button, pressed)
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
 const OPENERS = {
-  "Lining up a venue": lazy("./lineup.js", "openLineUp"),
+  "Matching the real room": lazy("./matchroom.js", "openMatchRoom"),
   "The room the lights know": lazy("./roomteach.js", "openRoomTeach"),
   "Arrange mode": lazy("./venuepanel.js", "setArranging", true),
   "Build a fixture yourself": lazy("./lightdialogs.js", "openFixtureBuilder"),

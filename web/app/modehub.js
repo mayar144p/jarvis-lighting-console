@@ -65,7 +65,7 @@ function paintSetup() {
   const hue = s.hue || {};
   const sb = s.standby || {};
   const mv = patch().filter((x) => (x.map || []).includes("pan") && (x.map || []).includes("tilt"));
-  const lined = mv.filter((x) => x.align).length;
+  const lined = mv.filter((x) => x.match || x.align).length;
   const zs = v.zones || [];
   const keep = zs.filter((z) => z.kind === "keepout").length;
   const areas = zs.filter((z) => z.kind !== "keepout");
@@ -90,8 +90,8 @@ function paintSetup() {
         buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
           btn("Choose a room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Shape and size…", lazy("./roomdialog.js", "openRoomDialog", "shape")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
           btn("Describe it in words…", lazy("./roomdialog.js", "openRoomDialog", "describe")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
-      { at: "room", title: "Line up the moving lights", status: mv.length ? `${lined} of ${mv.length} lined up with the real ones` : "no moving lights",
-        ok: mv.length ? lined === mv.length : null, buttons: [btn("Line up…", lazy("./lineup.js", "openLineUp"))] },
+      { at: "room", title: "Match the real room", status: mv.length ? `${lined} of ${mv.length} moving lights land where the 3D shows` : "no moving lights",
+        ok: mv.length ? lined === mv.length : null, buttons: [btn("Match…", lazy("./matchroom.js", "openMatchRoom"))] },
       { at: "room", title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet - point a light to mark them")
           + (keep ? ` · ${keep} kept out` : ""),
         ok: areas.length ? true : mv.length ? false : null,

@@ -1,7 +1,7 @@
 // Teach the room by pointing: the lights learn where the dance floor, the
 // bar, the walls are from a REAL light pointed at them - no tape measure.
-// Where a beam lands is worked out from where the light hangs and its Line
-// up (app/engine_zones.py), so a lined-up light pointed at the corners of
+// Where a beam lands is worked out from where the light hangs and its match
+// with the real one (app/engine_zones.py): a matched light pointed at the corners of
 // the dance floor draws it where it really is.
 //   Mark out a zone - point at each corner, "Add this corner", then make it
 //   Not here        - point at a wall, the bar staff, the DJ: no beam goes
@@ -13,25 +13,37 @@ import { run, select } from "./actions.js";
 import { state, patch, selected, on } from "./store.js";
 import { ZONE_KINDS } from "./venuepanel.js";
 import { zoneOutline } from "./zoneshape.js";
-import { roomSides } from "./lineup.js";
 
 const movers = () => patch().filter((x) => (x.map || []).includes("pan") && (x.map || []).includes("tilt"));
 const venue = () => (state.snap && state.snap.venue) || {};
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs = {}, ...kids) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); el.append(...kids); return el; };
 
+// a room plan's four sides, named the desk's way: the DJ / stage end at the
+// top, the back of the room at the bottom, left and right as you look at the
+// DJ from the dance floor (the audience's view - the 3D's Front view)
+function roomSides(x0, z0, W, D, M) {
+  const f = Math.max(0.45, Math.max(W, D) * 0.03);
+  const t = (x, y, s, rot = 0) => `<text x="${x}" y="${y}" class="side-txt" font-size="${f}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${s}</text>`;
+  return t(x0 + W / 2, z0 - M * 0.35, "DJ / stage end") + t(x0 + W / 2, z0 + D + M * 0.7, "back of the room")
+    + t(x0 - M * 0.4, z0 + D / 2, "left", -90) + t(x0 + W + M * 0.4, z0 + D / 2, "right", 90);
+}
+
+// matched with the real room (or lined up, in an older show)
+const known = (x) => !!(x && (x.match || x.align));
+
 export function openRoomTeach(tab = "zone") {
   const all = movers();
   if (!all.length) { toast("Add a moving light first - it's what points at the room"); return; }
   const sel = selected();
-  let light = (all.find((x) => sel.includes(x.head_no) && x.align) || all.find((x) => x.align) || all.find((x) => sel.includes(x.head_no)) || all[0]).head_no;
+  let light = (all.find((x) => sel.includes(x.head_no) && known(x)) || all.find(known) || all.find((x) => sel.includes(x.head_no)) || all[0]).head_no;
   let fine = false;
   let spot = null;                                 // where the beam lands now {x, z, in_room}
   let corners = [];
   let kind = "dancefloor";
 
   // ---- the light: alone, lit; where its beam lands
-  const lightSel = h("select.select", ...all.map((x) => h("option", { value: x.head_no }, `${x.name || "light " + x.head_no}${x.align ? " (lined up)" : ""}`)));
+  const lightSel = h("select.select", ...all.map((x) => h("option", { value: x.head_no }, `${x.name || "light " + x.head_no}${known(x) ? " (matched)" : ""}`)));
   lightSel.value = String(light);
   const lined = h("span.small");
   const useLight = async () => {
@@ -39,9 +51,9 @@ export function openRoomTeach(tab = "zone") {
     await select([light]);
     run("highlight", { state: true, solo: true }, { silentError: true });
     const l = patch().find((x) => x.head_no === light) || {};
-    lined.replaceChildren(l.align ? h("span.ok-text", "✓ lined up: its beam lands where the desk says")
-      : h("span.warn-text", "Not lined up: the spots it marks may be off. ", h("button.linkish.small", {
-        onclick: () => import("./lineup.js").then((m) => m.openLineUp([light])) }, "Line it up first")));
+    lined.replaceChildren(known(l) ? h("span.ok-text", "✓ matched: its beam lands where the desk says")
+      : h("span.warn-text", "Not matched with the real light yet: the spots it marks may be off. ", h("button.linkish.small", {
+        onclick: () => { close(); import("./matchroom.js").then((m) => m.openMatchRoom([light])); } }, "Match it first")));
     where();
   };
   lightSel.addEventListener("change", useLight);
@@ -160,7 +172,7 @@ export function openRoomTeach(tab = "zone") {
       h("div.teach-cols",
         h("div.teach-left", pad, spotText, plan),
         pane)),
-    foot: [h("span.muted.small.grow", "Point a lined-up light: where its beam lands is where the desk puts it."), h("button.btn", { onclick: () => close() }, "Close")],
+    foot: [h("span.muted.small.grow", "Point a matched light: where its beam lands is where the desk puts it."), h("button.btn", { onclick: () => close() }, "Close")],
     onClose: () => { if (typeof off === "function") off(); run("highlight", { state: false }, { silentError: true }); },
   });
   show(cur);

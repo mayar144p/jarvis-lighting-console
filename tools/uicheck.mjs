@@ -339,6 +339,9 @@ const STEPS = [
   ["07-palettes", tab("desk"), { click: '.tab-pane[data-pane="desk"]' }],
   ["08-rig-tools", async (p) => { await closeAll(p); await sel(H.movers)(p); await mod(p, "rigtools.js", "openLimits"); await p.waitForTimeout(500); }, { click: ".modal-scrim:last-of-type .modal" }],
   // (the step before leaves its window open: the click-through puts each step back after)
+  ["08a-match-crosses", async (p) => { await closeAll(p); await sel(H.movers)(p); p.evaluate(() => { import("/app/matchroom.js").then((m) => m.openMatchRoom()); }); await p.waitForTimeout(900); }],
+  ["08b-match-light", async (p) => { await p.click(".mr-go"); await p.waitForTimeout(700); }],
+  ["08c-match-check", async (p) => { for (let i = 0; i < 5 && await p.locator(".mr-big").count(); i++) { await p.click(".mr-go"); await p.waitForTimeout(400); } await p.locator(".mr-steps button").nth(2).click(); await p.waitForTimeout(500); }],
   ["09-movers", async (p) => { await closeAll(p); await sel(H.movers)(p); }],
   ["10-move", tab("position"), { click: '.tab-pane[data-pane="position"]' }],
   ["11-wave360-move", async (p) => { await sel(H.wave)(p); await tab("position")(p); }],
@@ -406,7 +409,10 @@ const STEPS = [
   ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigDialog", "add"); await p.waitForTimeout(500); }],
   // Set up: the patch table, its universes, Before the show and the light picked
   ["60b-setup", async (p) => { await closeAll(p); await p.click('#nav [data-page="lights"]'); await p.waitForTimeout(700);
-    await p.click("#su-rows tr:first-child").catch(() => {}); await p.waitForTimeout(500); }],
+    await p.locator("#su-kindlist .su-light").first().click(); await p.waitForTimeout(500); }],
+  ["60b1-setup-kind", async (p) => { await p.locator("#su-kindlist .su-card-head").first().click(); await p.waitForTimeout(400); }],
+  ["60b2-setup-table", async (p) => { await p.click('.su-view [data-view="table"]'); await p.waitForTimeout(400); }],
+  ["60b3-setup-pictures", async (p) => { await p.click('.su-view [data-view="pictures"]'); await p.waitForTimeout(400); }],
   // Set up's other pages, and Connect's settings one after the other
   ["60c-checklist", async (p) => { await closeAll(p); await p.click('#nav [data-page="check"]'); await p.waitForTimeout(600); }],
   ["60d-room", async (p) => { await closeAll(p); await sel(H.movers)(p); await p.click('#nav [data-page="room"]'); await p.waitForTimeout(700); }],
