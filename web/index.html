@@ -56,13 +56,13 @@
     </button>
     <div class="undo-group tb-pair" role="group" aria-label="Undo and redo">
       <button class="tb-btn icon" id="undo-btn" title="Undo" aria-label="Undo" disabled>
-        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4L2.5 7.5 6 11"/><path d="M3 7.5h6.5a4 4 0 010 8H8"/></svg>
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8L2.4 6l3.2 3.2"/><path d="M2.8 6h6.7a3.7 3.7 0 010 7.4H6"/></svg>
       </button>
       <button class="tb-btn icon undo-more" id="undo-more" title="The last changes - undo back to any of them" aria-label="Undo history" aria-haspopup="menu" disabled>
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4"/></svg>
       </button>
       <button class="tb-btn icon" id="redo-btn" title="Redo" aria-label="Redo" disabled>
-        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4l3.5 3.5L10 11"/><path d="M13 7.5H6.5a4 4 0 000 8H8"/></svg>
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.4 2.8L13.6 6l-3.2 3.2"/><path d="M13.2 6H6.5a3.7 3.7 0 000 7.4H10"/></svg>
       </button>
     </div>
     <div class="tb-spacer"></div>
@@ -70,9 +70,9 @@
     <div class="cmd-group tb-pair" role="group" aria-label="Command line">
       <button class="tb-btn palette-btn" id="palette-btn" title="One box for the AI and the desk: ask in plain English (“warm wash, slow”) or type a command (1 thru 6 at 70)">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
-        <span>Ask for a look, find anything, or type a command…</span>
+        <span>Ask for a look, find anything, or type a command…</span><kbd id="palette-key">Ctrl K</kbd>
       </button>
-      <button class="tb-btn ai" id="ai-btn" title="The AI's panel: the conversation so far, Build a show. (What you type in the box beside it goes here too.)" aria-label="Copilot"><span>Copilot</span></button>
+      <button class="tb-btn ai" id="ai-btn" title="The AI's panel: the conversation so far, Build a show. (What you type in the box beside it goes here too.)" aria-label="Copilot"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M6.5 1.8l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7L1.5 6.8l3.7-1.3zM12.2 9.7l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></svg><span>Copilot</span></button>
       <!-- a notice stands exactly over this box while it asks, never over a control -->
       <div class="hintbars" id="hintbars"></div>
     </div>
@@ -85,7 +85,7 @@
       <span id="err-count">0</span>
     </button>
     <div class="tempo tb-pair" id="tempo" role="group" aria-label="Tempo" hidden>
-      <button class="tb-btn tempo-tap" id="tempo-tap" aria-label="Tap tempo"><b id="tempo-bpm">120</b><small>BPM</small><span class="tempo-beats" id="tempo-dot" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em id="tempo-src"></em></button>
+      <button class="tb-btn tempo-tap" id="tempo-tap" aria-label="Tap tempo"><span class="tempo-n"><b id="tempo-bpm">120</b><small>BPM</small></span><span class="tempo-beats" id="tempo-dot" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em id="tempo-src"></em></button>
       <button class="tb-btn icon tempo-more" id="tempo-more" aria-label="Tempo options" aria-haspopup="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4"/></svg></button>
     </div>
     <button class="tb-btn plain lock" id="lock-btn" data-state="design" title="Design: edit anything" aria-haspopup="menu">
@@ -152,7 +152,7 @@
         <div class="fx-clash" id="fx-clash" hidden></div>
         <div class="fx-table-wrap">
           <table class="fx-table" id="fx-table">
-            <thead><tr><th class="c-no">No.</th><th>Light</th><th class="c-addr">Address</th></tr></thead>
+            <colgroup><col class="c-no"><col><col class="c-now"></colgroup>
             <tbody id="fx-rows"></tbody>
           </table>
           <div class="empty" id="fx-empty">
@@ -556,11 +556,15 @@
     </div>
       <div class="master">
         <span class="m-name">Master</span>
-        <div class="vfader" id="gm-fader" data-min="0" data-max="100" aria-label="Grand master"></div>
         <output class="m-num" id="gm-num">100</output>
+        <div class="m-track">
+          <div class="vfader" id="gm-fader" data-min="0" data-max="100" aria-label="Grand master"></div>
+          <!-- how much light the rig gives now, in its colours (outmeter.js) -->
+          <div class="gm-meter" id="gm-meter" aria-hidden="true"><i></i></div>
+        </div>
       </div>
       <button class="btn pb-relall" id="pb-relall" disabled title="Nothing is running"><span>Release all</span><b id="pb-relall-n"></b></button>
-      <button class="blackout" id="bo-btn" title="Blackout: everything off at once">BLACKOUT</button>
+      <button class="blackout" id="bo-btn" title="Blackout: everything off at once"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.7 10.6C4.3 9.7 3.4 8.2 3.4 6.5a4.6 4.6 0 019.2 0c0 1.7-.9 3.2-2.3 4.1v1.3H5.7zM6.3 14.2h3.4M2 1.5l12 13"/></svg>BLACKOUT</button>
     </aside>
   </main>
 

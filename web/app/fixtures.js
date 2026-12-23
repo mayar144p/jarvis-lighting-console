@@ -9,6 +9,8 @@ import { isDrawn, modelDefs } from "./real3d.js";
 import { openBugReport } from "./bugreport.js";
 import { groupColour } from "./groupcolour.js";
 import { initSelBar, renderSelBar } from "./selbar.js";
+import { lightPic } from "./lightpics.js";
+import { icon } from "./icons.js";
 
 let anchor = null;                 // last plain-clicked head, for shift ranges
 let filterText = "";
@@ -101,19 +103,31 @@ export const shortName = (hd) => {
   return cut || nm;
 };
 
+// what lights do now, on their rows and groups: a lamp each in the light's own
+// colour, as bright as it is (paintLamps).  More than fit: every so many.
+const LAMPS = 24;
+function lamps(heads, cls = "") {
+  const step = Math.max(1, heads.length / LAMPS);
+  const some = Array.from({ length: Math.min(LAMPS, heads.length) }, (_, i) => heads[Math.floor(i * step)]);
+  return h("span.f-lamps" + cls, { "aria-hidden": "true" }, ...some.map((x) => h("i.lamp", { dataset: { h: x } })));
+}
+// its picture, and on its corner a warning when its channels are a guess
+const picture = (hd, bad) => h("span.f-pic", lightPic(hd), bad && bad.unverified
+  ? h("span.warn-ic", { title: "Generic channel layout - check it matches the real fixture" }, icon("warn")) : null);
+
 function headRow(hd, child = false) {
   const b = hd.body || {};
   return h("tr" + (child ? ".fold-child" : "") + (parked().includes(hd.head_no) ? ".parked" : ""),
     { dataset: { head: hd.head_no }, draggable: "true" },
-    h("td.c-no", h("i.lamp"), h("span", hd.head_no)),
+    h("td.c-no", h("span", hd.head_no)),
     h("td.c-name", h("div.f-name",
-      typeIcon(b, hd.head_no),
+      child ? null : picture(hd, hd),
       h("div.f-text",
         h("b", { title: [hd.name || hd.model, ...[b.brand_name && b.brand_name !== "Generic" ? b.brand_name : hd.manufacturer, b.label, hd.mode]
-          .filter(Boolean)].join(" · ") }, shortName(hd))),
-      hd.unverified ? h("span.warn-ic", { title: "Generic channel layout - check it matches the real fixture" }, "⚠") : null,
+          .filter(Boolean)].join(" · ") }, shortName(hd)),
+        h("small", { title: `DMX: universe ${hd.universe}, address ${hd.address}` }, addr(hd))),
       h("button.btn.ghost.small.icon.row-menu", { title: "This light: test, match, limits, rename, change type…", "aria-label": "This light's menu" }, "⋯"))),
-    h("td.c-addr", addr(hd)));
+    h("td.c-now", h("div.f-now", { dataset: { h: hd.head_no } }, h("b"), h("i.lamp", { dataset: { h: hd.head_no } }))));
 }
 
 function foldRow(c) {
@@ -122,14 +136,14 @@ function foldRow(c) {
   const open = expanded.has(first.head_no);
   return h("tr.fold" + (open ? ".open" : ""), { dataset: { fold: c.heads.map((x) => x.head_no).join(","), head: first.head_no }, draggable: "true" },
     h("td.c-no", h("button.fold-btn", { title: open ? "Fold" : "Show each light", "aria-label": open ? "Fold" : "Show each light",
-        "aria-expanded": open ? "true" : "false" }, open ? "▾" : "▸"), h("span", `${first.head_no}–${lastHd.head_no}`)),
+        "aria-expanded": open ? "true" : "false" }, icon("caretr"), h("span", `${first.head_no}–${lastHd.head_no}`))),
     h("td.c-name", h("div.f-name",
-      typeIcon(b, first.head_no),
+      picture(first, c.heads.find((x) => x.unverified)),
       h("div.f-text",
         h("b", { title: [first.model, b.brand_name && b.brand_name !== "Generic" ? b.brand_name : first.manufacturer, b.label, first.mode]
-          .filter(Boolean).join(" · ") }, first.model, h("em.f-qty", ` × ${c.heads.length}`)),
-        ))),
-    h("td.c-addr", h("span", addr(first)), h("small", "–" + addr(lastHd))));
+          .filter(Boolean).join(" · ") }, first.model),
+        h("small", { title: `DMX: ${addr(first)} to ${addr(lastHd)}` }, `${addr(first)}–${addr(lastHd)}`)))),
+    h("td.c-now", h("div.f-now", h("em.f-qty", `×${c.heads.length}`), lamps(c.heads.map((x) => x.head_no)))));
 }
 
 // The groups, a list of their own above the lights: each with its colour
@@ -156,9 +170,11 @@ function renderGroups(sel) {
       const n = (g.heads || []).length;
       return h("div.grp-row" + (isAuto(g) ? ".auto" : ""), { role: "listitem", dataset: { group: g.n, heads: (g.heads || []).join(",") },
         title: `${g.name}: ${n} light${n === 1 ? "" : "s"} - tap to select them, hold to flash them, right-click to change the group` },
-        sq, h("span.grp-name", g.name), h("span.grp-n", String(n)));
+        sq, h("span.grp-name", g.name), h("span.grp-n", String(n)), lamps(g.heads || []));
     }) : [h("p.grp-empty", "Select some lights, then + to make a group of them.")]));
     $("#grp-count").textContent = String(groups.length);
+    list.classList.toggle("many", groups.length > 8);
+    lampEls = null;
   }
   for (const row of list.querySelectorAll(".grp-row")) {
     const heads = rowHeads(row);
@@ -259,6 +275,9 @@ function render() {
       if (expanded.has(c.heads[0].head_no)) out.push(...c.heads.map((hd) => headRow(hd, true)));
     }
     tbody.replaceChildren(...out);
+    // a long list: one line each, so more of it is on the screen
+    $("#fx-table").classList.toggle("tight", out.length > 18);
+    lampEls = null;
   }
   for (const tr of tbody.children) {
     if (tr.dataset.fold) {
@@ -323,29 +342,26 @@ export function selGroupMenu(anchor) {
 // The row lamps follow the light feed (30 times a second), so only a
 // lamp whose colour or level actually changed is written: restyling every
 // row every frame is what made the list the busiest thing on the page.
-let lampQueued = false;
+let lampQueued = false, lampEls = null;
 function paintLamps() {
   if (lampQueued) return;
   lampQueued = true;
   requestAnimationFrame(() => {
     lampQueued = false;
     const looks = state.looks || {};
-    for (const tr of $("#fx-rows").children) {
-      const lamp = tr.querySelector(".lamp");
-      if (!lamp) continue;
-      const lk = looks[tr.dataset.head];
+    if (!lampEls) lampEls = [...document.querySelectorAll("#grp-list .lamp, #fx-rows .lamp")];
+    for (const lamp of lampEls) {
+      const lk = looks[lamp.dataset.h];
       const key = lk && lk.a > 0 ? lk.hex + (Math.round(lk.a * 20) / 20) : "";
-      if (lamp.dataset.k === key) continue;
+      if ((lamp.dataset.k || "") === key) continue;
       lamp.dataset.k = key;
-      if (key) {
-        lamp.style.background = lk.hex;
-        lamp.style.opacity = String(0.35 + lk.a * 0.65);
-        lamp.style.boxShadow = `0 0 ${Math.round(4 + lk.a * 8)}px ${lk.hex}`;
-      } else {
-        lamp.style.background = "";
-        lamp.style.opacity = "";
-        lamp.style.boxShadow = "";
-      }
+      lamp.style.background = key ? lk.hex : "";
+      lamp.style.opacity = key ? String(0.35 + lk.a * 0.65) : "";
+    }
+    // the level in figures, on a light's own row
+    for (const b of document.querySelectorAll("#fx-rows .f-now[data-h] > b")) {
+      const lk = looks[b.parentNode.dataset.h], t = lk && lk.a > 0.004 ? `${Math.round(lk.a * 100)}%` : "";
+      if (b.textContent !== t) b.textContent = t;
     }
   });
 }

@@ -1,38 +1,49 @@
 /* Haze - the desk's look: the side panel.
  *
- * The groups at the top - each with its colour, its name and how many -
- * then every light, one line each: number, kind, name, address.  What is
- * selected sits at the foot: how many, Locate, Group…, and the quick picks
- * (All, None, Odd, Even, Left, Right).
+ * The groups at the top, side by side, each with its colour, its name and
+ * its lights live; then every light: number, picture, name and address, and
+ * what it is doing now.  What is selected sits at the foot: how many,
+ * Locate, Group…, and the quick picks (All, None, Odd, Even, Left, Right).
  */
 
 .fixtures { display: flex; flex-direction: column; min-height: 0; }
 .side-sec { display: flex; flex-direction: column; min-height: 0; }
 .side-groups { flex: 0 1 auto; max-height: 45%; border-bottom: 1px solid var(--line); }
 .side-lights { flex: 1 1 0; }
+.side-lights .fx-table-wrap { border-top: 1px solid var(--line); }
 /* a section's head: its name and count, its keys at the right */
 .side-head { display: flex; align-items: center; gap: 2px; flex: none; min-height: calc(40px * var(--ctl)); padding: 0 6px 0 var(--pad); }
-.side-head h2 { flex: 1; min-width: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
+.side-head h2 { flex: 1; min-width: 0; color: var(--text); font-size: var(--t); font-weight: 600; }
 .side-head h2 .count { margin-left: 4px; color: var(--text-3); font-weight: 400; }
 .side-head .btn.icon { color: var(--text-2); }
 .side-head .btn.icon:hover, .side-head .btn.icon.on { color: var(--text); }
 .side-head .btn.icon .ic { width: calc(15px * var(--ctl)); height: calc(15px * var(--ctl)); }
 
 /* -------------------------------------------------------------- groups */
-.grp-list { overflow-y: auto; padding-bottom: 6px; overscroll-behavior: contain; }
-.grp-row { display: flex; align-items: center; gap: 10px; height: calc(26px * var(--ctl)); padding: 0 var(--pad); cursor: pointer; user-select: none; touch-action: pan-y; }
-.grp-row:hover { background: var(--raised); }
-.grp-sq { flex: none; width: calc(10px * var(--ctl)); height: calc(10px * var(--ctl)); border-radius: 2px; background: var(--c, var(--text-3)); }
-.grp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grp-n { flex: none; color: var(--text-3); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
-.grp-row.auto .grp-name { color: var(--text-2); }
-/* all its lights selected: lit faintly, a lit edge */
-.grp-row.sel { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
-.grp-row.sel .grp-name { color: var(--text); font-weight: 500; }
+/* two side by side (three on a wide panel): the name with its colour, how
+   many, and under them its lights as they are now */
+.grp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(118px * var(--ctl)), 1fr)); gap: 4px; padding: 0 var(--pad) 12px; overflow-y: auto; overscroll-behavior: contain; }
+.grp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr auto; align-items: center; gap: 0 8px; height: calc(46px * var(--ctl)); padding: 4px 10px 8px; border-radius: var(--r); background: var(--raised); cursor: pointer; user-select: none; touch-action: pan-y; }
+.grp-row:hover { background: var(--hover); }
+.grp-sq { width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); border-radius: 2px; background: var(--c, var(--text-3)); }
+.grp-name { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.grp-n { color: var(--text-3); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.grp-row.auto .grp-name { color: var(--text-2); font-weight: 400; }
+.grp-row .f-lamps { grid-column: 1 / -1; }
+/* its lights now: a lamp each, in its colour, as bright as it is */
+.f-lamps { display: flex; gap: 2px; min-width: 0; }
+.lamp:is(.f-lamps > *, .f-now > *) { flex: 1 1 0; min-width: 0; height: calc(5px * var(--ctl)); border-radius: 1px; background: var(--pressed); }
+.f-lamps > .lamp:first-child { border-radius: 2px 1px 1px 2px; }
+.f-lamps > .lamp:last-child { border-radius: 1px 2px 2px 1px; }
+/* (more than eight: lower, so the lights keep their room) */
+.grp-list.many .grp-row { height: calc(35px * var(--ctl)); padding: 2px 9px 5px; }
+.grp-list.many .lamp { height: calc(3px * var(--ctl)); }
+/* all its lights selected */
+.grp-row.sel { background: var(--select); box-shadow: inset 0 0 0 2px var(--lit); }
 /* held: the group flashes */
 .grp-row.flashing { background: var(--pressed); }
 .grp-row.flashing .grp-sq { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--lit)) 50%, transparent); }
-.grp-empty { margin: 0; padding: 4px var(--pad) 8px; color: var(--text-3); font-size: var(--t-s); }
+.grp-empty { grid-column: 1 / -1; margin: 0; padding: 0 0 2px; color: var(--text-3); font-size: var(--t-s); }
 /* dragging lights onto a group */
 body.dragging-heads .grp-row { outline: 1px dashed color-mix(in srgb, var(--lit) 45%, transparent); outline-offset: -1px; }
 .grp-row.drop-on { background: var(--select); outline: 2px solid var(--lit); outline-offset: -2px; }
@@ -45,46 +56,57 @@ body.dragging-heads .grp-row { outline: 1px dashed color-mix(in srgb, var(--lit)
 .fx-table-wrap { position: relative; flex: 1; min-height: 150px; overflow: auto; }
 .fx-table-wrap.snug { overflow-y: hidden; }
 .fx-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.fx-table th { position: sticky; top: 0; z-index: 1; height: calc(24px * var(--ctl)); padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--text-3); font-size: var(--t-xs); font-weight: 500; text-align: left; }
-.fx-table th.c-no { padding-left: var(--pad); }
-.fx-table td { height: calc(28px * var(--ctl)); padding: 0 8px; overflow: hidden; vertical-align: middle; }
-.fx-table .c-no { width: calc(46px * var(--ctl)); color: var(--text-3); font-size: var(--t-s); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fx-table td.c-no { padding-left: var(--pad); padding-right: 0; }
-.fx-table th:is(.c-no, .c-addr) { font-size: var(--t-xs); }
-.fx-table td.c-no > * { vertical-align: middle; }
-.fx-table .c-addr { width: calc(56px * var(--ctl)); padding-right: var(--pad); color: var(--text-2); font-size: var(--t-s); text-align: right; font-variant-numeric: tabular-nums; }
-.fx-table td.c-name { position: relative; padding-right: 4px; }
+/* a light: its number, its picture, its name over its address, its level and colour now */
+.fx-table col.c-no { width: calc(50px * var(--ctl)); }
+.fx-table col.c-now { width: calc(66px * var(--ctl)); }
+.fx-table td { height: calc(42px * var(--ctl)); padding: 0; overflow: hidden; vertical-align: middle; }
+.fx-table td.c-no { position: relative; padding-left: var(--pad); color: var(--text-2); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-table td.c-name { position: relative; padding-right: 6px; }
+.fx-table td.c-now { padding-right: var(--pad); }
 .fx-table tr { cursor: pointer; user-select: none; }
 .fx-table tbody tr:hover { background: var(--raised); }
-/* what is selected: lit faintly, a lit edge; some of a fold selected: a quiet edge */
-.fx-table tbody tr.sel { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
-.fx-table tbody tr.sel td { color: var(--text); background-color: transparent; }
-.fx-table tbody tr.sel .c-no { color: var(--text); }
-.fx-table tbody tr.part { box-shadow: inset 2px 0 var(--line-strong); }
-.fx-table .f-name { display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; }
-.fx-table .f-text { flex: 1; min-width: 0; }
-.fx-table .f-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.fx-table tbody tr.sel .f-name b { font-weight: 500; }
-.fx-table .f-qty { color: var(--text-3); font-style: normal; font-weight: 400; white-space: nowrap; }
+/* what is selected: lit, a lit edge; some of a fold selected: a quiet edge */
+.fx-table tbody tr.sel { background: var(--select); box-shadow: inset 3px 0 var(--lit); }
+.fx-table tbody tr.sel td.c-no { color: var(--text); }
+.fx-table tbody tr.part { box-shadow: inset 3px 0 var(--text-3); }
+.fx-table .f-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fx-table .lp { width: calc(34px * var(--ctl)); height: calc(34px * var(--ctl)); }
+.fx-table .f-text { flex: 1; display: grid; gap: 1px; min-width: 0; line-height: 1.2; }
+.fx-table .f-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-table .f-text b { font-weight: 500; }
+.fx-table .f-text small { color: var(--text-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+.f-pic { position: relative; flex: none; display: inline-grid; }
+.f-pic .warn-ic { position: absolute; right: -3px; bottom: -2px; padding: 1px; border-radius: 3px; background: var(--panel); color: var(--blind); }
+.f-pic .warn-ic .ic { display: block; width: calc(12px * var(--ctl)); height: calc(12px * var(--ctl)); }
+.f-now { display: grid; gap: 4px; justify-items: end; }
+.f-now > b, .f-now > .f-qty { min-height: 1.15em; color: var(--text-2); font-size: var(--t-s); font-style: normal; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.f-now > b:empty { display: none; }
+.f-now > .f-qty { color: var(--text-3); }
+.f-now > .lamp, .f-now > .f-lamps { width: 100%; }
 .type-ic { flex: none; width: calc(15px * var(--ctl)); height: calc(15px * var(--ctl)); fill: none; stroke: var(--text-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.fx-table tbody tr.sel .type-ic { stroke: var(--text-2); }
-/* the light's colour now: a dot in the margin before its number, while it is on */
-.fx-table td.c-no { position: relative; }
-.fx-table .lamp { position: absolute; top: 50%; left: 4px; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: transparent; }
 /* its actions, on hover (always, on a touch screen) */
 .fx-table .row-menu.btn { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); opacity: 0; background: var(--hover); }
 .fx-table tr:hover .row-menu, .row-menu:focus-visible { opacity: 1; }
 body.gig .row-menu { opacity: 1; }
 @media (hover: none) { .row-menu { opacity: 1; } }
-/* several of the same light in a row: one line, opened with its arrow */
-.fx-table tr.fold td { background-color: color-mix(in srgb, var(--text) 2%, transparent); }
-.fx-table tr.fold .c-no { font-size: var(--t-xs); }
-.fx-table tr.fold .c-addr small { display: none; }
-.fx-table tr.fold-child td:first-child { padding-left: calc(var(--pad) + 12px); background-image: linear-gradient(var(--line-strong), var(--line-strong)); background-size: 1px 100%; background-position: calc(var(--pad) + 4px) 0; background-repeat: no-repeat; }
-/* (its arrow in the margin before the numbers, so "7–10" fits; the
-   numbers open it too, a tap on the name selects them all) */
-.fold-btn { position: absolute; inset: 0; padding: 0 0 0 2px; border: 0; border-radius: 0; background: none; color: var(--text-3); font-size: var(--t-xs); line-height: 1; text-align: left; }
+/* several of the same light in a row: one line; the numbers open it, a tap
+   on the rest selects them all */
+.fold-btn { position: absolute; inset: 0; display: flex; align-items: center; gap: 1px; padding: 0 0 0 1px; border: 0; background: none; color: inherit; font: inherit; }
+.fold-btn .ic { flex: none; width: calc(11px * var(--ctl)); height: calc(11px * var(--ctl)); color: var(--text-3); }
 .fold-btn:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+.fx-table tr.open .fold-btn .ic { transform: rotate(90deg); }
+/* opened: each of them, one line, joined to the row above */
+.fx-table tr.fold-child td { height: calc(28px * var(--ctl)); }
+.fx-table tr.fold-child td:first-child { padding-left: calc(var(--pad) + 8px); background: linear-gradient(var(--line-strong), var(--line-strong)) calc(var(--pad) - 5px) 0 / 1px 100% no-repeat; }
+.fx-table tr.fold-child .f-text, .fx-table.tight .f-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 1.35em; overflow: hidden; line-height: 1.35; }
+:is(.fx-table tr.fold-child, .fx-table.tight) .f-text b { flex: 0 1 auto; max-width: 100%; font-weight: 400; }
+:is(.fx-table tr.fold-child, .fx-table.tight) .f-text small { flex: none; }       /* (no room beside the name: not shown) */
+:is(.fx-table tr.fold-child, .fx-table.tight) .f-now { grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }
+:is(.fx-table tr.fold-child, .fx-table.tight) .f-now > :is(b, .f-qty) { min-width: 2.4em; min-height: 0; text-align: right; }
+:is(.fx-table tr.fold-child, .fx-table.tight) .f-now > b:empty { display: block; }
+/* a long list: one line each */
+.fx-table.tight td { height: calc(28px * var(--ctl)); }
+.fx-table.tight .lp { width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); }
 #fx-rows tr[draggable="true"] { cursor: grab; }
 /* a light switched off the rig for now (parked) */
 tr.parked td:first-child::after { content: " P"; color: var(--blind); font-weight: 700; font-size: var(--t-xs); }
@@ -129,5 +151,4 @@ tr.parked td:first-child::after { content: " P"; color: var(--blind); font-weigh
 #hl-btn[hidden], #sel-all-again[hidden] { display: none; }
 body.gig .sel-acts .btn, body.gig .sel-step button { min-height: calc(40px * var(--ctl)); }
 
-body.gig .fx-table td { height: calc(40px * var(--ctl)); }
-body.gig .grp-row { height: calc(40px * var(--ctl)); }
+body.gig .fx-table :is(tr.fold-child, tr) td { height: calc(40px * var(--ctl)); }

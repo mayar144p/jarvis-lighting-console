@@ -92,14 +92,14 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
    needs a look, the tempo, the lock */
 .topbar {
   grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0;
-  padding: 0 8px 0 12px; background: var(--base); border-bottom: 1px solid var(--line); white-space: nowrap;
+  padding: 0 8px 0 14px; background: var(--base); border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .topbar > * { flex: none; }
 .tb-spacer { flex: 1 1 0; min-width: 8px; }
 .tb-sep { width: 1px; height: calc(20px * var(--ctl)); margin: 0 4px; background: var(--line-strong); flex: none; }
 .brand { display: inline-flex; align-items: center; gap: 8px; height: var(--h); padding-right: 4px; font-weight: 700; letter-spacing: .02em; }
 /* the mark: two lights, their beams crossing in the haze (web/icons/icon.svg) */
-.brand svg { width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); color: var(--lit); fill: var(--lit); }
+.brand svg { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); color: var(--lit); fill: var(--lit); }
 /* a key in the bar: the same face as every key on the desk */
 .tb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -117,13 +117,20 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .tb-pair > .tb-btn { border-radius: 0; }
 .tb-pair > .tb-btn:first-child { border-top-left-radius: var(--r); border-bottom-left-radius: var(--r); }
 .tb-pair > .tb-btn:last-child { border-top-right-radius: var(--r); border-bottom-right-radius: var(--r); }
-.show-btn { max-width: calc(280px * var(--ctl)); background: none; font-weight: 600; }
+.show-btn { max-width: calc(300px * var(--ctl)); background: none; font-size: var(--t-l); font-weight: 600; }
 .show-btn:hover:not(:disabled) { background: var(--raised); }
 .show-name { overflow: hidden; text-overflow: ellipsis; }
 .show-btn .chev { color: var(--text-3); }
 
-/* what leaves this computer (the top of the output column): a lamp and a
-   word, and the key that changes it */
+/* the bar's keys: a finger's height, their icons drawn clearly */
+.topbar { --h: calc(32px * var(--ctl)); }
+.topbar .tb-btn .ic { width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); }
+.topbar .tb-btn .ic.chev, .topbar :is(.undo-more, .tempo-more) .ic { width: calc(12px * var(--ctl)); height: calc(12px * var(--ctl)); color: var(--text-2); }
+.topbar > .undo-group { margin-left: 6px; }
+
+/* what leaves this computer (the top of the output column): a lamp, a word,
+   where it goes, and the key that changes it.  Blind is amber, Live is red
+   all over: across the booth there is no doubt which */
 .out-state b { font-weight: 600; }
 .out-state small { color: var(--text-2); font-size: var(--t-xs); font-weight: 500; }
 .out-state small:empty { display: none; }
@@ -131,41 +138,51 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .output[data-state="blind"] .out-state .lamp { background: var(--blind); }
 .output[data-state="armed"] .out-state .lamp { background: var(--text-2); }
 .output[data-state="live"] .out-state { background: var(--live); color: var(--text); }
-.output[data-state="live"] .out-state small { color: var(--text); opacity: .8; }
-.output[data-state="live"] .out-state .lamp { background: var(--text); }
+.output[data-state="live"] .out-state small { color: var(--text); }
+.output[data-state="live"] .out-state .lamp { background: var(--text); box-shadow: 0 0 8px var(--text); }
 .output[data-state="live"] .arm { background: var(--live-face); color: var(--live-ink); }
 /* Live, the same key stops sending - it fills while held */
 #out-arm.holding { background-image: linear-gradient(var(--live), var(--live)); background-repeat: no-repeat; background-size: 0 100%; animation: hold-key .6s linear forwards; color: var(--text); }
 @keyframes hold-key { to { background-size: 100% 100%; } }
-.fx-arm { color: var(--blind); }
-.fx-arm.on { background: var(--blind-face); box-shadow: inset 0 0 0 1px var(--blind-line); }
-.fx-kill { color: var(--live-ink); }
-.fx-kill.hot { background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); }
+/* quiet while nothing is armed or fires; amber when armed, red while something runs */
+.fx-arm.on { background: var(--blind-face); box-shadow: inset 0 0 0 1px var(--blind-line); color: var(--blind); }
+.fx-arm.on + .fx-kill { color: var(--live-ink); }
+.fx-kill.hot { background: var(--live); color: var(--text); }
 .op-pill { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); font-weight: 600; }
 .blind-pill { background: var(--blind-face); color: var(--blind); font-weight: 600; }
 
 /* the tempo: the BPM, four lamps for the beats of the bar, where it comes from */
-.tempo-tap b { min-width: 3.4ch; text-align: right; font-weight: 600; }
-.tempo-tap small { margin-left: -2px; color: var(--text-3); font-size: var(--t-xs); }
+.tempo-tap { gap: 10px; padding: 0 12px; }
+.tempo-n { display: inline-flex; align-items: baseline; gap: 5px; }
+.tempo-tap b { min-width: 3.2ch; font-size: var(--t-l); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.tempo-tap small { color: var(--text-3); font-size: var(--t-xs); }
 .tempo-tap em { color: var(--text-2); font-size: var(--t-xs); font-style: normal; }
 .tempo-tap em:empty { display: none; }
 .tempo.live .tempo-tap em { color: var(--go); }
-.tempo-beats { display: inline-flex; gap: 3px; }
-.tempo-beats i { width: 6px; height: 6px; border-radius: 50%; background: var(--pressed); }
+/* the four beats of the bar: the one that falls is lit, the first taller */
+.tempo-beats { display: inline-flex; align-items: flex-end; gap: 3px; height: calc(14px * var(--ctl)); }
+.tempo-beats i { width: calc(5px * var(--ctl)); height: 64%; border-radius: 1px; background: var(--line-strong); }
+.tempo-beats i:first-child { height: 100%; }
 .tempo-beats i.on { background: var(--text-3); }
-.tempo-beats i.hit { background: var(--text); }
-.tempo-beats i:first-child.hit { background: var(--lit); }
+.tempo-beats i.hit { background: var(--lit); box-shadow: 0 0 8px color-mix(in srgb, var(--lit) 60%, transparent); }
 .tempo.tapped .tempo-tap { background: var(--pressed); }
 .tempo.hearing .tempo-tap small::after { content: " · sound"; }
 .tempo.auto .tempo-tap::after { content: "Auto"; color: var(--go); font-size: var(--t-xs); }
-.tempo-more { width: calc(20px * var(--ctl)); }
+.tempo-more { width: calc(22px * var(--ctl)); }
 
 /* the command line and Copilot */
-.palette-btn { width: clamp(260px, 32vw, 560px); justify-content: flex-start; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
-.palette-btn:hover:not(:disabled) { background: var(--well); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--text-3); }
+/* one box, in the middle of the bar: ask, find or type; the AI's panel opens from its end */
+.cmd-group { gap: 0; border-radius: calc(var(--r) + 2px); background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cmd-group:hover { box-shadow: inset 0 0 0 1px var(--text-3); }
+.palette-btn { width: clamp(280px, 34vw, 640px); justify-content: flex-start; gap: 9px; padding: 0 8px 0 11px; background: none; color: var(--text-2); font-weight: 400; }
+.palette-btn:hover:not(:disabled) { background: none; color: var(--text); }
 .palette-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.palette-btn kbd { flex: none; padding: 1px 6px; border: 0; border-radius: var(--r-s); background: var(--raised); color: var(--text-2); font: 500 var(--t-xs) var(--font); }
+.cmd-group > .tb-btn.ai { margin: 3px; height: calc(var(--h) - 6px); padding: 0 10px; border-radius: var(--r); }
+.tb-btn.ai .ic { color: var(--lit); }
 .tb-btn.ai.on { background: var(--lit); color: var(--lit-ink); font-weight: 600; }
-.undo-more { width: calc(18px * var(--ctl)); }
+.tb-btn.ai.on .ic { color: inherit; }
+.undo-more { width: calc(20px * var(--ctl)); }
 .err-btn { background: var(--blind-face); color: var(--blind); font-weight: 600; }
 /* the lock: an icon while the show can be edited, its word when it can't */
 .tb-btn.lock[data-state="design"] { width: var(--h); padding: 0; }
@@ -181,6 +198,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .brand-name { display: none; }
 .topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: calc(150px * var(--ctl)); }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn :is(span, kbd) { display: none; }
+.topbar:not([data-fit="0"]) .palette-btn kbd { display: none; }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: var(--h); padding: 0; justify-content: center; }
 .topbar:is([data-fit="4"], [data-fit="5"]) .show-btn { max-width: calc(140px * var(--ctl)); }
 .topbar:is([data-fit="4"], [data-fit="5"]) .undo-more { display: none; }
@@ -426,25 +444,35 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
    the output, special effects, the grand master, Release all, BLACKOUT */
 .rail { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; background: var(--base); }
 .rail > .tb-pair { flex-direction: column; flex: none; }
-.rail > .tb-pair > .tb-btn { width: 100%; height: var(--h-l); padding: 0 4px; border-radius: 0; font-size: var(--t-s); font-weight: 600; }
+.rail > .tb-pair > .tb-btn { width: 100%; height: calc(38px * var(--ctl)); padding: 0 4px; border-radius: 0; font-weight: 600; }
 .rail > .tb-pair > .tb-btn:first-child { border-radius: var(--r) var(--r) 0 0; }
 .rail > .tb-pair > .tb-btn:last-child { border-radius: 0 0 var(--r) var(--r); }
-.rail > .output > .out-state { height: auto; min-height: calc(40px * var(--ctl)); flex-wrap: wrap; gap: 0 6px; font-size: var(--t); }
+.rail > .output > .out-state { height: calc(54px * var(--ctl)); flex-wrap: wrap; align-content: center; gap: 1px 7px; font-size: var(--t-l); }
 .rail > .output > .out-state small { flex-basis: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; }
-.rail > .master { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
-.rail .m-name { color: var(--text-2); font-size: var(--t-xs); }
-.rail .vfader { flex: 1; width: calc(40px * var(--ctl)); height: auto; min-height: 60px; }
-.rail .m-num { font-size: var(--t-l); font-weight: 600; }
-.pb-relall { flex-direction: column; gap: 0; height: calc(44px * var(--ctl)); padding: 0 6px; line-height: 1.1; white-space: normal; text-align: center; }
-.pb-relall b { color: var(--text-2); font-size: var(--t-xs); }
+.rail > .fxctl > .tb-btn { height: calc(34px * var(--ctl)); font-size: var(--t-s); }
+.rail > .fxctl > .fx-arm:not(.on), .rail > .fxctl > .fx-arm:not(.on) + .fx-kill:not(.hot) { color: var(--text-2); }
+/* the grand master: its level large (amber below full: the first thing to
+   look at when a rig is too dark), and beside it what the rig gives now */
+.rail > .master { flex: 1; display: flex; flex-direction: column; align-items: center; min-height: 0; padding-top: 6px; }
+.rail .m-name { color: var(--text-2); font-size: var(--t-s); }
+.rail .m-num { margin: 1px 0 8px; font-size: var(--t-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rail .m-num.low { color: var(--blind); }
+.m-track { flex: 1; display: grid; grid-template-columns: calc(8px * var(--ctl)) auto calc(8px * var(--ctl)); gap: calc(8px * var(--ctl)); min-height: 60px; }
+.m-track > .vfader { grid-column: 2; width: calc(46px * var(--ctl)); height: auto; min-height: 0; }
+.gm-meter { position: relative; margin: calc(var(--cap) / 2 - 2px) 0; overflow: hidden; border-radius: 3px; background: var(--well); }
+.gm-meter i { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; gap: 1px; height: 0; transition: height .12s linear; }
+.gm-meter b { flex: 1 1 0; min-height: 2px; }
+.pb-relall { flex-direction: column; gap: 1px; height: calc(46px * var(--ctl)); padding: 0 6px; font-weight: 600; line-height: 1.1; white-space: normal; text-align: center; }
+.pb-relall b { color: var(--text-2); font-size: var(--t-xs); font-weight: 500; }
 .pb-relall b:empty { display: none; }
 /* a half-second hold lets go of it all (playbacks.js): the key fills while held */
 .pb-relall.holding { background-image: linear-gradient(var(--pressed), var(--pressed)); background-repeat: no-repeat; background-size: 0 100%; animation: hold-key .5s linear forwards; }
-.blackout { flex: none; height: clamp(calc(56px * var(--ctl)), 12vh, calc(96px * var(--ctl))); padding: 0 4px; border: 0; border-radius: var(--r); background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); color: var(--live-ink); font-weight: 700; letter-spacing: .05em; }
+.blackout { flex: none; height: clamp(calc(56px * var(--ctl)), 12vh, calc(104px * var(--ctl))); padding: 0 4px; border: 0; border-radius: var(--r); background: linear-gradient(color-mix(in srgb, var(--live) 9%, var(--live-face)), var(--live-face)); box-shadow: inset 0 0 0 1px var(--live-line), inset 0 2px 0 -1px color-mix(in srgb, var(--live-ink) 30%, transparent); color: var(--live-ink); font-size: var(--t-l); font-weight: 700; letter-spacing: .03em; }
+.blackout .ic { display: block; width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); margin: 0 auto 5px; }
 .blackout:hover { background: color-mix(in srgb, var(--live) 20%, var(--live-face)); }
 .blackout:active, .blackout.down { background: color-mix(in srgb, var(--live) 34%, var(--live-face)); }
 .blackout.on { background: var(--live); box-shadow: none; color: var(--text); }
-.blackout.on::after { content: "is on"; display: block; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0; }
+.blackout.on::after { content: "On: tap to end"; display: block; margin-top: 2px; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0; }
 
 /* --------------------------------- the desktop app: one part per window */
 /* (?window=... - web/app/main.js; the app opens each on its own monitor) */

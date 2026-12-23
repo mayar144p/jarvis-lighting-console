@@ -28,8 +28,9 @@ What stays in the same place on every page:
   the AI and commands (**Copilot** beside it is the AI's panel), the tempo and
   the lock.
 * **The output column** on the right: **Blind** / **Go live…**, **Arm FX** and
-  **Kill FX** (with lasers or effect machines in the show), the master,
-  **Release all** (hold it, or tap it twice quickly) and **BLACKOUT**.
+  **Kill FX** (with lasers or effect machines in the show), the master (its
+  number turns amber below 100) with a meter beside it: how much light the rig
+  gives now, and in what colours. Then **Release all** (hold it, or tap it twice quickly) and **BLACKOUT**.
 * **3D view**, **Phone**, **Settings** and **Help**, at the foot of the column
   on the left.
 * **The status bar**: where the output goes, the rig, what is connected, the
@@ -44,9 +45,11 @@ the programmer instead. The desk is made for a desktop or laptop screen
 
 On **Program**, the side panel has the **Groups** at the top: click one to
 select its lights (Ctrl / Shift + click adds them or takes them out), hold it
-to flash them, right-click for the rest. **Lights** below has every light, one
-line each; a run of the same light folds into one line, and its numbers open
-it. The magnifier filters the list, **+** adds lights, **⋯** has the rest (the
+to flash them, right-click for the rest. Under a group's name is a strip of its
+lights as they are now, each in its colour and as bright as it is. **Lights**
+below has every light: its number, its picture, its name and address, and on
+the right its level and colour now. A run of the same light folds into one
+line, and its numbers open it. The magnifier filters the list, **+** adds lights, **⋯** has the rest (the
 same type, every mover, one light at a time, Highlight, the DMX map, parking,
 arranging, limits). Drag a light onto a group to put it in. At the foot, the
 selection: how many lights and what they are, and arrows to go through them

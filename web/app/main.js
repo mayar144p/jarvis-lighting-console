@@ -9,6 +9,7 @@ import { initProgrammer } from "./programmer.js";
 import { initRigView } from "./rigview.js";
 import { initPeek } from "./peek.js";
 import { initPlaybacks } from "./playbacks.js";
+import { initOutMeter } from "./outmeter.js";
 import { initQuickButtons } from "./quickbuttons.js";
 import { initWebMidi } from "./webmidi.js";
 import { initControllers } from "./controllers.js";
@@ -98,6 +99,7 @@ async function boot() {
   initProgrammer();
   initTimeline();
   initPlaybacks();
+  initOutMeter();
   initQuickButtons();
   initControllers();
   initWebMidi();

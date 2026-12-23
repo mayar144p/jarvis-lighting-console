@@ -237,10 +237,6 @@
 .report-files { margin: 4px 0 0; padding: 8px 10px 8px 26px; max-height: 160px; overflow: auto; background: var(--raised); border-radius: 8px; font-size: var(--t-s); color: var(--text-2); line-height: 1.6; }
 .report-files code { color: var(--text); }
 
-@media (max-width: 1700px) {
-  body.has-fx #out-sub { display: none; }
-}
-
 .rec-holds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--select); border: 1px solid color-mix(in srgb, var(--lit) 40%, transparent); }
 .rec-holds.empty { background: var(--blind-face); border-color: color-mix(in srgb, var(--blind) 40%, transparent); color: var(--blind); font-size: var(--t-s); }
 .ver-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }

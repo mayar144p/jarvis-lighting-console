@@ -441,7 +441,13 @@ details.open-find > summary { cursor: pointer; padding: 4px 0; }
 .level .level-bar { --c: var(--f-dim); width: calc(34px * var(--ctl)); height: 100%; }
 .level .level-bar.idle .fill { background: none; }
 .level-keys { display: grid; gap: 4px; width: 100%; }
-.level-keys .btn { width: 100%; padding: 0; }
+.level-keys .btn { width: 100%; min-width: 0; padding: 0; }
+/* a low panel: Full and Out side by side, so the fader keeps its travel */
+.level { container: level / size; }
+@container level (max-height: 330px) {
+  .level-keys { grid-template-columns: 1fr 1fr; }
+  .level .big-fader-row { min-height: calc(56px * var(--ctl)); }
+}
 
 /* -------------------------------------------------- the colour tab */
 /* the disc, how dark, its hex and a photo | the quick colours and your saved

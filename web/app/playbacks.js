@@ -348,6 +348,7 @@ function render() {
   const m = state.lite && state.lite.master != null ? state.lite.master : s.master ?? 100;
   gm.set(m);
   $("#gm-num").textContent = m;
+  $("#gm-num").classList.toggle("low", m < 100);
   paintBlackout(blackoutShown());
 }
 
@@ -744,6 +745,7 @@ export function initPlaybacks() {
     min: 0, max: 100,
     onInput: throttle((v) => {
       $("#gm-num").textContent = v;
+      $("#gm-num").classList.toggle("low", v < 100);
       if (state.snap) state.snap.master = v;
       if (state.lite) state.lite.master = v;
       run("master", { level: v }, { silentError: true });

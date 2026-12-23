@@ -15,8 +15,8 @@ const UNDO_NAMES = {
 
 // the output's state in a word (the status bar says what it means)
 const LABELS = {
-  blind: ["Blind", ""],
-  armed: ["Ready", "output stopped"],
+  blind: ["Blind", "only in the 3D"],
+  armed: ["Ready", "not sending"],
   live: ["Live", ""],
 };
 
