@@ -70,6 +70,8 @@
         <span>Ask for a look, find anything, or type a command…</span>
       </button>
       <button class="tb-btn ai" id="ai-btn" title="The AI's panel: the conversation so far, Build a show, Check the show. (What you type in the box beside it goes here too.)" aria-label="Copilot"><span>Copilot</span></button>
+      <!-- a notice stands exactly over this box while it asks, never over a control -->
+      <div class="hintbars" id="hintbars"></div>
     </div>
     <div class="tb-spacer"></div>
     <button class="tb-btn op-pill" id="op-pill" hidden title="The AI is running the lights. Click to take over.">AI running</button>
@@ -269,8 +271,6 @@
       <div class="prog-cells" id="prog-cells" hidden></div>
       <div class="prog-held" id="prog-held" hidden></div>
       <div class="prog-held prog-editing" id="prog-editing" hidden></div>
-      <!-- the tab's parts (Point / Move / Zones...) and its wheels share one row -->
-      <div class="prog-strip" id="prog-strip"><div class="prog-subslot" id="prog-subslot"></div></div>
       <div class="prog-main">
         <!-- the level of the selected lights: always here, whatever the tab -->
         <div class="level" id="level" aria-label="Level">
@@ -284,7 +284,10 @@
           <div class="chip-row" id="int-gate" hidden></div>
           <button class="chip warn open-chip" id="open-chip" hidden>⚠ may stay dark</button>
         </div>
-      <div class="prog-body" id="prog-body">
+        <div class="prog-work">
+        <!-- the tab's parts (Point / Move / Zones...) -->
+        <div class="prog-strip" id="prog-strip"><div class="prog-subslot" id="prog-subslot"></div></div>
+        <div class="prog-body" id="prog-body">
         <div class="open-warn" id="open-warn" hidden></div>
 
         <!-- Palettes: what the show has saved, in four fixed pools -->
@@ -400,11 +403,12 @@
         <div class="tab-pane" data-pane="laser" hidden><div id="laser-pane"></div></div>
         <div class="tab-pane" data-pane="sfx" hidden><div id="sfx-pane"></div></div>
 
+        </div>
+        <!-- the value bar: the open tab's values for the selected lights; drag
+             one sideways, or scroll on it, to change it -->
+        <div class="prog-values" id="prog-wheels" hidden></div>
+        </div>
       </div>
-      </div>
-      <!-- the value bar: the open tab's values for the selected lights; drag
-           one sideways, or scroll on it, to change it -->
-      <div class="prog-values" id="prog-wheels" hidden></div>
       <!-- the programmer's actions: always here, on every tab -->
       <div class="prog-acts" id="prog-acts">
         <button class="btn" id="prog-clear" title="Clear the programmer">Clear</button>
@@ -639,8 +643,6 @@
 </aside>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<!-- a question that can wait: over the box in the title bar, never over a control -->
-<div class="hintbars" id="hintbars"></div>
 <div class="modal-root" id="modal-root"></div>
 
 <script type="module" src="/app/main.js"></script>

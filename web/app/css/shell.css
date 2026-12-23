@@ -461,3 +461,4 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 body[data-lock="locked"] :is(#programmer, #fixtures-panel) { position: relative; }
 body[data-lock="locked"] :is(#programmer, #fixtures-panel) > * { opacity: .45; pointer-events: none; }
 body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after { content: "Locked: playing only - GO, faders, buttons and blackout work. The lock at the top → Design to change things."; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(80%, 360px); z-index: 5; text-align: center; padding: 12px 14px; border-radius: var(--r); background: var(--raised); border: 1px solid var(--live); color: var(--text); font-weight: 600; font-size: var(--t); }
+.cmd-group { position: relative; }

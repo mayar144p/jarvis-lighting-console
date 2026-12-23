@@ -69,10 +69,6 @@ abbr.gc-term { text-decoration: underline dotted var(--text-3); text-underline-o
 .coach-btns { display: flex; gap: 6px; justify-content: flex-end; }
 .coach-lit { outline-offset: 3px; position: relative; z-index: 3999; }
 body.whats-this button:hover, body.whats-this [role=tab]:hover, body.whats-this section:hover { outline: 2px dashed var(--text); outline-offset: 2px; }
-.stuck-hint { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 3900; max-width: min(640px, calc(100vw - 32px)); display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--panel); border: 1px solid var(--blind); border-radius: var(--r); box-shadow: var(--shadow); font-size: var(--t); }
-.stuck-t { flex: 1; color: var(--text); }
-.unanswered .mini-table { width: 100%; border-collapse: collapse; }
-.unanswered td, .unanswered th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: var(--t-s); }
 .gc-unsure { margin: 0; padding: 7px 10px; border-radius: var(--r); background: var(--blind-face); color: var(--text); font-size: var(--t-s); }
 .gc-n { flex: none; aspect-ratio: 1; }
 

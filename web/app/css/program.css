@@ -50,6 +50,9 @@
 
 /* ------------------------------------------------- the level, and the tab */
 .prog-main { flex: 1; display: flex; min-width: 0; min-height: 0; }
+/* (the level stands beside all of the tab - its parts and its values too - so
+   Full and Out are in the same place on every tab) */
+.prog-work { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .level { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: calc(84px * var(--ctl)); min-height: 0; padding: 10px 8px; border-right: 1px solid var(--line); }
 .level-k { color: var(--text-2); font-size: var(--t-xs); }
 .level .big-num { font-size: var(--t-xl); font-weight: 600; line-height: 1; }
@@ -73,7 +76,7 @@
 /* Palettes and Point fill the height: their own parts scroll */
 .prog-body:has(> .tab-pane[data-pane="desk"]:not([hidden])) { display: flex; flex-direction: column; overflow: hidden; }
 .prog-body > .tab-pane[data-pane="desk"]:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; height: auto; }
-.prog-body:has(> .tab-pane[data-pane="position"][data-sub="point"]:not([hidden])) { display: flex; flex-direction: column; overflow: hidden; }
+.prog-body:has(> .tab-pane[data-pane="position"][data-sub="point"]:not([hidden])) { display: flex; flex-direction: column; }
 /* a light whose "open" isn't known: it may move and give no light */
 .open-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; border-radius: var(--r); background: var(--blind-face); color: var(--blind); font-size: var(--t-s); }
 
@@ -441,9 +444,19 @@ details.open-find > summary { cursor: pointer; padding: 4px 0; }
 .tab-pane[data-pane="position"][data-sub="point"] > #move-aim, .tab-pane[data-pane="position"][data-sub="point"] .aim-sec { display: contents; }
 .tab-pane[data-pane="position"][data-sub="point"] > #move-panel { display: none; }
 .tab-pane[data-pane="position"][data-sub="point"] > #mv-pt { grid-column: 3; display: grid; gap: 6px 12px; min-height: 0; margin: 0; grid-template-columns: auto calc(230px * var(--ctl)); grid-template-rows: auto auto auto auto auto minmax(0, 1fr); align-content: start; }
-@container (max-width: 760px) {
-  .tab-pane[data-pane="position"][data-sub="point"]:not([hidden]) { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .tab-pane[data-pane="position"][data-sub="point"] > #mv-pt { grid-column: 1 / -1; grid-row: 2; }
+/* a laptop: the map on the left, the spots and the pad one over the other
+   beside it; what doesn't fit is scrolled to, never cut off */
+@container (max-width: 1120px) {
+  .tab-pane[data-pane="position"][data-sub="point"]:not([hidden]) { flex: 1 0 auto; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .tab-pane[data-pane="position"][data-sub="point"] .aim-left { grid-row: 1 / span 2; }
+  .tab-pane[data-pane="position"][data-sub="point"] .aim-ctl { overflow: visible; }
+  .tab-pane[data-pane="position"][data-sub="point"] > #mv-pt { grid-column: 2; grid-row: 2; grid-template-columns: auto minmax(0, 1fr); }
+  .tab-pane[data-pane="position"][data-sub="point"] > #mv-pt .pad { width: min(30cqw, calc(260px * var(--ctl))); }
+}
+@container (max-width: 620px) {
+  .tab-pane[data-pane="position"][data-sub="point"]:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .tab-pane[data-pane="position"][data-sub="point"] :is(.aim-left, .aim-ctl), .tab-pane[data-pane="position"][data-sub="point"] > #mv-pt { grid-column: 1; grid-row: auto; width: 100%; }
+  .tab-pane[data-pane="position"][data-sub="point"] .aim-left .aim-map { flex: none; height: calc(220px * var(--ctl)); }
 }
 
 .slot-dot { flex: none; aspect-ratio: 1; }

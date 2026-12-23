@@ -81,7 +81,7 @@ function outputSection(con) {
     const usbOut = r.transport === "usbpro" || r.transport === "opendmx";
     const lines = [h("div", h("b", "Sending to "), h("span.mono", usbOut ? r.host : `${r.host}:${r.port}`),
       ` · ${r.transport === "opendmx" ? "Open DMX box, universe 1" : usbOut ? "USB interface, universe 1" : r.transport === "sacn" ? "sACN" : "Art-Net"}`,
-      net.target.mode === "auto" && net.env_host ? " (from DMX_HOST in .env)" : "",
+      net.target.mode === "auto" && net.env_host ? " (set in the desk's settings file)" : "",
       ` · ${con.hz || 40} Hz`)];
     const c = net.check;
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);

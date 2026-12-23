@@ -16,7 +16,7 @@ function screenContext() {
   const names = (state.snap && state.snap.quick && state.snap.quick.names) || {};
   const pg = currentPage();
   const wins = [...document.querySelectorAll(".modal[aria-label]")].map((m) => m.getAttribute("aria-label")).filter(Boolean).slice(0, 3);
-  const out = { screen: { setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Program" };
+  const out = { screen: ((document.querySelector("#nav [aria-current]") || {}).textContent || "Program").trim() };
   if (tab) out.programmer_tab = tab.textContent.trim();
   out.buttons_page = pg + (names[pg] || names[String(pg)] ? ` (${names[pg] || names[String(pg)]})` : "");
   const b = lastButton();
@@ -141,7 +141,7 @@ let attached = null;           // a photo to match (data URL), for the next mess
 function showAi(st) {
   const ai = (st && st.ai) || {};
   const mode = { online: "Online", local: "Local", auto: "Auto" }[ai.mode] || "";
-  $("#ai-status").textContent = st && st.llm_configured ? `${st.model}${mode ? " · " + mode : ""} ▾` : "On this computer ▾";
+  $("#ai-status").textContent = st && st.llm_configured ? `${st.model}${mode ? " · " + mode : ""} ▾` : "No AI connected ▾";
 }
 
 // no AI set up (or the key was refused): the desk's own offline planner

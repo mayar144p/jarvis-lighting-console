@@ -127,7 +127,7 @@ export function openMidiMonitor() {
   const tick = async () => {
     let st;
     try { st = (await get("/api/status")).midi || {}; } catch (e) { st = { error: e.message }; }
-    deskState.textContent = !st.enabled ? "MIDI on the desk computer is off (MIDI_ENABLED=false in .env)."
+    deskState.textContent = !st.enabled ? "MIDI on the desk computer is off (in its settings file, .env)."
       : st.open ? `Listening to ${st.device} · ${st.events} messages, ${st.mapped} did something` : (st.error || "No MIDI device found on the desk computer.");
     const rows = (st.recent || []).slice().reverse();
     desk.replaceChildren(...(rows.length ? rows.map((r) => h("div.mm-row",

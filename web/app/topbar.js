@@ -187,7 +187,7 @@ function renderStatus() {
     st === "live" ? `${o.frames_sent || 0} frames sent · ${o.hz || 0} Hz`
       : st === "blind" ? `${o.simulated_frames || 0} frames simulated` : "");
   // blackout on: said first (in Set up there is no BLACKOUT key to show it)
-  if (s.blackout) item(out, "bad", "Blackout is on - nothing lights until BLACKOUT (in Program or Live) brings the lights back", "Blackout");
+  if (s.blackout) item(out, "bad", "Blackout is on - nothing lights until BLACKOUT, on the right, brings the lights back", "Blackout");
   // the freeze watchdog: the lights stopped getting frames (and why was saved)
   const stall = o.stall || (o.last_stall && Date.now() / 1000 - (o.last_stall.at || 0) < 600 ? o.last_stall : null);
   if (stall) {

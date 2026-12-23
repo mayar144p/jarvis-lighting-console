@@ -1,10 +1,11 @@
-// The command bar: one box for console syntax, quick actions, fixtures
-// and plain English.
+// The command bar: one box for console syntax, quick actions, lights, what
+// the show has (colours, looks, palettes, buttons, effects) and plain English.
 //
 //   "1-4 red", "all dimmer 50", "cue 3 go"   -> the console's command line,
 //                                               previewed as you type
 //   "save", "add fixtures", "go live"        -> quick actions
 //   "sharpy", "#12"                          -> select fixtures
+//   "red", "Sunset", "Rainbow"               -> a colour, a palette, an effect
 //   anything else                            -> the copilot, plan first
 import { post } from "./api.js";
 import { state, patch } from "./store.js";
@@ -18,6 +19,7 @@ import { SETTINGS_PAGES, openSettingsAt } from "./settings.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
 
 const lazy = (mod, fn, ...args) => import(mod).then((m) => m[fn](...args));
+const toPage = (p) => import("./workspaces.js").then((m) => m.usePage(p));
 
 // (a bare "go" / "back" is syntax; "go live", "back to blind" are actions)
 const SYNTAX_START = /^\s*(\d|all\b|none\b|\*|group\b|cue\b|(?:go|back)\s*$|record\b|store\b|master\b|blackout\b|clear\b|palette\b|preset\b|align\b|distribute\b|mirror\b|home\b|select\b|fan\b|help\b|\?)/i;
@@ -48,7 +50,7 @@ const ACTIONS = [
   { t: "Teach the room by pointing", k: "zone dance floor bar mark out corners teach room point walls", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
   { t: "Not here - keep beams out", k: "keep out no go wall avoid never forbid not here mirror eyes", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("keepout")) },
   { t: "Keep lights in a zone", k: "stay in zone confine dance floor only bar only", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) },
-  { t: "Plot", k: "plot plan front side rig drawing head numbers design", run: () => import("./plot.js").then((m) => m.openPlot()) },
+  { t: "Room: the plan with every light", k: "plot plan front side rig drawing head numbers design move lights", run: () => toPage("room") },
   { t: "Check the show", k: "check the show ready preflight doors gig before show diagnose doctor problems wrong", run: () => openShowCheck() },
   { t: "Settings", k: "settings preferences options", run: () => openSettings() },
   // every Settings page, opened at that page
@@ -61,7 +63,7 @@ const ACTIONS = [
   { t: "Address them all", k: "auto address patch readdress clashes", run: () => run("auto_patch", {}, { toast: true }) },
   { t: "Arrange the room", k: "arrange room move lights place 3d", run: () => lazy("./venuepanel.js", "setArranging", true) },
   { t: "Make the room…", k: "room shape make room size walls draw floor plan", run: () => lazy("./roomdialog.js", "openRoomDialog") },
-  { t: "Clear the venue to start again…", k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
+  { t: "Clear the venue to start again…", danger: true, k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
   { t: "Rigging…", k: "rigging truss bars pipes hang", run: () => lazy("./rigdialog.js", "openRigDialog") },
   { t: "Find nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
   { t: "Ask the lights (RDM)…", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
@@ -80,8 +82,62 @@ const ACTIONS = [
   { t: "Help", k: "help keys shortcuts", run: () => openHelp() },
   { t: "What's this? (then click anything)", k: "whats this explain help what is identify point", run: () => lazy("./helpmode.js", "whatsThis") },
   { t: "Explain this screen", k: "explain screen where am i what can i do here help", run: () => lazy("./helpmode.js", "explainScreen") },
-  { t: "Questions the guide couldn't answer", k: "unanswered questions guide gaps help missing", run: () => lazy("./helpmode.js", "openUnanswered") },
 ];
+
+// ------------------------------------------------- what the show itself has
+// A colour by its name: for the lights picked, or - with none picked - for
+// all of them, and it says which before Enter does it
+const COLOURS = ["red", "orange", "amber", "yellow", "green", "cyan", "blue", "purple", "violet", "magenta", "pink", "white", "warm white", "cool white", "uv"];
+const TINT = { red: "#ff3b30", orange: "#ff7a1a", amber: "#ffb000", yellow: "#ffe000", green: "#00ff40", cyan: "#00e5ff", blue: "#1f4bff", purple: "#8a2bff",
+  violet: "#7a3cff", magenta: "#ff00c8", pink: "#ff5fa8", white: "#ffffff", "warm white": "#ffd9a0", "cool white": "#dcebff", uv: "#5a1fff" };
+const swatch = (hex) => (hex ? h("i.cmd-sw", { style: { background: hex } }) : null);
+function colourHits(q) {
+  const n = patch().length, picked = ((state.snap && state.snap.selected) || []).length;
+  if (!n || q.length < 2) return [];
+  return COLOURS.filter((c) => c === q || (q.length > 2 && c.startsWith(q))).slice(0, 2).map((c) => ({
+    kind: "colour", title: picked ? `Make the ${picked === 1 ? "picked light" : `${picked} picked lights`} ${c}` : `Make all ${n} lights ${c}`,
+    icon: swatch(TINT[c]), run: () => run("run_command", { text: picked ? c : `all ${c}` }, { toast: true }) }));
+}
+const FAMILY = { colour: "colour palette", position: "position palette", beam: "beam palette" };
+// the effects this rig can run (asked once per patch)
+let fxFor = -1, fxList = [];
+async function loadFxNames() {
+  const rev = state.snap && state.snap.patch_rev;
+  if (fxFor === rev || !patch().length) return;
+  fxFor = rev;
+  const r = await run("fx_available", { heads: patch().map((x) => x.head_no) }, { silentError: true });
+  fxList = (r && r.ok && r.available) || [];
+}
+// buttons that wait for a finger, or fire something real, are only shown
+const SHOW_ONLY = new Set(["sfx", "laser", "fog", "arm", "estop", "blackout", "kill", "fxkill", "label", "fader", "xy", "tempo", "cuelist"]);
+function showHits(q) {
+  const s = state.snap || {}, out = [];
+  const has = (name) => String(name || "").toLowerCase().includes(q);
+  const picked = (s.selected || []).length;
+  const need = () => { if (picked) return true; toast("Pick the lights first"); return false; };
+  for (const p of s.presets || []) if (has(p.name)) out.push({ kind: "look", title: p.name, desc: "a look: puts it on the lights", icon: swatch((p.hexes || [])[0]), run: () => run("include_preset", { preset: p.n }, { toast: true }) });
+  for (const [kind, list] of Object.entries(s.palettes || {})) {
+    for (const p of list || []) if (FAMILY[kind] && has(p.name)) out.push({ kind: "palette", title: p.name, desc: FAMILY[kind] + (picked ? "" : ", for the lights you pick"), icon: kind === "colour" ? swatch(p.hex) : null, run: () => need() && run("include_palette", { kind, palette: p.n }, { toast: true }) });
+  }
+  for (const b of (s.quick || {}).buttons || []) {
+    if (!has(b.label) || b.kind === "label") continue;
+    const only = b.mode === "hold" || SHOW_ONLY.has(b.kind);
+    out.push({ kind: "button", title: b.label, desc: only ? `shows it on page ${b.page}` : `presses it (page ${b.page})`, run: () => (only ? showButton(b) : run("quick_press", { id: b.id, down: true }, { toast: true })) });
+  }
+  for (const fx of fxList) if (has(fx.label) || has(fx.name)) out.push({ kind: "effect", title: fx.label, desc: picked ? "runs on the picked lights" : "pick the lights first", run: () => need() && run("run_fx", { name: fx.name, heads: s.selected, params: Object.fromEntries((fx.params || []).map((p) => [p.key, p.default])) }, { toast: true }) });
+  // the name that starts with the word first, and not one kind crowding out the rest
+  out.sort((a, b) => b.title.toLowerCase().startsWith(q) - a.title.toLowerCase().startsWith(q));
+  const seen = {};
+  return out.filter((x) => (seen[x.kind] = (seen[x.kind] || 0) + 1) <= 2).slice(0, 6);
+}
+async function showButton(b) {
+  const { setPage } = await import("./quickbuttons.js");
+  await toPage("play");
+  document.querySelector('#pb-mode [data-mode="buttons"]').click();
+  setPage(b.page);
+  const el = document.querySelector(`#qb-grid [data-id="${CSS.escape(b.id)}"]`);
+  if (el) { el.classList.add("gc-pulse"); setTimeout(() => el.classList.remove("gc-pulse"), 2600); }
+}
 
 // What the screen has right now: its buttons and tabs by name ("Show me")
 function onScreen(q) {
@@ -160,11 +216,17 @@ function candidates(text) {
   for (const a of ACTIONS) {
     const title = a.t.toLowerCase();
     const vocab = `${title} ${a.k}`.split(/[\s:()/…,-]+/).filter(Boolean);
-    if (title.includes(q)) scored.push([0, a]);
-    else if (typed.every((w) => vocab.some((v) => v.startsWith(w)))) scored.push([1, a]);
+    if (title.includes(q)) scored.push([a.danger ? 1 : 0, a]);
+    else if (!a.danger && typed.every((w) => vocab.some((v) => v.startsWith(w)))) scored.push([1, a]);
   }
+  // (one that takes work away is never offered for a loose match: "red" found
+  // "redesign", and two Enters cleared the venue)
   scored.sort((x, y) => x[0] - y[0]);
-  for (const [, a] of scored) out.push({ kind: "action", title: a.t, run: a.run });
+  out.push(...colourHits(q));
+  const own = q.length > 1 ? showHits(q) : [];
+  const actions = scored.map(([rank, a]) => ({ kind: "action", title: a.t, run: a.run, rank }));
+  // an action by its own name, then what the show has, then looser matches
+  out.push(...actions.filter((a) => a.rank === 0), ...own, ...actions.filter((a) => a.rank));
   out.push(...macroCandidates(q));
   for (const g of (state.snap && state.snap.groups) || []) {
     if (g.name.toLowerCase().includes(q)) out.push({ kind: "group", title: `Select ${g.name}`, desc: `${g.heads.length} fixtures`, run: () => select(g.heads) });
@@ -178,7 +240,7 @@ function candidates(text) {
     out.push({ kind: "select", title: `Select ${hits.length === 1 ? hits[0].name : hits.length + " × " + (hits[0].body ? hits[0].body.label : "fixtures")}`, desc: hits.slice(0, 6).map((x) => "#" + x.head_no).join(" "), run: () => select(hits.map((x) => x.head_no)) });
   }
   for (const pb of (state.snap && state.snap.playbacks) || []) {
-    if ((pb.name && pb.name.toLowerCase().includes(q)) || q === `pb${pb.n}`) out.push({ kind: "go", title: `GO on ${pb.name || `cue list ${pb.n}`}`, run: () => run("cue_go", { playback: pb.n }) });
+    if ((pb.name && pb.name.toLowerCase().includes(q)) || q === `pb${pb.n}` || q === `cue list ${pb.n}`) out.push({ kind: "go", title: `GO on ${pb.name || `cue list ${pb.n}`}`, run: () => run("cue_go", { playback: pb.n }) });
   }
   // how to do it, what a word means, and where it is on the screen now
   const help = [...helpCandidates(q), ...onScreen(q)];
@@ -195,7 +257,7 @@ function render(text) {
   const rows = items.map((it, i) => h("div.cmd-item" + (i === active ? ".on" : ""), {
     onmousemove: () => { if (active !== i) { active = i; render(text); } },
     onclick: () => execute(i),
-  }, h("span.k", it.kind), h("span.t", it.title), it.desc ? h("span.d", it.desc) : null));
+  }, h("span.k", it.kind), it.icon || null, h("span.t", it.title), it.desc ? h("span.d", it.desc) : null));
   box.replaceChildren(...rows);
   if (lastPreview) box.append(lastPreview);
 }
@@ -251,6 +313,7 @@ function execute(i) {
 
 export function openCmdbar(prefill = "") {
   $("#cmdbar-scrim").classList.remove("hidden");
+  loadFxNames();
   const input = $("#cmd-input");
   input.value = prefill;
   refresh();

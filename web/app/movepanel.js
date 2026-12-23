@@ -100,6 +100,12 @@ function setOwn(a, value, redraw = true) {
   return run("set_attribute", { attribute: a.role, value });
 }
 
+// (a Sharpy Plus turns four things: each row says which)
+const spinName = (name) => {
+  const what = String(name || "").replace(/rotat\w*|spin\w*|index\w*|continuous|\(.*?\)|[/,-]/gi, " ").replace(/\s+/g, " ").trim();
+  return what ? `${what} spin` : "Spin";
+};
+
 function spinControl(a) {
   const slots = a.slots || [];
   const ccw = slots.find((s) => /counter|anti|ccw|left/i.test(s.name));
@@ -122,7 +128,7 @@ function spinControl(a) {
     if (d) t = setTimeout(() => send(d, false), 60);
   });
   const b = (label, d, title) => h("button.chip" + (dir === d ? ".on" : ""), { title, onclick: () => send(d) }, label);
-  return h("div.mv-row", h("span.k", "Spin"),
+  return h("div.mv-row", h("span.k", { title: a.name }, spinName(a.name)),
     h("span.chip-row", b("↺", -1, "Spin counter-clockwise"), b("■ stop", 0, "Stop spinning"), b("↻", 1, "Spin clockwise")),
     h("span.muted.small", "slow"), speed, h("span.muted.small", "fast"));
 }
@@ -294,7 +300,7 @@ function roamBlock() {
       title: `Wander inside the ${name}`, onclick: () => { if (roamPick.has(k) && roamPick.size > 1) roamPick.delete(k); else roamPick.add(k); render(true); },
     }, name))),
     roamSlider(),
-    h("button.btn.small.primary", { title: "The selected moving lights wander inside these zones",
+    h("button.btn.small", { title: "The selected moving lights wander inside these zones",
       onclick: () => run("roam", { zones: [...roamPick], percent: roamPct }, { toast: true }) }, roaming.length ? "Roam (again)" : "Start roaming"),
     roaming.length ? h("button.btn.small", { title: "A button that plays this roam (these zones, this speed) on these lights only, or their group", onclick: () => import("./programmer.js").then((m) => m.makeHoldButton()) }, "Make a button…") : null,
     roaming.length ? h("button.btn.small.ghost", { onclick: () => Promise.all(roaming.map((f) => run("stop_fx", { id: f.id }))) }, "Stop") : null);

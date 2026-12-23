@@ -62,25 +62,40 @@ export function toast(text, kind = "", ms = 2600) {
 }
 
 // ------------------------------------------------------------------ bars
-// A question that can wait: a slim bar over the status bar, never a dialog
-// that blocks the screen.  One at a time (a newer one replaces it); its
-// buttons answer it, × puts it away.  `key`: the same question is one bar.
-export function hintBar(key, text, actions = [], { detail = "", kind = "" } = {}) {
+// A question that can wait: a slim bar in the title bar, never a dialog that
+// blocks the screen, never over a control.  One at a time - a warning before
+// the rest, else the newest - and the next one waiting shows when it goes.
+// Its buttons answer it, × puts it away.  `key`: the same question is one bar.
+const bars = [];                      // {key, kind, el}, the one shown last
+function showBar() {
   const box = $("#hintbars");
-  if (!box) return null;
-  const close = () => bar.remove();
-  const bar = h("div.hintbar" + (kind ? "." + kind : ""), { role: "status", dataset: { key } },
+  if (!box) return;
+  bars.sort((a, b) => (a.kind === "warn") - (b.kind === "warn"));
+  const top = bars[bars.length - 1];
+  if (!top) box.replaceChildren();
+  else if (box.firstChild !== top.el) box.replaceChildren(top.el);
+}
+function dropBar(key) {
+  const i = bars.findIndex((b) => b.key === key);
+  if (i < 0) return;
+  const [gone] = bars.splice(i, 1);
+  showBar();
+  if (gone.onClose) gone.onClose();
+}
+export function hintBar(key, text, actions = [], { detail = "", kind = "", onClose = null } = {}) {
+  if (!$("#hintbars")) return null;
+  const close = () => dropBar(key);
+  const el = h("div.hintbar" + (kind ? "." + kind : ""), { role: "status", title: `${text} ${detail}`.trim(), dataset: { key } },
     h("div.hb-text", h("b", text), detail ? h("span.muted", " " + detail) : null),
-    h("div.hb-btns", ...actions.map((a, i) => h("button.btn.small" + (a.primary ? ".primary" : ""), {
+    h("div.hb-btns", ...actions.map((a) => h("button.btn.small" + (a.primary ? ".primary" : ""), {
       onclick: () => { close(); if (a.run) a.run(); } }, a.label)),
       h("button.icon-x", { "aria-label": "Not now", title: "Not now", onclick: close }, "×")));
-  box.replaceChildren(bar);
+  dropBar(key);
+  bars.push({ key, kind, el, onClose });
+  showBar();
   return close;
 }
-export function closeHintBar(key) {
-  const bar = document.querySelector(`#hintbars .hintbar[data-key="${key}"]`);
-  if (bar) bar.remove();
-}
+export function closeHintBar(key) { dropBar(key); }
 
 // ------------------------------------------------------------------ modals
 const stack = [];
@@ -99,7 +114,7 @@ export function modal({ title, body, foot, wide = false, onClose }) {
       foot ? h("div.modal-foot", foot) : null));
   $("#modal-root").append(scrim);
   stack.push(close);
-  const first = scrim.querySelector("input, select, textarea, button.primary");
+  const first = scrim.querySelector("[data-first]") || scrim.querySelector("input, select, textarea, button.primary");
   if (first) setTimeout(() => first.focus(), 30);
   return close;
 }
@@ -120,7 +135,8 @@ export function confirmBox(title, text, { ok = "OK", danger = false } = {}) {
       title,
       body: h("p", { style: { margin: 0, whiteSpace: "pre-wrap" } }, text),
       foot: [
-        h("button.btn", { onclick: () => finish(false) }, "Cancel"),
+        // (deleting, clearing: Enter is Cancel - two quick Enters can't lose work)
+        h("button.btn", { dataset: danger ? { first: "1" } : {}, onclick: () => finish(false) }, "Cancel"),
         h("button.btn" + (danger ? ".danger" : ".primary"), { onclick: () => finish(true) }, ok),
       ],
       onClose: () => { if (!done) { done = true; resolve(false); } },
@@ -131,7 +147,7 @@ export function confirmBox(title, text, { ok = "OK", danger = false } = {}) {
 // A question with its own buttons (the desktop app's "Close Haze?" and
 // "Other computers…" boxes come here instead of the system's grey box).
 // Resolves with the index of the pressed button; closing it is `cancel`.
-export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1 } = {}) {
+export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1 } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (i) => { if (!done) { done = true; resolve(i); close(); } };
@@ -144,7 +160,7 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
         message ? h("p.choice-message", message) : null,
         detail ? h("p.choice-detail", detail) : null),
       foot: order.map((i) => h("button.btn" + (i === danger ? ".danger" : i === primary ? ".primary" : ""),
-        { onclick: () => finish(i) }, buttons[i])),
+        { dataset: i === focus ? { first: "1" } : {}, onclick: () => finish(i) }, buttons[i])),
       onClose: () => { if (!done) { done = true; resolve(cancel); } },
     });
   });

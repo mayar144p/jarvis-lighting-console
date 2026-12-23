@@ -90,34 +90,39 @@ function offerTour() {
 }
 
 // ---------------------------------------------------------------- the tours
-// one per mode: what is on screen in Set up, Program and Play
+// one per job: what is on screen in Set up, on the Program page and in Play
+const NAV = ["#nav", "The pages", "Set up gets the rig ready, Build makes the show, Play runs it. Each page is one press away."];
+const OUTPUT = ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected. It stands here on every page."];
 const SETUP_STEPS = [
-  ["#mode-seg", "Three modes", "Set up, Program, Play: the screen arranged for each job. You are in Set up - the patch."],
+  NAV,
+  [".ck-next", "The next step", "What to do now. The checklist keeps itself up to date: come back any time."],
+  [".ck-groups", "Before the show", "Everything there is to do - the lights, the room, the connections, the show, the day - each with how it stands and its key."],
   [".su-patch", "The patch", "Every light: its number, maker, kind, mode, address and groups, each universe drawn under it. + Add lights finds any light in the library."],
-  [".su-check", "Before the show", "What is still to do - the lights, the room, the connections, on the day - each with how it stands and its key. Its head folds it away."],
   [".su-insp", "The light picked", "Click a light in the patch: its name, mode and address, and which way it is hung."],
-  ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected."],
+  [".rm-plan", "The room", "From above, with every light on it. Move the lights: drag each to where it hangs."],
+  OUTPUT,
 ];
 const LIVE_STEPS = [
-  ["#qb", "Your buttons", "The button page is the screen in Play: flashes, colours, moves, effects. The page tabs are above it."],
+  ["#qb", "Your buttons", "Flashes, colours, moves, effects. The page tabs are above them; the word in a corner says HOLD or ON."],
   ["#grp-dock", "Group faders", "A fader for each group, under the buttons. Drag the strip's top edge to make it taller, or fold it away."],
-  ["#rail", "Master and blackout", "The grand master, Release all (hold it) and BLACKOUT: the same place in Program and Play."],
-  ["#mode-seg", "Back to programming", "Program to change looks and record cues; Set up for the room and the lights."],
+  ["#rail", "Output, master, blackout", "What reaches the lights, the grand master, Release all (hold it) and BLACKOUT: here on every page."],
+  ["#nav", "Back to building", "Program to change looks and record cues, Buttons to set the buttons up."],
 ];
 const STEPS = [
-  ["#show-btn", "Shows", "Save, open and start shows here - New show… has the templates, and MVR plots come in here too."],
-  ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected."],
+  NAV,
   ["#fixtures-panel", "Groups and lights", "Your groups at the top, every light below. Click to select; hold a group to flash it."],
-  ["#programmer", "Programmer", "Level, colour, position, beam and effects for the selected lights."],
-  ["#playbacks", "The dock", "Buttons, Cues (the playbacks with GO), Timeline and Group faders - one at a time. The corner button gives it the whole work area."],
-  ["#rail", "Master", "The grand master, Release all and BLACKOUT: in the same place in Program and Live."],
-  ["#ai-btn", "Copilot", "Say what you want - “slow blue wash on the movers” - and the AI does it, in 3D first."],
+  ["#programmer", "Programmer", "Level, colour, position, beam and effects for the selected lights. Save… keeps them as a button or a cue."],
+  ["#playbacks", "Also show", "The buttons, the cue lists, the timeline or the group faders under the programmer, when you want them."],
+  OUTPUT,
+  ["#rail", "Master", "The grand master, Release all and BLACKOUT: in the same place on every page."],
+  ["#show-btn", "Shows", "Save, open and start shows here - New show… has the templates, and MVR plots come in here too."],
+  ["#palette-btn", "Ask or find", "Type what you want: a colour, a palette, a light, a setting - or a whole sentence for the Copilot."],
 ];
 
-/** A short tour of the mode on screen (Set up, Program or Live): a
+/** A short tour of what is on screen (Set up, Build or Play): a
  *  highlight round each part, Next / Back. */
 export function startTour(mode = document.body.dataset.mode, wait = 0) {
-  if (mode === "setup" && !$(".su-patch") && wait < 10) { setTimeout(() => startTour(mode, wait + 1), 150); return; }
+  if (mode === "setup" && !$("#mode-hub-body").firstChild && wait < 10) { setTimeout(() => startTour(mode, wait + 1), 150); return; }
   try { localStorage.setItem("haze.toured", "1"); localStorage.setItem("haze.toured." + mode, "1"); } catch { /* private */ }
   const list = mode === "setup" ? SETUP_STEPS : mode === "live" ? LIVE_STEPS : STEPS;
   const steps = list.filter(([sel]) => { const el = $(sel); return el && el.getClientRects().length; });
@@ -163,8 +168,8 @@ export function offerModeTour(mode) {
     localStorage.setItem("haze.toured." + mode, "1");
   } catch { return; }
   if (navigator.webdriver) return;
-  const name = { setup: "Set up", program: "Program", live: "Play" }[mode] || mode;
-  toast(`First time in ${name}? Help (?) → Take the tour shows this mode in a minute.`, "", 6000);
+  const name = { setup: "Set up", program: "Build", live: "Play" }[mode] || mode;
+  toast(`First time in ${name}? Help (?) → Take the tour shows it in a minute.`, "", 6000);
 }
 
 /** Called once at boot: the welcome on a desk that's new and empty. */

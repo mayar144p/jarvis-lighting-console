@@ -1,11 +1,10 @@
-// The plot: the rig drawn flat - Plan (from above), Front or Side - with
-// every light's number on it, after a pro desk's plot window.  It is the
-// Room page's picture (plotView), and a window of its own (openPlot).
+// The Room page's picture: the rig drawn flat - Plan (from above), Front or Side - with
+// every light's number on it, after a pro desk's plot window.
 // Click a light to select it (Shift / Ctrl adds), drag a box round several;
 // Design mode ("Move the lights") drags lights to where they really hang.
 import { state, on, selected, patch } from "./store.js";
 import { run, select } from "./actions.js";
-import { h, modal, toast } from "./ui.js";
+import { h } from "./ui.js";
 import { zoneOutline } from "./zoneshape.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -296,10 +295,4 @@ export function plotView({ whole = false } = {}) {
   if (wide) wide.observe(svg);
   paint();
   return { el: h("div.pl", bar, box, hint), stop: () => { off.forEach((f) => f && f()); if (wide) wide.disconnect(); } };
-}
-
-export function openPlot() {
-  const v = plotView();
-  modal({ title: "Plot", wide: true, body: v.el, onClose: v.stop });
-  if (!patch().length) toast("No lights yet: add some, and they show here");
 }

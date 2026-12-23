@@ -781,11 +781,37 @@ def _fallback(text: str) -> dict:
     if steps:
         labels = "; ".join(_label(s) for s in steps)
         reply = f"Compiled {len(steps)} step(s): {labels}."
+        if any(s["target"] == "auto" and s["action"] in _ON_LIGHTS for s in steps):
+            reply += " On the lights you picked, or all of them if you picked none."
+        left = _left_out(low, steps)
+        if left:
+            reply += (" I left out " + " and ".join(f"“{w}”" for w in left) + ": without an AI I know it only "
+                      "with something it belongs to, like “circle slowly” or “60%”.")
     else:
         reply = ("I could not compile that offline. Try: 'blackout', 'everything "
                  "to 70%', 'red on 1-4', 'movers circle slowly', 'rainbow across "
                  "the rig', 'stop effects', 'go', 'add 4 pars'.")
     return {"reply": reply, "steps": steps}
+
+
+# the steps that land on lights (the rest are the desk's own: master, cues...)
+_ON_LIGHTS = {"set_colour", "set_intensity", "set_position", "set_attribute", "run_fx", "roam", "chase_colours"}
+# words that change a look, and the steps that can take them
+_MOVES = {"run_fx", "roam", "chase_colours"}
+_HOW = (
+    (r"slow(?:ly|er)?|fast(?:er)?|quick(?:ly|er)?|punchy", _MOVES),
+    (r"gent(?:le|ly)|soft(?:ly|er)?|smooth(?:ly|er)?|subtle|dreamy|moody|aggressive|energetic", set()),
+    (r"warm(?:er)?|cool(?:er)?|cold(?:er)?|pastel|pale", {"set_colour"}),
+    (r"dim(?:mer|med)?|bright(?:er|ly)?|dark(?:er)?", {"set_intensity"}),
+)
+
+
+def _left_out(low: str, steps: list[dict]) -> list[str]:
+    """The words that ask for something no step does ("blue and slow" makes
+    it blue): the reply names them instead of dropping them in silence."""
+    done = {s["action"] for s in steps}
+    return [m.group(1) for words, takes in _HOW if not done & takes
+            for m in [re.search(rf"\b({words})\b", low)] if m]
 
 
 def _label(row: dict) -> str:

@@ -901,9 +901,8 @@ export function openHelp() {
     foot: [h("span.muted.small", "A light doing the wrong thing? Right-click it → Report a problem with this light."),
       h("button.btn", { title: "Then click anything on the screen to see what it is", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.whatsThis()); } }, "What's this?"),
       h("button.btn", { title: "What the screen you're on is for, and how to use it", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.explainScreen()); } }, "Explain this screen"),
-      h("button.btn.ghost", { title: "Questions the guide had no answer for (kept on this computer)", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.openUnanswered()); } }, "Unanswered questions"),
-      h("button.btn", { title: "A minute round the mode on screen (Set up, Program or Live)", onclick: () => { closeTopModal(); startTour(); } },
-        `Take the tour (${{ setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Program"})`),
+      h("button.btn", { title: "A minute round what is on the screen", onclick: () => { closeTopModal(); startTour(); } },
+        `Take the tour (${{ setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Build"})`),
       h("button.btn", { onclick: () => import("./bugreport.js").then((m) => m.openBugReport()) }, "Report a bug…")],
   });
 }

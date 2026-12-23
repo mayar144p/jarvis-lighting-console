@@ -1109,7 +1109,7 @@ export async function resetVenue() {
   const i = await choiceBox("Clear the venue", {
     message: `Take everything out of the room to design it again: ${n} thing${n === 1 ? "" : "s"} - the stage, trusses, poles, furniture and zones.`,
     detail: "Your lights stay where they are (unhooked from the trusses that go), and the show, cues and buttons are not touched. Undo brings it all back.",
-    buttons: ["Cancel", "Clear the room too", "Clear, keep the walls"], primary: 2, cancel: 0, danger: 1,
+    buttons: ["Cancel", "Clear the room too", "Clear, keep the walls"], primary: 2, cancel: 0, danger: 1, focus: 0,
   });
   if (i === 1 || i === 2) run("venue_reset", { keep_room: i === 2 }, { toast: true });
 }
@@ -1245,7 +1245,7 @@ export function setArranging(on) {
   }
   if (!arranging) { hint(null); renderInspector(null); }
   $("#stage-hint").textContent = arranging
-    ? "Arrange: click a light, truss, object or zone to move it · W move · E rotate · Del delete · Esc done"
+    ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
     : "Drag to orbit · right-drag to pan · scroll to zoom · click a light to select";
 }
 

@@ -67,9 +67,17 @@
 .qbtn.down { background: var(--pressed); }
 .qbtn.on { background: var(--lit); color: var(--lit-ink); }
 .qbtn.on small { color: inherit; opacity: .7; }
-/* a latching button's lamp: dark while off, lit while on */
-.qbtn[data-mode="latch"]::before { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--pressed); }
-.qbtn[data-mode="latch"].on::before { background: currentColor; opacity: .6; }
+/* how it plays, in its corner: HOLD works while it is held; a dot is one
+   that stays on; and whatever is on says ON (not on a button set to show
+   its name only, nor on one too low to hold two lines) */
+.qbtn:is([data-mode="hold"], [data-mode="latch"])::before { position: absolute; top: 5px; right: 6px; color: var(--text-3); font: 600 var(--t-xs) / 1 var(--font); letter-spacing: .04em; }
+.qbtn[data-mode="hold"]::before { content: "HOLD"; }
+.qbtn[data-mode="latch"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pressed); }
+.qbtn[data-mode].on::before { content: "ON"; width: auto; height: auto; background: none; color: inherit; font-weight: 700; }
+.qbtn[data-kind="colour"]:not(.on)::before { color: inherit; opacity: .75; }
+.qbtn[data-kind="colour"][data-mode="latch"]:not(.on)::before { background: currentColor; opacity: .5; }
+.qbtn.qplain:not(.on)::before { content: none; }
+@container (max-height: 46px) { .qbtn::before { content: none !important; } }
 /* waiting for the beat (On the beat): its edge blinks until it lands */
 .qbtn.pending { box-shadow: inset 0 0 0 2px var(--lit); animation: qb-wait .25s steps(2) infinite; }
 @keyframes qb-wait { 50% { box-shadow: inset 0 0 0 2px transparent; } }

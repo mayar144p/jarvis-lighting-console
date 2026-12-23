@@ -1,4 +1,5 @@
 // The 3D stage in the middle of the desk, and its HUD.
+import { shortcutsOn } from "./shortcuts.js";
 import { Stage } from "/js/stage/stage.js";
 import { setScreenMediaLoader } from "/js/stage/venue.js";
 import { modelBytes, post, token } from "./api.js";
@@ -100,7 +101,7 @@ function syncRig() {
   $("#stage-hint").textContent = empty
     ? "The stage is empty - add fixtures and they appear here, modelled for their type and brand."
     : document.body.classList.contains("arranging")
-      ? "Arrange: click a light, truss, object or zone to move it · W move · E rotate · Del delete · Esc done"
+      ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
       : "Drag to orbit · right-drag to pan · scroll to zoom · click a light to select · Shift-drag to box-select · Arrange to move things";
 }
 

@@ -231,8 +231,9 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 .toast.bad { border-left: 2px solid var(--live); color: var(--live-ink); }
 /* a question that can wait (ui.hintBar): in the title bar, over the box to
    ask in - never over a fader, a button or the page */
-.hintbars { position: fixed; z-index: 70; top: 0; left: 50%; display: flex; align-items: center; height: var(--bar); transform: translateX(-50%); pointer-events: none; }
-.hintbar { display: flex; align-items: center; gap: 12px; max-width: min(calc(720px * var(--ts)), 58vw); height: var(--h-l); padding: 0 4px 0 12px; border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); font-size: var(--t-s); white-space: nowrap; pointer-events: auto; -webkit-app-region: no-drag; }
+.hintbars { position: absolute; z-index: 5; inset: 0; display: flex; align-items: stretch; pointer-events: none; }
+.hintbars:empty { display: none; }
+.hintbar { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0 4px 0 12px; border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); font-size: var(--t-s); white-space: nowrap; pointer-events: auto; -webkit-app-region: no-drag; }
 .hintbar.warn { border-left-color: var(--blind); }
 .hintbar .hb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hintbar .hb-btns { display: flex; align-items: center; gap: 6px; flex: none; }
