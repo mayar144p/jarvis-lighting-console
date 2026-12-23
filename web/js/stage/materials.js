@@ -14,11 +14,12 @@ import * as THREE from "three";
 import {
   Fn, If, Loop, Continue, uniform, uniformArray, texture, textureLoad, float, int, ivec2, vec2, vec3, vec4,
   positionWorld, positionLocal, normalWorld, cameraPosition,
-  frontFacing, select, smoothstep, mix, max, min, abs, fract, floor, sin, cos, atan, sqrt, pow,
+  select, smoothstep, mix, max, min, abs, fract, floor, sin, cos, atan, sqrt, pow,
   dot, cross, normalize, length, reflect, clamp, mod, varying, instanceIndex, hash,
-  fwidth, log2,
+  fwidth, log2, attribute,
 } from "three/tsl";
 import { CD_PER_UNIT, LUX_TOP, luxRamp } from "./luxmap.js";
+import { finishMap } from "./surfaces.js";
 
 export const MAX_LIGHTS = 512;          // lights in the room's grid
 export const SHADOW_SLOTS = 16;         // lights with a shadow picture
@@ -389,10 +390,12 @@ const bounceAt = (wp, N, light, wrap = 0) => {
 
 /** The light every beam puts on a surface point (and, for a shiny one,
  *  the lenses it mirrors). */
-const surfaceLight = (albedo, grid, sheen, mirror = false) => Fn(() => {
+const surfaceLight = (albedo, grid, sheen, mirror = false, finish = null) => Fn(() => {
   const wp = positionWorld;
-  const N = select(frontFacing, normalize(normalWorld), normalize(normalWorld).negate()).toVar();
-  const light = vec3(LIGHTS.uAmbient).mul(max(N.y, 0).mul(0.4).add(0.6)).toVar();
+  const N = normalize(normalWorld).toVar();       // (already turned to the side seen)
+  // (the room's own light comes from above and a little from one side: a
+  // black speaker still shows its corners)
+  const light = vec3(LIGHTS.uAmbient).mul(max(N.y, 0).mul(0.4).add(0.6).add(N.x.mul(0.13)).add(N.z.mul(0.07))).toVar();
   const lux = float(0).toVar();                 // the rig's direct light only (the light map)
   const gloss = vec3(0).toVar();
   // where this point would show a light reflected (once, not per light)
@@ -440,6 +443,16 @@ const surfaceLight = (albedo, grid, sheen, mirror = false) => Fn(() => {
   });
   bounceAt(wp, N, light);
   const alb = vec3(albedo).toVar();
+  // what it is made of (surfaces.js): planks, tiles, plaster, laid on in
+  // metres along the wall or the floor it is
+  const wear = float(1).toVar();                      // how much it mirrors here
+  if (finish) {
+    const a = abs(N);
+    const uv = select(a.y.greaterThan(max(a.x, a.z)), wp.xz, select(a.x.greaterThan(a.z), wp.zy, wp.xy)).div(finish.metres);
+    const f = texture(finish.map, uv);
+    alb.mulAssign(f.r.mul(2));
+    wear.assign(f.g.mul(2));
+  }
   If(grid.greaterThan(0), () => {                     // a faint metre grid on the deck
     const g = abs(fract(wp.xz).sub(0.5));
     const line = smoothstep(0.0, 0.012, max(g.x, g.y).oneMinus().sub(0.5)).oneMinus();
@@ -457,7 +470,7 @@ const surfaceLight = (albedo, grid, sheen, mirror = false) => Fn(() => {
       const fres = pow(max(dot(N, V), 0).oneMinus(), 5).mul(0.9).add(0.04).add(sheen.mul(0.06));
       const lod = sheen.oneMinus().mul(REFL.levels);
       const seen = REFL.room.sample(uv).level(lod).rgb.add(REFL.beams.sample(uv).level(lod).rgb);
-      mirrored.assign(seen.mul(fres).mul(sheen));
+      mirrored.assign(seen.mul(fres).mul(sheen).mul(wear));
     });
   }
   // a hint of a gloss floor: the brightest pools bloom a little
@@ -474,12 +487,12 @@ export function surfaceMaterial(albedo, opts = {}) {
     uGrid: uniform(opts.grid || 0),
     uSheen: uniform(opts.sheen || 0),
   };
-  m.colorNode = surfaceLight(m.uniforms.uAlbedo, m.uniforms.uGrid, m.uniforms.uSheen, !!opts.mirror);
+  m.colorNode = surfaceLight(m.uniforms.uAlbedo, m.uniforms.uGrid, m.uniforms.uSheen, !!opts.mirror, finishMap(opts.finish));
   return m;
 }
 
-// People: the same beam-lit surface, instanced, one colour per person (the
-// instance colour), with a small per-person bounce so a dance floor looks
+// People: the same beam-lit surface, instanced, each dressed by their
+// place in the list, with a small move of their own so a dance floor looks
 // like one.  Lit per vertex: they are small on screen, and a dense dance
 // floor lit per pixel was the most expensive thing in the room.
 const crowdLight = Fn(() => {
@@ -514,18 +527,53 @@ export const scatterAt = Fn(([P]) => {
 
 const crowdCache = new Map();
 
-export function crowdMaterial(albedo) {
-  const key = String(albedo);
+// what people wear: near-black, charcoal, navy, a pale shirt here and there.
+// The rig is what colours a crowd.
+const CLOTHES = [0x0f1013, 0x15171b, 0x1c1f25, 0x25282e, 0x181d2b, 0x202a3a, 0x2c2a28, 0x34363b, 0x29211f, 0x26302c, 0x55575c, 0x8f9196];
+const TROUSERS = [0x0c0d10, 0x121419, 0x171b26, 0x1d2536, 0x1c1c1e, 0x2a2b2f];
+const SKINS = [0x3d291f, 0x5b3e2f, 0x7a5643, 0x99735e, 0xb08c78];
+const HAIRS = [0x0b0a0a, 0x120e0c, 0x1d1511, 0x2a1f18];
+const paint = (hex) => { const c = new THREE.Color(hex); return vec3(c.r, c.g, c.b); };
+const pick = (list, h) => {
+  const at = floor(h.mul(list.length)).toVar();
+  let out = paint(list[0]);
+  for (let i = 1; i < list.length; i++) out = select(at.greaterThan(i - 0.5), paint(list[i]), out);
+  return out;
+};
+
+/** The people's material: each one dressed by who they are in the list (and
+ *  `seed`, so two poses don't dress alike).  `plain`: all in one
+ *  grey; `still`: no dancing; `onStage`: a performer. */
+export function crowdMaterial({ seed = 0, plain = false, still = false, onStage = false } = {}) {
+  const key = [seed, plain, still, onStage].join();
   if (crowdCache.has(key)) return crowdCache.get(key);
   const m = new THREE.MeshBasicNodeMaterial();
-  m.uniforms = { uAlbedo: uniform(new THREE.Color(albedo)) };
-  const ph = hash(instanceIndex);
-  const hop = max(0, sin(LIGHTS.uTime.mul(ph.mul(0.4).add(1.9)).add(ph).mul(6.2831))).mul(LIGHTS.uBounce).mul(0.05);
-  m.positionNode = positionLocal.add(vec3(0, hop, 0));
+  const who = float(instanceIndex).add(seed * 4099);
+  const h = (n) => hash(who.mul(7).add(n));
+  if (!still) {
+    // moving to the music: down through the knees and back, feet on the floor
+    const ph = h(0);
+    const dip = sin(LIGHTS.uTime.mul(ph.mul(0.4).add(1.9)).add(ph).mul(6.2831)).mul(0.5).add(0.5).mul(LIGHTS.uBounce).mul(0.022);
+    const up = clamp(positionLocal.y.mul(2), 0, 1);
+    m.positionNode = positionLocal.add(vec3(dip.mul(h(6).sub(0.5)).mul(up).mul(1.4), dip.mul(up).negate(), dip.mul(up).mul(0.5)));
+  }
   const lit = varying(crowdLight());
-  // x the instance colour (the light map makes those white: stage.js)
-  m.colorNode = select(LIGHTS.uLuxMap.greaterThan(0.5), luxFalse(lit.w.mul(CD_PER_UNIT)),
-    vec3(m.uniforms.uAlbedo).mul(lit.xyz));
+  // (among others, less of the room's light gets down to the legs)
+  const deep = varying(clamp(positionLocal.y.mul(0.75).add(0.4), 0.4, 1));
+  const zone = attribute("zone", "vec4");                    // people.js: how far inside each
+  const soft = (v) => { const w = fwidth(v).mul(0.7).add(1e-5); return smoothstep(w.negate(), w, v); };
+  let [top, leg, skin, hair] = plain ? [0x5a5d63, 0x3a3c41, 0x7b7e85, 0x2a2c30].map(paint)
+    : [pick(CLOTHES, h(1)), pick(TROUSERS, h(2)), pick(SKINS, h(3)), pick(HAIRS, h(4))];
+  // whoever the show is about stands out from the floor: a mid-grey top
+  if (onStage) { top = paint(0x6a6e76); leg = paint(0x24272d); }
+  const sleeve = select(h(5).greaterThan(0.45), float(1.95), float(0.62));
+  const col = Fn(() => {
+    const dress = vec3(varying(top)).toVar();
+    dress.assign(mix(dress, varying(leg), soft(zone.w)));
+    dress.assign(mix(dress, varying(skin), max(soft(zone.y), soft(zone.x.sub(varying(sleeve))))));
+    return mix(dress, varying(hair), soft(zone.z));
+  })();
+  m.colorNode = select(LIGHTS.uLuxMap.greaterThan(0.5), luxFalse(lit.w.mul(CD_PER_UNIT)), col.mul(lit.xyz).mul(deep));
   crowdCache.set(key, m);
   return m;
 }

@@ -572,7 +572,8 @@ add("atmos", async () => {
 add("lightmap", async () => {
   await sc(async () => {
     const S = window.SC;
-    await S.scene({ venue: S.room(10, 12, 5, { objects: [{ id: "slab", kind: "balcony", x: 2.6, z: 6, w: 1.2, d: 1.2, h: 0.1, y: 1.2, rot: 0 }],
+    await S.scene({ venue: S.room(10, 12, 5, { objects: [{ id: "slab", kind: "balcony", x: 2.6, z: 6, w: 1.2, d: 1.2, h: 0.1, y: 1.2, rot: 0 },
+      { id: "m1", kind: "mark", name: "Singer", x: -3, z: 7, w: 0.5, d: 0.5, h: 0.02, y: 0, rot: 0 }],
       zones: [{ id: "z1", kind: "dancefloor", name: "Dance floor", points: [[-1, 5], [1, 5], [1, 7], [-1, 7]] }] }),
       fixtures: [
         { head_no: 1, model: "A", body: S.body("par", 30), photo: { lm: 3000, lm_from: "file" }, x: 0, y: 4.5, z: 6, stance: "hang", rot: [0, -90], kind: "truss" },
@@ -614,26 +615,26 @@ add("lightmap", async () => {
     const { luxColour } = await import("/js/stage/luxmap.js");
     const st = window.stage;
     return { pool: luxColour(st.luxAt(new window.SC.THREE.Vector3(0, 0.002, 6), new window.SC.THREE.Vector3(0, 1, 0))), none: luxColour(0),
-      beams: st.beamScene.children.filter((m) => m.visible).length,
-      people: (() => { let white = 0, all = 0; st.built.people.traverse((m) => { if (m.isInstancedMesh && m.instanceColor) { all++; if (m.instanceColor.array.every((v) => v === 1)) white++; } }); return [white, all]; })() };
+      beams: st.beamScene.children.filter((m) => m.visible).length };
   });
   await shot();
   save("17-light-map");
-  const pool = await rgb(await at(0, 0, 6), 2), dark = await rgb(await at(-4, 0, 9), 2);
+  const pool = await rgb(await at(0, 0, 6), 2), dark = await rgb(await at(-4, 0, 9), 2), singer = await rgb(await at(-3, 1.25, 7.08), 2);
   const close = (a, b, k) => a.every((v, i) => Math.abs(v - b[i]) <= k);
   check("the light map paints the pool in the legend's colour for its lux", close(pool, colours.pool, 22),
     `${pool.map((v) => v.toFixed(0))} vs ${colours.pool}`);
   check("...and the unlit floor in the no-light colour", close(dark, colours.none, 14), `${dark.map((v) => v.toFixed(0))} vs ${colours.none}`);
-  check("...the beams in the air gone, the people white (their light, not their clothes)",
-    colours.beams === 0 && colours.people[1] > 0 && colours.people[0] === colours.people[1], JSON.stringify(colours));
+  check("...someone standing in the dark in it too (the light on them, not their clothes)", close(singer, colours.none, 14),
+    `${singer.map((v) => v.toFixed(0))} vs ${colours.none}`);
+  check("...the beams in the air gone", colours.beams === 0, JSON.stringify(colours));
   const back = await sc(async () => {
     window.stage.setOptions({ lightMap: false });
     await window.SC.settle(3);
-    let white = 0, all = 0;
-    window.stage.built.people.traverse((m) => { if (m.isInstancedMesh && m.instanceColor) { all++; if (m.instanceColor.array.every((v) => v === 1)) white++; } });
-    return { white, all, beams: window.stage.beamScene.children.filter((m) => m.visible).length };
+    return { beams: window.stage.beamScene.children.filter((m) => m.visible).length };
   });
-  check("off again: the people's colours and the beams come back", back.white < back.all && back.beams > 0, JSON.stringify(back));
+  await shot();
+  const own = await rgb(await at(-3, 1.25, 7.08), 2);
+  check("off again: the people's clothes and the beams come back", !close(own, colours.none, 14) && back.beams > 0, `${own.map((v) => v.toFixed(0))} ${JSON.stringify(back)}`);
 });
 
 // The sky over an outdoor stage (no roof): night dark with stars, daylight

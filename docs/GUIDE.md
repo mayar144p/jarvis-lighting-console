@@ -278,7 +278,7 @@ drag a box round lights to pick them all.
 In the 3D view's own window, **BLACKOUT** and **Blind** / **Live** are always
 at the top right, whatever else is open.
 
-### The visualiser
+### The 3D visualiser
 
 Add a fixture and its model appears on the stage immediately, before a cue
 exists and even while the output is dry. Each light is built for what it
@@ -361,6 +361,14 @@ physically is and who made it:
   LED profiles and Fresnels, hazers, foggers and jets. "18x10W" in the name
   gives it 18 lenses. Hung, it has its clamps on, and its screen reads the
   right way up.
+* **How to make the 3D look better.** Pick the floor your venue has: floors are laid in real planks, tiles,
+  concrete or carpet at their true size; booths have their players and
+  mixer, bars their panels and foot rail, sofas their cushions. The metre
+  grid on the floor shows while you arrange.
+* **People as people.** The crowd wears dark, plain clothes, so what colours
+  it is your light. Most stand or move to the music, a few have their hands
+  up; at seating they sit on chairs, and whoever stands behind a DJ booth
+  has their hands on the decks.
 * **The makers' own 3D.** A light drawn as a stand-in says so (the
   **Placeholder 3D** chip on the 3D view). Click it, or the 3D view's
   **Show ▾** → **The makers' 3D bodies and gobos**, and the desk fetches each

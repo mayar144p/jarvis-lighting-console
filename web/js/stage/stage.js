@@ -14,7 +14,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { buildFixture } from "./models.js";
 import { buildGdtf } from "./gdtf.js";
-import { buildVenue, hitDistance, cutaway, releaseScreens, mediaUrlFor, curveSamples } from "./venue.js";
+import { buildVenue, hitDistance, cutaway, releaseScreens, mediaUrlFor, curveSamples, FLOOR_GRID } from "./venue.js";
 import { skyNode, skyLight, pictureLight } from "./sky.js";
 import { Projectors } from "./projectors.js";
 import { VRWalk } from "./vr.js";
@@ -666,27 +666,12 @@ export class Stage {
     this.dirty = true;
   }
 
-  /** The light map on or off: the surfaces' shader switches to false
-   *  colour, the people's own colours go white (the map is their light, not
-   *  their clothes) and the beams in the air go (beams.js, _updateBeams). */
+  /** The light map on or off: the shader of the surfaces and the people
+   *  switches to false colour (the map is the light on them, not what they
+   *  wear) and the beams in the air go (beams.js, _updateBeams). */
   _applyLightMap() {
     const on = !!this.options.lightMap;
     LIGHTS.uLuxMap.value = on ? 1 : 0;
-    // (the crowd and the performers on their marks)
-    if (this.built && this.built.people) {
-      this.built.people.traverse((m) => {
-        if (!m.isInstancedMesh || !m.instanceColor) return;
-        const arr = m.instanceColor.array;
-        if (on && !m.userData.ownColours) {
-          m.userData.ownColours = arr.slice();
-          arr.fill(1);
-        } else if (!on && m.userData.ownColours) {
-          arr.set(m.userData.ownColours);
-          m.userData.ownColours = null;
-        } else return;
-        m.instanceColor.needsUpdate = true;
-      });
-    }
     this.dirty = true;
   }
 
@@ -2337,6 +2322,8 @@ export class Stage {
   _underlayVisibility() {
     // (a haze area's dashed box too: shown while arranging)
     if (this.built) this.built.group.traverse((o) => { if (o.userData && o.userData.editOnly) o.visible = !!this.editing; });
+    // the metre grid is for arranging: else the floor is just its floor
+    if (this.built && this.built.floorMat) this.built.floorMat.uniforms.uGrid.value = this.editing ? FLOOR_GRID : 0;
     const u = this.built && this.built.underlay;
     if (!u) return;
     const v = this.built.venue.underlay || {};

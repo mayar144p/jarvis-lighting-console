@@ -218,7 +218,9 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
     often truncated or padded.
   * `materials.js` has a shared surface shader lit by up to 32 beams (with
     analytic gobos) and additive volumetric beam cones.
-  * `venue.js` builds the floor, flown truss with hoists, and performers.
+  * `venue.js` builds the floor, flown truss with hoists, and performers;
+    `furniture.js` the furniture, `people.js` the figures, `surfaces.js` what
+    floors, walls and cloth are made of.
   * `stage.js` is the `Stage` class: rig, looks, selection, camera,
     picking and dragging, bloom. `FixturePreview` renders one model for
     the fixture picker.

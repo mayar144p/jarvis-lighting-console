@@ -10231,7 +10231,8 @@ def test_club_furniture() -> None:
     check("added in words, each piece is its own size", V.OBJECT_SIZE["stool"][2] == 0.75
           and "OBJECT_SIZE" in (ROOT / "app" / "aitools.py").read_text(encoding="utf-8") and aitools is not None, "")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
-    check("the 3D draws each one", all(f'case "{k}"' in vj for k in new) and "export function sectorGeo" in vj, "")
+    fj = (ROOT / "web" / "js" / "stage" / "furniture.js").read_text(encoding="utf-8")
+    check("the 3D draws each one", all(f'case "{k}"' in vj or f"  {k}(P, o, M, own)" in fj or f"PIECES.{k} = " in fj for k in new), "")
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
     check("Add has them, with a curve and a colour to change",
           all(f'["{k}",' in vp for k in new) and 'field("Curve°"' in vp and 'field("Colour"' in vp, "")
@@ -13508,6 +13509,57 @@ def test_run_by_clock() -> None:
           'data-page="auto"' in (web / "index.html").read_text(encoding="utf-8") and "clockCard()" in rb
           and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8")
           and "openAuto()" in (web / "app" / "tempo.js").read_text(encoding="utf-8"), "")
+
+
+def test_furniture_and_people() -> None:
+    """The room's furniture and people: every piece builds, fits the size it
+    was given (the plan and the beams go by that) and draws as its plain
+    outline on paper; the figures stand on the floor at their own height."""
+    from app import venue as V
+    base = ROOT / "web" / "js" / "stage"
+    sizes = {k: V.OBJECT_SIZE.get(k) or (1.0, 1.0, 1.0) for k in V.OBJECT_KINDS}
+    got = _node_three(
+        "const T=await import('three');"
+        f"const{{furnish}}=await import({json.dumps((base / 'furniture.js').as_uri())});"
+        f"const{{personGeo,chairGeo,DANCING,STANDING}}=await import({json.dumps((base / 'people.js').as_uri())});"
+        f"const sizes={json.dumps(sizes)};"
+        "const M=new Proxy({},{get:(t,k)=>t[k]||(t[k]=new T.MeshBasicMaterial({name:String(k)}))});"
+        "const own=new T.MeshBasicMaterial();const out={};"
+        "for(const[k,s]of Object.entries(sizes)){const[w,d,h]=Array.isArray(s)?s:[s.w,s.d,s.h];"
+        "try{const ms=furnish({kind:k,w,d,h,x:1,z:2,arc:180},M,null);if(!ms)continue;const mine=furnish({kind:k,w,d,h,x:1,z:2,arc:180},M,own);"
+        "const b=new T.Box3();let nan=0,n=0;for(const m of ms){b.expandByObject(m);const a=m.geometry.attributes.position.array;n+=a.length/9;for(const v of a)if(!Number.isFinite(v))nan++}"
+        "out[k]={want:[w,d,h],min:b.min.toArray(),max:b.max.toArray(),nan,n:Math.round(n),wire:ms.filter(m=>m.userData.wireFrom).length,meshes:ms.length,own:mine.some(m=>m.material===own)}}"
+        "catch(e){out[k]={err:String(e)}}}"
+        "const people=[];for(let i=0;i<7;i++)for(const far of [false,true]){const g=personGeo(i,far);g.computeBoundingBox();const p=g.attributes.position,q=g.attributes.normal,x=g.index.array;"
+        "const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3();let good=0;"
+        "for(let t=0;t<x.length;t+=3){a.fromBufferAttribute(p,x[t]);b.fromBufferAttribute(p,x[t+1]);c.fromBufferAttribute(p,x[t+2]);n.fromBufferAttribute(q,x[t]);if(b.sub(a).cross(c.sub(a)).dot(n)>=-1e-7)good++}"
+        "people.push({lo:g.boundingBox.min.y,hi:g.boundingBox.max.y,tris:x.length/3,out:good/(x.length/3),ok:[...p.array,...q.array].every(Number.isFinite)})}"
+        "console.log(JSON.stringify({out,people,mix:[DANCING,STANDING].map(l=>l.reduce((a,b)=>a+b)),chair:chairGeo().attributes.position.count}))")
+    if got.get("_skip"):
+        print("   (no Node.js here: the furniture is not built)")
+        return
+    out, people = got.get("out") or {}, got.get("people") or []
+    bad = {k: r for k, r in out.items() if r.get("err") or r.get("nan")}
+    check("every piece of furniture builds", len(out) >= 17 and not bad, str(bad)[:300] + str(got.get("_error", ""))[:300] + str(sorted(out)))
+    # a foot rail, a counter's lip or a leaf may stand a hand proud of it, no more
+    off = {}
+    for k, r in out.items():
+        if r.get("err") or k in ("half_table", "vip_booth", "bar_curve", "balcony"):
+            continue
+        w, d, h = r["want"]
+        if (abs(r["max"][0] - r["min"][0] - w) > 0.36 or abs(r["max"][2] - r["min"][2] - d) > 0.42
+                or abs(r["max"][1] - h) > 0.13 or r["min"][1] < -0.02):
+            off[k] = r
+    check("each fits the size it was given, standing on the floor", not off, str(off)[:400])
+    check("each has one plain outline for the plan, and takes its own colour",
+          all(r.get("wire") == 1 and r.get("own") for r in out.values() if not r.get("err")), str(out)[:300])
+    check("the people build: smooth, the right way out, a sensible number of points",
+          len(people) == 14 and all(p["ok"] and p["out"] > 0.9 and p["tris"] < 1500 for p in people)
+          and all(b["tris"] < a["tris"] * 0.6 for a, b in zip(people[::2], people[1::2])), str(people)[:500])
+    check("they stand on the floor at their own height, and sit lower",
+          all(-0.02 < p["lo"] < 0.02 for p in people) and all(0.98 < p["hi"] < 1.2 for p in people[:12])
+          and all(p["hi"] < 0.82 for p in people[12:]), str([(round(p["lo"], 3), round(p["hi"], 3)) for p in people]))
+    check("the mixes of poses add up", got.get("mix") == [100, 100] and got.get("chair", 0) > 0, str(got.get("mix")))
 
 
 def test_stand_in_lights() -> None:

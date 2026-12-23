@@ -11,6 +11,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { centreLines } from "./wire.js";
 import { surfaceMaterial, crowdMaterial } from "./materials.js";
 import { CASTER_LAYER } from "./shadows.js";
+import { furnish } from "./furniture.js";
+import { personGeo, chairGeo, DANCING, STANDING, SEATED, AT_DECKS } from "./people.js";
 import { zoneOutline } from "../../app/zoneshape.js";
 import { ndiFeed } from "../ndi.js";
 
@@ -27,6 +29,8 @@ const FLOOR_COLOURS = {
   carpet: 0x2d2a33, tiles: 0x4a4c52,
 };
 // how much each floor mirrors the lights on it (a black dance floor, tiles)
+// the metre grid on the floor: drawn while arranging (stage.js)
+export const FLOOR_GRID = 0.22;
 const FLOOR_SHEEN = { concrete: 0.35, wood: 0.5, grass: 0, black: 1, carpet: 0, tiles: 0.8 };
 
 // ---------------------------------------------------------------------------
@@ -314,17 +318,31 @@ function mats(v) {
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.45, metalness: 0.85, envMapIntensity: 0.35 });
   const black = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.2 });
   return {
-    floor: surfaceMaterial(FLOOR_COLOURS[v.room.floor] ?? FLOOR_COLOURS.concrete, { grid: 0.22, sheen: FLOOR_SHEEN[v.room.floor] ?? 0.35, mirror: true }),
-    wall: surfaceMaterial(new THREE.Color(v.room.wall_colour || "#2a2c33").getHex()),
-    ceiling: surfaceMaterial(0x24262b, { side: THREE.DoubleSide }),
-    deck: surfaceMaterial(new THREE.Color((v.stage && v.stage.colour) || "#26272c").getHex(), { grid: 0.12, sheen: 0.6 }),
-    skirt: surfaceMaterial(0x0e0f12),
-    object: surfaceMaterial(0x2e3036),
-    wood: surfaceMaterial(0x5a4430),
+    floor: surfaceMaterial(FLOOR_COLOURS[v.room.floor] ?? FLOOR_COLOURS.concrete,
+      { grid: FLOOR_GRID, sheen: FLOOR_SHEEN[v.room.floor] ?? 0.35, mirror: true, finish: v.room.floor in FLOOR_COLOURS ? v.room.floor : "concrete" }),
+    wall: surfaceMaterial(new THREE.Color(v.room.wall_colour || "#2a2c33").getHex(), { finish: "plaster" }),
+    ceiling: surfaceMaterial(0x24262b, { side: THREE.DoubleSide, finish: "plaster" }),
+    deck: surfaceMaterial(new THREE.Color((v.stage && v.stage.colour) || "#26272c").getHex(), { grid: 0.12, sheen: 0.6, finish: "deck" }),
+    skirt: surfaceMaterial(0x17181c, { finish: "cloth" }),
+    plain: surfaceMaterial(0x2e3036, { finish: "plaster" }),
+    dark: surfaceMaterial(0x121316, { sheen: 0.1 }),
+    booth: surfaceMaterial(0x141518, { sheen: 0.2 }),
+    slat: surfaceMaterial(0x35332f, { sheen: 0.15, finish: "grain" }),
+    panel: surfaceMaterial(0x33251a, { sheen: 0.1, finish: "grain" }),
+    counter: surfaceMaterial(0x1b1917, { sheen: 0.9, finish: "grain" }),
+    gear: surfaceMaterial(0x101114, { sheen: 0.4 }),
+    glow: new THREE.MeshBasicMaterial({ color: 0x2c7fae, toneMapped: false }),   // the players' little screens
+    cab: surfaceMaterial(0x26272b, { sheen: 0.12 }),
+    grille: surfaceMaterial(0x232429, { finish: "mesh" }),
+    wood: surfaceMaterial(0x5a4430, { sheen: 0.15, finish: "grain" }),
     screen: surfaceMaterial(0x0b0c10, { sheen: 1 }),
-    fabric: surfaceMaterial(0x4a2a55, { sheen: 0.15 }),         // VIP velvet
-    leaf: surfaceMaterial(0x2f5a34),
-    rope: surfaceMaterial(0x8e1b2b, { sheen: 0.2 }),
+    fabric: surfaceMaterial(0x4a2a55, { sheen: 0.15, finish: "cloth" }),         // VIP velvet
+    leather: surfaceMaterial(0x211a18, { sheen: 0.35 }),
+    leaf: surfaceMaterial(0x2f5a34, { sheen: 0.2, side: THREE.DoubleSide }),
+    leaf2: surfaceMaterial(0x3f7340, { sheen: 0.2, side: THREE.DoubleSide }),
+    stem: surfaceMaterial(0x3b4a2a),
+    pot: surfaceMaterial(0x2a2b2f, { finish: "plaster", side: THREE.DoubleSide }),
+    rope: surfaceMaterial(0x8e1b2b, { sheen: 0.2, finish: "cloth" }),
     brass: new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.3, metalness: 0.9, envMapIntensity: 0.5 }),
     steel, black,
     chain: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.6, metalness: 0.6, envMapIntensity: 0.15 }),
@@ -546,32 +564,6 @@ export function panelGeo(w, h, d, tile, gap) {
 
 const CURVED = new Set(["bar_curve", "vip_booth", "half_table"]);
 
-/** A ring sector standing on the floor: radii r0..r1, `arc` degrees
- *  centred on +z, `h` high from `y0` - a half-round bar, a booth's seat. */
-export function sectorGeo(r0, r1, arc, h, y0 = 0) {
-  const a = arc * DEG, n = Math.max(8, Math.round(arc / 6));
-  // drawn flat (x, -z), then stood up: the shape's y is the room's -z
-  const P = (r, f) => [r * Math.sin(f), -r * Math.cos(f)];
-  const s = new THREE.Shape();
-  s.moveTo(...P(r1, -a / 2));
-  for (let i = 1; i <= n; i++) s.lineTo(...P(r1, -a / 2 + a * i / n));
-  if (r0 > 0.001) for (let i = n; i >= 0; i--) s.lineTo(...P(r0, -a / 2 + a * i / n));
-  else s.lineTo(0, 0);
-  return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 1 })
-    .rotateX(-Math.PI / 2).translate(0, y0, 0);
-}
-
-// a couch / armchair: seat, cushions, back on the +z side, two arms
-function seatGeo(w, d, h) {
-  const arm = Math.min(0.2, w * 0.15), back = Math.min(0.22, d * 0.3);
-  return mergeGeometries([
-    new THREE.BoxGeometry(w, 0.3, d).translate(0, 0.15, 0),
-    new THREE.BoxGeometry(w - 2 * arm - 0.02, 0.12, d - back - 0.02).translate(0, 0.36, -back / 2),
-    new THREE.BoxGeometry(w, h - 0.3, back).translate(0, 0.3 + (h - 0.3) / 2, d / 2 - back / 2),
-    ...[-1, 1].map((sx) => new THREE.BoxGeometry(arm, 0.32, d).translate(sx * (w / 2 - arm / 2), 0.46, 0)),
-  ].map((g) => g.toNonIndexed()), false);
-}
-
 function buildObject(o, M) {
   const g = new THREE.Group();
   g.position.set(o.x, o.y || 0, o.z);
@@ -616,29 +608,6 @@ function buildObject(o, M) {
       g.add(box);
       break;
     }
-    case "dj_booth": {
-      add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), custom || M.object);
-      add(new THREE.BoxGeometry(w * 0.98, 0.02, d * 0.98).translate(0, h + 0.01, 0), M.black);
-      for (const sx of [-0.3, 0, 0.3]) {
-        add(new THREE.BoxGeometry(w * 0.22, 0.06, d * 0.55).translate(sx * w, h + 0.05, 0), M.black);
-      }
-      break;
-    }
-    case "bar": {
-      add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), custom || M.wood);
-      add(new THREE.BoxGeometry(w * 1.02, 0.05, d * 1.15).translate(0, h + 0.025, 0), M.black);
-      break;
-    }
-    case "speaker": case "sub": {
-      add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), custom || M.black);
-      const face = add(new THREE.PlaneGeometry(w * 0.9, h * 0.94).translate(0, h / 2, d / 2 + 0.003), M.skirt);
-      face.userData.face = true;
-      break;
-    }
-    case "pillar": {
-      add(new THREE.CylinderGeometry(w / 2, w / 2, h, 24).translate(0, h / 2, 0), custom || M.wall);
-      break;
-    }
     case "screen": {
       add(new THREE.BoxGeometry(w, h, Math.max(0.05, d)).translate(0, h / 2, 0), M.black);
       const content = o.content || "rig";
@@ -647,98 +616,10 @@ function buildObject(o, M) {
       if (content !== "off") face.userData.screen = { content, aspect: w / h };
       break;
     }
-    case "table": {
-      add(new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 28).translate(0, h, 0), custom || M.object);
-      add(new THREE.CylinderGeometry(0.05, 0.05, h, 8).translate(0, h / 2, 0), M.black);
-      break;
-    }
-    case "bar_curve": {
-      // a half-round bar: the counter on the curve, the bar staff inside
-      const R = w / 2, arc = o.arc || 180;
-      add(sectorGeo(Math.max(0.05, R - d), R, arc, h - 0.05), custom || M.wood);
-      add(sectorGeo(Math.max(0.05, R - d - 0.06), R + 0.08, arc, 0.05, h - 0.05), M.black);
-      add(sectorGeo(R + 0.18, R + 0.21, arc, 0.03, 0.22), M.steel);          // foot rail
-      break;
-    }
-    case "vip_booth": {
-      // a curved booth: the seat round the inside, a high back on the curve,
-      // its table in the middle
-      const R = w / 2, arc = o.arc || 180, back = 0.16;
-      add(sectorGeo(Math.max(0.05, R - d), R - back, arc, 0.44), custom || M.fabric);
-      add(sectorGeo(R - back, R, arc, h), custom || M.fabric);
-      const tr = Math.max(0.25, Math.min(0.55, (R - d) * 0.55)), tz = (R - d) * 0.35;
-      add(new THREE.CylinderGeometry(tr, tr, 0.04, 28).translate(0, 0.72, tz), M.black);
-      add(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8).translate(0, 0.35, tz), M.steel);
-      break;
-    }
-    case "half_table": {
-      const R = w / 2, arc = o.arc || 180;
-      add(sectorGeo(0, R, arc, 0.04, h - 0.04), custom || M.wood);
-      add(new THREE.CylinderGeometry(0.04, 0.04, h - 0.04, 8).translate(0, (h - 0.04) / 2, R * 0.4), M.black);
-      add(new THREE.CylinderGeometry(0.18, 0.2, 0.02, 16).translate(0, 0.01, R * 0.4), M.black);
-      break;
-    }
-    case "high_table": {
-      // a poseur table: a round top on one leg
-      add(new THREE.CylinderGeometry(w / 2, w / 2, 0.035, 28).translate(0, h, 0), custom || M.object);
-      add(new THREE.CylinderGeometry(0.035, 0.035, h, 8).translate(0, h / 2, 0), M.steel);
-      add(new THREE.CylinderGeometry(w * 0.32, w * 0.34, 0.025, 20).translate(0, 0.012, 0), M.steel);
-      break;
-    }
-    case "couch": case "armchair": {
-      add(seatGeo(w, d, h), custom || M.fabric);
-      break;
-    }
-    case "stool": {
-      const r = w / 2;
-      add(new THREE.CylinderGeometry(r * 0.9, r * 0.85, 0.07, 20).translate(0, h - 0.035, 0), custom || M.black);
-      add(new THREE.CylinderGeometry(0.025, 0.025, h - 0.07, 8).translate(0, (h - 0.07) / 2, 0), M.steel);
-      add(new THREE.CylinderGeometry(r * 0.75, r * 0.8, 0.02, 18).translate(0, 0.01, 0), M.steel);
-      add(new THREE.TorusGeometry(r * 0.6, 0.012, 6, 20).rotateX(Math.PI / 2).translate(0, Math.min(0.3, h * 0.4), 0), M.steel);
-      break;
-    }
-    case "rope": {
-      // a VIP rope: brass posts every 2.5 m at most, a red rope hanging between
-      const n = Math.max(1, Math.ceil(w / 2.5)), xs = Array.from({ length: n + 1 }, (_, i) => -w / 2 + (w * i) / n);
-      const posts = [], ropes = [];
-      for (const x of xs) {
-        posts.push(new THREE.CylinderGeometry(0.025, 0.025, h, 8).translate(x, h / 2, 0).toNonIndexed(),
-          new THREE.CylinderGeometry(0.16, 0.17, 0.03, 16).translate(x, 0.015, 0).toNonIndexed(),
-          new THREE.SphereGeometry(0.045, 10, 8).translate(x, h + 0.03, 0).toNonIndexed());
-      }
-      for (let i = 0; i < n; i++) {
-        const a = xs[i], b = xs[i + 1];
-        const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a, h - 0.06, 0),
-          new THREE.Vector3((a + b) / 2, h - 0.06 - Math.min(0.45, (b - a) * 0.22), 0), new THREE.Vector3(b, h - 0.06, 0));
-        ropes.push(new THREE.TubeGeometry(curve, 16, 0.018, 6, false).toNonIndexed());
-      }
-      add(mergeGeometries(posts, false), M.brass);
-      add(mergeGeometries(ropes, false), custom || M.rope);
-      break;
-    }
-    case "plant": {
-      // a plant in a pot: the pot a third of it, leaves above
-      const pot = Math.min(0.55, h * 0.3), r = w / 2;
-      add(new THREE.CylinderGeometry(r * 0.7, r * 0.55, pot, 18).translate(0, pot / 2, 0), M.black);
-      const leaves = [];
-      const rand = rng(Math.round((o.x * 31 + o.z * 17) * 100));
-      for (let i = 0; i < 9; i++) {
-        const t = i / 8, s = r * (0.75 - t * 0.35);
-        const ang = rand() * Math.PI * 2, out = r * 0.35 * rand();
-        leaves.push(new THREE.IcosahedronGeometry(s, 0).translate(Math.cos(ang) * out, pot + s * 0.6 + t * (h - pot - s * 1.2), Math.sin(ang) * out).toNonIndexed());
-      }
-      add(mergeGeometries(leaves, false), custom || M.leaf);
-      break;
-    }
-    case "balcony": {
-      add(new THREE.BoxGeometry(w, 0.25, d).translate(0, -0.125, 0), custom || M.object);
-      add(new THREE.BoxGeometry(w, 1.0, 0.06).translate(0, 0.5, d / 2), M.black);
-      break;
-    }
     case "drape": {
       // a pleated curtain: folds `fold` m apart, `d` deep, hung from a bar
       g.add(Object.assign(new THREE.Mesh(drapeGeo(w, h, o.fold || 0.4, Math.max(0.04, d)),
-        surfaceMaterial(o.colour ? new THREE.Color(o.colour).getHex() : 0x6e7076, { side: THREE.DoubleSide })), { userData: { drape: true } }));
+        surfaceMaterial(o.colour ? new THREE.Color(o.colour).getHex() : 0x6e7076, { side: THREE.DoubleSide, finish: "cloth" })), { userData: { drape: true } }));
       const bar = rod(new THREE.Vector3(-w / 2 - 0.1, h + 0.03, 0), new THREE.Vector3(w / 2 + 0.1, h + 0.03, 0), 0.024, 10);
       if (bar) add(bar, M.steel);
       break;
@@ -761,8 +642,10 @@ function buildObject(o, M) {
       g.add(ring);
       break;
     }
-    default: {                                         // riser, wall, door
-      add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), custom || (o.kind === "wall" ? M.wall : M.object));
+    default: {                                         // the furniture (furniture.js), else a plain box
+      const made = furnish(o, M, custom);
+      if (made) g.add(...made);
+      else add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), custom || M.plain);
     }
   }
   g.traverse((m) => { if (m.isMesh) m.userData = { ...m.userData, venueId: o.id, venueKind: o.kind }; });
@@ -805,37 +688,6 @@ function rng(seed) {
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; };
 }
 
-function personGeo(pose, seated = false) {
-  // proportions for a 1 m tall figure, scaled per instance
-  const parts = [];
-  const leg = seated ? 0.26 : 0.46;
-  const hip = seated ? 0.27 : 0.5;
-  parts.push(baked(new THREE.CapsuleGeometry(0.1, 0.3, 2, 7), new THREE.Vector3(0, hip + 0.2, 0)));
-  const cloth = mergeGeometries(parts.splice(0), false);
-  const arms = [];
-  for (const sx of [-1, 1]) {
-    const up = pose === 2 || (pose === 1 && sx > 0);
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), up ? sx * 2.75 : sx * 0.16);
-    const y = up ? hip + 0.55 : hip + 0.22;
-    arms.push(baked(new THREE.CapsuleGeometry(0.035, 0.28, 1, 5), new THREE.Vector3(sx * (up ? 0.12 : 0.14), y, 0), q));
-  }
-  const clothes = mergeGeometries([cloth, ...arms], false);
-  const skin = [];
-  skin.push(baked(new THREE.SphereGeometry(0.075, 8, 6), new THREE.Vector3(0, hip + 0.49, 0)));
-  for (const sx of [-1, 1]) {
-    if (seated) {
-      skin.push(baked(new THREE.CapsuleGeometry(0.05, 0.2, 1, 5), new THREE.Vector3(sx * 0.06, hip, 0.12),
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)));
-      skin.push(baked(new THREE.CapsuleGeometry(0.045, leg - 0.05, 1, 5), new THREE.Vector3(sx * 0.06, leg / 2, 0.24)));
-    } else {
-      skin.push(baked(new THREE.CapsuleGeometry(0.05, leg - 0.06, 1, 5), new THREE.Vector3(sx * 0.06, leg / 2, 0)));
-    }
-  }
-  return { clothes, skin: mergeGeometries(skin, false) };
-}
-
-const TOPS = [0x1f2937, 0x111827, 0xf3f4f6, 0x7f1d1d, 0x1e3a8a, 0x065f46, 0x6b21a8, 0x9a3412, 0x374151, 0xd4d4d8, 0x0f172a, 0xbe185d];
-const SKIN = [0x8d5524, 0xc68642, 0xe0ac69, 0xf1c27d, 0xffdbac, 0x5c3a21];
 
 /** Spots for people inside a polygon, about `perM2` per square metre. */
 function scatter(points, perM2, rand, seated) {
@@ -878,7 +730,8 @@ function buildCrowd(v, stageFront) {
   if (crowd.show === false) return group;
   const varied = crowd.style !== "simple";
   const rand = rng(1234567);
-  const spots = [[], [], []];                        // per pose
+  const spots = DANCING.map(() => []);                // per pose
+  const pose = (mix) => { let r = rand() * 100, i = 0; while (i < mix.length - 1 && (r -= mix[i]) > 0) i++; return i; };
   const seatedSpots = [];
   for (const z of v.zones || []) {
     const base = ZONE_CROWD[z.kind] ?? 1;
@@ -887,7 +740,7 @@ function buildCrowd(v, stageFront) {
     for (const [x, zz] of scatter(z.points, dens, rand, seated)) {
       const s = { x, z: zz, y: z.y || 0 };
       if (seated) seatedSpots.push(s);
-      else spots[varied ? (z.kind === "dancefloor" ? Math.floor(rand() * 3) : (rand() < 0.15 ? 1 : 0)) : 0].push(s);
+      else spots[pose(z.kind === "dancefloor" ? DANCING : STANDING)].push(s);
     }
   }
   // a hall holds thousands: past MAX_PEOPLE thin every zone evenly (the
@@ -900,38 +753,28 @@ function buildCrowd(v, stageFront) {
     seatedSpots.splice(0, seatedSpots.length, ...thin(seatedSpots));
   }
   const lookAt = new THREE.Vector3(0, 0, Math.max(0, stageFront - 2));
-  const place = (list, geo, seated) => {
+  const far = total > 260;                           // a big crowd in fewer points each
+  const place = (list, geos, seated, seed) => {
     if (!list.length) return;
-    for (const [part, palette] of [["clothes", TOPS], ["skin", SKIN]]) {
-      const mesh = new THREE.InstancedMesh(geo[part], crowdMaterial(varied ? 0xffffff : 0x565b66), list.length);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-      const c = new THREE.Color();
-      const r2 = rng(99 + list.length + (seated ? 7 : 0));
-      list.forEach((s, i) => {
-        const height = seated ? 1.25 : 1.55 + r2() * 0.4;
-        const yaw = Math.atan2(lookAt.x - s.x, lookAt.z - s.z) + (r2() - 0.5) * 0.7;
-        q.setFromAxisAngle(_up, yaw);
-        sc.set(height * (0.9 + r2() * 0.2), height, height);
-        p.set(s.x, s.y, s.z);
-        m.compose(p, q, sc);
-        mesh.setMatrixAt(i, m);
-        if (varied) {
-          const col = part === "clothes" ? palette[Math.floor(r2() * palette.length)]
-            : (r2() < 0.5 ? palette[Math.floor(r2() * palette.length)] : 0x1f2430);
-          mesh.setColorAt(i, c.setHex(col));
-        } else {
-          mesh.setColorAt(i, c.setHex(part === "clothes" ? 0x9aa0aa : 0x7a808a));
-        }
-      });
+    const meshes = geos.map((g) => new THREE.InstancedMesh(g, crowdMaterial({ seed, plain: !varied, still: seated }), list.length));
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const r2 = rng(99 + list.length + seed * 7);
+    list.forEach((s, i) => {
+      const height = 1.6 + (r2() + r2()) * 0.14;
+      const yaw = Math.atan2(lookAt.x - s.x, lookAt.z - s.z) + (r2() - 0.5) * (seated ? 0.15 : 0.9);
+      const broad = height * (0.95 + r2() * 0.12);
+      m.compose(p.set(s.x, s.y, s.z), q.setFromAxisAngle(_up, yaw), sc.set(broad, height, broad));
+      for (const mesh of meshes) mesh.setMatrixAt(i, m);
+    });
+    for (const mesh of meshes) {
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.frustumCulled = false;
       mesh.userData.crowd = true;
       group.add(mesh);
     }
   };
-  for (let pose = 0; pose < 3; pose++) place(spots[pose], personGeo(pose), false);
-  place(seatedSpots, personGeo(0, true), true);
+  spots.forEach((list, i) => place(list, [personGeo(i, far)], false, i + 1));
+  place(seatedSpots, [personGeo(SEATED, far), chairGeo()], true, SEATED + 1);
   group.userData.count = spots.reduce((a, l) => a + l.length, 0) + seatedSpots.length;
   return group;
 }
@@ -940,16 +783,13 @@ function buildPerformers(v) {
   const group = new THREE.Group();
   const marks = (v.objects || []).filter((o) => o.kind === "mark");
   if (!marks.length) return group;
-  const geo = personGeo(0);
-  const mat = crowdMaterial(0xffffff);
-  for (const [part, col] of [["clothes", 0x9ca3af], ["skin", 0xd6b48c]]) {
-    const mesh = new THREE.InstancedMesh(geo[part], mat, marks.length);
-    const m = new THREE.Matrix4(), c = new THREE.Color(col);
-    marks.forEach((o, i) => {
-      m.compose(new THREE.Vector3(o.x, o.y || 0, o.z), new THREE.Quaternion(), new THREE.Vector3(1.75, 1.75, 1.75));
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c);
-    });
+  // one who stands behind a booth has their hands on the decks
+  const atDecks = (o) => (v.objects || []).some((b) => b.kind === "dj_booth" && Math.hypot(b.x - o.x, b.z - o.z) < Math.max(b.w, b.d) / 2 + 0.6);
+  for (const [pose, list] of [[AT_DECKS, marks.filter(atDecks)], [0, marks.filter((o) => !atDecks(o))]]) {
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(personGeo(pose), crowdMaterial({ seed: 40 + pose, still: true, onStage: true }), list.length);
+    const m = new THREE.Matrix4();
+    list.forEach((o, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(o.x, o.y || 0, o.z), new THREE.Quaternion(), new THREE.Vector3(1.78, 1.78, 1.78))));
     mesh.userData.performer = true;
     group.add(mesh);
   }
@@ -1013,7 +853,7 @@ export function buildVenue(venueIn, fixtures, opts = {}) {
   group.add(floor);
   // (outdoors on grass, the same grass on: no edge round the field)
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(R.w + 60, R.d + 60),
-    surfaceMaterial(outdoor ? (v.room.floor === "grass" ? FLOOR_COLOURS.grass : 0x1d2618) : 0x0b0c0f));
+    surfaceMaterial(outdoor ? (v.room.floor === "grass" ? FLOOR_COLOURS.grass : 0x1d2618) : 0x0b0c0f, { finish: outdoor ? "grass" : "concrete" }));
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(R.cx, -0.01, R.z0 + R.d / 2);
   apron.userData.wireBare = true;                 // no outline in the line drawings
@@ -1179,7 +1019,7 @@ export function buildVenue(venueIn, fixtures, opts = {}) {
   };
   // the floor mirrors the room (reflect.js) by how shiny it is
   const mirror = { sheen: FLOOR_SHEEN[v.room.floor] ?? 0.35, hide: [floor, apron] };
-  return { group, venue: v, room: R, planes, segments, boxes: [...blockers(v), ...areaBoxes], walls, ceiling, zones, people,
+  return { group, floorMat: M.floor, venue: v, room: R, planes, segments, boxes: [...blockers(v), ...areaBoxes], walls, ceiling, zones, people,
     crowdCount: crowd.userData.count || 0, items, stageFront, underlay, outline, screens, albedo, mirror, projectors };
 }
 
