@@ -1,8 +1,7 @@
-// Set up's screen: the patch on the left - every light on one line (its
-// number, kind, name, maker, mode, address, channels and groups) with each
-// universe drawn under it - and on the right what is still to do before
-// the show, with the selected light's name, mode, address and which way
-// it is hung under that.
+// The Lights page: the patch - every light on one line (its number, kind,
+// name, maker, mode, address, channels and groups) with each universe drawn
+// under it - and on the right the selected light: its name, mode, address
+// and which way it is hung.
 import { h, menu, toast, confirmBox } from "./ui.js";
 import { state, on, selected } from "./store.js";
 import { run } from "./actions.js";
@@ -21,14 +20,14 @@ const kindOf = (hd) => (hd.body && hd.body.label) || "";
 const moving = (hd) => (hd.map || []).includes("pan") || (hd.map || []).includes("tilt");
 const isFx = (hd) => (hd.map || []).some((r) => r.startsWith("laser_") || r.startsWith("fx_") || r === "fog") || (hd.body || {}).class === "sfx";
 
-/** Draw Set up into the hub's body (again whenever the show changes). */
-export function paintSetupScreen(box, steps) {
+/** Draw the Lights page (again whenever the show changes). */
+export function paintSetupScreen(box) {
   let grid = box.querySelector(":scope > .su-grid");
   if (!grid) {
     grid = h("div.su-grid",
       h("section.su-patch", { "aria-label": "Patch" },
         h("div.su-head",
-          h("h2", "Patch"),
+          h("h2.page-title", "Lights"),
           h("button.btn.primary", { type: "button", onclick: lazy("./dialogs.js", "openAddDialog") }, "+ Add lights"),
           h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => importMenu(e.currentTarget) }, "Import ▾"),
           h("button.btn", { type: "button", title: "Every light from 1.001 on, no gaps or overlaps (Undo takes it back)", onclick: autoAddress }, "Auto-address"),
@@ -43,15 +42,13 @@ export function paintSetupScreen(box, steps) {
         h("div.su-empty", h("b", "No lights yet"), h("span.muted", "Add the lights that are hung, or import a plot or a patch.")),
         h("div.su-unis#su-unis")),
       h("aside.su-side",
-        h("section.su-check#su-check", { "aria-label": "Before the show" }),
         h("section.su-insp#su-insp", { "aria-label": "The selected light" })));
     box.replaceChildren(grid);
-    rowsKey = unisKey = inspKey = checkKey = "";
+    rowsKey = unisKey = inspKey = "";
     wireRows(grid.querySelector("#su-rows"));
   }
   paintRows(grid);
   paintUniverses(grid.querySelector("#su-unis"));
-  paintChecklist(grid.querySelector("#su-check"), steps);
   paintInspector(grid.querySelector("#su-insp"));
 }
 
@@ -60,6 +57,7 @@ function importMenu(anchor) {
   menu(anchor, [
     { label: "A plot (MVR)…", hint: "from Capture, Vectorworks, grandMA…", run: lazy("./dialogs.js", "importMvr") },
     { label: "A patch (CSV)…", hint: "number, model, mode, address", run: lazy("./dialogs.js", "openCsvImport") },
+    { label: "A QLC+ show…", hint: "its lights, scenes and chasers", run: lazy("./dialogs.js", "importQlc") },
   ]);
 }
 
@@ -178,57 +176,6 @@ function paintUniverses(box) {
   }));
 }
 
-// ------------------------------------------------------- before the show
-// steps: [[group, [{title, status, ok, buttons: [[label, fn]...], optional}]]]
-let checkKey = "";
-function paintChecklist(box, steps) {
-  // (drawn again only when a step changes: its keys stay under the pointer)
-  const key = JSON.stringify(steps.map(([g, list]) => [g, list.map((st) => [st.title, st.status, st.ok, st.optional, st.buttons.filter(Boolean).map(([l]) => l)])]));
-  if (key === checkKey && box.firstChild) return;
-  checkKey = key;
-  const all = steps.flatMap(([, list]) => list);
-  const judged = all.filter((st) => st.ok !== null && !st.optional);
-  const done = judged.filter((st) => st.ok).length;
-  const next = all.find((st) => st.ok === false);
-  const hidden = checkHidden();
-  box.classList.toggle("collapsed", hidden);
-  // the head folds the steps away (and back); folded, it still says how far and what's next
-  box.replaceChildren(
-    h("button.su-check-head", { type: "button", "aria-expanded": String(!hidden), "aria-controls": "su-steps",
-      title: hidden ? "Show the steps" : "Hide the steps", onclick: () => { setCheckHidden(!checkHidden()); checkKey = ""; paintChecklist(box, steps); } },
-      h("i.su-chev", { "aria-hidden": "true" }),
-      h("span.su-check-title", h("h2", "Before the show"), hidden && next ? h("small", `Next: ${next.title.toLowerCase()}`) : null),
-      h("span.su-check-count", `${done} of ${judged.length} done`)),
-    // one key to what is left to do (the list stays for who wants it all)
-    nextKey(next, done === judged.length),
-    h("div.su-steps#su-steps", { hidden }, ...steps.map(([name, list]) => [
-      h("h3.su-step-group", name),
-      ...list.map((st) => stepRow(st, st === next)),
-    ]).flat()));
-}
-function nextKey(next, allDone) {
-  const main = next && next.buttons.filter(Boolean)[0];
-  if (main) {
-    return h("div.su-next", h("button.btn.primary.su-next-btn", { type: "button", title: `${next.title}: ${next.status}`, onclick: main[1] },
-      h("span", "Next step"), h("b", next.title)));
-  }
-  return allDone ? h("div.su-next.done", "Ready: everything before the show is done. Go live… when the rig is connected.") : null;
-}
-const checkHidden = () => { try { return localStorage.getItem("haze.setup.checkHidden") === "1"; } catch (e) { return false; } };
-const setCheckHidden = (v) => { try { localStorage.setItem("haze.setup.checkHidden", v ? "1" : "0"); } catch (e) { /* private window */ } };
-
-function stepRow(st, isNext) {
-  const [main, ...rest] = st.buttons.filter(Boolean);
-  const mark = st.ok === true ? h("i.su-mark.ok", { "aria-label": "done" }, "✓") : st.ok === false ? h("i.su-mark.todo", { "aria-label": "to do" }, "!")
-    : h("i.su-mark", { "aria-hidden": "true" });
-  return h("div.su-step" + (isNext ? ".next" : "") + (st.optional ? ".opt" : ""),
-    mark,
-    h("div.su-step-text", h("b", st.title), h("span", st.status)),
-    main ? h("button.btn.small" + (isNext ? ".primary" : ""), { type: "button", onclick: main[1] }, main[0]) : null,
-    rest.length ? h("button.btn.ghost.small.icon", { type: "button", "aria-label": `${st.title}: more`, title: rest.map(([l]) => l).join(" · "),
-      onclick: (e) => menu(e.currentTarget, rest.map(([label, fn]) => ({ label, run: fn }))) }, "⋯") : null);
-}
-
 // ------------------------------------------------------ the light picked
 let inspKey = "";
 function paintInspector(box) {
@@ -239,7 +186,7 @@ function paintInspector(box) {
   if (key === inspKey && box.firstChild) return;
   inspKey = key;
   if (!hds.length) {
-    box.replaceChildren(h("p.su-insp-none", "Pick a light in the patch for its name, mode, address and which way it is hung."));
+    box.replaceChildren(h("p.su-insp-none", "Pick a light for its name, mode, address and which way it is hung."));
     return;
   }
   if (!hd) {

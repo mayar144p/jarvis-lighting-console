@@ -176,13 +176,13 @@ class TimelineMixin:
         if not pb["stack"]:
             raise ValueError(f"playback {pb['n']} has no cues")
         doc, t = tl_mod.with_track(self.timeline, {
-            "kind": "cue", "name": pb.get("name") or f"PB{pb['n']}",
+            "kind": "cue", "name": pb.get("name") or f"cue list {pb['n']}",
             "playback": pb["n"],
             "clips": tl_mod.clips_from_stack(pb["stack"], float(start or 0))})
         doc["length"] = max(doc["length"], tl_mod.end_time(doc) + 4)
         self._tl_set_doc(doc)
         return {"track": t, "id": t["id"],
-                "summary": f"{len(t['clips'])} cues from PB{pb['n']} on the timeline"}
+                "summary": f"{len(t['clips'])} cues from cue list {pb['n']} on the timeline"}
 
     # -- transport -------------------------------------------------------
     def _a_timeline_play(self, at=None, **_):

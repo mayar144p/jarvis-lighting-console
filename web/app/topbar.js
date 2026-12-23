@@ -316,7 +316,7 @@ export function initTopbar() {
   $("#blind-pill").addEventListener("click", (e) => {
     const b = (state.snap && state.snap.blind) || {};
     menu(e.currentTarget, [
-      b.cue ? { label: `Record into cue ${b.cue} (PB${b.playback})`, hint: "replace it with the programmer", run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
+      b.cue ? { label: `Record into cue ${b.cue}, cue list ${b.playback}`, hint: "replace it with the programmer", run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
       { label: "Leave preview", hint: "drops what wasn't recorded", run: () => run("blind", { state: false }, { toast: true }) },
     ].filter(Boolean));
   });

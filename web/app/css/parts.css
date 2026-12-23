@@ -190,6 +190,19 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 /* ---------------------------------------------------------------- window */
 .modal-root:empty { display: none; }
 .modal-scrim { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--scrim); }
+/* a window (and the command box) never covers the output column: the
+   master and BLACKOUT can be reached whatever is open.  The scrim has a
+   hole there, and what it holds keeps clear of it */
+:root:not([data-window="stage"]) body:not(.stage-full) :is(.modal-scrim, .cmdbar-scrim) {
+  --in: calc(100% - var(--rail-w)); --foot: calc(100% - var(--status));
+  padding-right: calc(var(--rail-w) + 16px);
+  clip-path: polygon(0 0, 100% 0, 100% var(--bar), var(--in) var(--bar), var(--in) var(--foot), 100% var(--foot), 100% 100%, 0 100%);
+}
+:root:not([data-window="stage"]) body.rail-left:not(.stage-full) :is(.modal-scrim, .cmdbar-scrim) {
+  --from: var(--nav-w); --to: calc(var(--nav-w) + var(--rail-w));
+  padding-right: 16px; padding-left: calc(var(--to) + 16px);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--from) var(--bar), var(--to) var(--bar), var(--to) var(--foot), var(--from) var(--foot), var(--from) var(--bar), 0 0);
+}
 .modal {
   display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100dvh - 32px);
   border: 1px solid var(--line-strong); border-radius: var(--r-float);
@@ -216,11 +229,12 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 .toast { max-width: min(620px, 92vw); padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); }
 .toast.ok { border-left: 2px solid var(--go); }
 .toast.bad { border-left: 2px solid var(--live); color: var(--live-ink); }
-/* a question that can wait (ui.hintBar): over the status bar, never in the way */
-.hintbars { position: fixed; z-index: 70; bottom: calc(var(--status) + 10px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; }
-.hintbar { display: flex; align-items: center; gap: 12px; max-width: min(820px, 94vw); padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); }
+/* a question that can wait (ui.hintBar): in the title bar, over the box to
+   ask in - never over a fader, a button or the page */
+.hintbars { position: fixed; z-index: 70; top: 0; left: 50%; display: flex; align-items: center; height: var(--bar); transform: translateX(-50%); pointer-events: none; }
+.hintbar { display: flex; align-items: center; gap: 12px; max-width: min(calc(720px * var(--ts)), 58vw); height: var(--h-l); padding: 0 4px 0 12px; border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); font-size: var(--t-s); white-space: nowrap; pointer-events: auto; -webkit-app-region: no-drag; }
 .hintbar.warn { border-left-color: var(--blind); }
-.hintbar .hb-text { flex: 1; min-width: 0; }
+.hintbar .hb-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hintbar .hb-btns { display: flex; align-items: center; gap: 6px; flex: none; }
 
 /* ------------------------------------------------------------------ note */

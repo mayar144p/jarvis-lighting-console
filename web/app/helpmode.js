@@ -99,7 +99,7 @@ const RULES = [
     text: "The grand master is at 0 - every light is dark.",
     fix: ["Master to full", () => run("master", { level: 100 }, { toast: true })] },
   { id: "fader", when: (s) => (s.playbacks || []).some((p) => p.active && p.cue && Number(p.level) === 0),
-    text: () => { const p = (state.snap.playbacks || []).find((x) => x.active && x.cue && Number(x.level) === 0); return `Playback ${p.n} is playing ${p.cue.name || "a cue"}, but its fader is down.`; },
+    text: () => { const p = (state.snap.playbacks || []).find((x) => x.active && x.cue && Number(x.level) === 0); return `Cue list ${p.n} is playing ${p.cue.name || "a cue"}, but its fader is down.`; },
     fix: ["Raise it", () => { const p = (state.snap.playbacks || []).find((x) => x.active && x.cue && Number(x.level) === 0); if (p) run("playback_level", { playback: p.n, level: 100 }, { toast: true }); }] },
   { id: "blind-live", when: (s) => s.dry_run && document.body.dataset.mode === "live" && (anyPlaying(s) || buttonsOn(s)),
     text: "You're playing the show, but the desk is BLIND - nothing reaches the real lights.",

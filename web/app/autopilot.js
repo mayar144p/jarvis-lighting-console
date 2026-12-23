@@ -11,7 +11,7 @@ export function openAutopilot() {
   const pbs = (state.snap && state.snap.playbacks) || [];
   const cur = ap();
   const pb = h("select.select", ...pbs.map((p) => h("option", { value: p.n },
-    `${p.name || "Playback " + p.n} · ${(p.stack || []).length} cue(s)`)));
+    `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} cue(s)`)));
   pb.value = String(cur.playback || 1);
   const bars = h("div.seg", ...[4, 8, 16, 32].map((b) => h("button", { type: "button", dataset: { b },
     onclick: () => run("autopilot", { bars: b }) }, `${b} bars`)));

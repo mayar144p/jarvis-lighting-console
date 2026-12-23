@@ -192,7 +192,10 @@ export function menu(anchor, items) {
   document.body.append(box);
   const r = anchor.getBoundingClientRect();
   const w = box.offsetWidth, ht = box.offsetHeight;
-  box.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  // (never over the output column - BLACKOUT stays in reach - unless it was opened there)
+  const rail = document.getElementById("rail"), rr = rail && rail.getClientRects()[0];
+  const right = rr && !rail.contains(anchor) && rr.left > innerWidth / 2 ? rr.left : innerWidth;
+  box.style.left = Math.max(8, Math.min(r.left, right - w - 8)) + "px";
   box.style.top = (r.bottom + ht + 8 > innerHeight ? Math.max(8, r.top - ht - 4) : r.bottom + 4) + "px";
   const away = (e) => { if (!box.contains(e.target)) close(); };
   const esc = (e) => { if (e.key === "Escape") close(); };

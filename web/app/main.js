@@ -42,7 +42,7 @@ function wireGig() {
   }
 }
 
-// Show mode: the 3D, the programmer and the playbacks are separate windows.
+// Show mode: the 3D, the programmer and the cue lists are separate windows.
 // A setting changed in one (Settings is in the programmer's) reaches the
 // others at once - the look, Gig mode, calm flashing.
 window.addEventListener("storage", (e) => {
@@ -87,7 +87,7 @@ async function boot() {
       console.error(e);
       const box = $("#stage-wrap");
       if (box) box.append(Object.assign(document.createElement("p"), { className: "stage-no3d muted",
-        textContent: "This computer's graphics can't draw the 3D view. Everything else works - the lights, the programmer and the playbacks." }));
+        textContent: "This computer's graphics can't draw the 3D view. Everything else works - the lights, the programmer and the cue lists." }));
     }
   }
   initProgrammer();

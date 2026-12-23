@@ -42,7 +42,7 @@ export function connectionChips(s, controllers = []) {
   }
   if (t.link) chips.push({ k: t.link.peers ? "ok" : "warn", text: `Link ${t.link.peers} peer${t.link.peers === 1 ? "" : "s"}`, tip: "Ableton Link", tab: "midi" });
   if (t.source === "midi") chips.push({ k: "ok", text: "MIDI clock", tip: "the tempo follows MIDI clock", tab: "midi" });
-  for (const c of controllers) chips.push({ k: "ok", text: c.layout || c.name, tip: `${c.name}: pads play the buttons, faders the playbacks`, tab: "midi" });
+  for (const c of controllers) chips.push({ k: "ok", text: c.layout || c.name, tip: `${c.name}: pads play the buttons, faders the cue lists`, tab: "midi" });
   const o = s.osc || {};
   if (o.on) chips.push({ k: o.error ? "bad" : "ok", text: `OSC in${o.count ? ` · ${o.count}` : ""}`, tip: o.error || `listening on UDP ${o.port} (Stream Deck, Companion, TouchOSC)`, tab: "midi" });
   const hue = s.hue || {};

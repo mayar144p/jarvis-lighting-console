@@ -712,7 +712,7 @@ export function importQlc() {
           title: `Open ${file.name}`,
           body: h("div",
             h("p", `There are ${patched} light(s) in this show already.`),
-            h("p.muted.small", "Add to this show: the QLC+ lights join yours (a QLC+ light at the same address as one of yours is taken to be that light) and its cue lists go on free playbacks. Start over: your lights and cue lists go, the QLC+ show takes their place. One Undo takes either back.")),
+            h("p.muted.small", "Add to this show: the QLC+ lights join yours (a QLC+ light at the same address as one of yours is taken to be that light) and its cue lists go on free faders. Start over: your lights and cue lists go, the QLC+ show takes their place. One Undo takes either back.")),
           foot: [h("button.btn", { onclick: () => { close(); done(null); } }, "Cancel"), h("span.grow"),
             h("button.btn", { onclick: () => { close(); done("add"); } }, "Add to this show"),
             h("button.btn.primary", { onclick: () => { close(); done("new"); } }, "Start over")],
@@ -730,7 +730,7 @@ export function importQlc() {
       title: "QLC+ show opened",
       body: h("div",
         h("p", (r.summary || "").replace(/^from QLC\+: /, "From QLC+: ") + "."),
-        lists.length ? h("div", h("b", "Cue lists"), h("ul.small", ...lists.map((x) => h("li", `Playback ${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
+        lists.length ? h("div", h("b", "Cue lists"), h("ul.small", ...lists.map((x) => h("li", `${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
         notes.length ? h("div", h("b", "Good to know"), h("ul.small", ...notes.map((x) => h("li", x)))) : null,
         h("p.muted.small", "QLC+ keeps no positions, so the lights stand in a row on a truss: drag them where they hang in Set up. Chasers step by themselves, with the QLC+ step times. Undo takes the whole import back.")),
     });
@@ -873,8 +873,8 @@ export function openHelp() {
   const steps = [
     ["Set up", "Add your lights (Set up → Add lights), make the room (a template, sizes, or point a light at its corners), put each light where it hangs, then Line up with the real lights so the beams land where the 3D shows."],
     ["Mark the room", "Teach the room by pointing: the dance floor, the bar, and Not here on walls and the DJ - no beam goes there."],
-    ["Program", "Select lights, set level, colour, position, beam; save palettes; Record cue… onto a playback (or Make a button…)."],
-    ["Play", "GO on the playbacks, the buttons page for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],
+    ["Program", "Select lights, set level, colour, position, beam; save palettes; Save… records them as a cue, a look or a button."],
+    ["Play", "GO on the cue lists, the buttons for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],
     ["Go live", "Everything so far is BLIND - nothing reaches the lights. When the rig is connected: Go live. Hold to stop."],
   ];
   const panes = {

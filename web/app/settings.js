@@ -714,7 +714,7 @@ function webMidiRow() {
     const ctl = connectedControllers();
     note.textContent = !webMidiSupported() ? "This browser has no MIDI (use Chrome or Edge)."
       : !box.checked ? "" : webMidiError() || (ins.length ? `Listening to ${ins.join(", ")}` : "No controller plugged in yet.")
-        + (ctl.length ? ` · Ready layout: ${ctl.map((c) => c.layout).join(", ")} - pads play the buttons page, faders the playbacks.` : "");
+        + (ctl.length ? ` · Ready layout: ${ctl.map((c) => c.layout).join(", ")} - pads play the buttons page, faders the cue lists.` : "");
   };
   box.disabled = !webMidiSupported();
   box.addEventListener("change", async () => {

@@ -715,12 +715,12 @@ function renderCues(grid) {
   if (grid.dataset.cues === key && grid.querySelector(".rm-pb")) return;
   grid.dataset.cues = key;
   grid.replaceChildren(...playbacksWithCues().map((p) => {
-    const lvl = h("input", { type: "range", min: 0, max: 100, value: p.level ?? 100, "aria-label": `Playback ${p.n} level` });
+    const lvl = h("input", { type: "range", min: 0, max: 100, value: p.level ?? 100, "aria-label": `Cue list ${p.n} level` });
     const send = throttle((x) => act("playback_level", { playback: p.n, level: x }).catch(() => {}), 60);
     lvl.addEventListener("input", () => { lvl.dataset.busy = "1"; send(+lvl.value); });
     lvl.addEventListener("change", () => setTimeout(() => { delete lvl.dataset.busy; }, 400));
     return h("section.rm-pb", { dataset: { n: p.n } },
-      h("div.rm-pb-top", h("b", p.name || `Playback ${p.n}`), h("span.rm-pb-cue", "")),
+      h("div.rm-pb-top", h("b", p.name || `Cue list ${p.n}`), h("span.rm-pb-cue", "")),
       h("small.rm-pb-next", ""),
       lvl,
       h("div.rm-pb-btns",

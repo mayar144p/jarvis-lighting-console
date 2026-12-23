@@ -57,8 +57,8 @@ function entryForm() {
     pick = {};
     const pbs = (state.snap && state.snap.playbacks) || [];
     if (what.value === "cue" || what.value === "autopilot_on") {
-      const cues = pbs.flatMap((p) => (what.value === "cue" ? (p.stack || []).map((c) => [`${p.n}:${c.n}`, `PB${p.n} cue ${c.n}${c.name ? " · " + c.name : ""}`])
-        : [[`${p.n}:1`, `${p.name || "Playback " + p.n} · ${(p.stack || []).length} cues`]]));
+      const cues = pbs.flatMap((p) => (what.value === "cue" ? (p.stack || []).map((c) => [`${p.n}:${c.n}`, `List ${p.n} cue ${c.n}${c.name ? " · " + c.name : ""}`])
+        : [[`${p.n}:1`, `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} cues`]]));
       const sel = h("select.select", ...(cues.length ? cues : [["", "no cues yet: record some first"]]).map(([v, l]) => h("option", { value: v }, l)));
       const set = () => { const [p, c] = sel.value.split(":").map(Number); pick = { playback: p || 1, cue: c || 1 }; };
       sel.addEventListener("change", set);

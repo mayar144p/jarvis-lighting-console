@@ -15,7 +15,7 @@ const LANE_H = 46;
 const KINDS = [["cue", "Cue track", "GO a playback's cues at set times"],
   ["button", "Button track", "Hold quick buttons (flashes, strobes, bumps)"],
   ["fx", "Effect track", "Run effects on a group or type"],
-  ["level", "Level track", "Automate a playback fader or the grand master"]];
+  ["level", "Level track", "Automate a cue list's fader or the grand master"]];
 const FX = [["rainbow", "Rainbow"], ["circle", "Circle"], ["figure_eight", "Figure 8"], ["pan_sweep", "Pan sweep"],
   ["breathe", "Breathe"], ["dimmer_chase", "Dimmer chase"], ["sparks", "Sparks"]];
 const TARGETS = [["all", "All lights"], ["spot", "Moving spots"], ["beam", "Beams"], ["wash", "Washes"], ["par", "PARs"], ["bar", "Bars"]];
@@ -65,7 +65,7 @@ function trackColour(tr, i) {
   const gi = used.size === 1 ? groups.findIndex((g) => g.n === [...used][0] || g.name === [...used][0]) : groups.findIndex((g) => g.name === bare);
   return gi >= 0 ? groupColour(groups[gi], gi) : GROUP_TINTS[i % GROUP_TINTS.length];
 }
-const KIND_LINE = { cue: (tr) => `Cues, playback ${tr.playback}`, button: () => "Button presses", fx: () => "Effects",
+const KIND_LINE = { cue: (tr) => `Cues, list ${tr.playback}`, button: () => "Button presses", fx: () => "Effects",
   level: (tr) => (tr.target === "master" ? "Level, the master" : `Level, ${String(tr.target || "").toUpperCase()}`) };
 
 function trackMenu(anchor, tr) {
@@ -375,15 +375,15 @@ function addTrackMenu(btn) {
   menu(btn, [
     ...KINDS.map(([k, l, hint]) => ({ label: l, hint, run: () => addTrack(k) })),
     "-",
-    ...pbs.map((p) => ({ label: `Cue list from PB${p.n}`, hint: `${p.stack.length} cues, timed by their fades and follows`,
+    ...pbs.map((p) => ({ label: `Cues from ${p.name || `cue list ${p.n}`}`, hint: `${p.stack.length} cues, timed by their fades and follows`,
       run: () => run("timeline_from_playback", { playback: p.n }, { toast: true }) })),
   ]);
 }
 
 async function addTrack(kind) {
   if (kind === "cue") {
-    const n = await promptBox("Cue track", "Which playback does this track GO? (1-10)", "1");
-    if (n) run("timeline_track", { kind, playback: +n || 1, name: `PB${+n || 1}` });
+    const n = await promptBox("Cue track", "Which cue list does this track GO? (1-10)", "1");
+    if (n) run("timeline_track", { kind, playback: +n || 1, name: `Cue list ${+n || 1}` });
   } else if (kind === "level") {
     const target = await promptBox("Level track", "Automate which fader? (type pb1…pb10, or master)", "master");
     if (target) run("timeline_track", { kind, target: target.trim().toLowerCase(), name: target.trim().toLowerCase() === "master" ? "Grand master" : target.toUpperCase() });

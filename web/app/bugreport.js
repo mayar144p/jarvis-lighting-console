@@ -14,7 +14,7 @@ window.addEventListener("error", (e) => keep(e.message || e));
 window.addEventListener("unhandledrejection", (e) => keep((e.reason && e.reason.message) || e.reason));
 
 const AREAS = [["dmx", "The real light (DMX)"], ["3d", "The 3D view"], ["programmer", "The programmer"],
-  ["effects", "Effects / lasers / fog"], ["cues", "Cues or playbacks"], ["crash", "The desk crashed or froze"]];
+  ["effects", "Effects / lasers / fog"], ["cues", "Cues"], ["crash", "The desk crashed or froze"]];
 // a report that doesn't come back in time says so, instead of "Saving…" for ever
 const WAIT_MS = 25000;
 const SEND_WAIT_MS = 70000;          // saving, then sending it to the report relay

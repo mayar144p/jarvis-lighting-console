@@ -1,23 +1,26 @@
 /* Haze - the desk's look: the frame.
  *
- * The same in every mode: the title bar; under it the lights (side), the
- * work area and the master rail; the status bar at the foot.  Set up,
- * Program and Live (body[data-mode]) only change what the work area holds:
- *   Set up    the jobs before a show, in order (no dock: nothing plays yet)
- *   Program   the programmer over the dock
- *   Live      the dock on the whole work area, the group faders under it,
- *             what plays now above it; no side panel
+ * The same on every page: the title bar; under it the navigation, the page
+ * and the output column; the status bar at the foot.  body[data-page] says
+ * which page is open, body[data-mode] which job it belongs to (setup,
+ * program, live).
+ *   Checklist, Lights, Room, Connect   Set up's pages (setup.css)
+ *   Program     the lights, the programmer, and a tray that can be opened
+ *   Cues, Buttons, Timeline   the dock on the whole page
+ *   Play        the dock on the whole page, the group faders under it, what
+ *               plays by itself above it
  * The desktop app's windows (?window=stage|desk|playbacks) each show one part.
  */
 
 /* ------------------------------------------------------------- the frame */
 .app {
   height: 100vh; height: 100dvh;
-  display: grid; grid-template-rows: var(--bar) auto minmax(0, 1fr) var(--status);
+  display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); grid-template-rows: var(--bar) auto minmax(0, 1fr) var(--status);
   background: var(--base);
 }
 :root {
-  --rail-w: calc(104px * var(--ctl));
+  --nav-w: calc(76px * var(--ctl));
+  --rail-w: calc(112px * var(--ctl));
   /* the copilot's column (its left edge sizes it, kept on this computer) */
   --cop-w: var(--copilot-w, clamp(360px, 27vw, 560px));
 }
@@ -26,7 +29,7 @@
   --work-w: clamp(calc(440px * var(--ctl)), 34vw, calc(660px * var(--ctl)));
   --cols: var(--side-w) minmax(0, 1fr) var(--rail-w);
   --areas: "side work rail";
-  grid-row: 3; min-height: 0; position: relative;
+  grid-row: 3; grid-column: 2; min-height: 0; position: relative;
   display: grid; gap: 1px; background: var(--line);
   grid-template-columns: var(--cols); grid-template-rows: minmax(0, 1fr); grid-template-areas: var(--areas);
 }
@@ -41,19 +44,18 @@ body.rail-left .workspace { --cols: var(--rail-w) var(--side-w) minmax(0, 1fr); 
 :root.has3d .workspace { --cols: var(--side-w) minmax(0, 1fr) var(--work-w) var(--rail-w); --areas: "side stage work rail"; }
 :root.has3d body.rail-left .workspace { --cols: var(--rail-w) var(--side-w) minmax(0, 1fr) var(--work-w); --areas: "rail side stage work"; }
 :root.has3d .workspace > .stage-wrap { display: block; }
-/* Live: no side panel - the buttons get the room */
-body[data-mode="live"] .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
-body[data-mode="live"].rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
+/* every page but Program: no side panel, the page gets the room */
+body[data-page]:not([data-page="program"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
+body[data-page]:not([data-page="program"]).rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
 :root.has3d body[data-mode="live"] .workspace { --cols: minmax(0, 1fr) var(--work-w) var(--rail-w); --areas: "stage work rail"; }
 :root.has3d body[data-mode="live"].rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--work-w); --areas: "rail stage work"; }
-body[data-mode="live"] .workspace > .side { display: none; }
-/* Set up is for patching: the patch table is the list of lights (the side
-   panel steps aside), and no master, Release all or BLACKOUT (the X key
-   still blacks out; the status bar says when blackout is on) */
-body[data-mode="setup"] { --rail-w: 0px; }
-body[data-mode="setup"] .workspace { --side-w: 0px; }
-body[data-mode="setup"] .workspace > .side, body[data-mode="setup"] .workspace > .rail { display: none; }
-body[data-mode="setup"] #mode-hub > .panel-head { display: none; }
+body[data-page]:not([data-page="program"]) .workspace > .side { display: none; }
+/* (the 3D in this window: beside the programmer, in Play and in the Room) */
+:root.has3d body[data-page="room"] .workspace { --cols: minmax(0, 1fr) calc(380px * var(--ctl)) var(--rail-w); --areas: "stage work rail"; }
+:root.has3d body[data-page="room"].rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr) calc(380px * var(--ctl)); --areas: "rail stage work"; }
+:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
+:root.has3d body.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
+:root.has3d body:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]) .workspace > .stage-wrap { display: none; }
 /* the copilot open: a column of its own beside the master rail - the
    master and BLACKOUT stay in reach, the work area gives it the room (in
    the desk's main window; the 3D on the whole screen keeps it over it) */
@@ -61,11 +63,17 @@ body[data-mode="setup"] #mode-hub > .panel-head { display: none; }
 :root:not([data-window]) body.cop-open.rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) var(--side-w) minmax(0, 1fr) var(--cop-w); --areas: "rail side work cop"; }
 :root.has3d:not([data-window]) body.cop-open:not(.stage-full) .workspace { --cols: var(--side-w) minmax(0, 1fr) var(--work-w) var(--cop-w) var(--rail-w); --areas: "side stage work cop rail"; }
 :root.has3d:not([data-window]) body.cop-open.rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) var(--side-w) minmax(0, 1fr) var(--work-w) var(--cop-w); --areas: "rail side stage work cop"; }
-:root:not([data-window]) body.cop-open[data-mode="live"]:not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--cop-w) var(--rail-w); --areas: "work cop rail"; }
-:root:not([data-window]) body.cop-open[data-mode="live"].rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
+:root:not([data-window]) body.cop-open[data-page]:not([data-page="program"]):not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--cop-w) var(--rail-w); --areas: "work cop rail"; }
+:root:not([data-window]) body.cop-open[data-page]:not([data-page="program"]).rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
 :root.has3d:not([data-window]) body.cop-open[data-mode="live"]:not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--work-w) var(--cop-w) var(--rail-w); --areas: "stage work cop rail"; }
 :root.has3d:not([data-window]) body.cop-open[data-mode="live"].rail-left:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--work-w) var(--cop-w); --areas: "rail stage work cop"; }
+:root.has3d:not([data-window]) body.cop-open:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]):not(.stage-full) .workspace { --cols: minmax(0, 1fr) var(--cop-w) var(--rail-w); --areas: "work cop rail"; }
+:root.has3d:not([data-window]) body.cop-open.rail-left:is([data-page="check"], [data-page="lights"], [data-page="connect"], [data-page="cues"], [data-page="buttons"], [data-page="timeline"]):not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) var(--cop-w); --areas: "rail work cop"; }
+:root.has3d:not([data-window]) body.cop-open[data-page="room"]:not(.stage-full) .workspace { --cols: minmax(0, 1fr) calc(380px * var(--ctl)) var(--cop-w) var(--rail-w); --areas: "stage work cop rail"; }
+:root.has3d:not([data-window]) body.cop-open.rail-left[data-page="room"]:not(.stage-full) .workspace { --cols: var(--rail-w) minmax(0, 1fr) calc(380px * var(--ctl)) var(--cop-w); --areas: "rail stage work cop"; }
 /* the 3D on the whole screen (its full-screen key, Esc to leave) */
+body.stage-full .nav { display: none; }
+body.stage-full .workspace { grid-column: 1 / -1; }
 body.stage-full .workspace { --cols: minmax(0, 1fr); --areas: "stage"; }
 body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .stage-no3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
@@ -78,10 +86,10 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .ws-grip:hover::after, .ws-grip.on::after { opacity: 1; }
 
 /* ------------------------------------------------------------- title bar */
-/* left: the show and what leaves this computer · middle: the mode ·
-   right: the tempo, the command line, undo and the desk's own tools */
+/* left: the show and undo · middle: the box to ask or type in · right: what
+   needs a look, the tempo, the lock */
 .topbar {
-  grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0;
+  grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0;
   padding: 0 8px 0 12px; background: var(--base); border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .topbar > * { flex: none; }
@@ -112,7 +120,8 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .show-name { overflow: hidden; text-overflow: ellipsis; }
 .show-btn .chev { color: var(--text-3); }
 
-/* what leaves this computer: a lamp and a word, and the key that changes it */
+/* what leaves this computer (the top of the output column): a lamp and a
+   word, and the key that changes it */
 .out-state b { font-weight: 600; }
 .out-state small { color: var(--text-2); font-size: var(--t-xs); font-weight: 500; }
 .out-state small:empty { display: none; }
@@ -132,7 +141,6 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .fx-kill.hot { background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); }
 .op-pill { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); font-weight: 600; }
 .blind-pill { background: var(--blind-face); color: var(--blind); font-weight: 600; }
-.mode-seg button { min-width: calc(84px * var(--ctl)); }
 
 /* the tempo: the BPM, four lamps for the beats of the bar, where it comes from */
 .tempo-tap b { min-width: 3.4ch; text-align: right; font-weight: 600; }
@@ -151,7 +159,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .tempo-more { width: calc(20px * var(--ctl)); }
 
 /* the command line and Copilot */
-.palette-btn { width: clamp(150px, 15vw, 240px); justify-content: flex-start; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
+.palette-btn { width: clamp(260px, 32vw, 560px); justify-content: flex-start; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); }
 .palette-btn:hover:not(:disabled) { background: var(--well); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--text-3); }
 .palette-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .tb-btn.ai.on { background: var(--lit); color: var(--lit-ink); font-weight: 600; }
@@ -166,17 +174,51 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .update-pill { height: var(--h-s); padding: 0 8px; border: 0; border-radius: var(--r); background: var(--go-face); color: var(--go); font-size: var(--t-s); font-weight: 600; }
 
 /* a narrow window: the bar folds a stage at a time (topbar.js), only while it doesn't fit */
-.topbar[data-fit] :is(#out-sub, #tempo-src) { display: none; }
+.topbar[data-fit] #tempo-src { display: none; }
+.topbar:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: calc(240px * var(--ctl)); }
 .topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .brand-name { display: none; }
 .topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: calc(150px * var(--ctl)); }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn :is(span, kbd) { display: none; }
 .topbar:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) .palette-btn { width: var(--h); padding: 0; justify-content: center; }
-.topbar:is([data-fit="4"], [data-fit="5"]) .mode-seg button { min-width: 0; padding: 0 8px; }
 .topbar:is([data-fit="4"], [data-fit="5"]) .show-btn { max-width: calc(140px * var(--ctl)); }
 .topbar:is([data-fit="4"], [data-fit="5"]) .undo-more { display: none; }
 .topbar[data-fit="5"] .show-btn { max-width: calc(96px * var(--ctl)); }
-.topbar[data-fit="5"] :is(#fx-arm, #fx-kill, .tempo-tap) { padding: 0 6px; }
+.topbar[data-fit="5"] .tempo-tap { padding: 0 6px; }
 .topbar[data-fit="5"] .tempo-beats { display: none; }
+
+/* ------------------------------------------------------------ navigation */
+/* every page, one press away: what it is called under what it looks like */
+.nav {
+  grid-row: 3; grid-column: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 0 8px;
+  overflow: hidden auto; scrollbar-width: none; background: var(--base); border-right: 1px solid var(--line);
+}
+.nav-group { display: flex; flex-direction: column; gap: 1px; min-height: 0; }
+.nav-group + .nav-group:not(.nav-tools) { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.nav h2 { padding: 0 0 2px; color: var(--text-3); font-size: var(--t-xs); font-weight: 500; line-height: 1.2; text-align: center; }
+.nav button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  flex: 0 1 calc(46px * var(--ctl)); min-height: calc(38px * var(--ctl)); margin: 0 6px; padding: 0 2px; border: 0; border-radius: var(--r);
+  background: none; color: var(--text-2); font-size: var(--t-xs); font-weight: 500; line-height: 1.1;
+}
+.nav button .ic { width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); }
+.nav button:hover { background: var(--raised); color: var(--text); }
+.nav button:active { background: var(--pressed); }
+.nav button.on { background: var(--select); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 var(--lit); }
+.nav-show button { flex-basis: calc(56px * var(--ctl)); font-size: var(--t-s); font-weight: 600; color: var(--text); }
+.nav-gap { flex: 1 1 0; min-height: 6px; }
+/* what belongs to the desk: smaller, two by two, their names on hover */
+.nav-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.nav-tools button { min-height: calc(32px * var(--ctl)); margin: 0; color: var(--text-3); }
+.nav-tools button .ic { width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); }
+.nav-tools button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-height: 860px) {
+  body:not(.gig) .nav-tools { display: flex; margin: 0; }
+  body:not(.gig) .nav-tools button { flex-basis: calc(42px * var(--ctl)); margin: 0 6px; }
+  body:not(.gig) .nav-tools button span { position: static; width: auto; height: auto; clip-path: none; }
+}
+
+/* a page's own head: its name, one line on what it is for, its main keys */
+.page-title { font-size: var(--t-l); font-weight: 600; white-space: nowrap; }
 
 /* ------------------------------------------- the desktop app's own window */
 /* no system title bar: the desk's bar is the window's - drag it to move */
@@ -203,7 +245,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 /* ------------------------------------------------------------ status bar */
 /* one thing to know each: a lamp and plain words; the numbers on hover */
 .statusbar {
-  grid-row: 4; display: flex; align-items: center; gap: 16px; min-width: 0; overflow: hidden;
+  grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; min-width: 0; overflow: hidden;
   padding: 0 12px; background: var(--base); border-top: 1px solid var(--line);
   color: var(--text-2); font-size: var(--t-xs); white-space: nowrap;
 }
@@ -233,23 +275,29 @@ body[data-bottom="timeline"] .work { --dock-def: clamp(calc(250px * var(--ctl)),
   body[data-bottom="buttons"] .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(480px * var(--ctl))); }
   body[data-bottom="timeline"] .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(440px * var(--ctl))); }
 }
-/* Program: the dock folded down to its tabs */
+/* Program: the tray closed - its row of names stays */
 body.dock-fold .work > .dock { height: auto; }
-body.dock-fold .work > .dock > .dock-body, body.dock-fold .work > .dock > .pb-grip { display: none; }
+body.dock-fold .work > .dock > :is(.dock-body, .grp-dock, .pb-grip), body.dock-fold .dock-bar > .dock-tools { display: none !important; }
+body.dock-fold .dock-bar { padding-block: calc(5px * var(--ctl)); }
+body.dock-fold #pb-mode button.on { background: none; box-shadow: none; color: var(--text-2); }
 #dock-fold.on .ic { transform: rotate(180deg); }
-/* Program: the corner key gives the dock the whole work area */
+#dock-fold { margin-left: auto; }
+/* Cues, Buttons, Timeline, Play: the dock is the page */
 body.dock-max .work > .programmer { display: none; }
 body.dock-max .work > .dock { flex: 1; height: auto; border-top: 0; }
-/* Set up: its jobs where the programmer is, and nothing to play */
+/* what the bar over it says: the page's name, or what the tray can show */
+.dock-also { color: var(--text-3); font-size: var(--t-s); }
+.dock-bar > .page-title { min-width: calc(76px * var(--ctl)); }
+body:not(.dock-max) .dock-bar > .page-title, body[data-mode="live"] .dock-bar > .page-title { display: none; }
+body.dock-max .dock-also, body.dock-max:not([data-mode="live"]) #pb-mode, body.dock-max:not([data-mode="live"]) .dock-bar > .tb-sep { display: none; }
+/* Set up: its pages where the programmer is, and nothing to play */
 body[data-mode="setup"] .work > .programmer, body[data-mode="setup"] .work > .dock { display: none; }
 body[data-mode="setup"] .work > .modehub { display: flex; flex: 1; }
-/* Live: the dock is the screen; what plays now above it, only while something does */
+/* Play: what plays by itself above the dock, only while something does */
 body[data-mode="live"] .work > .programmer { display: none; }
 body[data-mode="live"] .work > .modehub { display: flex; flex: none; }
 body[data-mode="live"] .work > .modehub.quiet { display: none; }
-body[data-mode="live"] .modehub > .panel-head { display: none; }
 body[data-mode="live"] .modehub .mode-hub-body { flex: none; padding: 0; overflow: visible; }
-body[data-mode="live"] .work > .dock { flex: 1; height: auto; border-top: 0; }
 
 /* Live's strip: the song and its part, what comes next, the autopilot */
 .hub-body.now { display: flex; align-items: center; gap: 20px; min-width: 0; height: calc(44px * var(--ctl)); padding: 0 var(--pad); border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -269,19 +317,17 @@ body[data-mode="live"] .work > .dock { flex: 1; height: auto; border-top: 0; }
 .pb-grip { position: absolute; top: -5px; left: 0; right: 0; height: 9px; z-index: 6; cursor: ns-resize; touch-action: none; }
 .pb-grip::after { content: ""; position: absolute; top: 3px; left: 50%; width: calc(48px * var(--ctl)); height: 3px; margin-left: calc(-24px * var(--ctl)); border-radius: 2px; background: var(--lit); opacity: 0; transition: opacity .15s; }
 .pb-grip:hover::after, .pb-grip.on::after { opacity: 1; }
-body.dock-max .pb-grip, body[data-mode="live"] .pb-grip { display: none; }
+body.dock-max .pb-grip { display: none; }
 .dock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; flex: none; min-width: 0; padding: calc(8px * var(--ctl)) var(--pad); }
 .dock-bar > *, .dock-tools > * { flex: none; }
 .dock-tools { display: contents; }
 .dock-bar .grow { flex: 1 1 0; min-width: 0; }
 body[data-mode="live"] #pb-mode [data-mode="groups"] { display: none; }
-/* keys only Live needs: Autopilot, full screen */
-/* the dock's tools for Live (where the buttons are played) and for Program */
+/* keys only Play has; keys only the Buttons page has; the lock only where
+   it says something (on), or where it would be put on */
 body:not([data-mode="live"]) .live-only { display: none; }
-body[data-mode="live"] .prog-only { display: none; }
-/* (the lock shows outside Live only while it is on: a locked page says so) */
-body:not([data-mode="live"]) #qb-lock:not(.on) { display: none; }
-#qb-edit .ic { margin-right: 2px; }
+body:not(.qb-setup) .edit-only { display: none; }
+#qb-lock:not(.on) { display: none; }
 .dock-body { flex: 1; display: flex; min-width: 0; min-height: 0; }
 .dock-body > :is(.qb, .tl, .pb-strip) { flex: 1; min-width: 0; }
 .dock-empty { margin: auto; padding: 24px; text-align: center; }
@@ -294,8 +340,8 @@ body:not([data-mode="live"]) #qb-lock:not(.on) { display: none; }
 .qb-pages button.qb-newpage:hover { background: var(--raised); color: var(--text); }
 .qb-pages button.qb-back { min-width: 0; background: none; color: var(--text-2); }
 .qb-pages button.drop { box-shadow: inset 0 0 0 2px var(--lit); }
-body[data-mode="live"] .qb-pages button { min-width: calc(92px * var(--ctl)); height: var(--h-l); padding: 0 14px; }
-body[data-mode="live"] .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l); }
+body.dock-max .qb-pages button { min-width: calc(92px * var(--ctl)); height: var(--h-l); padding: 0 14px; }
+body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l); }
 /* keys that belong together wrap onto the next line together */
 .tool-group { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 .qb-quant { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--t-s); }
@@ -350,18 +396,25 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 .master.grp .m-read small { color: var(--text-3); font-size: var(--t-xs); white-space: nowrap; }
 
 /* ----------------------------------------------------------- master rail */
-/* the grand master, Release all and BLACKOUT: the same place in every mode */
-.rail { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 10px; background: var(--panel); }
+/* what reaches the lights and how to stop it, the same on every page:
+   the output, special effects, the grand master, Release all, BLACKOUT */
+.rail { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; background: var(--base); }
+.rail > .tb-pair { flex-direction: column; flex: none; }
+.rail > .tb-pair > .tb-btn { width: 100%; height: var(--h-l); padding: 0 4px; border-radius: 0; font-size: var(--t-s); font-weight: 600; }
+.rail > .tb-pair > .tb-btn:first-child { border-radius: var(--r) var(--r) 0 0; }
+.rail > .tb-pair > .tb-btn:last-child { border-radius: 0 0 var(--r) var(--r); }
+.rail > .output > .out-state { height: auto; min-height: calc(40px * var(--ctl)); flex-wrap: wrap; gap: 0 6px; font-size: var(--t); }
+.rail > .output > .out-state small { flex-basis: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; }
 .rail > .master { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
 .rail .m-name { color: var(--text-2); font-size: var(--t-xs); }
-.rail .vfader { flex: 1; width: calc(40px * var(--ctl)); height: auto; min-height: 80px; }
+.rail .vfader { flex: 1; width: calc(40px * var(--ctl)); height: auto; min-height: 60px; }
 .rail .m-num { font-size: var(--t-l); font-weight: 600; }
 .pb-relall { flex-direction: column; gap: 0; height: calc(44px * var(--ctl)); padding: 0 6px; line-height: 1.1; white-space: normal; text-align: center; }
 .pb-relall b { color: var(--text-2); font-size: var(--t-xs); }
 .pb-relall b:empty { display: none; }
 /* a half-second hold lets go of it all (playbacks.js): the key fills while held */
 .pb-relall.holding { background-image: linear-gradient(var(--pressed), var(--pressed)); background-repeat: no-repeat; background-size: 0 100%; animation: hold-key .5s linear forwards; }
-.blackout { flex: none; height: calc(96px * var(--ctl)); padding: 0 4px; border: 0; border-radius: var(--r); background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); color: var(--live-ink); font-weight: 700; letter-spacing: .05em; }
+.blackout { flex: none; height: clamp(calc(56px * var(--ctl)), 12vh, calc(96px * var(--ctl))); padding: 0 4px; border: 0; border-radius: var(--r); background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); color: var(--live-ink); font-weight: 700; letter-spacing: .05em; }
 .blackout:hover { background: color-mix(in srgb, var(--live) 20%, var(--live-face)); }
 .blackout:active, .blackout.down { background: color-mix(in srgb, var(--live) 34%, var(--live-face)); }
 .blackout.on { background: var(--live); box-shadow: none; color: var(--text); }
@@ -369,7 +422,9 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 
 /* --------------------------------- the desktop app: one part per window */
 /* (?window=... - web/app/main.js; the app opens each on its own monitor) */
-[data-window] .app { grid-template-rows: var(--bar) auto minmax(0, 1fr) 0; }
+:root[data-window] { --nav-w: 0px; }
+[data-window] .app { grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: var(--bar) auto minmax(0, 1fr) 0; }
+[data-window] :is(.nav, .dock-also) { display: none; }
 [data-window] .statusbar { display: none; }
 [data-window="stage"] .app { grid-template-rows: 0 0 minmax(0, 1fr) 0; }
 [data-window="stage"] .topbar { display: none; }
@@ -395,17 +450,14 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
    BLACKOUT, Kill FX): at a show is when they matter.  A filter reaches
    everything inside, so it goes on the parts around them.  The programmer
    and the lights keep their colours: a colour is picked by its look. */
-.topbar > :not(.output):not(.fxctl):not(.op-pill):not(.blind-pill), .statusbar, .drawer, .cmdbar,
-.dock-bar, .dock-body > .tl, .pb-cues, .grp-dock, .rail > :not(.blackout):not(.pb-relall),
+.topbar > :not(.op-pill):not(.blind-pill), .nav, .statusbar, .drawer, .cmdbar,
+.dock-bar, .dock-body > .tl, .pb-cues, .grp-dock, .rail > :not(.blackout):not(.pb-relall):not(.output):not(.fxctl),
 .pb-strip .pb > :not(.pb-btns), .pb-btns > :not(.go), .qb > :not(.pb-mini), .pbm > :not(.pbm-btns) { filter: var(--panel-filter, none); }
 :root[data-theme="showdark"] body { background: var(--black); }
 
 #lock-label { display: none; }
 #out-sub { white-space: nowrap; }
-@media (max-width: 1500px) {
-  #out-sub { display: none; }
-}
 #err-count { font-weight: 700; font-variant-numeric: tabular-nums; }
 body[data-lock="locked"] :is(#programmer, #fixtures-panel) { position: relative; }
 body[data-lock="locked"] :is(#programmer, #fixtures-panel) > * { opacity: .45; pointer-events: none; }
-body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after { content: "Locked: playing only - GO, faders, buttons and blackout work. Top bar → Design to change things."; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(80%, 360px); z-index: 5; text-align: center; padding: 12px 14px; border-radius: var(--r); background: var(--raised); border: 1px solid var(--live); color: var(--text); font-weight: 600; font-size: var(--t); }
+body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after { content: "Locked: playing only - GO, faders, buttons and blackout work. The lock at the top → Design to change things."; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(80%, 360px); z-index: 5; text-align: center; padding: 12px 14px; border-radius: var(--r); background: var(--raised); border: 1px solid var(--live); color: var(--text); font-weight: 600; font-size: var(--t); }

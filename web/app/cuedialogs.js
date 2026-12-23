@@ -1,16 +1,20 @@
 // Cue dialogs: record / update a cue, its fade, hold, follow and part times,
-// cue actions, and a playback's cue list.
+// cue actions, and a cue list with everything about its cues (cueEditor: the
+// Cues page, and a window of its own from everywhere else).
 
-import { state, on } from "./store.js";
+import { state, on, emit } from "./store.js";
 import { run } from "./actions.js";
 import { h, modal, promptBox, menu } from "./ui.js";
 import { icon } from "./icons.js";
+
+/** What a cue list is called: its own name, else its number. */
+export const listName = (pb) => (pb && pb.name) || `Cue list ${pb ? pb.n : 1}`;
 
 // ================================================================ cues
 export function openCueDialog(playback) {
   const pbs = (state.snap && state.snap.playbacks) || [];
   const pbSel = h("select.select", ...pbs.map((p) => h("option", { value: p.n },
-    `PB${p.n}${p.name ? " " + p.name : ""} (${(p.stack || []).length} cues)`)));
+    `${listName(p)} (${(p.stack || []).length ? `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}` : "empty"})`)));
   pbSel.value = String(playback || 1);
   const name = h("input", { type: "text", placeholder: "e.g. Verse 1" });
   const fade = h("input", { type: "number", min: 0, step: 0.5, value: 2 });
@@ -60,7 +64,7 @@ export function openCueDialog(playback) {
     // happens to the programmer
     body: h("div.rec-cue",
       holds,
-      h("div.rec-row.two", h("label.field", h("span", "Playback"), pbSel), h("label.field", h("span", "Where"), where)),
+      h("div.rec-row.two", h("label.field", h("span", "Cue list"), pbSel), h("label.field", h("span", "Where"), where)),
       h("div.rec-mode", modeBox),
       h("label.field", h("span", "Name"), name),
       h("div.rec-row.two",
@@ -85,7 +89,7 @@ export function openCueDialog(playback) {
   });
 }
 
-// A cue's follow has three states: null inherits the stack delay, 0 waits
+// A cue's follow has three states: null goes by the list, 0 waits
 // for GO, a positive number auto-advances after that many seconds.
 function followState(c) {
   if (c.follow_s === null || c.follow_s === undefined) return "inherit";
@@ -93,7 +97,7 @@ function followState(c) {
 }
 
 // Fade, hold and auto-follow wait as proportional segments, scaled to the
-// longest cue in the stack so short and long shows both read.
+// longest cue in the list so short and long shows both read.
 function cueTimeline(c, longest) {
   const f = Math.max(0, +(c.fade_s || 0));
   const hd = Math.max(0, +(c.hold_s || 0));
@@ -101,7 +105,7 @@ function cueTimeline(c, longest) {
   const w = mode === "auto" ? c.follow_s : 0;
   const seg = (cls, secs, title) => secs > 0
     ? h("i." + cls, { title, style: { width: (secs / longest) * 100 + "%" } }) : null;
-  const how = mode === "auto" ? `auto after ${w}s` : mode === "wait" ? "waits for GO" : "inherits the stack";
+  const how = mode === "auto" ? `auto after ${w}s` : mode === "wait" ? "waits for GO" : "as the list is set";
   return h("div.cue-tl." + mode, { title: `fade ${f}s · hold ${hd}s · ${how}` },
     seg("seg-fade", f, `fade ${f}s`), seg("seg-hold", hd, `hold ${hd}s`), seg("seg-follow", w, how));
 }
@@ -109,8 +113,8 @@ function cueTimeline(c, longest) {
 function followCell(n, c, refresh) {
   const mode = followState(c);
   const sel = h("select.select.small", { title: "What happens after this cue" },
-    h("option", { value: "inherit" }, "Stack"), h("option", { value: "wait" }, "Wait"),
-    h("option", { value: "auto" }, "Auto"));
+    h("option", { value: "inherit" }, "As the list"), h("option", { value: "wait" }, "Waits for GO"),
+    h("option", { value: "auto" }, "By itself after"));
   sel.value = mode;
   const secs = h("input.num", { type: "number", min: 0, step: 0.5, title: "Seconds before the next cue runs",
     value: mode === "auto" ? c.follow_s : "", placeholder: "s", disabled: mode !== "auto" });
@@ -120,11 +124,13 @@ function followCell(n, c, refresh) {
   };
   sel.addEventListener("change", () => {
     secs.disabled = sel.value !== "auto";
+    secs.hidden = secs.disabled;
     if (sel.value === "auto" && !secs.value) secs.value = 2;
     send();
   });
   secs.addEventListener("change", send);
-  return h("div.row-btns", sel, secs);
+  secs.hidden = mode !== "auto";
+  return h("div.row-btns.cue-then", sel, secs);
 }
 
 // A cue's own fade per part ("colour snaps, movers glide 4 s"): the chip
@@ -144,7 +150,7 @@ function partTimes(n, c, refresh) {
         run("edit_cue", { playback: n, cue: c.n, times: { [k]: v.trim() === "" ? null : +v } }).then(refresh);
       },
     }))),
-  }, set ? `${set} part${set > 1 ? "s" : ""}` : "parts");
+  }, set ? `${set} part${set > 1 ? "s" : ""} timed` : "By part");
 }
 
 // A cue's delay (it waits before fading) and fan (the lights start one
@@ -168,14 +174,14 @@ function delayFan(n, c, refresh) {
       ...FAN_DIRS.map(([k, l]) => ({ label: (k === (c.fan_dir || "left") ? "✓ " : "  ") + l,
         run: () => run("edit_cue", { playback: n, cue: c.n, fan_dir: k }).then(refresh) })),
     ]),
-  }, icon(c.fan_s && !c.delay_s ? "fan" : "delay"), on ? `${c.delay_s ? `wait ${c.delay_s}s ` : ""}${c.fan_s ? `fan ${c.fan_s}s` : ""}`.trim() : "delay / fan");
+  }, icon(c.fan_s && !c.delay_s ? "fan" : "delay"), on ? `${c.delay_s ? `wait ${c.delay_s}s ` : ""}${c.fan_s ? `fan ${c.fan_s}s` : ""}`.trim() : "Delay, fan");
 }
 
 const CUE_ACTS = [
   ["quick_press", "Press a button", "id", "button id or name"],
   ["macro_run", "Run a macro", "id", "macro name"],
-  ["cue_go", "GO a cue list", "playback", "playback number"],
-  ["playback_release", "Release a cue list", "playback", "playback number"],
+  ["cue_go", "GO a cue list", "playback", "its number"],
+  ["playback_release", "Release a cue list", "playback", "its number"],
   ["timeline_play", "Play the timeline", "", ""],
   ["timeline_pause", "Pause the timeline", "", ""],
   ["timeline_seek", "Timeline to (s)", "t", "seconds"],
@@ -219,10 +225,12 @@ function openCueActions(n, c, done) {
   });
 }
 
-export function openCueList(n) {
-  let close = null;
+/** A cue list with everything about its cues, kept up to date while it is
+ *  on screen: how it plays, and a row per cue. */
+export function cueEditor(n) {
+  const list = () => ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || { n, stack: [] };
   const render = () => {
-    const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || { stack: [] };
+    const pb = list();
     const stack = pb.stack || [];
     const longest = Math.max(1, ...stack.map((c) =>
       (+c.fade_s || 0) + (+c.hold_s || 0) + (c.follow_s > 0 ? c.follow_s : 0)));
@@ -239,7 +247,7 @@ export function openCueList(n) {
           (c.actions || []).length ? h("span.chip", { title: c.actions.map((a) => a.action).join(", ") }, "▶" + c.actions.length) : null), h("td", nm, cueTimeline(c, longest),
           (c.fx || []).length ? h("div.cue-fx", { title: "Effects this cue runs (they stop at the next cue or on release)" },
             "⚡ " + c.fx.join(", ")) : null),
-        h("td", h("div.cue-fadecell", fd, partTimes(n, c, () => refresh()), delayFan(n, c, () => refresh()))), h("td", hd),
+        h("td", h("div.cue-fadecell", fd, partTimes(n, c, () => refresh()))), h("td", delayFan(n, c, () => refresh())), h("td", hd),
         h("td", followCell(n, c, () => refresh())),
         h("td", h("div.row-btns",
           h("button.btn.small", { title: "Go to this cue", onclick: () => run("cue_go", { playback: n, cue: c.n }) }, "Go"),
@@ -273,30 +281,58 @@ export function openCueList(n) {
       });
       return tr;
     });
-    const delay = (pb.follow || {}).delay;
-    return h("div",
-      h("div.row-btns",
-        h("button.btn.small" + (pb.tracking ? ".on" : ".ghost"), { title: "Tracking: a cue holds only what it changes, the rest carries on from the cues before. Off: each cue is the whole look.", onclick: () => run("playback_mode", { playback: n, tracking: !pb.tracking }, { toast: true }).then(refresh) }, pb.tracking ? "Tracking" : "Cue only"),
-        h("button.btn.small" + (pb.mib ? ".on" : ".ghost"), { title: "Move in black: lights that are dark now and on in the next cue move there while dark", onclick: () => run("playback_mode", { playback: n, mib: !pb.mib }, { toast: true }).then(refresh) }, "Move in black")),
-      h("table.chan-table.cue-table", h("thead", h("tr", h("th", "#"), h("th", "Name"), h("th", icon("fadein"), " Fade s"), h("th", icon("delay"), " Hold s"),
-        h("th", { title: "Stack inherits the playback's auto-follow; Wait holds for GO; Auto runs the next cue by itself" }, "Then"), h("th", ""))),
-        h("tbody", ...(rows.length ? rows : [h("tr", h("td", { colspan: 6, class: "muted" }, "No cues yet - set a look and record one."))]))),
-      h("p.muted.small", "Then: ", h("b", "Stack"), ` follows the playback's auto-follow${delay ? ` (${delay}s)` : ""}, `,
-        h("b", "Wait"), " holds for GO, ", h("b", "Auto"), " runs the next cue after the seconds given."));
+    const f = pb.follow || {}, delay = f.delay;
+    const mode = (label, on, title, params, action = "playback_mode") => h("button.chip" + (on ? ".on" : ""), { type: "button", "aria-pressed": String(!!on), title,
+      onclick: () => run(action, { playback: n, ...params }, { toast: true }).then(refresh) }, label);
+    const own = h("input.cl-name", { type: "text", value: pb.name || "", placeholder: `Cue list ${n}`, maxlength: 40, "aria-label": "The name of this cue list", title: "Its name: click to change it" });
+    own.addEventListener("change", () => run("playback_mode", { playback: n, name: own.value.trim() }, { toast: true }));
+    return h("div.cl",
+      h("div.cl-head", own, h("span.cl-count", `${stack.length} cue${stack.length === 1 ? "" : "s"}`),
+        h("div.cl-modes",
+          mode("Runs by itself", f.on, `Auto-follow: each cue starts the next one${delay ? ` after ${delay} s` : ""}, without GO`, { on: !f.on }, "follow_set"),
+          mode("Loop", f.loop, "After the last cue, the first again", { loop: !f.loop }, "follow_set"),
+          mode("Tracking", pb.tracking, "On: a cue holds only what it changes, the rest carries on from the cues before. Off (cue only): each cue is the whole look.", { tracking: !pb.tracking }),
+          mode("Move in black", pb.mib, "Lights that are dark now and on in the next cue move there while they are dark", { mib: !pb.mib })),
+        h("button.btn.primary", { type: "button", title: "What the programmer holds, as a cue in this list", onclick: () => openCueDialog(n) }, "Record a cue…")),
+      rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th", "No."), h("th", "Name"), h("th", icon("fadein"), " Fade, s"), h("th", "Delay"), h("th", icon("delay"), " Hold, s"),
+        h("th", { title: "As the list: by itself if the list runs by itself, else it waits for GO" }, "Then the next cue"), h("th", ""))),
+        h("tbody", ...rows)))
+        : h("div.cl-none", h("b", "No cues in this list yet"),
+          h("span.muted", "Make a look in Program, then record it here. GO plays the cues one after another."),
+          h("div.row-btns", h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("program")) }, "Open Program"))));
   };
-  const body = h("div", render());
+  const body = h("div.cl-box", render());
   // live: redraw when the cue list changes (not while typing in it)
-  const sig = () => JSON.stringify(((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || {});
-  let last = sig();
-  const refresh = () => { last = sig(); body.replaceChildren(render()); };
+  const sig = () => { const { level: _l, ...rest } = list(); const f = { ...(rest.follow || {}) }; delete f.in; return JSON.stringify({ ...rest, follow: f }); };
+  let last = sig(), seen = false;
+  const refresh = () => {
+    last = sig();
+    const at = body.querySelector(".cl-table"), y = at ? at.scrollTop : 0;
+    body.replaceChildren(render());
+    const now = body.querySelector(".cl-table");
+    if (now) now.scrollTop = y;
+  };
   const off = on("snapshot", () => {
-    if (!document.body.contains(body)) { off(); return; }
-    if (body.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    if (!document.body.contains(body)) { if (seen) off(); return; }
+    seen = true;
+    if (body.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
     if (sig() !== last) refresh();
   });
-  close = modal({
-    title: `Playback ${n} · cue list`, wide: true, body,
-    foot: [h("button.btn", { onclick: () => openCueDialog(n) }, "Record new cue"),
-      h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")],
+  return body;
+}
+
+/** A cue list in full: on the Build pages it is the Cues page, in Play (and
+ *  in the desktop app's windows) a window over the show. */
+export function openCueList(n) {
+  const page = document.body.dataset.page;
+  if (page && page !== "play") {
+    emit("cuelist", n);
+    import("./workspaces.js").then((m) => m.usePage("cues"));
+    return;
+  }
+  const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || { n };
+  const close = modal({
+    title: listName(pb), wide: true, body: cueEditor(n),
+    foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
 }

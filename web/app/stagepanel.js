@@ -455,7 +455,7 @@ function updateNowPlaying() {
   box.replaceChildren(...active.slice(0, 3).map((p) => {
     const cue = (p.stack || [])[p.index];
     const span = document.createElement("span");
-    span.innerHTML = `PB${p.n} <b>▶ ${cue ? (cue.name || "cue " + cue.n) : ""}</b>`;
+    span.innerHTML = `Cue list ${p.n} <b>▶ ${cue ? (cue.name || "cue " + cue.n) : ""}</b>`;
     return span;
   }));
 }
@@ -553,7 +553,7 @@ function initVisBar() {
     // which playback Next GO shows: the one in focus on the dock (or a fixed one)
     const pbN = v.playback || v.focus;
     const opt = src.querySelector('option[value="next"]');
-    if (opt) opt.textContent = pbN ? `Next GO (PB${pbN})` : "Next GO";
+    if (opt) opt.textContent = pbN ? `Next GO (cue list ${pbN})` : "Next GO";
   };
   on("snapshot", showSource);
   showSource();

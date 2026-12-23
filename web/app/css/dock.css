@@ -134,3 +134,38 @@ body.gig .pb .go, body.gig .pb button { min-height: calc(40px * var(--ctl)); min
 
 .tl-time .link { background: none; border: 0; color: var(--text-2); font: inherit; padding: 3px 6px; min-height: calc(26px * var(--ctl)); border-radius: 4px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .tl-time .link:hover { background: var(--raised); color: var(--text); }
+
+/* ----------------------------------------------------------- the Cues page */
+/* the cue lists across the top, short enough to leave the room to the cues
+   of the one in hand under them */
+body[data-page="cues"] .dock-body { flex-direction: column; }
+body[data-page="cues"] .pb-strip { flex: none; height: calc(178px * var(--ctl)); }
+body[data-page="cues"] .pb-opts { display: none; }
+body[data-page="cues"] .pb-btns { grid-template-columns: 1.4fr 1.2fr .8fr .8fr; }
+body[data-page="cues"] .pb-btns :is(.go, .flash) { grid-column: auto; }
+body[data-page="cues"] .pb { cursor: pointer; }
+body[data-page="cues"] .pb.focus { background: var(--select); border-color: var(--lit); }
+body[data-page="cues"] .pb-cues { flex: 1; width: auto; border-left: 0; border-top: 1px solid var(--line); background: none; }
+.cl-box { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cl { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cl-head { display: flex; flex: none; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px var(--pad); }
+.cl-name { width: calc(220px * var(--ctl)); height: var(--h); padding: 0 8px; border: 1px solid transparent; border-radius: var(--r); background: none; color: var(--text); font: 600 var(--t-l) var(--font); }
+.cl-name::placeholder { color: var(--text); opacity: 1; }
+.cl-name:hover, .cl-name:focus { border-color: var(--line-strong); background: var(--well); }
+.cl-name:focus::placeholder { color: var(--text-3); }
+.cl-count { color: var(--text-2); font-size: var(--t-s); }
+.cl-modes { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; }
+.cl-table { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--pad) 12px; }
+.cl .cue-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.cl .cue-table td { height: calc(48px * var(--ctl)); }
+.cl .cue-table input[type="text"] { width: 100%; min-width: calc(160px * var(--ctl)); height: var(--h); padding: 0 8px; }
+.cl .cue-table td:nth-child(2) { width: 38%; }
+.cl .cue-table td:last-child { width: 1%; white-space: nowrap; }
+.cl .cue-table .num { width: calc(64px * var(--ctl)); height: var(--h); }
+.cl .cue-then { flex-wrap: nowrap; }
+.cl-none { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.cl-none b { font-size: var(--t-l); }
+.modal .cl-head { padding: 0 0 10px; }
+.modal .cl-table { padding: 0; }
+.cl .cue-table .cue-grip-h { width: auto; margin-right: 4px; }
+.cl .cue-table td:last-child .row-btns { flex-wrap: nowrap; }

@@ -143,7 +143,27 @@ const FADES = new Set(["flash", "dim", "custom", "capture", "kill"]);
 export const RESERVED = new Set(["b", "x", "a", "l", "c", "r", "o", "i", "d", "g", "f", "/", "?", " "]);
 
 let page = 1;
+// Set up on the Buttons page (its places, settings, sizes), played on every
+// other: `setup` says which it is, `trying` that the page being set up is
+// played for a moment to try it
+let setup = false, trying = false;
 let editing = false;
+function setSetup(on, tryNow = false) {
+  setup = on;
+  trying = on && tryNow;
+  const now = on && !tryNow && !locked;
+  if (editing && !now) leavePanel();
+  editing = now;
+  document.body.classList.toggle("qb-setup", on);
+  // a new page left empty isn't a page yet: back to the first
+  if (!on && page > 4 && !pagesThere().has(page)) { folderBack.length = 0; page = 1; emit("qbpage", page); }
+  render(true);
+}
+/** Set up the buttons (the Buttons page, on the page of buttons on screen). */
+export function editButtons() {
+  if (document.documentElement.dataset.window) { setSetup(true); return; }     // (the desktop app's window has no pages)
+  import("./workspaces.js").then((m) => m.usePage("buttons"));
+}
 // the last button the operator pressed or opened (the copilot's "this button")
 let lastTouched = null;
 export const lastButton = () => lastTouched;
@@ -299,43 +319,55 @@ function renderPages() {
       onclick: () => { leavePanel(); page = folderBack.pop(); render(true); emit("qbpage", page); } }, "◂ Back"));
   }
   for (let p = 1; p <= (q.pages || 32); p++) {
-    // pages 1-4 always; later ones once used, or the next free one in Edit
-    if (p > 4 && !used.has(p) && p !== page && !(!locked && p === Math.max(4, ...used) + 1)) continue;
-    // Edit's spare tab after the last page: a new page to start, not a page yet
+    // pages 1-4 always; later ones once used, or the next free one when setting up
+    if (p > 4 && !used.has(p) && p !== page && !(editing && p === Math.max(4, ...used) + 1)) continue;
+    // the spare tab after the last page: a new page to start, not a page yet
     const spare = p > 4 && !used.has(p) && p !== page;
     pages.push(h("button" + (p === page ? ".on" : "") + (spare ? ".qb-newpage" : ""), {
       dataset: { page: p },
-      title: spare ? "A new page: it opens in Edit - add a button (or drop one here); it stays once it has a button or a name"
+      title: spare ? "A new page: add a button (or drop one here); it stays once it has a button or a name"
         : editing ? "Click to open · double-click to rename" : names[p] || `Page ${p}`,
       // (Edit: a button dragged onto a page's tab moves there - wireEditDrag)
-      onclick: () => { leavePanel(); folderBack.length = 0; page = p; if (spare) editing = true; render(true); emit("qbpage", page); },
+      onclick: () => { leavePanel(); folderBack.length = 0; page = p; render(true); emit("qbpage", page); },
       ondblclick: () => renamePage(p),
     }, spare ? "+" : names[p] || String(p)));
   }
   box.replaceChildren(...pages);
-  const prof = $("#qb-profile");
-  if (prof) prof.textContent = `${q.profile || "Default"} ▾`;
 }
 
-// Program's ⋯: the tools the dock shows in Live, where the buttons are
-// played - on the beat, let go of them all, the profile, the lock
+// The ⋯ beside the buttons: set them up, let go of them all, another set of
+// pages, the lock
 function moreMenu(anchor) {
   const q = quick();
   const now = +(q.quant || 0);
   const opts = [...$("#qb-quant").options].map((o) => [+o.value, o.textContent]);
+  const playing = document.body.dataset.mode === "live";
   menu(anchor, [
-    { label: "On the beat…", hint: (opts.find(([v]) => v === now) || [0, "Off"])[1],
+    !setup && !locked && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
+    setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
+    { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
+    !playing && { label: "On the beat…", hint: (opts.find(([v]) => v === now) || [0, "Off"])[1],
       run: () => menu(anchor, opts.map(([v, l]) => ({ label: (v === now ? "✓ " : "  ") + l,
         run: () => run("quick_quant", { beats: v }, { toast: true }) }))) },
-    { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
-    { label: `Button profile: ${q.profile || "Default"}…`, run: () => profileMenu(anchor) },
     "-",
+    { label: `Button set: ${q.profile || "Default"}…`, hint: "another set of pages, for another kind of night", run: () => profileMenu(anchor) },
     { label: locked ? "Unlock the layout" : "Lock the layout on this device", hint: locked ? "" : "the buttons play, nothing moves",
       run: () => $("#qb-lock").click() },
   ]);
 }
 
-// Button profiles: a whole set of pages per kind of show ("Default",
+// What can play the show without a hand on it, in one place (Play)
+function autoMenu(anchor) {
+  const s = state.snap || {}, ap = (state.lite && state.lite.autopilot) || s.autopilot || {};
+  menu(anchor, [
+    { label: "Autopilot…", hint: ap.on ? "running" : "looks that follow the music, by themselves", run: () => import("./autopilot.js").then((m) => m.openAutopilot()) },
+    { label: "Songs…", hint: "a light show for each song, started by the decks", run: () => import("./songs.js").then((m) => m.openSongs()) },
+    { label: "By the clock…", hint: "cues and buttons at a time of day", run: () => import("./schedule.js").then((m) => m.openSchedule()) },
+    { label: "AI operator…", hint: "the AI plays along, within your limits", run: () => import("./aioperator.js").then((m) => m.openOperator()) },
+  ]);
+}
+
+// Button sets: a whole set of pages per kind of show ("Default",
 // "Halloween"); one is on the desk at a time
 function profileMenu(anchor) {
   const q = quick();
@@ -352,9 +384,9 @@ function profileMenu(anchor) {
     ...(q.profiles || ["Default"]).map((n) => ({ label: (n === cur ? "✓ " : "  ") + n,
       hint: n === cur ? "in use" : "", run: () => n !== cur && go("quick_profile_use", { name: n }) })),
     "-",
-    { label: "New profile (empty)…", run: async () => { const n = await named("New button profile"); if (n) go("quick_profile", { new: n }); } },
-    { label: "New profile from these buttons…", hint: "a copy to change", run: async () => {
-      const n = await named("New button profile (a copy)", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } },
+    { label: "New set (empty)…", run: async () => { const n = await named("New button set"); if (n) go("quick_profile", { new: n }); } },
+    { label: "New set from these buttons…", hint: "a copy to change", run: async () => {
+      const n = await named("New button set (a copy)", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } },
     cur !== "Default" && { label: `Rename ${cur}…`, run: async () => {
       const n = await named(`Rename ${cur}`, cur); if (n && n !== cur) run("quick_profile", { rename: cur, to: n }, { toast: true }); } },
     cur !== "Default" && { label: `Delete ${cur}…`, danger: true, run: async () => {
@@ -588,16 +620,16 @@ function render(force = false) {
       h("span.muted.small", "Flash, strobe, colour bumps, effects and faders - one tap each, live."),
       h("div.row-btns",
         h("button.btn.primary", { onclick: () => $("#qb-suggest").click() }, "Suggest buttons for this rig"),
-        h("button.btn", { onclick: () => { editing = true; render(true); } }, "Edit buttons"))));
+        h("button.btn", { onclick: () => (setup ? setSetup(true) : editButtons()) }, setup ? "Back to editing" : "Make my own"))));
   } else box.replaceChildren(...cells);
   renderPages();
   $("#qb").classList.toggle("editing", editing);
-  $("#qb-edit").classList.toggle("on", editing);
-  $("#qb-edit").querySelector("span").textContent = editing ? "Done" : "Edit page";
-  $("#qb-edit").hidden = locked;
-  $("#qb-layout").hidden = !editing;
-  $("#qb-pages-btn").hidden = !editing;
-  $("#qb-colrow").hidden = !editing;
+  const te = $("#qb-edit");
+  te.classList.toggle("on", trying);
+  te.setAttribute("aria-pressed", String(trying));
+  te.textContent = trying ? "Back to editing" : "Try it";
+  te.hidden = locked;
+  for (const id of ["#qb-layout", "#qb-pages-btn", "#qb-colrow"]) $(id).hidden = !editing;
   $("#qb-lock").classList.toggle("on", locked);
   $("#qb-lock").setAttribute("aria-pressed", String(locked));
   $("#qb-lock").title = locked ? "The layout is locked on this device: the buttons play, nothing can be moved or edited. Click to unlock"
@@ -770,7 +802,7 @@ const pair = (label, el) => h("div.qe-pair", h("span.qe-mini", label), el);
 // opens these to change it (26 kinds in one block of chips was a wall)
 const KIND_GROUPS = [
   ["Light the rig", ["flash", "strobe", "colour", "dim", "kill", "fx", "move", "custom", "capture"]],
-  ["Playbacks", ["go", "release", "preset", "cuelist"]],
+  ["Cue lists", ["go", "release", "preset", "cuelist"]],
   ["Controls on the page", ["fader", "xy", "tempo"]],
   ["The page", ["label", "page", "folder"]],
   ["Special effects", ["sfx", "fog", "laser", "arm", "fxkill"]],
@@ -1334,11 +1366,11 @@ function editButton(slot, btn) {
       }
       kids.push(row("Default", slider(s.fdefault ?? faderHome(c), 0, 100, 1, (v) => { s.fdefault = v; }),
         h("span.qe-note", "Where its ↺ puts it back (or move the fader there and press its ◉).")));
-      if (c.what === "playback") kids.push(row("Playback", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Playback")));
+      if (c.what === "playback") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Cue list")));
       if (c.what === "group") kids.push(row("Group", groups().length ? pickList([[null, groups().map((g) => [g.n, g.name])]], c.n, (v) => { c.n = v; draw(); }, "Group")
         : h("div.qe-note", "No groups yet - make one from a selection (Group).")));
     }
-    if (d === "cuelist") kids.push(row("Playback", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Playback")));
+    if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
     if (d === "colour") kids.push(row("Colour", swatches(SWATCH, s.colour || "#ffffff", (c) => { s.colour = c; draw(); })));
     if (BASE_KINDS.has(d)) {
       kids.push(row("Going off", seg([[false, "Only itself"], [true, "Its colour buttons too",
@@ -1415,8 +1447,8 @@ function editButton(slot, btn) {
     }
     if (d === "go" || d === "release") {
       const pbs = (state.snap && state.snap.playbacks) || [];
-      kids.push(row("Playback", pickList([[null, [...Array(10)].map((_, i) => { const pb = pbs.find((x) => x.n === i + 1) || {}; return [i + 1, `${i + 1}  ${pb.name || "Playback " + (i + 1)}`]; })]], +s.playback,
-        (v) => { s.playback = v; draw(); }, "Playback")));
+      kids.push(row("Cue list", pickList([[null, [...Array(10)].map((_, i) => { const pb = pbs.find((x) => x.n === i + 1) || {}; return [i + 1, `${i + 1}  ${pb.name || "Cue list " + (i + 1)}`]; })]], +s.playback,
+        (v) => { s.playback = v; draw(); }, "Cue list")));
       if (d === "go") kids.push(row("Cue", h("input.qe-num", { type: "number", min: 1, value: s.cue, placeholder: "next",
         oninput: (e) => { s.cue = e.target.value; } })));
     }
@@ -1523,8 +1555,7 @@ function editButton(slot, btn) {
           const r = await run("quick_edit", { id: btn.id }, { toast: true });
           if (!r.ok) return;
           close();
-          editing = false;
-          render(true);
+          if (document.documentElement.dataset.window) setSetup(false);
           emit("openprogrammer");
         } }, "Open in the programmer") : null,
       btn ? tryIt(btn, save) : null,
@@ -1652,34 +1683,30 @@ export function initQuickButtons() {
       if (b.mode === "hold") press(b, false); else held.delete(b.id);
     }
   }, true);
+  // Try it: play the page being set up, then back
   $("#qb-edit").addEventListener("click", async () => {
-    if (editing && panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return;
-    if (editing && panel) panel.close();
-    editing = !editing;
-    // Done on a new page left empty: it isn't a page yet - back to the first
-    if (!editing && page > 4 && !pagesThere().has(page)) { folderBack.length = 0; page = 1; emit("qbpage", page); }
-    render(true);
+    if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return;
+    if (panel) panel.close();
+    setSetup(true, !trying);
   });
+  on("page", (f) => { if (f.edit !== setup || trying) setSetup(f.edit); });
   $("#qb-layout").addEventListener("click", editLayout);
   $("#qb-pages-btn").addEventListener("click", editPages);
-  $("#qb-profile").addEventListener("click", (e) => profileMenu(e.currentTarget));
   $("#qb-more").addEventListener("click", (e) => moreMenu(e.currentTarget));
   $("#qb-colrow").addEventListener("click", () => makeColourRow());
   $("#qb-lock").addEventListener("click", () => {
     locked = !locked;
-    if (locked) editing = false;
     try { localStorage.setItem("haze.qb.locked", locked ? "1" : "0"); } catch { /* private window */ }
     toast(locked ? "Layout locked on this device - buttons play, nothing can be moved or edited" : "Layout unlocked", "ok");
-    render(true);
+    setSetup(setup);
   });
   $("#qb-suggest").addEventListener("click", async () => {
     if (!patch().length) { toast("Add some lights first"); return; }
     const fxOnly = patch().length && patch().every((x) => (x.map || []).some((r) => r.startsWith("fx_") || r.startsWith("laser_") || r === "fog"));
     await run(fxOnly ? "quick_fx_defaults" : "quick_defaults", { page }, { toast: true });
   });
-  $("#qb-release").addEventListener("click", () => run("quick_release_all"));
-  $("#qb-autopilot").addEventListener("click", () => import("./autopilot.js").then((m) => m.openAutopilot()));
-  $("#qb-clock").addEventListener("click", () => import("./schedule.js").then((m) => m.openSchedule()));
+  const auto = $("#auto-btn-menu");
+  if (auto) auto.addEventListener("click", () => autoMenu(auto));
   // Live: the desk on the whole monitor (the browser's full screen; Esc leaves)
   const full = $("#qb-full");
   full.addEventListener("click", () => {

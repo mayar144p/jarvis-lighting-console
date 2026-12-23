@@ -91,17 +91,22 @@ class CueModesMixin:
             moved = True
         return out if moved else None
 
-    def _a_playback_mode(self, playback=None, tracking=None, mib=None, **_):
+    def _a_playback_mode(self, playback=None, tracking=None, mib=None, name=None, **_):
         """How a cue list plays: `tracking` (values carry on until a cue
-        changes them) or cue only; `mib` (move in black)."""
+        changes them) or cue only; `mib` (move in black); `name`."""
         pb = self._playback(playback if playback is not None else 1)
+        if name is not None:
+            pb["name"] = str(name).strip()[:40]
+            if tracking is None and mib is None:
+                return {"playback": pb["n"], "name": pb["name"],
+                        "summary": f"cue list {pb['n']} is called {pb['name']}" if pb["name"] else f"cue list {pb['n']}: no name of its own"}
         if tracking is not None:
             pb["tracking"] = _truthy(tracking)
         if mib is not None:
             pb["mib"] = _truthy(mib)
         said = ("tracking" if pb.get("tracking") else "cue only") + (", move in black" if pb.get("mib") else "")
         return {"playback": pb["n"], "tracking": bool(pb.get("tracking")), "mib": bool(pb.get("mib")),
-                "summary": f"PB{pb['n']}: {said}"}
+                "summary": f"cue list {pb['n']}: {said}"}
 
     def _cue_only_fix(self, pb: dict, index: int, before: dict, values: dict) -> int:
         """Record cue-only in a tracking list: the next cue gets back what
@@ -244,7 +249,7 @@ class CueModesMixin:
                 self._prog_fade = None
                 self._blind_cue = (pb["n"], num)
                 return {"blind": self.blind_public(),
-                        "summary": f"preview: editing cue {num} on PB{pb['n']} in 3D only - the rig doesn't see it; Record to keep"}
+                        "summary": f"preview: editing cue {num} in cue list {pb['n']} in 3D only - the rig doesn't see it; Record to keep"}
             return {"blind": self.blind_public(), "summary": "preview: the programmer shows in 3D only"}
         if on and _truthy(keep):
             self._blind_live = self._blind_prog = self._blind_cue = None

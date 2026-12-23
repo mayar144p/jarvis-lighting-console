@@ -194,7 +194,7 @@ function beamsBlock(e) {
     h("div.chip-row", h("span.k", "Pattern"),
       ...Object.entries(BEAM_PATTERNS).map(([name, fn]) => h("button.chip", { onclick: () => setBeams(fn) }, name))),
     beamLevel(beams),
-    h("p.muted.small", "Record a few patterns as cues on one playback to make a beam chase. "
+    h("p.muted.small", "Record a few patterns as cues in one cue list to make a beam chase. "
       + "With no beam set, Laser ON lights them all."),
   ];
 }

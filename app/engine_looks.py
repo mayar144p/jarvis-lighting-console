@@ -120,7 +120,7 @@ class LooksMixin:
                 self.vis_source = {**cur, "focus": f}
                 if cur.get("source") == "next":
                     self._look_cache = None
-                return {"vis_source": dict(self.vis_source), "summary": f"PB{f} in focus"}
+                return {"vis_source": dict(self.vis_source), "summary": f"cue list {f} in focus"}
             cur = {**cur, "focus": f}
         src = str(source or "output").strip().lower().replace(" ", "").replace("_", "")
         src = {"programmeronly": "programmer", "prog": "programmer", "nextgo": "next", "preview": "next",
@@ -138,7 +138,7 @@ class LooksMixin:
             said = "the 3D shows the programmer only (playbacks and buttons left out) - the lights are unchanged"
         else:
             pb = self._next_go_pb()
-            said = (f"the 3D shows PB{pb['n']}'s next GO" + (f" (cue {self._next_go_index(pb)[1]['n']})"
+            said = (f"the 3D shows cue list {pb['n']}'s next GO" + (f" (cue {self._next_go_index(pb)[1]['n']})"
                     if pb["stack"] else " (it has no cues)") + " - the lights are unchanged")
         return {"vis_source": dict(self.vis_source), "summary": said}
 

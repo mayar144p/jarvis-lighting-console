@@ -1286,7 +1286,7 @@ class QuickMixin:
         for fx_name in ("rainbow", "dimmer_chase", "sparks", "circle"):
             if fx_name in fxlib_mod.FX and (fx_name != "circle" or movers or count is None):
                 plan.append({"kind": "fx", "label": fxlib_mod.FX[fx_name]["label"], "fx": fx_name})
-        plan.append({"kind": "go", "label": "GO PB1", "playback": 1})
+        plan.append({"kind": "go", "label": "GO list 1", "playback": 1})
         plan.append({"kind": "blackout", "label": "Blackout (hold)"})
         if count not in (None, "", 0):
             plan = self._quick_ranked(plan, int(_clamp(count, 1, self.QUICK_SUGGEST)), focus, movers)
@@ -1339,7 +1339,7 @@ class QuickMixin:
                     or (b["kind"] == "fx" and "fx" in keep)]
         order = ["Flash all", "Strobe all", "Blackout (hold)", "All Red", "All Blue", "All White",
                  "Dimmer chase", "Circle", "Rainbow", "Slow strobe", "All Magenta", "Kill all",
-                 "All Amber", "All Cyan", "Sparks", "GO PB1"]
+                 "All Amber", "All Cyan", "Sparks", "GO list 1"]
         rank = {name: i for i, name in enumerate(order)}
         pool.sort(key=lambda b: rank.get(b["label"], len(order)))
         if not pool:

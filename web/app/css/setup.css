@@ -1,19 +1,20 @@
-/* Haze - the desk's look: Set up.
+/* Haze - the desk's look: Set up's pages.
  *
- * The patch on the left - every light on one line, each universe drawn
- * under it - and on the right what is still to do before the show, with
- * the selected light's name, mode, address and hang under it.
+ *   Checklist  what is still to do, in order, and the next thing to do
+ *   Lights     the patch, each universe under it, the light picked beside it
+ *   Room       the room from above, and its steps beside it
+ *   Connect    what the desk talks to
  */
 
 .ap { display: flex; flex-direction: column; gap: 10px; }
 .mode-hub-body { flex: 1; min-height: 0; container: hub / inline-size; }
 body[data-mode="setup"] .mode-hub-body { overflow-y: auto; padding: 0; }
-.su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(360px * var(--ctl)); height: 100%; min-height: 0; }
+.su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl)); height: 100%; min-height: 0; }
 
 /* ------------------------------------------------------------- the patch */
 .su-patch { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .su-head { display: flex; align-items: center; gap: 6px; flex: none; padding: 12px var(--pad); border-bottom: 1px solid var(--line); }
-.su-head h2 { margin-right: 10px; font-size: var(--t-l); font-weight: 600; }
+.su-head h2 { margin-right: 10px; }
 .su-table-wrap { flex: 1; min-height: 0; overflow: auto; }
 .su-table { width: 100%; border-collapse: collapse; }
 .su-table th { position: sticky; top: 0; z-index: 1; height: calc(32px * var(--ctl)); padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--text-3); font-size: var(--t-xs); font-weight: 500; text-align: left; white-space: nowrap; }
@@ -55,43 +56,58 @@ body[data-mode="setup"] .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-unis.many .su-uni { gap: 4px; }
 .su-unis.many .su-uni-bar { height: calc(16px * var(--ctl)); }
 
-/* ------------------------------------------------------- before the show */
-.su-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
-.su-check { flex: 1; min-height: 0; overflow-y: auto; }
-/* its head folds the steps away (remembered): the chevron, the name, how far */
-.su-check-head { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; width: 100%; padding: 14px var(--pad) 12px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--text); text-align: left; cursor: pointer; }
-.su-check-head:hover { background: var(--raised); }
-/* one key to what is left to do */
-.su-next { padding: 10px var(--pad); border-bottom: 1px solid var(--line); }
-.su-next.done { color: var(--go); font-size: var(--t-s); }
-.su-next-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: calc(40px * var(--ctl)); justify-content: flex-start; }
-.su-next-btn > span { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
-.su-next-btn > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.su-check-head:focus-visible { outline: 2px solid var(--lit); outline-offset: -2px; }
-.su-check-title { display: grid; flex: 1; min-width: 0; }
-.su-check-title h2 { font-size: var(--t-l); font-weight: 600; }
-.su-check-title small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
-.su-check-count { color: var(--text-3); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
-.su-chev { flex: none; width: 8px; height: 8px; margin: 0 2px; border-right: 1.5px solid var(--text-2); border-bottom: 1.5px solid var(--text-2); transform: translateY(-2px) rotate(45deg); }
-.su-check.collapsed .su-chev { transform: rotate(-45deg); }
-.su-steps[hidden] { display: none; }
-.su-check.collapsed { flex: none; overflow: visible; }
-.su-check.collapsed .su-check-head { border-bottom: 0; }
-.su-check.collapsed + .su-insp { flex: 1; min-height: 0; overflow-y: auto; }
-.su-steps { display: grid; gap: 2px; padding: 4px 6px 12px; }
-.su-step-group { margin: 12px 8px 4px; color: var(--text-3); font-size: var(--t-xs); font-weight: 500; }
-.su-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; padding: 8px; border-radius: var(--r); }
-.su-step.next { background: var(--raised); }
-.su-step.opt .su-step-text b { color: var(--text-2); font-weight: 500; }
+/* ----------------------------------------------- the Checklist, Connect */
+.ck { display: grid; gap: calc(20px * var(--ctl)); align-content: start; max-width: calc(1180px * var(--ctl)); margin: 0 auto; padding: calc(24px * var(--ctl)) calc(24px * var(--ctl)) calc(32px * var(--ctl)); }
+.ck-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.ck-head .page-title { font-size: var(--t-xl); }
+.ck-head p { margin: 2px 0 0; color: var(--text-2); }
+/* how far: a number and a bar */
+.ck-far { display: grid; gap: 6px; width: calc(200px * var(--ctl)); color: var(--text-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; text-align: right; }
+.ck-bar { height: 6px; overflow: hidden; border-radius: 3px; background: var(--well); }
+.ck-bar i { display: block; height: 100%; border-radius: 3px; background: var(--go); }
+/* the one thing to do now */
+.ck-next { display: flex; align-items: center; gap: 16px; padding: calc(16px * var(--ctl)) calc(18px * var(--ctl)); border-radius: var(--r-float); background: var(--raised); box-shadow: inset 3px 0 var(--lit); }
+.ck-next-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.ck-next-text > span { color: var(--text-2); font-size: var(--t-s); }
+.ck-next-text b { font-size: var(--t-l); font-weight: 600; }
+.ck-next-text small { color: var(--text-2); font-size: var(--t-s); }
+.ck-next .btn { height: calc(40px * var(--ctl)); padding: 0 18px; }
+.ck-next.done { box-shadow: inset 3px 0 var(--go); }
+.ck-groups { columns: 2 calc(400px * var(--ctl)); column-gap: calc(40px * var(--ctl)); }
+.ck-group { break-inside: avoid; padding-bottom: calc(22px * var(--ctl)); }
+.ck-group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line-strong); }
+.ck-group-head h3 { font-size: var(--t); font-weight: 600; }
+.ck-group-head .link { font-size: var(--t-s); }
+.su-step { display: grid; grid-template-columns: calc(20px * var(--ctl)) minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: calc(52px * var(--ctl)); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.su-step > .lamp { justify-self: center; width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); }
+.su-step > .lamp:not(.go, .blind, .live) { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .su-step-text { display: grid; gap: 1px; min-width: 0; }
 .su-step-text b { font-weight: 500; }
-.su-step-text span { color: var(--text-3); font-size: var(--t-s); line-height: 1.3; }
-.su-mark { display: grid; place-items: center; width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--t-xs); font-style: normal; font-weight: 700; }
+.su-step-text span { color: var(--text-2); font-size: var(--t-s); line-height: 1.3; }
+.su-tag { padding: 2px 8px; border-radius: 999px; background: var(--select); color: var(--lit); font-size: var(--t-xs); font-weight: 600; }
+.su-mark { display: grid; place-items: center; flex: none; width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--t-xs); font-style: normal; font-weight: 700; }
 .su-mark.ok { background: var(--go); box-shadow: none; color: var(--lit-ink); }
 .su-mark.todo { background: var(--blind); box-shadow: none; color: var(--lit-ink); }
 
+/* -------------------------------------------------------------- the Room */
+.rm { display: grid; grid-template-columns: minmax(0, 1fr) calc(340px * var(--ctl)); height: 100%; min-height: 0; }
+.rm.with3d { grid-template-columns: minmax(0, 1fr); }
+.rm-plan { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.rm-plan .pl { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; padding: 10px var(--pad); }
+.rm-plan .pl-bar { margin: 0; }
+.rm-plan .pl-wrap { flex: 1; height: auto; min-height: 0; border: 0; border-radius: var(--r); background: var(--well); }
+.rm-plan .pl > p { margin: 0; }
+.rm-side { overflow-y: auto; padding: 4px var(--pad) 16px; }
+.rm-step { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rm-step-head { display: flex; align-items: flex-start; gap: 10px; }
+.rm-step .row-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-none { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px; text-align: center; }
+.rm.is-empty .rm-none { display: flex; }
+.rm.is-empty .rm-plan > .pl { display: none; }
+
 /* ------------------------------------------------------ the light picked */
-.su-insp { flex: none; padding: 12px var(--pad) 14px; border-top: 1px solid var(--line); }
+.su-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.su-insp { flex: 1; min-height: 0; overflow-y: auto; padding: 14px var(--pad); }
 .su-insp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .su-insp-head h3 { flex: 1; min-width: 0; overflow: hidden; font-size: var(--t); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .su-insp-none { margin: 0; color: var(--text-3); font-size: var(--t-s); }
@@ -115,13 +131,13 @@ body[data-mode="setup"] .mode-hub-body { overflow-y: auto; padding: 0; }
 }
 .su-switch input:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
 
-/* a narrower work area (the Copilot open beside it): the checklist under
-   the patch, the whole of it scrolling */
-@container hub (max-width: 900px) {
-  .su-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; }
-  .su-patch { border-right: 0; }
+/* a narrower page (the Copilot open beside it): the side under the rest,
+   the whole of it scrolling */
+@container hub (max-width: 760px) {
+  .su-grid, .rm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; }
+  .su-patch, .rm-plan { border-right: 0; }
   .su-table-wrap { max-height: 60vh; }
-  .su-check { overflow: visible; }
+  .rm-plan .pl-wrap { height: 50vh; flex: none; }
   .su-side { border-top: 1px solid var(--line); }
 }
 body.gig .su-table td { height: calc(40px * var(--ctl)); }

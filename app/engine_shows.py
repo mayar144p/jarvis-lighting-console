@@ -1139,7 +1139,7 @@ class ShowMixin:
         result = {"playback": pb["n"], "cues": len(stack),
                   "name": pb["name"], "role_fallback": role_mismatch,
                   "summary": f"imported {len(stack)} cues into "
-                             f"PB{pb['n']}{note}"}
+                             f"cue list {pb['n']}{note}"}
         if role_mismatch:
             # Name the assumption and the fix: the concept wanted these
             # roles, the patch only has these.  The UI can offer to assign

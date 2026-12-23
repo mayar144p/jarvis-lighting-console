@@ -97,6 +97,8 @@ body.arranging .stage-hud.drawn-hud { left: calc(108px * var(--ctl) + 22px); }
 .pl-zone.keepout { fill: color-mix(in srgb, var(--live) 18%, transparent); stroke: var(--live); stroke-dasharray: none; }
 .pl-obj { fill: color-mix(in srgb, var(--text) 6%, transparent); stroke: var(--text-3); stroke-width: 0.03; }
 .pl-obj.rope { fill: none; stroke: var(--live); stroke-dasharray: 0.12 0.08; }
+.pl-name { fill: var(--text-2); text-anchor: middle; pointer-events: none; }
+.pl-name.keepout { fill: var(--live-ink); }
 .pl-axis { stroke: var(--line); stroke-width: 0.02; stroke-dasharray: 0.12 0.12; }
 .pl-truss { fill: none; stroke: var(--text-2); stroke-width: 0.025; }
 .pl-head rect, .pl-head circle { fill: var(--base); stroke: var(--text); stroke-width: 0.03; }

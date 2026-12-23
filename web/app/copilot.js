@@ -38,8 +38,8 @@ function label(step) {
     case "run_fx": return `Effect ${a.name || `${a.kind || "sine"} ${a.attribute || ""}`}${a.speed ? ` @ ${a.speed} Hz` : ""}${tgt}`;
     case "blackout": return a.state ? "Blackout" : "Release blackout";
     case "add_heads": return `Add ${a.qty || 1} × ${a.query || "fixture"}`;
-    case "record_cue": return `Record cue${a.name ? ` “${a.name}”` : ""} on PB${a.playback || 1}`;
-    case "cue_go": return `GO${a.playback ? ` PB${a.playback}` : ""}`;
+    case "record_cue": return `Record cue${a.name ? ` “${a.name}”` : ""} in cue list ${a.playback || 1}`;
+    case "cue_go": return `GO${a.playback ? ` cue list ${a.playback}` : ""}`;
     case "quick_defaults": return `Make ${a.count || "a page of"} ${a.focus ? a.focus + " " : ""}buttons${a.page ? ` on page ${a.page}` : ""}`;
     case "timeline_build": return `${a.bars || 16}-bar build-up on the timeline${a.start != null ? ` at ${a.start} s` : ` before the ${a.before || "drop"}`}`;
     case "chase_colours": return `Chase ${(a.colours || []).join(" / ")}${a.beats ? `, ${a.beats} beat(s) a step` : ""}${a.section ? ` during the ${a.section}` : " now"}${a.rig ? ` → ${a.rig}` : tgt}`;
@@ -562,7 +562,7 @@ function showPlan(r, ask = "") {
     h("div.row-btns",
       h("button.btn.primary", { onclick: async () => {
         const pb = ask ? (autoDesign.playback || +$("#auto-pb").value || 1) : (+$("#auto-pb").value || 1);
-        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues on PB${pb} and the timeline's Auto tracks (your own tracks stay). Undo takes all of it back.`, { ok: "Build" }))) return;
+        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues in cue list ${pb} and the timeline's Auto tracks (your own tracks stay). Undo takes all of it back.`, { ok: "Build" }))) return;
         // a change to the show rebuilds its cues and timeline; its buttons stay
         // (it used to make a new button profile - "Halloween 2" - every time)
         const res = await post("/api/console/autoshow", { apply: true, design: autoDesign, playback: pb, buttons: !ask }).catch((e) => ({ error: e.message }));

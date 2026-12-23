@@ -1085,10 +1085,10 @@ function renderProgIn() {
   const upd = $("#prog-update");
   const on = cueOn();
   upd.disabled = !any || !on;
-  const label = on ? `Update PB${on.pb} · ${on.name}` : "Update";
+  const label = on ? `Update ${on.name}` : "Update";
   const lab = upd.querySelector("span");
   if (lab && lab.textContent !== label) lab.textContent = label;
-  upd.title = on ? `Merge the programmer into ${on.name} on PB${on.pb} - what you didn't touch stays` : "Update: press GO on a playback first - it merges into the cue that is on";
+  upd.title = on ? `Merge the programmer into ${on.name}, in cue list ${on.pb} - what you didn't touch stays` : "Update: press GO on a cue list first - it merges into the cue that is on";
   // a greyed-out button says why (a disabled button shows no tooltip everywhere)
   const why = !any ? "Nothing to record yet: select lights and set a level, colour or position (or start an effect)."
     : !hasSel() ? "Select the lights to make a button of them." : "";
@@ -1149,7 +1149,7 @@ function renderEditing() {
     h("button.btn.small", { onclick: () => run("quick_update", { cancel: true }) }, "Cancel"))] : []));
 }
 on("snapshot", renderEditing);
-on("openprogrammer", () => import("./workspaces.js").then((m) => m.useMode("program")).catch(() => {}));
+on("openprogrammer", () => import("./workspaces.js").then((m) => m.usePage("program")).catch(() => {}));
 
 // What goes in a button made from the programmer: each family the
 // programmer holds for these lights, on by default; a colour-only button
@@ -1571,7 +1571,7 @@ function saveMenu(anchor) {
   const pb = focusedPlayback() || 1;
   const pbs = (state.snap && state.snap.playbacks) || [];
   const stack = ((pbs.find((p) => p.n === pb) || {}).stack || []);
-  const next = `cue ${stack.length + 1} on PB${pb}`;
+  const next = `cue ${stack.length + 1} in cue list ${pb}`;
   const nextCue = () => run("record_cue", { playback: pb }, { toast: true });
   const noSel = !hasSel();
   menu(anchor, [
@@ -1580,7 +1580,7 @@ function saveMenu(anchor) {
     { label: "Both: a button and the next cue", hint: noSel ? "select the lights first" : next, disabled: noSel,
       run: async () => { const r = await nextCue(); if (r && r.ok !== false) makeHoldButton(); } },
     "-",
-    { label: "A cue, with its options…", hint: "which playback, where, fade and hold", run: () => openCueDialog(pb) },
+    { label: "A cue, with its options…", hint: "which list, where, fade and hold", run: () => openCueDialog(pb) },
   ]);
 }
 

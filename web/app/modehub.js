@@ -1,29 +1,32 @@
-// What Set up and Live put in the work area, where Program has the
-// programmer.
-//   Set up  the patch and its universes, and what is still to do before
-//           the show - the lights, the room, the connections, the day
-//   Live    one slim strip above the buttons, only while something plays by
+// What Set up's four pages and Play put in the work area.
+//   Set up  the steps before a show - the lights, the room, the connections,
+//           the show itself, the day - each with how it stands and its keys
+//           (setuppages.js and setupscreen.js draw them: the Checklist has
+//           them all, Lights, Room and Connect their own)
+//   Play    one slim strip above the buttons, only while something plays by
 //           itself: the song and its part, what comes next, the autopilot.
-//           (The buttons are the screen; the tempo is in the title bar, the
-//           master and blackout on the rail.)
 import { $, h, confirmBox } from "./ui.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { needs3d } from "./view3d.js";
 
-let mode = "program";
+let mode = "program", page = "program";
+let roomOpen = false;
 let liveTimer = 0;
 let seen = 0;                          // when the last snapshot came (for the timeline's position)
 
 const snap = () => state.snap || {};
 const patch = () => snap().patch || [];
 
-export function renderHub(m) {
+export function renderHub(m, pg = m === "setup" ? "check" : m) {
   mode = m;
+  page = pg;
   clearInterval(liveTimer);
   liveTimer = 0;
   const box = $("#mode-hub");
   if (!box) return;
+  if (pg !== "room" && roomOpen) import("./setuppages.js").then((x) => x.leaveRoom());
+  roomOpen = pg === "room";
   if (m !== "live") liveKey = "";
   if (m === "setup") paintSetup();
   else if (m === "live") {
@@ -39,11 +42,10 @@ on("snapshot", () => {
 });
 
 // ------------------------------------------------------------------ Set up
-// The patch, its universes, and everything before the show (setupscreen.js
-// draws it).  Each step: how it stands (done / to do / nothing to judge),
-// its main job as a button, the rest under its ⋯.  The first step still to
-// do is the one lit up.
+// Each step: how it stands (ok: done / to do / null: nothing to judge), its
+// main job as a button, the rest under its ⋯.  `at` is the page it lives on.
 const btn = (label, fn) => [label, fn];
+const toPage = (p) => () => import("./workspaces.js").then((m) => m.usePage(p));
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
 const ROOMS = { club: "Club", small_club: "Small club", warehouse: "Warehouse", concert: "Concert stage", theatre: "Theatre",
   ballroom: "Ballroom", outdoor: "Outdoor stage" };
@@ -70,37 +72,49 @@ function paintSetup() {
   const roomLine = [v.name || ROOMS[v.template] || v.template || "",
     room.width && room.depth && !/\d\s*(x|by|×)\s*\d/i.test(v.name || "") ? `${+room.width} by ${+room.depth} m` : "",
     trusses ? `${trusses} truss${trusses === 1 ? "" : "es"}` : ""].filter(Boolean).join(", ");
+  const cues = (s.playbacks || []).reduce((a, p) => a + (p.stack || []).length, 0);
+  const keys = ((s.quick || {}).buttons || []).length;
   const steps = [
-    ["The lights", [
-      { title: "Add the lights", status: n ? `${n} light${n > 1 ? "s" : ""} patched` : "no lights yet", ok: n > 0,
+    { name: "The lights", page: "lights", steps: [
+      { at: "lights", title: "Add the lights", status: n ? `${n} light${n > 1 ? "s" : ""} patched` : "no lights yet", ok: n > 0,
         buttons: [btn("Add lights…", lazy("./dialogs.js", "openAddDialog")), btn("Import a plot (MVR)…", lazy("./dialogs.js", "importMvr")),
           btn("Import a patch (CSV)…", lazy("./dialogs.js", "openCsvImport")), btn("Open a QLC+ show…", lazy("./dialogs.js", "importQlc"))] },
-      { title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null,
+      { at: "lights", title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null,
         buttons: [btn("DMX map…", lazy("./fixtures.js", "openDmxMap")), btn("Address them all", async () => {
           if (await confirmBox("Auto-address", "Re-address every light from 1.001 with no gaps or overlaps? Undo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });
-        })] }]],
-    ["The room", [
-      { title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
+        })] }] },
+    { name: "The room", page: "room", steps: [
+      { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
           btn("Room shape…", lazy("./roomdialog.js", "openRoomDialog")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
           btn("Plot…", lazy("./plot.js", "openPlot")),
           btn("Describe it in words…", lazy("./settings.js", "openSettingsAt", "venue")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
-      { title: "Line up the moving lights", status: mv.length ? `${lined} of ${mv.length} lined up with the real ones` : "no moving lights",
+      { at: "room", title: "Line up the moving lights", status: mv.length ? `${lined} of ${mv.length} lined up with the real ones` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Line up…", lazy("./lineup.js", "openLineUp"))] },
-      { title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet - point a light to mark them")
+      { at: "room", title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet - point a light to mark them")
           + (keep ? ` · ${keep} kept out` : ""),
         ok: areas.length ? true : mv.length ? false : null,
-        buttons: [btn("Teach by pointing…", lazy("./roomteach.js", "openRoomTeach")), btn("Not here (keep out)…", lazy("./roomteach.js", "openRoomTeach", "keepout"))] }]],
-    ["Connections", [
-      { title: "Output", status: s.live ? `live to ${where}` : `blind, set to send on ${proto}`, ok: s.live ? true : null,
+        buttons: [btn("Teach by pointing…", lazy("./roomteach.js", "openRoomTeach")), btn("Not here (keep out)…", lazy("./roomteach.js", "openRoomTeach", "keepout"))] }] },
+    { name: "Connections", page: "connect", steps: [
+      { at: "connect", title: "Output", status: s.live ? `live to ${where}` : `blind, set to send on ${proto}`, ok: s.live ? true : null,
         buttons: [btn("Output…", lazy("./settings.js", "openSettingsAt", "output")), btn("Find nodes", lazy("./fixtures.js", "scanRig")),
           btn("Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm"))] },
-      { title: "DJ gear and controllers", status: tempoLine(s), ok: null,
+      { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
         buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./songs.js", "openSongs"))] },
-      { title: "Smart lamps and a spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
+      { at: "connect", title: "Smart lamps and a spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
         status: [hue.paired ? `Hue: ${hue.links} lamp(s)` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: Philips Hue, a backup desk",
-        buttons: [btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))] }]],
-    ["On the day", [
+        buttons: [btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))] }] },
+    { name: "The show", page: "cues", steps: [
+      { title: "Something to play", status: !cues && !keys ? "no cues or buttons yet"
+          : [cues ? `${cues} cue${cues === 1 ? "" : "s"}` : "", keys ? `${keys} button${keys === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and "),
+        ok: n ? cues + keys > 0 : null,
+        buttons: [btn("Program a look", toPage("program")), btn("Set up the buttons", toPage("buttons")), btn("Cue lists", toPage("cues")),
+          btn("Songs…", lazy("./songs.js", "openSongs")), btn("Ask the AI for a show…", lazy("./copilot.js", "openCopilot"))] },
+      { title: "Saved", status: s.show_file ? `as “${s.show_file}”, and saved again as you work` : "not saved under a name yet",
+        ok: n ? !!s.show_file : null,
+        buttons: [btn(s.show_file ? "Save now" : "Save the show…", () => import("./dialogs.js").then((m) => m.saveShow(s.show_file || ""))),
+          btn("Backups…", lazy("./settings.js", "openSettingsAt", "backup"))] }] },
+    { name: "On the day", steps: [
       { title: "Venue check-in", status: "the lights found here against the show", ok: null,
         buttons: [btn("Check in…", lazy("./checkin.js", "openCheckin"))] },
       { title: "Tonight's rider", status: (snap().rider ? "read: the AI follows it too" : "what the DJ's rider asks of the lights"), ok: null, optional: true,
@@ -110,13 +124,16 @@ function paintSetup() {
           const sel = new Set(snap().selected || []);              // (the selection when pressed)
           const hd = patch().find((x) => sel.has(x.head_no)) || patch()[0];
           if (hd) import("./lightdialogs.js").then((m) => m.openLightTest(hd));
-        })] }]],
+        })] }] },
   ];
-  $("#mode-hub-title").textContent = "Set up";
-  import("./setupscreen.js").then((m) => { if (mode === "setup") m.paintSetupScreen($("#mode-hub-body"), steps); });
+  const box = $("#mode-hub-body");
+  // (another page was here: its parts go)
+  if (box.dataset.page !== page) { box.replaceChildren(); box.dataset.page = page; liveKey = ""; }
+  if (page === "lights") import("./setupscreen.js").then((m) => { if (page === "lights") m.paintSetupScreen(box, steps); });
+  else import("./setuppages.js").then((m) => { if (mode === "setup" && page !== "lights") m.paintSetupPage(box, page, steps); });
 }
 
-function tempoLine(s) {
+export function tempoLine(s) {
   const t = s.tempo || {};
   const src = { prodj: "CDJs (Pro DJ Link)", link: "Ableton Link", midi: "MIDI clock", tap: "tapped", manual: "set by hand", sound: "the music" }[t.source] || t.source || "";
   return `${Math.round(t.bpm || 0)} BPM${src ? ` from ${src}` : ""}` + ((s.osc || {}).on ? " · OSC in on" : "");
@@ -165,7 +182,7 @@ function paintLive() {
   const busy = playing || !!ap.on;
   const box = $("#mode-hub");
   box.classList.toggle("quiet", !busy);
-  $("#mode-hub-title").textContent = "Playing";
+  if ($("#mode-hub-body").dataset.page !== "play") { $("#mode-hub-body").replaceChildren(); $("#mode-hub-body").dataset.page = "play"; }
   // (drawn again only when what it says changes: its buttons stay under a finger)
   const key = JSON.stringify([busy, playing, sg.following, song && song.name, sg.deck, ap.on, ap.bars, ap.bars_left]);
   if (key === liveKey && $("#mode-hub-body").firstChild) { paintLiveNow(); return; }

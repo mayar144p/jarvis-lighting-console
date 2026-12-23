@@ -1,14 +1,13 @@
-// The three modes on screen: Set up, Program, Live.  One frame for all of
-// them - the lights on the left, the work in the middle, the master rail
-// on the right - and each mode shows what its job needs (wslayouts.js says
-// what).  What a mode was left showing - the dock's tab, the dock over the
-// whole work area - and the side panel's width are kept per computer (each
-// operator's own), not in the show.  F1 / F2 / F3 or the switch in the
-// title bar change mode.
+// The pages on screen, and the navigation on the left that opens them.
+// One frame for every page - the navigation, the page, the output column
+// on the right - and each page shows what its job needs (wslayouts.js says
+// what).  Where each job was left - its page, the tray under the
+// programmer, Play's view - and the side panel's width are kept per
+// computer (each operator's own), not in the show.
 import { $, $$, h, toast, hintBar, closeHintBar } from "./ui.js";
-import { clean, frameFor, MIN_W, MAX_W, MODES, MODE_NAMES } from "./wslayouts.js";
+import { clean, frameFor, jobOf, MIN_W, MAX_W, MODES, PAGE_IDS, PAGE_NAMES } from "./wslayouts.js";
 import { renderHub } from "./modehub.js";
-import { state, on, outputState } from "./store.js";
+import { state, on, emit, outputState } from "./store.js";
 import { HAS_3D } from "./view3d.js";
 
 const KEY = "haze.modes";
@@ -32,44 +31,42 @@ function store() {
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* private window */ }
 }
 
-/** The mode on screen, as {id, name, mode} (the tools and the tour ask). */
-export const activeWorkspace = () => ({ id: saved.mode, name: MODE_NAMES[saved.mode], mode: saved.mode });
+/** The page on screen: its id, its name and the job it belongs to. */
+export const activeWorkspace = () => {
+  const { page, mode } = frameFor(saved);
+  return { id: page, name: PAGE_NAMES[page], mode };
+};
 
 const ws = () => $(".workspace");
 const px = (name) => parseInt(ws().style.getPropertyValue(name), 10) || 0;
 
-// the screen as it is now, kept for the mode in use
+// the screen as it is now, kept for the page in use
 function remember() {
   if (applying) return;
-  const b = document.body, m = saved.mode;
+  const b = document.body, f = frameFor(saved);
   const sel = $("#prog-tabs button[aria-selected=\"true\"]");
   const next = clean({ ...saved, sideW: px("--side-w"), workW: px("--work-w"), tab: sel ? sel.dataset.tab : saved.tab });
-  if (m !== "setup") next.by[m].bottom = b.dataset.bottom || next.by[m].bottom;
+  // (a page that is one thing - Cues, Buttons, Timeline - doesn't change what the tray shows)
+  if (f.page === "program" || f.page === "play") next.by[f.mode].bottom = b.dataset.bottom || next.by[f.mode].bottom;
   saved = clean(next);
   store();
 }
 
-function paintModes() {
-  for (const mb of $$("#mode-seg button")) {
-    const lit = mb.dataset.mode === saved.mode;
-    mb.classList.toggle("on", lit);
-    mb.setAttribute("aria-pressed", String(lit));
+function paintNav() {
+  const f = frameFor(saved);
+  for (const nb of $$("#nav [data-page]")) {
+    const lit = nb.dataset.page === f.page;
+    nb.classList.toggle("on", lit);
+    if (lit) nb.setAttribute("aria-current", "page"); else nb.removeAttribute("aria-current");
   }
-  const mx = $("#dock-max");
-  if (mx) {
-    const f = frameFor(saved);
-    mx.hidden = f.mode !== "program";
-    mx.classList.toggle("on", f.max);
-    mx.setAttribute("aria-pressed", String(f.max));
-    mx.title = f.max ? "Give the programmer its room back" : "The dock over the whole work area (the programmer hides)";
-  }
-  const fd = $("#dock-fold");
-  if (fd) {
-    const f = frameFor(saved);
-    fd.hidden = f.mode !== "program" || f.max;
-    fd.setAttribute("aria-pressed", String(f.fold));
-    fd.title = f.fold ? "Unfold the dock (buttons, cues, timeline)" : "Fold the dock down to its tabs: the programmer gets the room";
-    fd.classList.toggle("on", f.fold);
+  const title = $("#dock-title");
+  if (title) title.textContent = PAGE_NAMES[f.page];
+  const tray = $("#dock-fold");
+  if (tray) {
+    tray.hidden = f.page !== "program";
+    tray.setAttribute("aria-expanded", String(!f.fold));
+    tray.title = f.fold ? "Open the tray under the programmer" : "Close the tray: the programmer gets the room";
+    tray.classList.toggle("on", !f.fold);
   }
 }
 
@@ -78,13 +75,12 @@ function apply() {
   applying = true;
   try {
     const b = document.body, el = ws();
-    // the job: Set up has its own screen where the programmer is, Live has the dock
     b.dataset.mode = f.mode;
+    b.dataset.page = f.page;
     b.classList.toggle("ws-nostage", !HAS_3D);
     b.classList.toggle("dock-max", f.max);
     b.classList.toggle("dock-fold", f.fold);
-    // (Set up has no side panel: its patch table lists the lights)
-    if (saved.sideW && f.mode !== "setup") el.style.setProperty("--side-w", saved.sideW + "px"); else el.style.removeProperty("--side-w");
+    if (saved.sideW && f.side) el.style.setProperty("--side-w", saved.sideW + "px"); else el.style.removeProperty("--side-w");
     if (saved.workW) el.style.setProperty("--work-w", saved.workW + "px"); else el.style.removeProperty("--work-w");
     const dockTab = f.dock && $(`#pb-mode button[data-mode="${f.bottom}"]`);
     if (dockTab) dockTab.click();
@@ -93,23 +89,30 @@ function apply() {
   } finally {
     applying = false;
   }
-  paintModes();
-  renderHub(f.mode);
+  paintNav();
+  renderHub(f.mode, f.page);
+  emit("page", f);                                // (the buttons page is set up there, played everywhere else)
   import("./welcome.js").then((m) => m.offerModeTour(f.mode)).catch(() => {});
   window.dispatchEvent(new Event("resize"));      // what is drawn to fit (the 3D, the timeline) fits its new room
 }
 
-/** Switch to a mode: Set up, Program or Live, as it was left. */
-export function useMode(m) {
-  if (!MODES.includes(m)) return false;
+/** Open a page. */
+export function usePage(page) {
+  if (!PAGE_IDS.includes(page)) return false;
   const was = saved.mode;
-  remember();                                     // the one we leave keeps how it was
-  saved.mode = m;
+  remember();                                     // the page we leave keeps how it was
+  saved.mode = jobOf(page);
+  saved.by[saved.mode].page = page;
   store();
   apply();
-  if (m === "live" && was !== "live") playOpened();
-  if (m !== "live") { closeHintBar("blind-play"); closeHintBar("lock"); }
+  if (saved.mode === "live" && was !== "live") playOpened();
+  if (saved.mode !== "live") { closeHintBar("blind-play"); closeHintBar("lock"); }
   return true;
+}
+
+/** Go to a job - Set up, Build or Play - on the page it was left on. */
+export function useMode(m) {
+  return MODES.includes(m) && usePage(saved.by[m].page);
 }
 
 // Play is a screen, Live is the output: on Play with the output still Blind
@@ -120,7 +123,7 @@ function playOpened() {
   if (outputState() === "live") { offerLock(); return; }
   hintBar("blind-play", "The lights don't see this yet: the output is " + (outputState() === "blind" ? "Blind." : "stopped."), [
     { label: "Go live…", primary: true, run: () => import("./topbar.js").then((m) => m.goLive()) },
-  ], { kind: "warn", detail: "Play is the screen for the show; Live (top left) is what reaches the rig." });
+  ], { kind: "warn", detail: "The buttons work, but only here on the screen." });
 }
 let wasLive = false;
 on("snapshot", () => {
@@ -129,27 +132,18 @@ on("snapshot", () => {
   wasLive = live;
 });
 
-/** The modes by their older names and places (the checks and saved
- *  shortcuts use them): "programming" is Program, 1..3 are the modes in order. */
+/** The jobs by their older names and places (the checks and saved
+ *  shortcuts use them): "programming" is Build, 1..3 are the jobs in order. */
 export function useWorkspace(which) {
   const m = typeof which === "number" ? MODES[which - 1] : which === "programming" ? "program" : which;
-  return useMode(m);
+  return PAGE_IDS.includes(m) && m !== "program" ? usePage(m) : useMode(m);
 }
 
-/** Program: the dock folded down to its tabs, or open again. */
-export function setDockFold(on) {
-  if (saved.mode !== "program") return;
+/** Program: the tray under the programmer closed, or open. */
+export function setDockFold(folded) {
+  if (frameFor(saved).page !== "program") return;
   remember();
-  saved.by.program.fold = !!on;
-  store();
-  apply();
-}
-
-/** Program: the dock over the whole work area, or back under the programmer. */
-export function setDockMax(on) {
-  if (saved.mode !== "program") return;
-  remember();
-  saved.by.program.max = !!on;
+  saved.by.program.tray = !folded;
   store();
   apply();
 }
@@ -169,7 +163,7 @@ async function offerLock() {
     { label: "Lock", primary: true, run: () => lock("operate") },
     { label: "Playing only", run: () => lock("locked") },
     { label: "Don't ask again", run: () => { try { localStorage.setItem("haze.noLockAsk", "1"); } catch (e) { /* private window */ } } },
-  ], { detail: "A stray tap can't change a cue, a palette or the patch. The lock at the top undoes it." });
+  ], { detail: "A stray tap can't change anything. The lock at the top undoes it." });
 }
 
 // Drag a panel's inner edge to make it wider or narrower; double-click
@@ -208,21 +202,19 @@ export function initWorkspaces() {
   load();
   wireGrip($("#fixtures-panel"), "--side-w", 1);
   if (HAS_3D) wireGrip($("#work"), "--work-w", -1);
-  for (const mb of $$("#mode-seg button")) mb.addEventListener("click", () => useMode(mb.dataset.mode));
-  const mx = $("#dock-max");
-  if (mx) mx.addEventListener("click", () => setDockMax(!frameFor(saved).max));
+  for (const nb of $$("#nav [data-page]")) nb.addEventListener("click", () => usePage(nb.dataset.page));
   const fd = $("#dock-fold");
   if (fd) fd.addEventListener("click", () => setDockFold(!frameFor(saved).fold));
-  // a folded dock opens again when one of its tabs is picked
+  // a closed tray opens when one of its tabs is picked
   for (const t of $$("#pb-mode button")) t.addEventListener("click", () => { if (!applying && frameFor(saved).fold) setDockFold(false); });
-  // a new, empty show starts where it needs to: Set up (once per visit)
+  // a new, empty show starts where it needs to: the checklist (once per visit)
   let checked = false;
   on("snapshot", () => {
     if (checked || !state.snap) return;
     checked = true;
     if (!(state.snap.patch || []).length && saved.mode !== "setup") {
-      useMode("setup");
-      toast(`${MODE_NAMES.setup}: no lights yet - add them here, then Program`);
+      usePage("check");
+      toast("No lights in this show yet: the checklist starts with them");
     }
   });
   // whatever changes the screen is kept for the mode in use

@@ -1,7 +1,8 @@
-// The plot (Windows -> Plot): the rig drawn flat - Plan (from above),
-// Front or Side - with every light's number on it, after a pro desk's plot
-// window.  Click a light to select it (Shift / Ctrl adds), drag a box round
-// several; Design mode drags lights to where they really hang.
+// The plot: the rig drawn flat - Plan (from above), Front or Side - with
+// every light's number on it, after a pro desk's plot window.  It is the
+// Room page's picture (plotView), and a window of its own (openPlot).
+// Click a light to select it (Shift / Ctrl adds), drag a box round several;
+// Design mode ("Move the lights") drags lights to where they really hang.
 import { state, on, selected, patch } from "./store.js";
 import { run, select } from "./actions.js";
 import { h, modal, toast } from "./ui.js";
@@ -35,10 +36,23 @@ function flat(x, y, z) {
   return [z, -y];
 }
 
-function bounds() {
+const outlineOf = (room) => (room.outline || []).filter((p) => Array.isArray(p) && p.length >= 2);
+function roomBox(room) {
+  const o = outlineOf(room);
+  if (o.length >= 3) return { x0: Math.min(...o.map((p) => +p[0])), x1: Math.max(...o.map((p) => +p[0])), z0: Math.min(...o.map((p) => +p[1])), z1: Math.max(...o.map((p) => +p[1])) };
+  const cx = +room.cx || 0, w = +room.width || 10, z0 = +room.back || 0;
+  return { x0: cx - w / 2, x1: cx + w / 2, z0, z1: z0 + (+room.depth || 10) };
+}
+
+function bounds(whole) {
   const v = venue();
   const pts = [];
   const room = v.room || {};
+  if (whole && +room.width > 0) {
+    // the Room page: the room itself, and any light outside it
+    const b = roomBox(room);
+    pts.push([b.x0, 0, b.z0], [b.x1, +room.height || 6, b.z1]);
+  }
   // Reset view frames the lights (as on a plot); with none, the rigging
   // and stage; the whole room only when there's nothing else
   for (const hd of patch()) pts.push([+hd.x || 0, +hd.y || 0, +hd.z || 0]);
@@ -95,8 +109,8 @@ function shown(hd) {
   return true;
 }
 
-function draw(svg, px = 1000) {
-  const [x0, y0, x1, y1] = bounds();
+function draw(svg, px = 1000, whole = false) {
+  const [x0, y0, x1, y1] = bounds(whole);
   const w = (x1 - x0) / zoom, ht = (y1 - y0) / zoom;
   svg.setAttribute("viewBox", `${x0 + panX + ((x1 - x0) - w) / 2} ${y0 + panY + ((y1 - y0) - ht) / 2} ${w} ${ht}`);
   const v = venue();
@@ -104,9 +118,10 @@ function draw(svg, px = 1000) {
   const room = v.room || {};
   // the room, the stage, the zones
   if (+room.width > 0) {
-    const cx = +room.cx || 0, rw = +room.width, d = +room.depth || 10, rh = +room.height || 6;
-    const [ax, ay] = flat(cx - rw / 2, 0, 0), [bx, by] = flat(cx + rw / 2, rh, d);
-    g.append(s("rect", { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay), class: "pl-room" }));
+    const b = roomBox(room), rh = +room.height || 6, own = outlineOf(room);
+    const [ax, ay] = flat(b.x0, 0, b.z0), [bx, by] = flat(b.x1, rh, b.z1);
+    // (its own shape, drawn in Arrange, from above; its box from the front and the side)
+    g.append(view === "plan" && own.length >= 3 ? s("polygon", { points: own.map((p) => `${p[0]},${p[1]}`).join(" "), class: "pl-room" }) : s("rect", { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay), class: "pl-room" }));
   }
   if (v.stage) {
     const st = v.stage;
@@ -119,6 +134,10 @@ function draw(svg, px = 1000) {
       const pts = zoneOutline(z, v.room);
       g.append(s("polygon", { points: pts.map(([x, zz]) => `${x},${zz}`).join(" "), class: "pl-zone" + (z.kind === "keepout" ? " keepout" : "") },
         s("title", {}, z.name || z.kind)));
+      if (whole) {
+        const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length, mz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+        g.append(s("text", { x: mx, y: mz, "font-size": 13 * (w / Math.max(200, px)), class: "pl-name" + (z.kind === "keepout" ? " keepout" : "") }, z.name || z.kind));
+      }
     }
   }
   // the room's objects: their outline from above, their box from the front / side
@@ -174,7 +193,9 @@ function draw(svg, px = 1000) {
   return { size };
 }
 
-export function openPlot() {
+/** The drawing with its keys: {el, stop}.  `whole`: the room's own page -
+ *  the whole room in the picture, its zones named. */
+export function plotView({ whole = false } = {}) {
   const svg = s("svg", { class: "pl-svg", preserveAspectRatio: "xMidYMid meet" });
   const seg = (list, cur, set) => h("div.seg", ...list.map(([k, l]) => h("button" + (k === cur() ? ".on" : ""),
     { onclick: (e) => { set(k); [...e.currentTarget.parentNode.children].forEach((b) => b.classList.toggle("on", b === e.currentTarget)); paint(); } }, l)));
@@ -184,9 +205,9 @@ export function openPlot() {
     el.addEventListener("change", () => { set(el.value); paint(); });
     return el;
   };
-  const designBtn = h("button.btn.small" + (design ? ".on" : ""), { title: "Design mode: drag lights to where they really hang", onclick: () => {
-    design = !design; designBtn.classList.toggle("on", design); paint();
-  } }, "Design mode");
+  const designBtn = h("button.btn.small" + (design ? ".on" : ""), { title: "Design mode: drag a light on the picture to where it really hangs (Undo takes it back)", "aria-pressed": String(design), onclick: () => {
+    design = !design; designBtn.classList.toggle("on", design); designBtn.setAttribute("aria-pressed", String(design)); paint();
+  } }, "Move the lights");
   const bar = h("div.pl-bar",
     pick(LABELS, () => labels, (v) => { labels = v; }),
     designBtn,
@@ -195,11 +216,13 @@ export function openPlot() {
     h("span.grow"),
     h("label.pl-filter", "Show ", pick(FILTERS, () => filter, (v) => { filter = v; })));
   const box = h("div.pl-wrap", svg, h("div.pl-band", { hidden: true }));
-  const hint = h("p.muted.small", "Click a light to select it (Shift adds) · drag a box round several · wheel zooms · right-drag moves the view.");
+  const hint = h("p.muted.small");
   let geo = { size: 0.3 };
   function paint() {
-    geo = draw(svg, svg.clientWidth || 1000);
+    geo = draw(svg, svg.clientWidth || 1000, whole);
     svg.classList.toggle("designing", design);
+    hint.textContent = design ? "Drag a light to where it really hangs - it snaps onto a truss it is dropped on. Undo takes it back."
+      : "Click a light to select it (Shift adds) · drag a box round several · wheel zooms · right-drag moves the view.";
   }
   const toRoom = (e) => {
     const pt = svg.createSVGPoint();
@@ -250,7 +273,7 @@ export function openPlot() {
       if (!hd) return;
       const [a, b] = d.to.map((v) => Math.round(v * 100) / 100);
       const where = view === "plan" ? { x: a, z: b } : view === "front" ? { x: a, y: -b } : { z: a, y: -b };
-      await run("set_place", { head: d.move, ...where }, { toast: true });
+      await run("set_place", { head: d.move, ...where, ...(view === "plan" ? { snap: true } : {}) }, { toast: true });
     } else if (d.band && d.x1 !== undefined) {
       const [lx, hx] = [Math.min(d.x0, d.x1), Math.max(d.x0, d.x1)], [ly, hy] = [Math.min(d.y0, d.y1), Math.max(d.y0, d.y1)];
       const inside = patch().filter((hd) => shown(hd)).filter((hd) => {
@@ -269,8 +292,14 @@ export function openPlot() {
     paint();
   }, { passive: false });
   const off = [on("snapshot", () => { if (!drag) paint(); }), on("selection", () => { if (!drag) paint(); })];
-  modal({ title: "Plot", wide: true, body: h("div.pl", bar, box, hint),
-    onClose: () => off.forEach((f) => f && f()) });
+  const wide = window.ResizeObserver ? new ResizeObserver(() => { if (!drag) paint(); }) : null;
+  if (wide) wide.observe(svg);
   paint();
+  return { el: h("div.pl", bar, box, hint), stop: () => { off.forEach((f) => f && f()); if (wide) wide.disconnect(); } };
+}
+
+export function openPlot() {
+  const v = plotView();
+  modal({ title: "Plot", wide: true, body: v.el, onClose: v.stop });
   if (!patch().length) toast("No lights yet: add some, and they show here");
 }

@@ -178,7 +178,7 @@ function candidates(text) {
     out.push({ kind: "select", title: `Select ${hits.length === 1 ? hits[0].name : hits.length + " × " + (hits[0].body ? hits[0].body.label : "fixtures")}`, desc: hits.slice(0, 6).map((x) => "#" + x.head_no).join(" "), run: () => select(hits.map((x) => x.head_no)) });
   }
   for (const pb of (state.snap && state.snap.playbacks) || []) {
-    if ((pb.name && pb.name.toLowerCase().includes(q)) || q === `pb${pb.n}`) out.push({ kind: "go", title: `GO on PB${pb.n} ${pb.name || ""}`, run: () => run("cue_go", { playback: pb.n }) });
+    if ((pb.name && pb.name.toLowerCase().includes(q)) || q === `pb${pb.n}`) out.push({ kind: "go", title: `GO on ${pb.name || `cue list ${pb.n}`}`, run: () => run("cue_go", { playback: pb.n }) });
   }
   // how to do it, what a word means, and where it is on the screen now
   const help = [...helpCandidates(q), ...onScreen(q)];

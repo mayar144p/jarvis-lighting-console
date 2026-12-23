@@ -54,7 +54,7 @@ def items(eng) -> list[dict]:
             if seen > MAX_CUES:
                 break
             vals = c.get("values") or {}
-            where = f"PB{pb['n']} cue {c['n']}" + (f" ({c['name']})" if c.get("name") else "")
+            where = f"cue list {pb['n']} cue {c['n']}" + (f" ({c['name']})" if c.get("name") else "")
             if vals and all(float((r or {}).get("dimmer", 1) or 0) == 0 for r in vals.values()) \
                     and "black" not in str(c.get("name") or "").lower():
                 add("warn", f"{where}: every light in it is dark.", do="cue_list")

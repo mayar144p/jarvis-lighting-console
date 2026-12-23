@@ -85,9 +85,9 @@ def describe(e: dict) -> str:
     days = e["days"]
     when = "every day" if len(days) == 7 else "weekdays" if days == [0, 1, 2, 3, 4] \
         else "weekends" if days == [5, 6] else ", ".join(DAY_NAMES[d] for d in days)
-    what = {"cue": lambda: f"GO cue {e.get('cue')} on PB{e.get('playback')}",
+    what = {"cue": lambda: f"GO cue {e.get('cue')} in cue list {e.get('playback')}",
             "button": lambda: f"press {e.get('button')}",
-            "autopilot_on": lambda: f"autopilot on (PB{e.get('playback')})",
+            "autopilot_on": lambda: f"autopilot on (cue list {e.get('playback')})",
             "master": lambda: f"master to {e.get('level')}%"}.get(e["do"], lambda: DOES[e["do"]].lower())()
     return f"{e['time']} {when}: {e.get('name') or what}"
 

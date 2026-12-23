@@ -1,7 +1,8 @@
 // The dock and the master rail.  The dock shows one thing at a time - the
-// buttons, the cues (playbacks ten to a page, always in their place, each
-// with its fader and GO / Flash / Back / Stop, and the cue list of the one
-// in hand), the timeline, the group faders.  The rail on the right has the
+// buttons, the cue lists (ten to a page, always in their place, each with
+// its fader and GO / Flash / Back / Stop, and the cues of the one in hand),
+// the timeline, the group faders.  (In the code and the files a cue list on
+// its fader is a "playback".)  The rail on the right has the
 // grand master, Release all and Blackout: the same place in every mode.
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
@@ -9,7 +10,7 @@ import { act } from "./api.js";
 import { $, h, vfader, throttle, menu, promptBox, confirmBox, modal, toast, grab, pressNow } from "./ui.js";
 import { onNote, onCC } from "./webmidi.js";
 import { icon } from "./icons.js";
-import { openCueList, openCueDialog } from "./dialogs.js";
+import { openCueList, openCueDialog, cueEditor, listName } from "./cuedialogs.js";
 import { setTimelineVisible } from "./timeline.js";
 import { groupColour } from "./groupcolour.js";
 import { groupColourMenu } from "./groupcolourmenu.js";
@@ -33,6 +34,8 @@ function quickRecord(e, n) {
   return run("record_cue", { playback: n, keep }, { toast: true });
 }
 
+// what a list is called on its card: its name, a single cue's name, else its number
+const cardName = (pb) => pb.name || ((pb.stack || []).length === 1 ? cueLabel(pb.stack[0]) : `Cue list ${pb.n}`);
 function cueLabel(c) { return c ? (c.name || `Cue ${c.n}`) : ""; }
 
 let pbHint = null;
@@ -45,23 +48,23 @@ function build() {
   for (let n = 1; n <= count; n++) {
     // an executor: its number and name, what is on and what is next, its
     // fader, and GO / Flash / Back / Stop - always in the same place
-    const fader = h("div.vfader", { "aria-label": `Playback ${n} level` });
+    const fader = h("div.vfader", { "aria-label": `Cue list ${n} level` });
     const name = h("span.name", { title: "Cue list" });
     const lvl = h("output.pb-lvl", { title: "Fader level" });
-    const keys = h("kbd.pb-keys", { hidden: true, title: "This playback's MIDI (⋯ -> MIDI)" });
+    const keys = h("kbd.pb-keys", { hidden: true, title: "Its MIDI pads and fader (⋯, MIDI)" });
     const cue = h("div.pb-cue");
     const prog = h("div.pb-prog", h("i"));
     const flash = h("button.flash", { title: "Flash: full while held" }, "Flash");
-    // an empty playback is a "+" after the last one used: it records the
-    // programmer's look as a new playback (the next "+" then sits beside it)
-    const rec = h("button.pb-rec", { title: "A new playback: record what the programmer holds as its first cue (Shift+click: straight away, no questions)",
-      "aria-label": `New playback (${n})`, onclick: (e) => quickRecord(e, n) }, h("b.pb-plus", "+"));
+    // an empty one is a "+" after the last one used: it records the
+    // programmer's look as a new cue list (the next "+" then sits beside it)
+    const rec = h("button.pb-rec", { title: "A new cue list: record what the programmer holds as its first cue (Shift+click: straight away, no questions)",
+      "aria-label": `New cue list (${n})`, onclick: (e) => quickRecord(e, n) }, h("b.pb-plus", "+"));
     // its options as buttons on the card (they were hidden in the ⋯ menu)
     const opt = (label, title, fn) => h("button.pb-opt", { type: "button", title, onclick: (e) => { e.stopPropagation(); fn(); } }, label);
     const pbNow = () => allPbs().find((p) => p.n === n) || {};
     const loopB = opt("Loop", "Loop the cue list (back to the first after the last)", () => run("follow_set", { playback: n, loop: !(pbNow().follow || {}).loop }, { toast: true }));
     const autoB = opt("Auto", "Auto-follow: run the cue list by itself", () => run("follow_set", { playback: n, on: !(pbNow().follow || {}).on }, { toast: true }));
-    const swopB = opt("Swop", "Flash works as Swop: this playback alone while held", () => { const b = pbNow().bind || {}; run("playback_bind", { playback: n, ...b, swop: !b.swop }, { toast: true }); });
+    const swopB = opt("Swop", "Flash works as Swop: this one alone while held", () => { const b = pbNow().bind || {}; run("playback_bind", { playback: n, ...b, swop: !b.swop }, { toast: true }); });
     const opts = h("div.pb-opts",
       opt("+ Cue", "Record the programmer as a new cue at the end of this list", () => openCueDialog(n)),
       opt("Cues", "Open the cue list", () => openCueList(n)),
@@ -70,14 +73,14 @@ function build() {
       fader,
       lvl,
       h("div.pb-top", h("span.n", String(n)), name,
-        h("button.btn.ghost.small.icon", { title: "Playback options", onclick: (e) => pbMenu(e.currentTarget, n) }, "⋯")),
+        h("button.btn.ghost.small.icon", { "aria-label": `Cue list ${n}: more`, title: "More: MIDI, crossfade time, delete…", onclick: (e) => pbMenu(e.currentTarget, n) }, "⋯")),
       h("div.pb-mid", cue, keys, prog),
       opts,
       h("div.pb-btns",
         pressNow(h("button.go", { title: "GO: next cue" }, "GO"), () => { setFocus(n); run("cue_go", { playback: n }); }),
         flash,
         pressNow(h("button", { title: "Back one cue", "aria-label": "Back one cue" }, icon("back")), () => { setFocus(n); run("cue_back", { playback: n }); }),
-        h("button", { title: "Stop: release this playback", "aria-label": "Stop", onclick: () => run("playback_release", { playback: n }) }, icon("stop"))),
+        h("button", { title: "Stop: release this cue list", "aria-label": "Stop", onclick: () => run("playback_release", { playback: n }) }, icon("stop"))),
       rec);
     wireFlash(flash, n);
     name.addEventListener("click", () => openCueList(n));
@@ -87,9 +90,9 @@ function build() {
     cards.set(n, { card, fd, name, cue, prog, lvl, keys, flash, loopB, autoB, swopB });
     strip.append(card);
   }
-  // a page with no cues yet says what a playback is and how one starts
+  // a page with no cues yet says what a cue list is and how one starts
   pbHint = h("p.pb-hint", { hidden: true },
-    "A playback is a list of cues, played one after another with GO. Set a look in the programmer, then + (or Record cue…).");
+    "A cue list is played one cue after another with GO. Make a look in Program, then press + to record it as the first cue.");
   strip.append(pbHint);
   setFocus(focusPb);
   if (!build.told) {                                  // the engine learns it once it is there
@@ -98,7 +101,7 @@ function build() {
   }
 }
 
-// Flash: held, the playback runs at full; let go, it goes back to where it
+// Flash: held, the cue list runs at full; let go, it goes back to where it
 // was (and stops again if it wasn't running).  A playback set to Swop also
 // takes the other running playbacks out while it is held.
 const allPbs = () => (state.snap && state.snap.playbacks) || [];
@@ -151,8 +154,10 @@ function wireFlash(btn, which) {
 }
 
 function setFocus(n) {
+  const moved = focusPb !== n;
   focusPb = n;
   for (const [k, c] of cards) c.card.classList.toggle("focus", k === n);
+  if (moved) renderCues();
   tellFocus(n);
 }
 
@@ -187,8 +192,8 @@ function pbMenu(btn, n) {
     } },
     "-",
     { label: "Release", run: () => run("playback_release", { playback: n }) },
-    { label: "Delete every cue on this playback", danger: true, disabled: !(pb.stack || []).length, run: async () => {
-      if (!(await confirmBox("Delete cues", `Delete all ${(pb.stack || []).length} cue(s) on PB${n}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+    { label: "Delete this cue list", danger: true, disabled: !(pb.stack || []).length, run: async () => {
+      if (!(await confirmBox("Delete cues", `Delete ${listName(pb)} and its ${(pb.stack || []).length} cue${(pb.stack || []).length === 1 ? "" : "s"}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
       for (let i = (pb.stack || []).length; i >= 1; i--) await run("delete_cue", { playback: n, cue: i }, { silentError: true });
     } },
   ]);
@@ -197,7 +202,7 @@ function pbMenu(btn, n) {
 const bindText = (b) => [b.key && shortcutsOn() ? `${b.key.toUpperCase()}` : "", b.go != null ? `♪${b.go}` : "",
   b.flash != null ? `F♪${b.flash}` : "", b.fader != null ? `CC${b.fader}` : ""].filter(Boolean).join(" ");
 
-// A playback's own controls: a keyboard key for GO, a MIDI pad for GO and
+// A cue list's own controls: a keyboard key for GO, a MIDI pad for GO and
 // one for Flash, a MIDI fader (CC) for its level.  Learn listens for the
 // next pad or fader moved.
 async function openBind(n) {
@@ -210,7 +215,7 @@ async function openBind(n) {
       const k = e.target.value.toLowerCase();
       s.key = /^[a-z0-9]$/.test(k) && !RESERVED.has(k) ? k : "";
       e.target.value = s.key;
-      note.textContent = k && !s.key ? `“${k}” is one of the desk's own keys - pick another` : "Press the key: GO on this playback.";
+      note.textContent = k && !s.key ? `“${k}” is one of the desk's own keys - pick another` : "Press the key: GO on this cue list.";
     } });
   const num = (field, kind) => {
     const inp = h("input.qe-num.qe-key", { type: "number", min: 0, max: 127, value: s[field] ?? "", placeholder: "—",
@@ -220,7 +225,7 @@ async function openBind(n) {
   };
   const row = (label, el, help) => h("div.bind-row", h("label", label), el, h("small.muted", help));
   const close = modal({
-    title: `PB${n} ${pb.name || ""}: ${shortcutsOn() ? "keys and MIDI" : "MIDI"}`,
+    title: `${listName(pb)}: ${shortcutsOn() ? "keys and MIDI" : "MIDI"}`,
     body: h("div.bind-box",
       shortcutsOn() ? row("GO key", keyIn, "a key on the keyboard") : null,
       row("GO pad", num("go", "note"), "a MIDI note"),
@@ -235,7 +240,7 @@ async function openBind(n) {
 }
 
 // the page buttons beside the faders: 1-10, 11-20...; on each, how many
-// of its playbacks are running (a page you can't see still plays)
+// of its cue lists are running (a page you can't see still plays)
 function renderPages(pbs) {
   const pages = Math.max(1, Math.ceil(pbs.length / PER_PAGE));
   if (pbPage > pages) pbPage = 1;
@@ -248,9 +253,9 @@ function renderPages(pbs) {
     const live = on.filter((pb) => pb.active).length;
     const used = on.some((pb) => (pb.stack || []).length);
     return h("button" + (p === pbPage ? ".on" : "") + (live ? ".live" : "") + (used ? "" : ".unused"), {
-      title: `Playbacks ${i * PER_PAGE + 1}-${p * PER_PAGE}` + (live ? ` (${live} running)` : ""),
+      title: `Cue lists ${i * PER_PAGE + 1} to ${p * PER_PAGE}` + (live ? ` (${live} running)` : ""),
       onclick: () => { pbPage = p; try { localStorage.setItem("haze.pbpage", String(p)); } catch (e) { /* ignore */ } render(); },
-    }, `P${p}`, live ? h("span.pg-run", String(live)) : null);
+    }, `${i * PER_PAGE + 1}–${p * PER_PAGE}`, live ? h("span.pg-run", String(live)) : null);
   }));
   // the playbacks in use, in their places, and one "+" after the last one
   // used (no row of empty numbered slots); a page with none: just the "+"
@@ -283,8 +288,8 @@ function render() {
     const next = stack[pb.index + 1] || (pb.follow && pb.follow.loop ? stack[0] : null);
     c.card.classList.toggle("active", !!pb.active);
     c.card.classList.toggle("empty", !stack.length);
-    c.name.textContent = pb.name || (stack.length ? (stack.length === 1 ? cueLabel(stack[0]) : `${stack.length} cues`) : "Empty");
-    c.card.title = stack.length ? "" : `Playback ${pb.n}: empty`;
+    c.name.textContent = cardName(pb);
+    c.card.title = "";
     if (stack.length) {
       // what is on, then what comes: as many next cues as the card has room
       // for (its middle was empty space)
@@ -314,7 +319,7 @@ function render() {
     c.autoB.classList.toggle("on", !!f.on);
     c.swopB.classList.toggle("on", swop);
     c.flash.textContent = swop ? "Swop" : "Flash";
-    c.flash.title = swop ? "Swop: this playback alone, at full, while held" : "Flash: full while held";
+    c.flash.title = swop ? "Swop: this one alone, at full, while held" : "Flash: full while held";
   }
   renderGroupMasters();
   renderCues();
@@ -363,7 +368,7 @@ function renderRail(pbs) {
   const n = running + latched;
   rel.disabled = !n;
   $("#pb-relall-n").textContent = n ? `${n} running` : "";
-  const parts = [running ? `${running} playback${running === 1 ? "" : "s"}` : "", latched ? `${latched} button${latched === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const parts = [running ? `${running} cue list${running === 1 ? "" : "s"}` : "", latched ? `${latched} button${latched === 1 ? "" : "s"}` : ""].filter(Boolean);
   rel.title = n ? `Hold (or tap twice quickly) to release everything that is running: ${parts.join(" and ")}` : "Nothing is running";
 }
 
@@ -397,7 +402,7 @@ function renderMini(pbs) {
     m.n = pb.n;
     const cur = pb.index >= 0 ? stack[pb.index] : null;
     m.el.querySelector(".pbm-n").textContent = String(pb.n);
-    m.name.textContent = pb.name || (stack.length === 1 ? cueLabel(stack[0]) : `${stack.length} cues`);
+    m.name.textContent = cardName(pb);
     m.cue.textContent = cur ? `${pb.index + 1}/${stack.length} ${cueLabel(cur)}` : "ready";
     m.lvl.style.width = `${pb.level ?? 100}%`;
     m.el.classList.toggle("active", !!pb.active);
@@ -405,16 +410,24 @@ function renderMini(pbs) {
   row.hidden = !shown;
 }
 
-// The cue list of the playback in hand, beside the playbacks on the Cues
-// tab: every cue with its fade, the one live marked; a tap jumps there.
-// (Nothing to list until a playback holds cues.)
-let cuesKey = "";
+// The cues of the list in hand.  On the Cues page: under the cards, with
+// everything about each of them (cuedialogs.js).  In the tray and in Play:
+// beside the cards, one line each, the one live marked, a tap jumps there.
+// (Nothing to list until a list holds cues.)
+let cuesKey = "", editorFor = 0;
 function renderCues() {
   const box = $("#pb-cues");
   if (!box) return;
   const pbs = (state.snap && state.snap.playbacks) || [];
   const used = pbs.filter((x) => (x.stack || []).length);
   const pb = used.find((x) => x.n === focusPb) || used[0];
+  if (document.body.dataset.page === "cues") {
+    box.hidden = !state.snap;
+    const n = pb ? pb.n : focusPb;
+    if (editorFor !== n || !box.querySelector(".cl")) { editorFor = n; cuesKey = ""; box.replaceChildren(cueEditor(n)); }
+    return;
+  }
+  editorFor = 0;
   box.hidden = !pb || document.body.dataset.bottom !== "faders";
   if (!pb) { cuesKey = ""; return; }
   const stack = pb.stack || [];
@@ -422,7 +435,7 @@ function renderCues() {
   if (key === cuesKey) return;
   cuesKey = key;
   box.replaceChildren(
-    h("div.pb-cues-head", h("b", pb.name || `Playback ${pb.n}`), h("span.muted.small", ` ${stack.length} cue${stack.length === 1 ? "" : "s"}`),
+    h("div.pb-cues-head", h("b", listName(pb)), h("span.muted.small", ` ${stack.length} cue${stack.length === 1 ? "" : "s"}`),
       h("button.btn.small.ghost", { title: "Edit the cue list", onclick: () => openCueList(pb.n) }, "Edit…")),
     stack.length ? h("ol.pb-cues-list", ...stack.map((c, i) => h("li" + (i === pb.index ? ".on" : ""), {
       title: `GO to cue ${i + 1}`, onclick: () => run("cue_go", { playback: pb.n, cue: i + 1 }),
@@ -641,12 +654,15 @@ function wireRelease(btn) {
     byPointer = false;
     if (held) { held = false; return; }
     if (pointer) { toast("Hold to release everything that is running, or tap twice quickly"); return; }
-    if (await confirmBox("Release all", "Release every running playback and every latched button?", { ok: "Release", danger: true })) fire();
+    if (await confirmBox("Release all", "Release every running cue list and every latched button?", { ok: "Release", danger: true })) fire();
   });
 }
 
 export function initPlaybacks() {
   wireModes();
+  on("page", () => renderCues());
+  // a cue list opened from elsewhere: it is the one in hand, its page in front
+  on("cuelist", (n) => { pbPage = Math.ceil(n / PER_PAGE); render(); setFocus(n); });
   gm = vfader($("#gm-fader"), {
     min: 0, max: 100,
     onInput: throttle((v) => {

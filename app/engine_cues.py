@@ -180,7 +180,7 @@ class CueMixin:
             if not _truthy(keep):
                 self.programmer.clear()
             return {"playback": pb["n"], "cue": cue_n, "cues": len(pb["stack"]),
-                    "summary": f"inserted cue {cue_n} on PB{pb['n']}" + (" (cue only)" if kept else "")}
+                    "summary": f"inserted cue {cue_n} in cue list {pb['n']}" + (" (cue only)" if kept else "")}
         # follow_s is stored ONLY when the caller gave one, so a new cue
         # INHERITS the stack's follow.
         #
@@ -217,7 +217,7 @@ class CueMixin:
             self.programmer.clear()
         verb = "merged into" if old is not None and mode == "merge" else "updated" if old is not None else "recorded"
         return {"playback": pb["n"], "cue": cue_n, "cues": len(pb["stack"]),
-                "summary": f"{verb} cue {cue_n} on PB{pb['n']}" + (" (cue only)" if kept else "")}
+                "summary": f"{verb} cue {cue_n} in cue list {pb['n']}" + (" (cue only)" if kept else "")}
 
     # --- cue-list editing -------------------------------------------------
     # You could record a cue and you could step through one.  You could not
@@ -274,7 +274,7 @@ class CueMixin:
         stack.insert(pos - 1, entry)
         self._renumber(stack)
         return {"playback": pb["n"], "cue": pos, "cues": len(stack),
-                "summary": f"inserted an empty cue at {pos} on PB{pb['n']}"}
+                "summary": f"inserted an empty cue at {pos} in cue list {pb['n']}"}
 
     def _a_delete_cue(self, playback=None, cue=None, **_):
         pb = self._playback(playback if playback is not None else 1)
@@ -298,7 +298,7 @@ class CueMixin:
         return {"playback": pb["n"], "cues": len(stack),
                 "index": pb["index"], "name": gone.get("name"),
                 "summary": f"deleted cue {num} ({gone.get('name')}) "
-                           f"from PB{pb['n']}"}
+                           f"from cue list {pb['n']}"}
 
     def _a_move_cue(self, playback=None, cue=None, to=None, **_):
         """Reorder: move a cue to another position."""
@@ -327,7 +327,7 @@ class CueMixin:
             pb["index"] += 1
         return {"playback": pb["n"], "cue": dst, "from": src,
                 "cues": len(stack), "index": pb["index"],
-                "summary": f"moved cue {src} to {dst} on PB{pb['n']}"}
+                "summary": f"moved cue {src} to {dst} in cue list {pb['n']}"}
 
     def _a_rename_cue(self, playback=None, cue=None, name="", **_):
         pb = self._playback(playback if playback is not None else 1)
@@ -579,7 +579,7 @@ class CueMixin:
                     f"playback {pb['n']} has no cue {want!r} - it holds "
                     + ", ".join(str(c["n"]) for c in pb["stack"]))
             res = self._goto(pb, hit, self._clock(), at_pct)
-            res["summary"] = (f"PB{pb['n']} -> cue {res['cue']} "
+            res["summary"] = (f"cue list {pb['n']} -> cue {res['cue']} "
                               f"{res['name']!r}"
                               + (f" at {at_pct}%" if at_pct is not None
                                  else ""))
@@ -594,7 +594,7 @@ class CueMixin:
             cue = pb["stack"][-1]
             return {"playback": pb["n"], "cue": cue["n"], "name": cue["name"],
                     "cues": len(pb["stack"]), "active": True, "ended": True,
-                    "summary": f"PB{pb['n']} is on the last cue "
+                    "summary": f"cue list {pb['n']} is on the last cue "
                                f"({cue['name']!r}) - enable loop or record a "
                                f"new cue to go on"}
         elif at_end:
@@ -602,7 +602,7 @@ class CueMixin:
         else:
             index = pb["index"] + 1
         res = self._goto(pb, index, self._clock(), at_pct)
-        res["summary"] = (f"PB{pb['n']} -> cue {res['cue']} {res['name']!r}"
+        res["summary"] = (f"cue list {pb['n']} -> cue {res['cue']} {res['name']!r}"
                           + (f" at {at_pct}%" if at_pct is not None else ""))
         return res
 
@@ -623,7 +623,7 @@ class CueMixin:
             return {"playback": pb["n"], "cue": cue["n"], "name": cue["name"],
                     "cues": len(pb["stack"]), "ended": True,
                     "active": pb["active"],
-                    "summary": f"PB{pb['n']} is already on the last cue"}
+                    "summary": f"cue list {pb['n']} is already on the last cue"}
         start = pb["index"] if pb["index"] >= 0 else -1
         return self._goto(pb, start + 1, self._clock())
 
@@ -663,7 +663,7 @@ class CueMixin:
         pb["xfade"] = ({"from": frm, "t0": now, "dur": dur} if dur > 0
                        else None)
         return {"playback": pb["n"], "level": want, "xfade_s": dur or None,
-                "summary": "PB%d level %g%%%s" % (
+                "summary": "cue list %d level %g%%%s" % (
                     pb["n"], want,
                     " over %gs" % dur if dur > 0 else "")}
 
@@ -674,7 +674,7 @@ class CueMixin:
         pb["fade"] = None
         pb["follow"]["at"] = None               # no auto-advance while off
         return {"playback": pb["n"], "active": False,
-                "summary": f"PB{pb['n']} released"}
+                "summary": f"cue list {pb['n']} released"}
 
     def _a_playback_bind(self, playback=None, key=None, go=None, flash=None, fader=None, swop=False, **_):
         """Give a playback its own key and MIDI controls (empty: none).
@@ -702,7 +702,7 @@ class CueMixin:
         if bind.get("swop"):
             said.append("Flash is Swop")
         return {"playback": pb["n"], "bind": bind,
-                "summary": "PB%d: %s" % (pb["n"], ", ".join(said) if said else "no key or MIDI")}
+                "summary": "cue list %d: %s" % (pb["n"], ", ".join(said) if said else "no key or MIDI")}
 
     def _a_playback_release_all(self, **_):
         """Let go of every running playback, on every page."""
@@ -921,7 +921,7 @@ class CueMixin:
             f["at"] = None
         self._sync_follow_thread()
         return {"playback": pb["n"], "follow": self._follow_public(pb),
-                "summary": (f"PB{pb['n']} follow "
+                "summary": (f"cue list {pb['n']} follow "
                             + ("on" if f["on"] else "off")
                             + (f" every {f['delay']:g}s" if f["delay"] > 0
                                else " (cue hold)"))}

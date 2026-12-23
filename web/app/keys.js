@@ -25,7 +25,7 @@ function currentCue() {
 async function updateCue(replace = false) {
   const { pb, cue } = currentCue();
   if (cue == null) return toast("No cue to update - press GO or R first");
-  if (replace && !await confirmBox("Replace the cue", `Cue ${cue} on PB${pb} becomes exactly what is in the programmer - everything else in it goes. Undo brings it back.`, { ok: "Replace", danger: true })) return;
+  if (replace && !await confirmBox("Replace the cue", `Cue ${cue} in cue list ${pb} becomes exactly what is in the programmer - everything else in it goes. Undo brings it back.`, { ok: "Replace", danger: true })) return;
   run("record_cue", { playback: pb, cue, mode: replace ? "replace" : "merge" }, { toast: true });
 }
 
@@ -36,7 +36,7 @@ const digitsSelect = () => { try { return localStorage.getItem("haze.digitsSelec
 async function deleteCue() {
   const { pb, cue } = currentCue();
   if (cue == null) return toast("No cue to delete - press GO first");
-  if (await confirmBox("Delete cue", `Delete cue ${cue} on PB${pb}? Undo brings it back.`, { ok: "Delete", danger: true })) {
+  if (await confirmBox("Delete cue", `Delete cue ${cue} in cue list ${pb}? Undo brings it back.`, { ok: "Delete", danger: true })) {
     run("delete_cue", { playback: pb, cue });
   }
 }
