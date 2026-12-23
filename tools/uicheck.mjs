@@ -364,11 +364,13 @@ const STEPS = [
   ["26-arrange-add", arrTab("add"), { click: "#arr-tab", again: arrTab("add") }],
   // (Arrange's own pages open in its panel, beside the room)
   ["27-room-shape", arrSheet("room", "Shape and size…"), { click: "#arr-sheet", again: arrSheet("room", "Shape and size…") }],
+  ["27a-choose-room", arrSheet("room", "Choose a room…"), { click: "#arr-sheet", again: arrSheet("room", "Choose a room…") }],
   ["28-rigging", arrSheet("add", "Corner, frame"), { click: "#arr-sheet", again: arrSheet("add", "Corner, frame") }],
   ["29-arrange-draw", arrTab("draw"), { click: "#arr-tab", again: arrTab("draw") }],
   ["30-arrange-room", arrTab("room"), { click: "#arr-tab", again: arrTab("room") }],
   ["31-arrange-done", async (p) => { await arrTab("add")(p); await p.click("#vt-done"); await p.waitForTimeout(500); }],
   ["32-add-dialog", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click("#add-btn"); await p.waitForTimeout(800); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["32b-starter-looks", async (p) => { await closeAll(p); await p.evaluate(() => import("/app/starters.js").then((m) => m.openStarters())); await p.waitForTimeout(1500); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["32a-add-list", async (p) => { await closeAll(p); await p.click("#add-btn"); await p.waitForTimeout(600); for (const q of ["4x slimpar", "2x sharpy"]) { await p.fill(".al-q", q); await p.press(".al-q", "Enter"); await p.waitForTimeout(700); } await p.locator(".al-where").first().click(); await p.waitForTimeout(400); }],
   ["33-settings", async (p) => { await closeAll(p); await p.click("#settings-btn"); await p.waitForTimeout(900); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["34-help", async (p) => { await closeAll(p); await p.click("#help-btn"); await p.waitForTimeout(500); }],
@@ -432,7 +434,7 @@ const STEPS = [
   }],
 ];
 // the steps on the 3D's toolbar and the venue editor: in the 3D's own window
-const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "28-rigging",
+const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "27a-choose-room", "28-rigging",
   "29-arrange-draw", "30-arrange-room", "31-arrange-done", "62-stage-full"]);
 
 // The 3D's own window, opened as the operator opens it: the title bar's 3D

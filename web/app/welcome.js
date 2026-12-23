@@ -103,7 +103,7 @@ const SETUP_STEPS = [
   OUTPUT,
 ];
 const LIVE_STEPS = [
-  ["#qb", "Your buttons", "Flashes, colours, moves, effects. The page tabs are above them; the word in a corner says HOLD or ON."],
+  ["#qb", "Your buttons", "Flashes, colours, moves, effects. The page tabs are above them; a ring in a corner: it works while held. A dot: it stays on."],
   ["#grp-dock", "Group faders", "A fader for each group, under the buttons. Drag the strip's top edge to make it taller, or fold it away."],
   ["#rail", "Output, master, blackout", "What reaches the lights, the grand master, Release all (hold it) and BLACKOUT: here on every page."],
   ["#nav", "Back to building", "Program to change looks and record cues, Buttons to set the buttons up."],

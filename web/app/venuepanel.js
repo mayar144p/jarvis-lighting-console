@@ -113,10 +113,28 @@ function defaults(kind) {
   }
 }
 
-async function addItem(kind, label) {
+async function addItem(kind, label, at) {
   // a pole is a pipe standing up: its two ends differ in height
   const item = { kind: kind === "pole" ? "pipe" : kind, name: (label || "").replace(/ - .*/, ""), ...defaults(kind) };
+  if (at && item.a) {                                   // dropped there: its middle under the pointer
+    const dx = at.x - (item.a[0] + item.b[0]) / 2, dz = at.z - (item.a[2] + item.b[2]) / 2;
+    for (const e of [item.a, item.b]) { e[0] = r2(e[0] + dx); e[2] = r2(e[2] + dz); }
+  } else if (at) Object.assign(item, at);
   const r = await run("venue_add", { item }, { toast: `${item.name || "It"} added` });
+  if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+}
+
+// ------------------------------------------------------------ sets
+// A corner of the room in one go (app/roomsets.py): [key, name, what is in
+// it, how much floor it takes]
+const SETS = [
+  ["vip", "VIP corner", "couches, a table, a rope", 5.2, 4.2],
+  ["couch", "Couch and table", "a small VIP spot", 2.4, 2.1],
+  ["bar", "Bar with stools", "a 5 m bar, six stools", 5, 1.5],
+  ["dj", "DJ booth and speakers", "a riser, the booth, speakers on subs", 6.6, 2.4],
+];
+async function addSet(kind, at) {
+  const r = await run("venue_set", { kind, ...(at || {}) }, { toast: `${SETS.find((x) => x[0] === kind)[1]} added` });
   if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
 }
 
@@ -672,6 +690,8 @@ function renderInspector(sel) {
   } else if (s.type === "object") {
     const o = (venue().objects || []).find((x) => x.id === s.id);
     if (!o) { gone(); return; }
+    const mates = s.alone ? [] : editor.setOf(s.id);
+    if (mates.length) { box.replaceChildren(...setBody(s, mates)); itemPicked(true); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
     const name = h("input", { type: "text", value: o.name || "", placeholder: o.kind });
     name.addEventListener("change", () => upd({ name: name.value }));
@@ -878,6 +898,31 @@ async function insertPod(p) {
   if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
 }
 
+/** A picked set: moved, turned, copied and taken away as one; each piece can
+ *  still be picked by itself to change it. */
+function setBody(s, mates) {
+  const names = mates.map((o) => o.name || o.kind.replace("_", " "));
+  const has = (k) => mates.some((o) => o.kind === k), kind = has("dj_booth") ? "dj" : has("rope") ? "vip" : has("couch") ? "couch" : has("bar") ? "bar" : "";
+  const turn = (deg) => run("venue_set_move", { id: s.id, turn: deg });
+  const act = async (name, params) => { await run(name, { id: s.id, ...params }, { toast: true }); };
+  return [
+    h("div.vi-title", kind ? SETS.find((x) => x[0] === kind)[1] : "A set of furniture"),
+    h("div.vi-sub", `${mates.length} pieces, moved as one. Drag the arrows, or the ring to turn it.`),
+    h("div.row-btns",
+      h("button.btn.small", { onclick: () => turn(-45) }, "Turn left"),
+      h("button.btn.small", { onclick: () => turn(45) }, "Turn right"),
+      h("button.btn.small", { title: "The same set beside this one", onclick: async () => {
+        const r = await run("venue_duplicate", { id: s.id, dx: 0, dz: r2((s.set ? s.set.d : 3) + 0.4), whole: true }, { toast: true });
+        if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
+      } }, "Duplicate")),
+    h("div.lib-head", "Pick one piece to change it"),
+    h("div.arr-chips", ...mates.map((o, i) => h("button.chip", { type: "button", onclick: () => editor.select({ type: "item", id: o.id, alone: true }) }, names[i]))),
+    h("div.row-btns",
+      h("button.btn.small", { title: "Each piece on its own again", onclick: () => act("venue_set_apart") }, "Take apart"),
+      h("button.btn.small.danger", { onclick: async () => { await act("venue_remove", { whole: true }); editor.select(null); } }, "Delete the set")),
+  ];
+}
+
 function copiesBtn(id, what, axis) {
   return h("button.btn.small", {
     title: `Make copies of this ${what} in a row`,
@@ -920,10 +965,57 @@ function icon(kind) {
   return h("span.lib-ic", { "aria-hidden": "true", html: `<svg viewBox="0 0 24 24"><path d="${ICON[kind] || ICON.wall}"/></svg>` });
 }
 
+/** A tile of the library that can also be dragged into the room: its size
+ *  shows on the floor under the pointer, and it is put where it is let go.
+ *  (Pointer events, so a finger or a pen drags too.) */
+function dragIn(el, it) {
+  if (!it.size) return el;
+  let dragged = false;
+  el.addEventListener("click", (e) => { if (dragged) e.stopImmediatePropagation(); }, true);
+  el.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || el.disabled) return;
+    const dom = stage.renderer.domElement, from = [ev.clientX, ev.clientY];
+    let tag = null, at = null;
+    const move = (e) => {
+      if (!tag) {
+        if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) return;
+        // a finger going up or down scrolls the list; sideways takes the thing out
+        if (e.pointerType === "touch" && Math.abs(e.clientY - from[1]) > Math.abs(e.clientX - from[0])) return stop();
+        tag = h("div.lib-drag", (el.querySelector("b") || el.querySelector("span:last-child")).textContent);
+        document.body.append(tag);
+      }
+      e.preventDefault();
+      tag.style.left = `${e.clientX + 14}px`;
+      tag.style.top = `${e.clientY + 14}px`;
+      at = editor.showDrop(document.elementFromPoint(e.clientX, e.clientY) === dom ? e : null, ...it.size);
+      tag.classList.toggle("on", !!at);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", stop);
+      editor.showDrop(null);
+      if (tag) tag.remove();
+    };
+    const up = () => {
+      const put = at, moved = !!tag;
+      stop();
+      if (!moved) return;                              // a tap: the click does it
+      dragged = true;
+      setTimeout(() => { dragged = false; }, 0);         // (a click that follows letting go is not a tap)
+      if (put) it.run(put);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", stop);
+  });
+  return el;
+}
+
 let findText = "";
 async function paintAdd(box) {
-  const rig = RIG_ADD.map(([k, l, hint]) => ({ k, l, hint, run: () => addItem(k, l) }));
-  const split = OBJECT_ADD.reduce((a, x) => { if (x === "-") a.push([]); else a[a.length - 1].push({ k: x[0], l: x[1], run: () => addItem(...x) }); return a; }, [[]]);
+  const rig = RIG_ADD.map(([k, l, hint]) => ({ k, l, hint, run: (at) => addItem(k, l, at), size: [defaults(k).b[0] - defaults(k).a[0] || 0.6, 0.4] }));
+  const split = OBJECT_ADD.reduce((a, x) => { if (x === "-") a.push([]); else a[a.length - 1].push({ k: x[0], l: x[1], run: (at) => addItem(x[0], x[1], at), size: [defaults(x[0]).w || 1, defaults(x[0]).d || 1] }); return a; }, [[]]);
   const st = { k: "stage", l: "Stage deck", hint: "8 × 4 m, 60 cm high", disabled: !!venue().stage,
     run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }).then((r) => { if (r.ok) setTimeout(() => editor.select({ type: "stage" }), 250); }) };
   const shapes = [
@@ -941,21 +1033,24 @@ async function paintAdd(box) {
     findText = find.value;
     const q = findText.trim().toLowerCase();
     const groups = [["Rigging", rig], ["Shapes of truss", shapes], ["Pods (saved trusses with their lights)", pods], ["The room", [st, ...split[0]]], ["Club furniture", split[1] || []], ["Special", special]];
-    list.replaceChildren(...groups.flatMap(([name, items]) => {
+    const sets = SETS.filter(([, l, d]) => !q || `${l} ${d} set`.toLowerCase().includes(q));
+    const cards = !sets.length ? [] : [h("div.lib-head", "Ready-made corners"), h("div.lib-sets", ...sets.map(([k, l, d, w, dp]) => dragIn(h("button.lib-set", { type: "button", dataset: { set: k }, onclick: () => addSet(k) },
+      h("img", { src: `/img/rooms/set-${k}.webp`, alt: "", loading: "lazy", draggable: false }), h("span", h("b", l), h("em", d))), { size: [w, dp], run: (at) => addSet(k, at) })))];
+    list.replaceChildren(...cards, ...groups.flatMap(([name, items]) => {
       const hit = items.filter((it) => !q || (it.l + " " + (it.hint || "") + " " + it.k).toLowerCase().includes(q));
       if (!hit.length) return [];
-      return [h("div.lib-head", name), h("div.lib-grid", ...hit.map((it) => h("button.lib-tile", {
+      return [h("div.lib-head", name), h("div.lib-grid", ...hit.map((it) => dragIn(h("button.lib-tile", {
         type: "button", disabled: it.disabled, title: it.disabled ? "There is one already: click it in the room" : it.hint || it.l, onclick: () => it.run(),
-      }, icon(it.k), h("span", it.l.replace(/ [-(].*/, "")))))];
+      }, icon(it.k), h("span", it.l.replace(/ [-(].*/, ""))), it)))];
     }));
     if (!list.children.length) list.append(h("p.muted.small", "Nothing by that name: try another word."));
   };
   find.addEventListener("input", draw);
   find.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { const first = list.querySelector(".lib-tile:not([disabled])"); if (first) first.click(); }
+    if (e.key === "Enter") { const first = list.querySelector(".lib-set, .lib-tile:not([disabled])"); if (first) first.click(); }
   });
   draw();
-  box.replaceChildren(h("p.muted.small", "Tap a thing: it goes in the middle of the room, picked, ready to move."), find, list);
+  box.replaceChildren(h("p.muted.small", "Drag a thing to where it goes, or tap it: it is put in the room, picked, ready to move."), find, list);
   const got = await run("pod_list", {}, { silentError: true });
   pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `pod · ${p.lights} light${p.lights === 1 ? "" : "s"}`, run: () => insertPod(p) }));
   if (pods.length && list.isConnected) draw();
@@ -1063,22 +1158,10 @@ const rigDialog = (shape) => import("./rigdialog.js").then((m) => m.openRigDialo
 // the lights hung in it - to open again at the next gig there.
 const venues = () => (state.snap && state.snap.venues) || [];
 
-async function openTemplates(btn) {
-  const info = await run("venue_info", {}, { silentError: true });
-  const list = (info && info.templates) || [];
-  menu(btn, list.map((t) => ({ label: t.name, hint: `${t.size[0]} × ${t.size[1]} m, ${t.size[2]} m high`, run: async () => {
-    const yes = await confirmBox(t.name, "Replace this room, its stage, rigging, objects and zones with the template? Your lights stay (unhooked from the trusses that go). Undo brings it back.", { ok: "Use it" });
-    if (!yes) return;
-    await run("venue_template", { name: t.key }, { toast: true });
-    toPlan();
-    setTimeout(() => stage.fitRoom(), 400);
-  } })));
-}
-
 // what the set-up guide and venue settings open
 function venueTools(btn) {
   return {
-    templates: () => openTemplates(btn), walls: () => drawRoom(), room: () => openRoomDialog(), plan: () => $("#plan-file").click(),
+    templates: () => openRoomDialog(), walls: () => drawRoom(), room: () => openRoomDialog("shape"), plan: () => $("#plan-file").click(),
     model: () => (venue().shell ? openShell() : pickShellFile()), photo: roomFromPhoto,
     stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
@@ -1103,10 +1186,10 @@ function paintRoom(box) {
     h("div.arr-room", h("b", v.name || "This room"), h("span", size),
       h("span", `${n("rigging")} rigging · ${n("objects")} object${n("objects") === 1 ? "" : "s"} · ${n("zones")} zone${n("zones") === 1 ? "" : "s"} · ${((state.snap && state.snap.patch) || []).length} lights`)),
     h("h3", "The room"),
-    line("Shape and size…", "type its sizes, describe it in words, or start from a template", () => openRoomDialog()),
+    line("Choose a room…", "ten ready-made rooms, picked by picture", () => openRoomDialog()),
+    line("Shape and size…", "type its sizes, describe it in words, draw it or trace a plan", () => openRoomDialog("shape")),
     line("Name, floor, walls and sky…", "how it looks", (e) => openVenueSettings(tools(e))),
     line("Which way round…", "where the DJ is: the floor's DJ / back / left / right follow it", () => openWhichWay()),
-    line("Start from a template…", "club, basement, VIP lounge, warehouse, festival tent…", (e) => openTemplates(e.currentTarget)),
     h("h3", "Set up and check"),
     line("Set up step by step…", "room, stage, rigging, lights, check", (e) => openSetup(tools(e))),
     line("Check the plot…", "lights outside the room or not hung, low trusses, lights into walls", () => openPlotCheck(stage, editor)),
@@ -1286,6 +1369,7 @@ export function initVenuePanel(theStage) {
     moveLights: (moves, snap) => run("place_many", { moves, rig: snap ? snap.rig : null }, snap ? { toast: true } : {}),
     moveLight: (head, changes) => run("set_place", { head, ...changes }),
     updateItem: (id, changes) => run("venue_update", { id, changes }).then((r) => { askTurned(r); return r; }),
+    moveSet: (id, by) => run("venue_set_move", { id, ...by }),
     updateStage: (changes) => run("venue_stage", changes),
     updateUnderlay: (changes) => run("venue_underlay", changes),
     onMeasure,
@@ -1334,8 +1418,9 @@ export function initVenuePanel(theStage) {
       if (s.type === "rig" || s.type === "object" || s.type === "zone") {
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        confirmBox("Delete", "Delete this from the venue? Undo brings it back.", { ok: "Delete", danger: true })
-          .then((yes) => { if (yes) { run("venue_remove", { id: s.id }, { toast: true }); editor.select(null); } });
+        const whole = !!s.set;
+        confirmBox("Delete", whole ? "Delete the whole set? Undo brings it back." : "Delete this from the venue? Undo brings it back.", { ok: "Delete", danger: true })
+          .then((yes) => { if (yes) { run("venue_remove", { id: s.id, whole }, { toast: true }); editor.select(null); } });
       }
     } else if (ev.key === "Escape") {
       if (!arrangeBack(() => editor.select(null))) setArranging(false);

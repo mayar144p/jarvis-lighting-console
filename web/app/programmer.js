@@ -3,6 +3,7 @@ import { get } from "./api.js";
 import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
+import { openStarters } from "./starters.js";
 import { paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
 import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
@@ -1271,8 +1272,10 @@ function renderLooks(force = false) {
   const q = search.hidden ? "" : search.value.trim().toLowerCase();
   const shown = q ? presets.filter((p) => [p.name, ...(p.tags || []), ...(p.type_labels || p.types || [])].join(" ").toLowerCase().includes(q)) : presets;
   $("#preset-list").replaceChildren(...(shown.length ? shown.map(lookTile)
-    : [h("p.muted.small", presets.length ? `No look matches “${q}”.`
-      : "No looks yet. Set colours, positions or a movement on some lights, then Save… as a look.")]));
+    : presets.length ? [h("p.muted.small", `No look matches “${q}”.`)] : [h("div.looks-none",
+      h("p", h("b", "No looks yet")), h("p.muted", "Set colours, positions or a movement on some lights, then Save… as a look. Or start from a dozen made for the lights you have."),
+      h("button.btn", { type: "button", onclick: openStarters }, "Starter looks…"))]));
+  $("#starters-btn").hidden = !presets.length;
 }
 
 // A look's tile: its colours, name and what it holds; tap plays it.
@@ -1481,6 +1484,7 @@ export function initProgrammer() {
     sendColour(hex);
   });
   $("#look-search").addEventListener("input", () => renderLooks(true));
+  $("#starters-btn").addEventListener("click", openStarters);
   $$("#prog-tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   initWheels();
   initEffects();

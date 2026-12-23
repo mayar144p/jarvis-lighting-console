@@ -23,6 +23,8 @@
 /* a look: its colours along the top, its name and what it holds; a tap
    plays it, its ⋯ updates, renames, makes a button, deletes */
 .look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190px * var(--ctl)), 1fr)); gap: 8px; }
+.looks-none { grid-column: 1 / -1; display: grid; justify-items: start; gap: 8px; max-width: 460px; padding: 6px 0 10px; }
+.looks-none p { margin: 0; }
 .look-grid > p { grid-column: 1 / -1; margin: 0; }
 .look { position: relative; min-width: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
 .look:hover { background: var(--hover); }

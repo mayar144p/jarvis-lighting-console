@@ -292,7 +292,46 @@
 .room-plan .rp-dim { fill: var(--text-3); font: var(--t-xs) var(--font); }
 .room-words { width: 100%; resize: vertical; background: var(--base); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 8px; }
 .room-read p { margin: 4px 0; }
-.tpl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ctl)), 1fr)); gap: 8px; margin-top: 8px; }
+/* ready-made rooms: each by a photograph from the 3D */
+.rooms { display: grid; gap: 14px; }
+.room-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(168px * var(--ctl)), 1fr)); gap: 10px; }
+.room-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 0; border-radius: var(--r-float); background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
+.room-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--well); transition: filter .15s; }
+.room-card:hover img { filter: brightness(1.18); }
+.room-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--lit); }
+.room-card-text { display: grid; gap: 2px; padding: 9px 11px 11px; }
+.room-card b { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-weight: 600; }
+.room-card b i { color: var(--text-2); font-size: var(--t-s); font-style: normal; font-weight: 400; }
+.room-card small { color: var(--text-2); font-size: var(--t-s); line-height: 1.35; }
+.starters { grid-template-columns: repeat(auto-fill, minmax(calc(210px * var(--ctl)), 1fr)); }
+.starter { position: relative; opacity: .55; transition: opacity .15s; }
+.starter .rig-thumb { width: 100%; height: calc(118px * var(--ctl)); border-radius: 0; }
+.starter[aria-pressed="true"], .starter:hover, .starter:focus-visible { opacity: 1; }
+.starter-tick { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border: 1.5px solid var(--text-2); border-radius: 50%; background: var(--panel); }
+.starter[aria-pressed="true"] .starter-tick { border-color: var(--lit); background: var(--lit); }
+.starter[aria-pressed="true"] .starter-tick::after { content: ""; position: absolute; left: 7px; top: 3px; width: 4px; height: 9px; border: solid var(--lit-ink); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.starter-btns { display: flex; align-items: center; gap: 8px; }
+.rooms-foot { position: sticky; bottom: calc(-1 * var(--pad)); z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px 18px; margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--panel); }
+.rooms-foot[hidden], .rooms-walls[hidden] { display: none; }
+.rooms-pick { display: grid; gap: 2px; font-size: var(--t-s); }
+.rooms-pick b { font-size: var(--t-l); font-weight: 600; }
+.rooms-size { display: grid; grid-template-columns: repeat(3, calc(62px * var(--ctl))); gap: 6px; }
+.rooms-size input { width: 100%; }
+.rooms-walls { display: grid; gap: 5px; color: var(--text-2); font-size: var(--t-s); }
+.rooms-walls .fin { grid-template-columns: repeat(7, calc(50px * var(--ctl))); }
+@media (max-width: 1100px) { .rooms-foot { grid-template-columns: minmax(0, 1fr); } }
+/* what walls and floors are made of */
+.fin { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(68px * var(--ctl)), 1fr)); gap: 6px; }
+.fin-one { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: var(--t-xs); text-align: center; cursor: pointer; }
+.fin-one img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: var(--r); object-fit: cover; }
+.fin-one:hover { color: var(--text); }
+.fin-one[aria-checked="true"] { color: var(--text); font-weight: 600; }
+.fin-one[aria-checked="true"] img { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--lit); }
+.fin-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fin-head b { font-weight: 500; }
+.fin-head input[type="color"] { width: calc(36px * var(--ctl)); height: calc(22px * var(--ctl)); }
+.fin-field { grid-column: 1 / -1; display: grid; gap: 6px; }
+.fin-field > span { color: var(--text-2); font-size: var(--t-s); }
 .snd { display: flex; flex-direction: column; gap: 10px; }
 .snd-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(150px * var(--ctl)), 1fr)); gap: 8px; align-items: center; }
 .snd-meter { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; font-size: var(--t-s); color: var(--text-2); }

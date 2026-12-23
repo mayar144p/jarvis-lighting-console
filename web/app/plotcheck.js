@@ -1,6 +1,7 @@
 // Arrange: the plot check (what is wrong with the rig, each with a Show and,
 // where there is one, a Fix), the step-by-step room set-up, and the venue's
 // settings in one place.
+import { finishPicker } from "./finishes.js";
 import { outlineOf } from "/js/stage/venue.js";
 import { state } from "./store.js";
 import { run, select } from "./actions.js";
@@ -134,7 +135,7 @@ export function openPlotCheck(stage, editor) {
 
 // ------------------------------------------------------------ set-up
 const STEPS = [
-  { t: "The room", d: "Start from a template, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), trace a floor plan (a picture, PDF or DXF), or bring in a 3D model of the room (SketchUp's .dae, .glb, .obj, .stl)." },
+  { t: "The room", d: "Choose a ready-made room by its picture, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), trace a floor plan (a picture, PDF or DXF), or bring in a 3D model of the room (SketchUp's .dae, .glb, .obj, .stl)." },
   { t: "Stage and DJ", d: "Put in the stage deck and the DJ booth, then say which way round the room is: where the DJ stands and which way the crowd is." },
   { t: "Rigging", d: "Draw the trusses and pipes (two clicks, at their height), use the rigging library for frames and circles, or drop in a pod you saved." },
   { t: "Lights", d: "Drag lights from the fixture list onto a truss in the plan: they hang along it 50 cm apart. Drag them in the plan to move them; arrow keys nudge." },
@@ -151,7 +152,7 @@ export function openSetup(tools) {
   let close = null;
   const go = (fn) => () => { close(); fn(); };
   const acts = [
-    [["Start from a template…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan],
+    [["Choose a room…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan],
       ["From a photo or sketch…", tools.photo], ["3D model of the room…", tools.model]],
     [["Add the stage", tools.stage], ["Add the DJ booth", tools.booth], ["Which way round…", tools.whichWay]],
     [["Draw a truss…", tools.truss], ["Draw a pipe…", tools.pipe], ["Rigging library…", tools.rigging], ["Add…", tools.add]],
@@ -176,7 +177,6 @@ export function openSetup(tools) {
 }
 
 // ------------------------------------------------------------ settings
-const FLOORS = [["concrete", "Concrete"], ["wood", "Wood"], ["black", "Black (shiny)"], ["tiles", "Tiles"], ["carpet", "Carpet"], ["grass", "Grass"]];
 const CEILINGS = [["flat", "Flat ceiling"], ["open", "Open roof (beams)"], ["none", "No roof (outdoors)"]];
 const SKIES = [["night", "Night"], ["city", "City at night"], ["dusk", "Dusk"], ["overcast", "Overcast"], ["day", "Day"]];
 
@@ -188,10 +188,13 @@ export function openVenueSettings(tools) {
   const num = (val, step = 0.1) => h("input", { type: "number", step, min: 1, value: val });
   const name = h("input", { type: "text", value: v.name || "", placeholder: "e.g. Club Nova" });
   const w = num(room.width), d = num(room.depth), ht = num(room.height);
-  const floor = sel(FLOORS, room.floor || "concrete");
+  const floor = finishPicker("floor", room.floor || "concrete");
   const ceiling = sel(CEILINGS, room.ceiling || "flat");
   const sky = sel(SKIES, SKIES.some(([k]) => k === room.sky) ? room.sky : "night");
   const walls = h("input", { type: "color", value: room.wall_colour || "#3a3d45" });
+  let painted = false;                          // (a finish comes in its own colour until one is picked)
+  walls.addEventListener("input", () => { painted = true; });
+  const wall = finishPicker("wall", room.wall || "plaster");
   const shaped = (room.outline || []).length > 2;
   const f = (label, el) => h("label.vi-field", h("span", label), el);
   const close = sheet({
@@ -200,14 +203,16 @@ export function openVenueSettings(tools) {
       f("Name", name),
       shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Shape and size… for its height.") : null,
       shaped ? null : f("Width (m)", w), shaped ? null : f("Depth (m)", d), f("Height (m)", ht),
-      f("Floor", floor), f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Walls", walls),
+      f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Colour of the walls", walls),
+      h("div.fin-field", h("span", "Walls"), wall), h("div.fin-field", h("span", "Floor"), floor),
       h("div.row-btns", { style: { gridColumn: "1 / -1" } },
         h("button.btn.small", { onclick: () => { close(); tools.whichWay(); } }, "Which way round…"),
         h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Shape and size…"),
         h("button.btn.small", { onclick: () => { close(); tools.save(); } }, "Save the venue…"))),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
       h("button.btn.primary", { onclick: async () => {
-        const p = { name: name.value.trim() || undefined, height: +ht.value || undefined, floor: floor.value, ceiling: ceiling.value, wall_colour: walls.value };
+        const p = { name: name.value.trim() || undefined, height: +ht.value || undefined, floor: floor.value, ceiling: ceiling.value, wall: wall.value };
+        if (painted) p.wall_colour = walls.value;
         if (ceiling.value === "none") p.sky = sky.value;
         if (!shaped) Object.assign(p, { width: +w.value || undefined, depth: +d.value || undefined });
         const r = await run("venue_room", p, { toast: true });

@@ -50,6 +50,10 @@ ZONE_KINDS = ("dancefloor", "standing", "seating", "bar", "dj", "foh",
               # app/engine_zones.py holds every light off it
               "keepout")
 CEILINGS = ("flat", "open", "none")
+# what the walls are made of, and the colour each comes in until one is
+# chosen (drawn by web/js/stage/surfaces.js WALL_FINISH)
+WALLS = {"plaster": "#3a3d45", "brick": "#7d4234", "concrete": "#6b6e73", "wood": "#8b6238",
+         "drape": "#1d1e23", "metal": "#5c636d", "tiles": "#b9bec4"}
 # the sky over a venue with no roof (web/js/stage/sky.js); or the
 # operator's own 360-degree photo, "picture:upload:<id>" / "picture:<link>"
 SKIES = ("night", "city", "dusk", "overcast", "day")
@@ -114,7 +118,7 @@ def empty() -> dict:
             "room": {"width": 0.0, "depth": 0.0, "height": 0.0, "back": -1.0,
                      "cx": 0.0,
                      "outline": [], "ceiling": "flat", "floor": "concrete",
-                     "wall_colour": "#3a3d45"},
+                     "wall": "plaster", "wall_colour": "#3a3d45"},
             "stage": None, "zones": [], "rigging": [], "objects": [],
             "cameras": [], "crowd": {"style": "varied", "density": 0.45,
                                      "show": True},
@@ -182,7 +186,8 @@ def _clean_room(raw: dict) -> dict:
         "outline": _polygon(raw.get("outline")),
         "ceiling": ceiling if ceiling in CEILINGS else "flat",
         "floor": _text(raw.get("floor"), "concrete", 20),
-        "wall_colour": _colour(raw.get("wall_colour"), "#3a3d45"),
+        "wall": raw.get("wall") if raw.get("wall") in WALLS else "plaster",
+        "wall_colour": _colour(raw.get("wall_colour"), WALLS.get(raw.get("wall"), WALLS["plaster"])),
         "areas": _clean_areas(raw.get("areas")),
         "sky": _sky(raw.get("sky")),
         "sky_turn": round(_num(raw.get("sky_turn"), 0.0, -3600, 3600) % 360, 1),
@@ -275,6 +280,10 @@ def _clean_object(raw: dict, v: dict) -> dict | None:
     })
     if not item["colour"]:
         del item["colour"]
+    # the set it belongs to (app/roomsets.py): moved and turned as one
+    tag = _text(raw.get("group"), "", 24)
+    if tag:
+        item["group"] = tag
     if item["kind"] in ("screen", "panels", "projector"):
         # what the LED screen (or the projector) shows: the rig's colours, nothing, or a clip
         c = _text(raw.get("content"), "rig", 300)
@@ -1310,13 +1319,35 @@ TEMPLATES = {
     "club": ("Club", (16.0, 22.0, 5.5), _club),
     "small_club": ("Small club / bar", (10.0, 14.0, 3.6), _small_club),
     "lounge": ("Club with VIP lounge", (18.0, 24.0, 5.0), _lounge),
-    "basement": ("Basement club (low ceiling, pillars)", (12.0, 18.0, 3.0), _basement),
+    "basement": ("Basement club", (12.0, 18.0, 3.0), _basement),
     "warehouse": ("Warehouse rave", (30.0, 40.0, 9.0), _warehouse),
     "tent": ("Festival tent", (30.0, 40.0, 12.0), _tent),
     "concert": ("Concert stage", (24.0, 32.0, 11.0), _concert),
     "theatre": ("Theatre", (16.0, 26.0, 9.0), _theatre),
     "ballroom": ("Ballroom / event", (20.0, 24.0, 5.0), _ballroom),
     "outdoor": ("Outdoor stage", (24.0, 30.0, 9.0), _outdoor),
+}
+
+
+# what is in each room, in a line (the cards of Make the room)
+_TEMPLATE_ABOUT = {
+    "club": "DJ on a stage, three trusses, a bar at the back",
+    "small_club": "A low stage, pipes to hang from, a bar down the side",
+    "lounge": "VIP booths behind a rope, a round bar, high tables",
+    "basement": "Low ceiling, pillars, pipes close over the floor",
+    "warehouse": "A wide stage and a truss grid over the crowd",
+    "tent": "A round big top on grass, a stage across one end",
+    "concert": "A deep stage, three trusses, a drape behind the band",
+    "theatre": "Bars over the stage, booms at its sides, rows of seats",
+    "ballroom": "Round tables, a dance floor, a small stage",
+    "outdoor": "A roofed stage in a field, open sky",
+}
+
+# each room's walls: their finish, and a colour where it isn't the finish's own
+_TEMPLATE_WALLS = {
+    "club": ("concrete", "#4c4f55"), "small_club": ("brick", None), "lounge": ("wood", None), "basement": ("brick", "#5e4a43"),
+    "warehouse": ("metal", None), "tent": ("drape", "#8f8a7c"), "concert": ("drape", None), "theatre": ("drape", "#4a1a1f"),
+    "ballroom": ("plaster", "#7a7062"),
 }
 
 
@@ -1334,6 +1365,8 @@ def template(name: str, width=None, depth=None, height=None) -> dict:
     v["name"] = label
     v["template"] = key
     rigs, objs, zones = build(v, W, D, H)
+    wall, colour = _TEMPLATE_WALLS.get(key, ("plaster", None))
+    v["room"].update({"wall": wall, "wall_colour": colour or WALLS[wall]})
     v["rigging"] = [r for r in rigs if r]
     v["objects"] = [o for o in objs if o]
     v["zones"] = [z for z in zones if z]
@@ -1341,7 +1374,8 @@ def template(name: str, width=None, depth=None, height=None) -> dict:
 
 
 def template_list() -> list[dict]:
-    return [{"key": k, "name": label, "size": list(size)}
+    return [{"key": k, "name": label, "size": list(size), "about": _TEMPLATE_ABOUT.get(k, ""),
+             "wall": None if k == "outdoor" else _TEMPLATE_WALLS.get(k, ("plaster", None))[0]}
             for k, (label, size, _) in TEMPLATES.items()]
 
 

@@ -9,7 +9,8 @@
  * screen never sets a colour or a size of its own - it uses these names.
  *
  * What a colour means, everywhere:
- *   the desk's face is neutral charcoal: no tint, nothing glows
+ *   the desk's face is neutral charcoal: no tint; only a button that is
+ *   playing glows, in the colour of the light it makes
  *   lit   (a warm white)   what is selected or switched on, like a lit key
  *   red   live output, record, danger      amber  blind, careful
  *   green GO, running, fine
@@ -113,8 +114,9 @@
   --s-pink: #c85d9b;
   --s-grey: #686b70;
 
-  /* shape: one corner for controls, one for what floats */
+  /* shape: one corner for controls, a smaller one inside them, one for what floats */
   --r: 4px;
+  --r-s: 3px;
   --r-float: 8px;
   --shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
 

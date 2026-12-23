@@ -117,6 +117,7 @@ export class VenueEditor {
     if (!ok) return;
     let r = 0.6;
     if (s.type === "rig" && s.item) r = Math.hypot(s.item.a[0] - s.item.b[0], s.item.a[2] - s.item.b[2]) / 2 + 0.5;
+    else if (s.set) r = Math.hypot(s.set.w, s.set.d) / 2 + 0.2;
     else if (s.type === "object" && s.item) r = Math.max(s.item.w || 1, s.item.d || 1) / 2 + 0.5;
     const p = this.proxy.position;
     this.rotKnob.position.set(p.x + r * 0.71, p.y + 0.02, p.z - r * 0.71);
@@ -207,7 +208,7 @@ export class VenueEditor {
     if (mode === "rotate") {
       this.tc.showX = s.type === "light";           // a rig turns flat (seen from above); stand it up from the panel
       this.tc.showZ = false;
-    } else if (s && (s.type === "zone" || s.type === "underlay" || s.type === "stage" || s.type === "vertex")) {
+    } else if (s && (s.type === "zone" || s.type === "underlay" || s.type === "stage" || s.type === "vertex" || s.set)) {
       this.tc.showY = false;                    // these live on the floor
     }
     this.stage.dirty = true;
@@ -277,9 +278,29 @@ export class VenueEditor {
       // the same way, so the gizmo goes back onto where it now is - it was
       // left where the drag ended (the room had stopped the piece short)
       if (!this._item(s.id)) return this.clear();
-      return this.select({ type: "item", id: s.id }, { silent: true });
+      return this.select({ type: "item", id: s.id, alone: s.alone }, { silent: true });
     }
     this.select(s, { silent: true });
+  }
+
+  /** The set of furniture an object belongs to (a VIP corner...), itself
+   *  with it: [] when it is on its own. */
+  setOf(id) {
+    const all = this.venue.objects || [], one = all.find((o) => o.id === id);
+    const mates = one && one.group ? all.filter((o) => o.group === one.group) : [];
+    return mates.length > 1 ? mates : [];
+  }
+
+  /** The middle of a set on the floor and its size (the engine's own sum:
+   *  app/roomsets.py extent), so a turn lands where it was shown. */
+  _setBox(pieces) {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const o of pieces) {
+      const a = (o.rot || 0) * Math.PI / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      const w = (o.w * cs + o.d * sn) / 2, d = (o.w * sn + o.d * cs) / 2;
+      b[0] = Math.min(b[0], o.x - w); b[1] = Math.min(b[1], o.z - d); b[2] = Math.max(b[2], o.x + w); b[3] = Math.max(b[3], o.z + d);
+    }
+    return { x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2, w: b[2] - b[0], d: b[3] - b[1], y: Math.min(...pieces.map((o) => o.y || 0)) };
   }
 
   _item(id) {
@@ -366,8 +387,15 @@ export class VenueEditor {
         if (!opts.silent) this._frameRig(a, b);
       } else if (found.key === "objects") {
         sel.type = "object";
-        p.position.set(it.x, it.y || 0, it.z);
-        p.rotation.y = -(it.rot || 0) * Math.PI / 180;
+        const set = sel.alone ? [] : this.setOf(it.id);
+        sel.set = set.length ? this._setBox(set) : null;
+        if (sel.set) {
+          p.position.set(sel.set.x, sel.set.y, sel.set.z);
+          this._outline(sel.set);
+        } else {
+          p.position.set(it.x, it.y || 0, it.z);
+          p.rotation.y = -(it.rot || 0) * Math.PI / 180;
+        }
       } else {
         sel.type = "zone";
         const cx = it.points.reduce((a, q) => a + q[0], 0) / it.points.length;
@@ -391,6 +419,35 @@ export class VenueEditor {
     this._applyMode();
     this._placeRotKnob();
     if (!opts.silent && this.hooks.onSelect) this.hooks.onSelect(this.sel);
+  }
+
+  /** A line on the floor round a picked set. */
+  _outline(b) {
+    const w = b.w / 2 + 0.12, d = b.d / 2 + 0.12;
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[-w, -d], [w, -d], [w, d], [-w, d], [-w, -d]].map(([x, z]) => new THREE.Vector3(x, 0.03, z))),
+      new THREE.LineBasicMaterial({ color: 0x4fd0ee, toneMapped: false, depthTest: false }));
+    line.position.set(b.x, b.y, b.z);
+    line.renderOrder = 10;
+    line.raycast = () => {};
+    this.handles.add(line);
+  }
+
+  /** Where a thing dragged in from the library would land: its size drawn on
+   *  the floor under the pointer; `null` takes it away. */
+  showDrop(ev, w = 1, d = 1) {
+    if (this.dropMark) { this.overlay.remove(this.dropMark); this.dropMark.geometry.dispose(); this.dropMark = null; }
+    this.stage.dirty = true;
+    const at = ev && this.floorPoint(ev);
+    if (!at) return null;
+    const box = this._roomBox();
+    if (box) { at.x = Math.max(box.x0, Math.min(box.x1, at.x)); at.z = Math.max(box.z0, Math.min(box.z1, at.z)); }
+    if (!this.dropMat) this.dropMat = new THREE.MeshBasicMaterial({ color: 0x4fd0ee, transparent: true, opacity: 0.35, toneMapped: false, depthTest: false, side: THREE.DoubleSide });
+    this.dropMark = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.dropMat);
+    this.dropMark.rotation.x = -Math.PI / 2;
+    this.dropMark.position.set(at.x, 0.03, at.z);
+    this.dropMark.renderOrder = 12;
+    this.overlay.add(this.dropMark);
+    return { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
   }
 
   _handle(key, pos) {
@@ -546,6 +603,8 @@ export class VenueEditor {
       s.group = g;
       s.group0 = g ? g.position.clone() : null;
       s.groupRot0 = g ? g.rotation.y : 0;
+      s.pieces = !s.set ? [] : this.setOf(s.id).map((o) => this.stage.built.items.get(o.id)).filter(Boolean)
+        .map((m) => ({ g: m, pos: m.position.clone(), rot: m.rotation.y }));
     } else if (s.type === "light") {
       const inst = this.stage.fixtures.get(s.head);
       s.others = (this.hooks.selectedHeads ? this.hooks.selectedHeads() : [s.head])
@@ -622,6 +681,14 @@ export class VenueEditor {
         this.handles.children.forEach((m, i) => m.position.set(...(i === 0 ? it.a : it.b)).add(dd));
         s.dd = dd;
       }
+    } else if (s.type === "object" && s.set) {
+      // the whole set, turned about its middle
+      const yaw = yawOf(this.proxy) - s.startYaw, Y = new THREE.Vector3(0, 1, 0);
+      for (const m of s.pieces) {
+        m.g.position.copy(m.pos).sub(s.start).applyAxisAngle(Y, yaw).add(this.proxy.position);
+        m.g.rotation.y = m.rot + yaw;
+      }
+      for (const l of this.handles.children) { l.position.copy(this.proxy.position); l.rotation.y = yaw; }
     } else if (s.type === "object" && s.group) {
       s.group.position.copy(s.group0).add(d);
       s.group.rotation.y = s.groupRot0 + (yawOf(this.proxy) - s.startYaw);
@@ -687,6 +754,9 @@ export class VenueEditor {
         const end = (e) => [r3(e[0] + m[0]), r3(Math.max(0, e[1] + m[1])), r3(e[2] + m[2])];
         H.updateItem && H.updateItem(s.id, { a: end(it.a), b: end(it.b) });
       }
+    } else if (s.type === "object" && s.set) {
+      const turn = Math.round(-(yawOf(this.proxy) - s.startYaw) * 180 / Math.PI);
+      if (Math.hypot(d.x, d.z) > 0.005 || turn) H.moveSet && H.moveSet(s.id, { dx: r2(d.x), dz: r2(d.z), turn });
     } else if (s.type === "object") {
       // its heading in -180..180 (the engine keeps -360..360)
       let rot = Math.round(-yawOf(this.proxy) * 180 / Math.PI);

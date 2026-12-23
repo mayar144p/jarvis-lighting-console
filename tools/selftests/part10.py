@@ -71,6 +71,13 @@ def test_peek() -> None:
             green = e.peek({"button": ids["Green"]})
             check("a colour button on dark lights: shown lit, or there would be nothing to see",
                   any(r["hex"] == "#00ff00" and r["a"] > 0.5 for r in green["rows"]) and green["lit"], str(green["lit"]))
+            # a running button's own picture: only it, whatever else is on
+            e.act("select_heads", heads=movers); e.act("set_intensity", level=100); e.act("set_colour", hex="#0000ff")
+            both, alone = e.peek({"button": ids["Green"]}), e.peek({"button": ids["Green"], "alone": True})
+            blue = lambda d: [r["n"] for r in d["rows"] if r["hex"] == "#0000ff" and r["a"] > 0.5]
+            check("a button's own picture is only what it does, not what else is on", not blue(alone) and any(r["a"] > 0.5 for r in alone["rows"])
+                  and (blue(both) or any(r["hex"] == "#00ff00" for r in both["rows"])), str([blue(both), blue(alone)]))
+            e.act("clear_programmer"); e.act("select_heads", heads=[2])
             check("a GO button: the cue it would play", e.peek({"button": ids["GO"]})["name"] == "Red", "")
             e.act("clear_selection")
             was = desk()
@@ -263,3 +270,146 @@ def test_rehang() -> None:
         # nothing patched, nothing to do
         e2 = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s2")
         check("a room chosen before there are lights", e2.act("venue_template", name="club")["ok"], "")
+
+
+def test_rooms_and_sets() -> None:
+    """Rooms chosen by picture, the wall finishes, and the sets of furniture."""
+    from app import engine as eng, roomsets as R, venue as V
+    print("Rooms by picture, walls, and furniture in sets")
+    pics = ROOT / "web" / "img" / "rooms"
+    js = (ROOT / "web" / "app" / "finishes.js").read_text(encoding="utf-8")
+    panel = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    names = [t["key"] for t in V.template_list()]
+    check("every ready-made room is offered, each with its picture",
+          names == list(V.TEMPLATES) and all((pics / f"{n}.webp").is_file() for n in names), str(names))
+    check("every one says how big it is and what is in it", all(t["size"] and t["about"] for t in V.template_list()), "")
+    check("every wall finish has its picture and its button",
+          all((pics / f"wall-{w}.webp").is_file() and f'"{w}"' in js for w in V.WALLS), str(list(V.WALLS)))
+    check("every set has its picture and its card",
+          all((pics / f"set-{k}.webp").is_file() and f'["{k}", ' in panel for k in R.SETS), "")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        r = e.act("venue_template", name="club", wall="brick")
+        check("a room with the walls asked for", r["ok"] and e.venue["room"]["wall"] == "brick", str(e.venue["room"]))
+        e.act("venue_room", wall="tiles")
+        check("the walls changed by themselves, the room as it was",
+              e.venue["room"]["wall"] == "tiles" and e.venue["room"]["width"] == V.TEMPLATES["club"][1][0], str(e.venue["room"]))
+        bad = e.act("venue_room", wall="cheese")
+        check("a finish there is none of: the walls stay", e.venue["room"]["wall"] == "tiles", str(bad)[:200])
+
+        def box(objs):
+            return R.extent(objs)
+
+        for name in V.TEMPLATES:
+            e.act("venue_template", name=name)
+            for kind in R.SETS:
+                had = [o["id"] for o in e.venue["objects"]]
+                r = e.act("venue_set", kind=kind)
+                new = [o for o in e.venue["objects"] if o["id"] not in had]
+                b, x = V.bounds(e.venue), box(new)
+                check(f"{name}: a {kind} set, whole and inside the room",
+                      r["ok"] and len(new) == len(R.SETS[kind][2]()) - (kind == "dj" and new[0]["y"] > 0.5) and len({o["group"] for o in new}) == 1
+                      and x[0] > b["x0"] - 0.3 and x[2] < b["x1"] + 0.3 and x[1] > b["z0"] - 0.3 and x[3] < b["z1"] + 0.3, str((x, b)))
+        e.act("venue_template", name="warehouse")
+        e.act("venue_set", kind="vip", x=2, z=20)
+        one = e.venue["objects"][-1]
+        tag = one["group"]
+
+        def pieces():
+            return [o for o in e.venue["objects"] if o.get("group") == tag]
+
+        def gaps(objs):
+            return [round(((p["x"] - q["x"]) ** 2 + (p["z"] - q["z"]) ** 2) ** 0.5, 2) for p in objs for q in objs]
+
+        was, apart = [dict(o) for o in pieces()], gaps(pieces())
+        r = e.act("venue_set_move", id=one["id"], dx=1.5, dz=-2)
+        check("moved as one", r["ok"] and all(abs(n["x"] - o["x"] - 1.5) < 0.01 and abs(n["z"] - o["z"] + 2) < 0.01
+                                             for n, o in zip(pieces(), was)), str(r))
+        e.act("venue_set_move", id=one["id"], turn=90)
+        check("turned as one, nothing pulled apart", max(abs(a - b) for a, b in zip(gaps(pieces()), apart)) < 0.03, "")
+        check("...each piece facing round with it", all(abs((n["rot"] - o["rot"] - 90 + 540) % 360 - 180) < 0.1 for n, o in zip(pieces(), was)), "")
+        e.act("undo")
+        check("one Undo for the turn", [o["rot"] for o in pieces()] == [o["rot"] for o in was], "")
+        e.act("venue_set_move", id=one["id"], dx=999)
+        check("it can't leave the room", max(o["x"] for o in pieces()) < V.bounds(e.venue)["x1"] + 3, "")
+        n = len(e.venue["objects"])
+        r = e.act("venue_duplicate", id=one["id"], dz=4, whole=True)
+        check("a copy is a set of its own", r["ok"] and r["group"] != tag and len(e.venue["objects"]) == n + 6 and len(pieces()) == 6, str(r)[:200])
+        e.act("venue_duplicate", id=one["id"], dx=1)
+        check("a copy of one piece is on its own", not e.venue["objects"][-1].get("group") and len(pieces()) == 6, "")
+        n = len(e.venue["objects"])
+        e.act("venue_remove", id=one["id"])
+        check("one piece taken out, the rest stay a set", len(e.venue["objects"]) == n - 1 and len(pieces()) == 5, "")
+        e.act("venue_remove", id=pieces()[0]["id"], whole=True)
+        check("the whole set taken away", len(e.venue["objects"]) == n - 6 and not pieces(), "")
+        left = next(o for o in e.venue["objects"] if o.get("group"))
+        tag = left["group"]
+        e.act("venue_set_apart", id=left["id"])
+        check("taken apart: the pieces stay, each on its own", not pieces() and any(o["id"] == left["id"] for o in e.venue["objects"]), "")
+        check("a set there is none of is refused", e.act("venue_set", kind="pool")["ok"] is False, "")
+
+
+def test_starter_looks() -> None:
+    """A dozen looks made for the rig; a look brings each light back as it was."""
+    from app import engine as eng, starters
+    print("Starter looks, and looks with a colour and an aim for each light")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        e.act("venue_template", name="club")
+        check("no lights: nothing offered, and it says so", e.act("starter_looks")["looks"] == [] and e.act("starter_keep")["ok"] is False, "")
+        e.act("add_heads", query="LED PAR 4ch", qty=6)
+        few = [x["key"] for x in e.act("starter_looks")["looks"]]
+        check("PARs alone: only what PARs can do", "stage" not in few and "sweep" not in few and "sunset" in few and len(few) >= 7, str(few))
+        movers = e.act("add_heads", query="Moving Head Spot", qty=6)["heads"]
+        hits = e.act("add_heads", query="strobe", qty=2)["heads"]
+        e.act("select_heads", heads=movers[:2])
+        e.act("set_intensity", level=30)
+        before = repr((e.programmer, e.fx, e.selected, e.presets, e.quick))
+        keys = [x["key"] for x in e.act("starter_looks")["looks"]]
+        check("with moving lights: all twelve", keys == [x[0] for x in starters.LOOKS] and len(keys) == 12, str(keys))
+        pics = e.look_pics({k: {"starter": k} for k in keys})["pics"]
+        check("each has a picture, and they all differ", all(pics[k] for k in keys) and len({repr(pics[k]["heads"]) for k in keys}) == 12, "")
+        check("looking at them changes nothing", repr((e.programmer, e.fx, e.selected, e.presets, e.quick)) == before, "")
+        r = e.act("starter_keep", keys=["duo", "sweep", "full"])
+        check("three kept: three looks, three buttons on their own page",
+              r["ok"] and [p["name"] for p in e.presets] == ["Blue and pink", "Slow sweep", "Everything white"]
+              and [b["label"] for b in e.quick if b["page"] == r["page"]] == ["Blue and pink", "Slow sweep", "Everything white"]
+              and e.quick_names[str(r["page"])] == "Looks", str(r))
+        check("...the lights untouched", set(e.programmer) == set(movers[:2]) and not e.fx and e.selected == movers[:2], "")
+        e.act("clear_programmer")
+        e.act("clear_selection")
+        e.act("include_preset", n=1)
+        look = {x["n"]: x for x in e._looks()}
+        pic = {x[0]: x for x in pics["duo"]["heads"]}
+        check("played, it is what the picture showed, light by light",
+              all(look[n]["hex"] == pic[n][2] and abs((look[n].get("pan") or 0) - ((pic[n] + [0])[3] or 0)) < 0.002 for n in pic), "")
+        check("two colours, and every moving light with its own aim",
+              len({look[n]["hex"] for n in movers}) == 2 and len({look[n]["pan"] for n in movers}) == 6, str([look[n]["pan"] for n in movers]))
+        check("the strobes stay out of it, except in the big white one",
+              all(look[n]["a"] == 0 for n in hits) and set(hits) <= set(e.presets[2]["head_list"]), "")
+        e.act("rename_preset", n=1, name="Pink night")
+        n = len(e.quick)
+        e.act("venue_template", name="warehouse")
+        r = e.act("starter_keep", keys=["duo"])
+        check("made anew for another room: the same look, the same name, no second button",
+              r["ok"] and len(e.presets) == 3 and e.presets[0]["name"] == "Pink night" and len(e.quick) == n, str(r))
+        # a look saved by hand keeps each light too
+        e.act("clear_programmer")
+        for h, c in zip(movers, ("#ff0000", "#00ff00", "#0000ff")):
+            e.act("select_heads", heads=[h])
+            e.act("set_colour", hex=c)
+        e.act("select_heads", heads=[movers[3]])
+        e.act("set_intensity", level=50)
+        e.act("clear_selection")
+        num = e.act("record_preset", name="RGB")["n"]
+        was = {k: dict(v) for k, v in e.programmer.items()}
+        e.act("clear_programmer")
+        e.act("include_preset", n=num)
+        check("a look with three colours comes back with three colours, and only what each light had",
+              {k: dict(v) for k, v in e.programmer.items()} == was, str(e.programmer)[:300])

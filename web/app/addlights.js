@@ -2,7 +2,7 @@
 // (with the address each light will get) and one key that adds all of it.
 import { get, post, modelBytes } from "./api.js";
 import { HAS_3D } from "./view3d.js";
-import { state } from "./store.js";
+import { patch, state } from "./store.js";
 import { run } from "./actions.js";
 import { h, menu, modal, toast, confirmBox } from "./ui.js";
 import { iconFor } from "./fixtures.js";
@@ -375,6 +375,7 @@ export function openAddDialog(query = "") {
         delete e.footprint;
         fixtures.push(e);
       }
+      const first = !patch().length;
       const r = await run("patch_list", { fixtures, hang: true });
       if (!r.ok) return;                       // (run says why; the list stays)
       used(list.map((x) => x.item));
@@ -382,6 +383,7 @@ export function openAddDialog(query = "") {
       toast(`${plural(n)} added`, "ok");
       close();
       offerLightTest((r.heads || [])[0]);
+      if (first) import("./starters.js").then((m) => m.offerStarters());
     } catch (err) {
       toast(err.message, "bad", 6000);
     } finally {

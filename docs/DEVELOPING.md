@@ -100,6 +100,7 @@ is the 15-minute check with real lights.
 │   ├── js/stage/          visualiser (models, materials, venue, editor, GDTF meshes)
 │   └── vendor/            three.js and pdf.js, vendored for offline use
 ├── tools/
+│   ├── roompics.mjs       photographs the rooms, walls and sets for the app
 │   ├── selftest.py        the test suite (runs tools/selftests/)
 │   ├── featurecheck.py    feature coverage report
 │   ├── artnet_loopback.py prove the UDP path locally

@@ -14,7 +14,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app import fixlib, riglib, roomshape
+from app import fixlib, riglib, roomsets, roomshape
 from app import venue as venue_mod
 from app.engine_base import UNDO_EXCLUDED, _attr_role, _clamp, _secrets_equal, _truthy, attr_domain
 
@@ -342,7 +342,7 @@ class RigMixin:
         "set_limits", "clear_limits", "set_orient", "line_up", "keep_out_here", "stay_in", "room_fit",
         "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
-        "venue_room", "venue_stage", "venue_add", "venue_update", "keep_facing", "venue_rig", "venue_orient",
+        "venue_room", "venue_stage", "venue_add", "venue_set", "venue_set_move", "venue_set_apart", "venue_update", "keep_facing", "venue_rig", "venue_orient",
         "venue_remove", "venue_underlay", "venue_shell",
         "stand_in", "set_grid", "panel_wall",
     })
@@ -637,10 +637,14 @@ class RigMixin:
             + (f" x {h:g} m high" if h else ""))
 
     def _a_venue_template(self, name="club", width=None, depth=None,
-                          height=None, keep_mounts=False, **_):
+                          height=None, wall=None, keep_mounts=False, **_):
         """Start from a ready-made room: club, small_club, warehouse,
         concert, theatre, ballroom or outdoor."""
         v = venue_mod.template(name, width, depth, height)
+        if wall and wall != v["room"]["wall"]:
+            if str(wall) not in venue_mod.WALLS:
+                raise ValueError(f"the walls are one of {', '.join(venue_mod.WALLS)}")
+            v["room"].update({"wall": str(wall), "wall_colour": venue_mod.WALLS[str(wall)]})
         old = venue_mod.normalise(self.venue)
         got = self._rehang(old, v) if not _truthy(keep_mounts) else {"moved": 0, "left": 0}
         self._set_venue_doc(v)
@@ -810,10 +814,14 @@ class RigMixin:
             self._a_select_heads(heads=made)
         return {"heads": made, "summary": f"{len(made)} light(s) copied: #{made[0]}" + (f"-{made[-1]}" if len(made) > 1 else "")}
 
-    def _a_venue_duplicate(self, id=None, dx=0.0, dz=2.0, lights=True, **_):
+    def _a_venue_duplicate(self, id=None, dx=0.0, dz=2.0, lights=True, whole=False, **_):
         """Copy one truss / pipe / object `dx`/`dz` m along - with the
         lights hung on it (new lights, next free addresses, hung the same
-        way) unless `lights` is false.  A pod: a truss and its lights."""
+        way) unless `lights` is false.  A pod: a truss and its lights.  `whole`: the
+        set of furniture it belongs to, as a set of its own."""
+        if _truthy(whole):
+            v, pieces = self._set_of(id)
+            return self._put_set(v, [{**o, "x": o["x"] + float(dx or 0), "z": o["z"] + float(dz or 0)} for o in pieces], "Copied the set")
         v = venue_mod.normalise(self.venue)
         where = venue_mod.find(v, str(id or ""))
         if not where or where[0] == "zones":
@@ -863,7 +871,8 @@ class RigMixin:
                 for m in [re.match(re.escape(base) + r"\s*(\d+)$", item.get("name") or "")] if m]
         top = max(nums or [1])
         for k in range(1, n):
-            raw = {kk: (list(vv) if isinstance(vv, list) else vv) for kk, vv in src.items() if kk != "id"}
+            raw = {kk: (list(vv) if isinstance(vv, list) else vv) for kk, vv in src.items()
+                   if kk != "id" and not (kk == "group" and key == "objects")}
             d = step * k
             if key == "rigging":
                 for end in ("a", "b"):
@@ -1007,18 +1016,25 @@ class RigMixin:
                                   id=got["id"])
 
     def _a_venue_room(self, width=None, depth=None, height=None, back=None,
-                      ceiling=None, floor=None, wall_colour=None,
+                      ceiling=None, floor=None, wall=None, wall_colour=None,
                       outline=None, name=None, sky=None, sky_turn=None, **_):
-        """The room's size, shape and surfaces; `sky` over a room with no
+        """The room's size, shape and surfaces (`wall`: plaster, brick,
+        concrete, wood, drape, metal or tiles, in `wall_colour`); `sky` over a room with no
         roof (ceiling "none"): night, city, dusk, overcast, day, or
         "picture:upload:<id>"; `sky_turn` turns it (degrees)."""
         v = venue_mod.normalise(self.venue)
         room = dict(v["room"])
         if sky is not None and str(sky) not in venue_mod.SKIES and not str(sky).startswith("picture:"):
             raise ValueError(f"the sky is one of {', '.join(venue_mod.SKIES)} (or a 360-degree picture)")
+        if wall is not None:
+            if str(wall) not in venue_mod.WALLS:
+                raise ValueError(f"the walls are one of {', '.join(venue_mod.WALLS)}")
+            # another finish comes in its own colour, unless one is asked for
+            if wall_colour is None and wall != room.get("wall"):
+                wall_colour = venue_mod.WALLS[str(wall)]
         for key, val in (("width", width), ("depth", depth), ("height", height),
                          ("back", back), ("ceiling", ceiling), ("floor", floor),
-                         ("wall_colour", wall_colour), ("outline", outline),
+                         ("wall", wall), ("wall_colour", wall_colour), ("outline", outline),
                          ("sky", sky), ("sky_turn", sky_turn)):
             if val is not None:
                 room[key] = val
@@ -1035,7 +1051,7 @@ class RigMixin:
         pulled = venue_mod.fit_inside(v)
         self._set_venue_doc(v)
         w, d, h = venue_mod.dims(v)
-        if sky is not None and all(x is None for x in (width, depth, height, back, ceiling, floor, wall_colour, outline)):
+        if sky is not None and all(x is None for x in (width, depth, height, back, ceiling, floor, wall, wall_colour, outline)):
             sk = v["room"]["sky"]
             where = "" if v["room"]["ceiling"] == "none" else " (it shows over a room with no roof)"
             return self._venue_result(f"the sky: {'your 360-degree picture' if sk.startswith('picture:') else sk}{where}")
@@ -1351,9 +1367,63 @@ class RigMixin:
                                      "hung from the ceiling" if _truthy(ceiling) else "") if x)
         return self._venue_result(f"{item['kind']} {item['id']}: {what or 'unchanged'}", item=item)
 
-    def _a_venue_remove(self, id=None, **_):
+    def _set_of(self, id) -> tuple[dict, list[dict]]:
+        """(the venue, the pieces of the set that object belongs to)."""
+        v = venue_mod.normalise(self.venue)
+        one = next((o for o in v["objects"] if o["id"] == str(id or "")), None)
+        if not one:
+            raise ValueError(f"no object {id!r}")
+        return v, [o for o in v["objects"] if o.get("group") and o.get("group") == one.get("group")] or [one]
+
+    def _a_venue_set(self, kind="vip", x=None, z=None, rot=None, **_):
+        """A set of furniture in one go: vip (couches, table, rope), couch (one
+        couch and a table), bar
+        (with stools) or dj (booth, speakers and subs), at x, z turned by
+        rot degrees; without them, where such a thing goes in this room."""
+        v = venue_mod.normalise(self.venue)
+        pieces = roomsets.build(v, str(kind), x, z, rot)
+        return self._put_set(v, pieces, roomsets.SETS[str(kind)][0])
+
+    def _put_set(self, v, pieces, words):
+        """The pieces added to the venue as one set, with a tag of its own."""
+        n = 1 + max([0, *(int(o["group"][3:]) for o in v["objects"] if re.fullmatch(r"set\d+", o.get("group") or ""))])
+        for p in pieces:
+            v, made = venue_mod.add_item(v, {**{k: x for k, x in p.items() if k != "id"}, "group": f"set{n}"})
+        self._set_venue_doc(v)
+        return self._venue_result(f"{words}: {len(pieces)} pieces, moved as one", id=made["id"], group=f"set{n}")
+
+    def _a_venue_set_move(self, id=None, dx=0.0, dz=0.0, turn=0.0, **_):
+        """The whole set an object belongs to moved (metres) and turned
+        about its middle (degrees)."""
+        v, pieces = self._set_of(id)
+        x0, z0, x1, z1 = roomsets.extent(pieces)
+        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+        b = venue_mod.bounds(v)                      # its middle stays in the room
+        nx = max(b["x0"], min(b["x1"], cx + float(dx or 0)))
+        nz = max(b["z0"], min(b["z1"], cz + float(dz or 0)))
+        for o, new in zip(pieces, roomsets.put([{**o, "x": o["x"] - cx, "z": o["z"] - cz} for o in pieces], nx, nz, float(turn or 0))):
+            v, _o = venue_mod.update_item(v, o["id"], {k: new[k] for k in ("x", "z", "rot")})
+        self._set_venue_doc(v)
+        return self._venue_result(f"moved the set ({len(pieces)} pieces)")
+
+    def _a_venue_set_apart(self, id=None, **_):
+        """A set taken apart: each piece is on its own again."""
+        v, pieces = self._set_of(id)
+        for o in pieces:
+            v, _o = venue_mod.update_item(v, o["id"], {"group": ""})
+        self._set_venue_doc(v)
+        return self._venue_result(f"{len(pieces)} pieces, each on its own")
+
+    def _a_venue_remove(self, id=None, whole=False, **_):
+        """Take one thing out of the room; `whole`: the set it belongs to."""
         if not id:
             raise ValueError("id is required")
+        if _truthy(whole):
+            v, pieces = self._set_of(id)
+            for o in pieces:
+                v = venue_mod.remove_item(v, o["id"])
+            self._set_venue_doc(v)
+            return self._venue_result(f"removed the set ({len(pieces)} pieces)", freed=[])
         v = venue_mod.remove_item(self.venue, str(id))
         freed = [h["head_no"] for h in self.patch
                  if (h.get("mount") or {}).get("rig") == str(id)]

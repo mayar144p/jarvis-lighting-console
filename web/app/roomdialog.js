@@ -1,6 +1,6 @@
 // Make the room: drawing it is one way among several.  A shape with its
 // sizes typed in, a room described in words (read offline, or by the AI
-// when there is a key), a template, a floor plan to trace, or drawing the
+// when there is a key), a ready-made one picked by its picture, a floor plan to trace, or drawing the
 // walls.  Every way shows the room before it is made, drawn from exactly
 // what the engine will build (venue_preview), so there is no second copy
 // of the shape maths here.
@@ -10,6 +10,7 @@ import { state } from "./store.js";
 import { h, toast } from "./ui.js";
 import { sheet } from "./arrangepanel.js";
 import { needs3d } from "./view3d.js";
+import { finishPicker } from "./finishes.js";
 
 const SHAPES = [
   ["rectangle", "Rectangle"], ["l", "L-shape"], ["t", "T-shape"], ["u", "U-shape"],
@@ -17,9 +18,6 @@ const SHAPES = [
 ];
 const KINDS = [["club", "Club"], ["small_club", "Small club / bar"], ["warehouse", "Warehouse"], ["concert", "Concert"],
   ["theatre", "Theatre"], ["ballroom", "Ballroom / event"], ["outdoor", "Outdoor"]];
-const TEMPLATES = [["club", "Club", "16 × 22 m"], ["small_club", "Small club / bar", "10 × 14 m"], ["warehouse", "Warehouse rave", "30 × 40 m"],
-  ["concert", "Concert stage", "24 × 32 m"], ["theatre", "Theatre", "16 × 26 m"], ["ballroom", "Ballroom / event", "20 × 24 m"],
-  ["outdoor", "Outdoor stage", "24 × 30 m"]];
 const EXAMPLES = [
   "a 12 x 8 m club, bar on the left, DJ booth on a 40 cm riser",
   "L-shaped warehouse 30 by 20 m, 8 m ceiling, 4 pillars, stage 10 x 5 m at the back",
@@ -82,7 +80,7 @@ function numField(label, value, opts = {}) {
   return [h("label.field", h("span", label), input), input];
 }
 
-export function openRoomDialog(start = "shape") {
+export function openRoomDialog(start = "template") {
   const hasRig = ((state.snap && state.snap.venue && state.snap.venue.rigging) || []).length > 0;
   const lights = ((state.snap && state.snap.patch) || []).length;
   const cur = (state.snap && state.snap.venue && state.snap.venue.room) || {};
@@ -148,7 +146,7 @@ export function openRoomDialog(start = "shape") {
       }
       kindF.hidden = !layout.checked;
       note.textContent = layout.checked
-        ? (lights ? `Replaces the rigging, objects and zones; your ${lights} light(s) stay patched (take them off their rigging).` : "Replaces the rigging, objects and zones with a starter layout that fits this shape.")
+        ? (lights ? `Replaces the rigging, objects and zones; your ${lights} light(s) hang on the new trusses by themselves.` : "Replaces the rigging, objects and zones with a starter layout that fits this shape.")
         : "Only the walls change: rigging and objects you have are moved inside, with the lights on them.";
       draw();
     };
@@ -213,18 +211,40 @@ export function openRoomDialog(start = "shape") {
       h("div.room-cols", out, preview));
   };
 
-  // ------------------------------------------------------------- template
+  // ----------------------------------------------------------- ready-made
   const templatePane = () => {
-    const [wF, w] = numField("Width m", "", { placeholder: "its own" });
-    const [dF, d] = numField("Depth m", "", { placeholder: "its own" });
-    const [hF, ht] = numField("Ceiling m", "", { placeholder: "its own", step: 0.1 });
-    return h("div",
-      h("p.muted.small", "A ready-made room with its rigging, stage and zones. Sizes are optional."),
-      h("div.form-grid", wF, dF, hF),
-      h("div.tpl-cards", ...TEMPLATES.map(([k, label, size]) => h("button.tpl-card", {
-        type: "button",
-        onclick: async () => done(await run("venue_template", { name: k, width: +w.value || null, depth: +d.value || null, height: +ht.value || null }, { toast: true })),
-      }, h("b", label), h("small", size)))));
+    const box = h("div.rooms");
+    const now = (state.snap && state.snap.venue && state.snap.venue.template) || "";
+    (async () => {
+      const info = await run("venue_info", {}, { silentError: true });
+      const list = (info && info.templates) || [];
+      let t = null;
+      const [wF, w] = numField("Width m", "", { min: 4 }), [dF, d] = numField("Depth m", "", { min: 4 }), [hF, ht] = numField("Ceiling m", "", { min: 2.2, step: 0.1 });
+      const walls = finishPicker("wall", "plaster");
+      const wallF = h("div.rooms-walls", h("span", "Walls"), walls);
+      const name = h("b"), use = h("button.btn.primary", { type: "button", onclick: () => make() }, "Use this room");
+      const foot = h("div.rooms-foot", h("div.rooms-pick", name,
+        h("span.muted", lights ? `Your ${lights} light${lights === 1 ? " goes" : "s go"} with it. Undo brings your room back.` : "The lights you add hang on its trusses.")),
+      h("div.rooms-size", wF, dF, hF), wallF, use);
+      const make = async () => done(await run("venue_template", {
+        name: t.key, width: +w.value || null, depth: +d.value || null, height: +ht.value || null, wall: t.wall ? walls.value : null }, { toast: true }));
+      const pick = (one) => {
+        t = one;
+        box.querySelectorAll(".room-card").forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.room === t.key)));
+        [w.value, d.value, ht.value] = t.size;
+        name.textContent = t.name;
+        wallF.hidden = !t.wall;
+        if (t.wall) walls.set(t.wall);
+        foot.hidden = false;
+      };
+      foot.hidden = true;
+      box.replaceChildren(h("div.room-cards", ...list.map((one) => h("button.room-card", { type: "button", dataset: { room: one.key }, "aria-pressed": "false",
+        onclick: () => pick(one), ondblclick: () => { pick(one); make(); } },
+      h("img", { src: `/img/rooms/${one.key}.webp`, alt: "", width: 720, height: 450, draggable: false }),
+      h("span.room-card-text", h("b", one.name, one.key === now ? h("i", "now") : null),
+        h("small", `${one.size[0]} × ${one.size[1]} m, ${one.size[2]} m high`), h("small", one.about))))), foot);
+    })();
+    return box;
   };
 
   // ----------------------------------------------------------- draw / plan
@@ -239,10 +259,11 @@ export function openRoomDialog(start = "shape") {
     h("p", "Upload a floor plan (image or PDF), set its scale by measuring one known wall, then trace the room on it."),
     h("div.row-btns", h("button.btn.primary", { onclick: () => { if (!needs3d("A floor plan")) return; close(); import("./venuepanel.js").then((m) => m.startPlanUpload()); } }, "Upload a floor plan…")));
 
-  const PANES = [["shape", "Shape & size", shapePane], ["describe", "Describe it", describePane], ["template", "Template", templatePane],
+  const PANES = [["template", "Ready-made", templatePane], ["shape", "Shape and size", shapePane], ["describe", "Describe it", describePane],
     ["draw", "Draw it", drawPane], ["plan", "Floor plan", planPane]];
   const show = (key) => {
     tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === key));
+    way.hidden = key === "template";                         // (its pictures show it)
     pane.replaceChildren(PANES.find((p) => p[0] === key)[2]());
   };
   tabs.append(...PANES.map(([k, label]) => h("button", { type: "button", dataset: { k }, onclick: () => show(k) }, label)));

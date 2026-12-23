@@ -252,6 +252,27 @@ add("pool", async () => {
   check("a dark light makes no pool", c0 < off + 8, `centre ${c0.toFixed(1)} vs away ${off.toFixed(1)}`);
 });
 
+add("slant-pool", async () => {
+  // a light low at one side, its pool stretched across the floor: whole, in haze or not
+  const far = [];
+  for (const haze of [0, 0.5]) {
+    await sc(async (haze) => {
+      const S = window.SC;
+      await S.scene({ venue: S.room(12, 12, 5),
+        fixtures: [{ head_no: 1, model: "Check light", body: S.body("par", 26), x: -4, y: 2.2, z: 6, stance: "stand", rot: [90, -38], kind: "floor" }],
+        looks: { 1: { hex: "#ffffff", a: 1 } }, options: { haze, house: 0, people: false }, camera: { pos: [0, 5, 14], target: [0, 0, 6] } });
+    }, haze);
+    await shot();
+    if (!haze) save("02-pool-slant");
+    far.push(await sc(() => { const l = window.stage._lightList[0], S = window.SC;
+      // just inside the far edge of the pool, along the floor
+      const half = Math.acos(l.cosO) * 0.8, down = Math.asin(-l.dir.y) - half, d = l.pos.y / Math.tan(down);
+      const [px, py] = S.at(l.pos.x + d, 0.002, l.pos.z);
+      return S.lum(px, py, 1); }));
+  }
+  check("a slanting pool reaches as far with no haze as in it", far[0] > 8, far.map((v) => v.toFixed(1)).join(" vs "));
+});
+
 add("beam", async () => {
   await downlight({ options: { haze: 0.8 } });
   save("03-beam-haze");

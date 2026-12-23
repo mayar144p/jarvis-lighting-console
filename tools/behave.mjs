@@ -490,7 +490,8 @@ console.log("Programming straight from the 3D");
   const mv = have.length >= 3 ? have.slice(0, 3) : (await act("add_heads", { query: "moving head wash", qty: 3 })).heads;
   await act("clear_programmer"); await act("select_heads", { heads: mv.slice(0, 2) }); await sleep(900);
   const rings = () => p3.evaluate(() => [...document.querySelectorAll(".aim-ring")].filter((e) => !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, +e.dataset.head]; }));
-  const lands = (n) => p3.evaluate((n) => { const s = window.hazeStage, l = s.landing(s.fixtures.get(n)); return [l.at.x, l.at.y, l.at.z]; }, n);
+  // (where it points on the floor, whatever table stands in its way)
+  const lands = (n) => p3.evaluate((n) => { const s = window.hazeStage, l = s.landing(s.fixtures.get(n)), d = l.at.clone().sub(l.from), at = l.from.clone().addScaledVector(d, d.y < -0.1 ? -l.from.y / d.y : 1); return [at.x, at.y, at.z]; }, n);
   // (the 3D draws in software here: give a busy computer time for the rings)
   let rr = await rings();
   for (let i = 0; i < 24 && rr.length < 2; i++) { await sleep(300); rr = await rings(); }

@@ -4,6 +4,7 @@
 //              room's own steps - its shape, lining up, the zones
 //   Connect    what the desk talks to: how each stands, and beside the list
 //              the settings of the one picked
+import { paintFinishes } from "./finishes.js";
 import { h, menu } from "./ui.js";
 import { state } from "./store.js";
 import { plotView } from "./plot.js";
@@ -96,12 +97,13 @@ function paintRoom(box, groups) {
         plot.el,
         h("div.rm-none", h("b", "Nothing hangs here yet"), h("span.muted", "Add the lights first: they show here, and you drag each to where it really hangs."),
           h("button.btn.primary", { type: "button", onclick: lazy("./dialogs.js", "openAddDialog") }, "Add lights…"))) : null,
-      h("aside.rm-side", h("div", { id: "room-steps" }), h("div.rm-rules", { id: "room-rules" }), h("div", { id: "room-sky" })));
+      h("aside.rm-side", h("div", { id: "room-steps" }), h("div", { id: "room-look" }), h("div.rm-rules", { id: "room-rules" }), h("div", { id: "room-sky" })));
     box.replaceChildren(page);
     import("./movepanel.js").then((m) => m.showRules());
   }
   page.classList.toggle("is-empty", !(snap().patch || []).length);
   paintSky(page.querySelector("#room-sky"));
+  paintFinishes(page.querySelector("#room-look"));
   const key = sign([{ name: "", steps }]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;

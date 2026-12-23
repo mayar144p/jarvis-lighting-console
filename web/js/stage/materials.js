@@ -393,6 +393,15 @@ const bounceAt = (wp, N, light, wrap = 0) => {
 const surfaceLight = (albedo, grid, sheen, mirror = false, finish = null) => Fn(() => {
   const wp = positionWorld;
   const N = normalize(normalWorld).toVar();       // (already turned to the side seen)
+  // a wall's finish lies along the wall itself (its own metres, whichever way
+  // it runs), and its relief leans the surface so raking light draws it
+  const wall = !!(finish && finish.relief);
+  const laid = wall ? attribute("uv", "vec2").div(finish.metres) : null;
+  if (wall) {
+    const lean = texture(finish.relief, laid).xy.mul(2).sub(1);
+    const T = normalize(cross(vec3(0, 1, 0), N));
+    N.assign(normalize(N.sub(T.mul(lean.x)).sub(vec3(0, 1, 0).mul(lean.y))));
+  }
   // (the room's own light comes from above and a little from one side: a
   // black speaker still shows its corners)
   const light = vec3(LIGHTS.uAmbient).mul(max(N.y, 0).mul(0.4).add(0.6).add(N.x.mul(0.13)).add(N.z.mul(0.07))).toVar();
@@ -448,8 +457,9 @@ const surfaceLight = (albedo, grid, sheen, mirror = false, finish = null) => Fn(
   const wear = float(1).toVar();                      // how much it mirrors here
   if (finish) {
     const a = abs(N);
-    const uv = select(a.y.greaterThan(max(a.x, a.z)), wp.xz, select(a.x.greaterThan(a.z), wp.zy, wp.xy)).div(finish.metres);
-    const f = texture(finish.map, uv);
+    const at = laid || select(a.y.greaterThan(max(a.x, a.z)), wp.xz, select(a.x.greaterThan(a.z), wp.zy, wp.xy)).div(finish.metres);
+    const f = texture(finish.map, at);
+    if (wall) alb.assign(mix(alb, vec3(dot(alb, LUMA)), f.b));
     alb.mulAssign(f.r.mul(2));
     wear.assign(f.g.mul(2));
   }
@@ -473,8 +483,9 @@ const surfaceLight = (albedo, grid, sheen, mirror = false, finish = null) => Fn(
       mirrored.assign(seen.mul(fres).mul(sheen).mul(wear));
     });
   }
-  // a hint of a gloss floor: the brightest pools bloom a little
-  const seen = alb.mul(light).add(light.mul(sheen).mul(0.04)).add(gloss.mul(sheen)).add(mirrored);
+  // a hint of a gloss floor: the brightest pools bloom a little (a polished
+  // floor shows the lenses, a worn or matt one hardly)
+  const seen = alb.mul(light).add(light.mul(sheen).mul(0.04)).add(gloss.mul(sheen.mul(sheen)).mul(wear)).add(mirrored);
   return select(LIGHTS.uLuxMap.greaterThan(0.5), luxFalse(lux.mul(CD_PER_UNIT)), seen);
 })();
 

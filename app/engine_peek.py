@@ -21,6 +21,7 @@ import hashlib
 import threading
 import time
 
+from app import starters
 from app.engine_support import HTP_ROLES
 
 PEEK_SECONDS = 4.0              # how much of a running effect is shown, over and over
@@ -141,11 +142,15 @@ class PeekMixin:
             r = s._a_include_palette(kind=what.get("kind"), palette=what["palette"])
             touched |= {n for n, row in s.programmer.items() if before.get(n) != row}
             name = str((s._by_number_or_name(s.palettes[r["kind"]], r["n"]) or {}).get("name") or "")
+        elif what.get("starter"):
+            s.programmer, s.fx = {}, []
+            played, name = starters.play(s, str(what["starter"]))
+            touched |= played
         elif what.get("fx"):
             r = s._a_run_fx(name=what["fx"], params=what.get("params") or {})
             name = str(r.get("label") or r.get("name") or what["fx"])
         else:
-            raise ValueError("say what to show: a cue, a look, a button, a palette or an effect")
+            raise ValueError("say what to show: a cue, a look, a button, a palette, a starter look or an effect")
         for f in s.fx:
             if f["id"] not in fx_before:
                 touched |= set(f.get("heads") or [])
@@ -194,8 +199,9 @@ class PeekMixin:
     def peek(self, what: dict) -> dict:
         """What the rig would look like with `what` played now: `rows` (every
         light, as the 3D's feed gives it) and, while something in it moves,
-        `steps`: what changes every `dt` seconds, to play over and over."""
-        s = self._stand_in()
+        `steps`: what changes every `dt` seconds, to play over and over.
+        `alone`: only it, without what is on now (a small picture)."""
+        s = self._stand_in(bare=bool((what or {}).get("alone")))
         touched, name = self._peek_apply(s, dict(what or {}))
         lit = self._peek_light_up(s, touched, what)
         s.blackout = False
@@ -229,7 +235,9 @@ class PeekMixin:
             return None if i is None else (self._tracked(pb, i), pb["stack"][i].get("fx"))
         if what.get("look") is not None:
             p = self._by_number_or_name(self.presets, what["look"])
-            return p and (p.get("values"), p.get("fx"), p.get("head_list"), p.get("types"))
+            return p and (p.get("values"), p.get("fx"), p.get("head_list"), p.get("types"), p.get("each"))
+        if what.get("starter"):
+            return (str(what["starter"]), self.venue)
         if what.get("button"):
             b = next((b for b in self.quick if b["id"] == what["button"]), None)
             return b if b and b["kind"] in self.LIGHT_KINDS else None

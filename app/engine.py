@@ -59,6 +59,7 @@ from app.engine_fxlayer import FxLayerMixin
 from app.engine_looks import LooksMixin
 from app.engine_peek import PeekMixin
 from app.engine_rehang import RehangMixin
+from app.engine_starters import StartersMixin
 from app.engine_move import MoveMixin
 from app.engine_output import OutputMixin
 from app.engine_patch import PatchMixin
@@ -122,7 +123,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, StartersMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,

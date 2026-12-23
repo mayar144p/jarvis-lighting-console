@@ -12,6 +12,7 @@ import { centreLines } from "./wire.js";
 import { surfaceMaterial, crowdMaterial } from "./materials.js";
 import { CASTER_LAYER } from "./shadows.js";
 import { furnish } from "./furniture.js";
+import { WALL_FINISH } from "./surfaces.js";
 import { personGeo, chairGeo, DANCING, STANDING, SEATED, AT_DECKS } from "./people.js";
 import { zoneOutline } from "../../app/zoneshape.js";
 import { ndiFeed } from "../ndi.js";
@@ -288,6 +289,13 @@ function latticeAlong(pts, size, triangle = false) {
   return out.filter(Boolean);
 }
 
+/** A wall, its finish laid on in metres from its foot. */
+function wallGeo(len, high) {
+  const g = new THREE.PlaneGeometry(len, high), at = g.attributes.uv;
+  for (let i = 0; i < at.count; i++) at.setXY(i, at.getX(i) * len, at.getY(i) * high);
+  return g;
+}
+
 /** Which curved pieces carry a chain hoist: along the top of each curved
  *  shape (a spiral hangs from its top turn), one about every 3 m. */
 function hoistedCurves(rigging) {
@@ -320,8 +328,10 @@ function mats(v) {
   return {
     floor: surfaceMaterial(FLOOR_COLOURS[v.room.floor] ?? FLOOR_COLOURS.concrete,
       { grid: FLOOR_GRID, sheen: FLOOR_SHEEN[v.room.floor] ?? 0.35, mirror: true, finish: v.room.floor in FLOOR_COLOURS ? v.room.floor : "concrete" }),
-    wall: surfaceMaterial(new THREE.Color(v.room.wall_colour || "#2a2c33").getHex(), { finish: "plaster" }),
+    wall: surfaceMaterial(new THREE.Color(v.room.wall_colour || "#2a2c33").getHex(),
+      { finish: (WALL_FINISH[v.room.wall] || WALL_FINISH.plaster)[0], sheen: (WALL_FINISH[v.room.wall] || WALL_FINISH.plaster)[1] }),
     ceiling: surfaceMaterial(0x24262b, { side: THREE.DoubleSide, finish: "plaster" }),
+    roof: surfaceMaterial(0x15171b, { side: THREE.DoubleSide, finish: "plaster" }),
     deck: surfaceMaterial(new THREE.Color((v.stage && v.stage.colour) || "#26272c").getHex(), { grid: 0.12, sheen: 0.6, finish: "deck" }),
     skirt: surfaceMaterial(0x17181c, { finish: "cloth" }),
     plain: surfaceMaterial(0x2e3036, { finish: "plaster" }),
@@ -872,7 +882,7 @@ export function buildVenue(venueIn, fixtures, opts = {}) {
     edgeParts.push(ax, 0.01, az, bx, 0.01, bz);
     if (outdoor) continue;
     edgeParts.push(ax, R.h, az, bx, R.h, bz, ax, 0, az, ax, R.h, az);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, R.h), M.wall);
+    const mesh = new THREE.Mesh(wallGeo(len, R.h), M.wall);
     mesh.position.set(mx, R.h / 2, mz);
     mesh.rotation.y = Math.atan2(-nx, -nz);                   // face into the room
     mesh.userData = { venueKind: "wall" };
@@ -916,7 +926,11 @@ export function buildVenue(venueIn, fixtures, opts = {}) {
       beams.push(boxGeo(R.w, 0.3, 0.15, R.cx, R.h + 0.15, z));
     }
     const roof = merged(beams, M.black);
-    if (roof) group.add(roof);
+    // the roof itself over the beams, dark (gone, with them, seen from above)
+    ceiling = new THREE.Group();
+    ceiling.add(new THREE.Mesh(polygonGeo(outline, R.h + 0.32, true), M.roof));
+    if (roof) ceiling.add(roof);
+    group.add(ceiling);
   }
 
   // the stage deck and its skirt

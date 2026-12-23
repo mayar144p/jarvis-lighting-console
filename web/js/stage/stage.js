@@ -1685,6 +1685,20 @@ export class Stage {
     return far < 999 ? origin.clone().addScaledVector(direction, far) : null;
   }
 
+  /** Where the pointer is on the bare room - its floor (at height `y`), a
+   *  wall, the ceiling - whatever stands in front: to drag along, so the
+   *  way doesn't jump when the pointer passes over a bar or a table. */
+  barePoint(ev, y = 0) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const { origin, direction } = this.raycaster.ray;
+    let far = hitDistance(this.planes, null, origin, direction, 1000, this.segments);
+    const level = direction.y < -1e-4 ? (y - origin.y) / direction.y : -1;
+    if (level > 0) far = Math.min(far, level);
+    return far < 999 ? origin.clone().addScaledVector(direction, far) : null;
+  }
+
   /** The light under a point of the screen (its number), or null. */
   headAt(clientX, clientY) {
     const inst = this._hit({ clientX, clientY });
@@ -1808,9 +1822,11 @@ export class Stage {
       if (ev.button !== 0) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const from = spots(), start = this.roomPoint(ev), own = from.get(Number(el.dataset.head));
+      const from = spots(), own = from.get(Number(el.dataset.head));
+      const lies = this.landing(this.fixtures.get(Number(el.dataset.head)));
+      const y = own && lies && lies.n.y > 0.5 ? own.y : 0, start = this.barePoint(ev, y);
       if (!start || !own) return;
-      d = { from, start, own, moved: false, x: ev.clientX, y: ev.clientY, last: null };
+      d = { from, start, y, moved: false, x: ev.clientX, y: ev.clientY, last: null };
       el.classList.add("held");
       try { el.setPointerCapture(ev.pointerId); } catch { /* old browsers */ }
     });
@@ -1818,9 +1834,9 @@ export class Stage {
       if (!d) return;
       if (!d.moved && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 3) return;
       d.moved = true;
-      const p = this.roomPoint(ev);
+      const p = this.barePoint(ev, d.y), one = ev.shiftKey ? this.roomPoint(ev) : null;
       if (!p) return;
-      d.last = move(d.from, p.clone().sub(d.start), ev.shiftKey ? p : null, true);
+      d.last = move(d.from, p.sub(d.start), one, true);
       this.opts.onAim(d.last, false);
     });
     const end = () => {
@@ -3233,20 +3249,21 @@ export class Stage {
       // the beam as light in the air (beams.js): the cone runs on past
       // where its centre lands, to where its far edge does, and the room's
       // depth ends it exactly - at a person, the truss, a wall at any angle
+      // (in haze or not: the pool on the floor reaches as far)
+      let far = len;
+      if (len < 39.5) {
+        const c = Math.cos(half), sn = Math.sin(half);
+        for (const [px, py] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const e = this._v3 || (this._v3 = new THREE.Vector3());
+          e.copy(b.dir).multiplyScalar(c).addScaledVector(rt, px * sn).addScaledVector(u2, py * sn).normalize();
+          far = Math.max(far, hitDistance(this.planes, this.boxes, b.origin, e, 40, this.segments) * c);
+        }
+      }
+      b.reach = far;
       b.vol.visible = volumetric;
       if (volumetric) {
         const v = b.vol.material.uniforms;
         const k = Math.tan(half);
-        let far = len;
-        if (len < 39.5) {
-          const c = Math.cos(half), sn = Math.sin(half);
-          for (const [px, py] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const e = this._v3 || (this._v3 = new THREE.Vector3());
-            e.copy(b.dir).multiplyScalar(c).addScaledVector(rt, px * sn).addScaledVector(u2, py * sn).normalize();
-            far = Math.max(far, hitDistance(this.planes, this.boxes, b.origin, e, 40, this.segments) * c);
-          }
-        }
-        b.reach = far;
         b.vol.position.copy(b.origin);
         b.vol.quaternion.setFromRotationMatrix(this._m4.makeBasis(rt, b.dir, u2));
         v.uOrigin.value.copy(b.origin);

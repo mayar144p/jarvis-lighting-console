@@ -389,35 +389,78 @@ function renderRail(pbs) {
   rel.title = n ? `Hold (or tap twice quickly) to release everything that is running: ${parts.join(" and ")}` : "Nothing is running";
 }
 
-// The dock on Buttons: the playbacks of this page as a row of small
-// executors above the buttons (name, what's on, level, GO, Flash) -
-// busking, GO stays on screen.  Only the ones that hold cues.
+// Play: the cue lists of this page above the buttons.  One of them large -
+// what is on with the time it has left, what GO brings, GO as tall as the
+// strip, to be read from across the booth - and the others beside it, small:
+// a tap on one makes it the large one.  Only the lists that hold cues.
+// (Which one is large never changes by itself, nor with a GO: a key that
+// moved under the finger would fire the wrong list.)
 const minis = [];
+let hero = null;
+const BIG_KEY = "haze.bigList";
+let bigPb = 0;
+try { bigPb = +localStorage.getItem(BIG_KEY) || 0; } catch (e) { /* private window */ }
+function makeBig(n) {
+  bigPb = n;
+  try { localStorage.setItem(BIG_KEY, String(n)); } catch (e) { /* private window */ }
+  setFocus(n);
+  renderMini((state.snap && state.snap.playbacks) || []);
+}
+// the keys of a list: GO, Flash and, on the large one, Back
+function miniKeys(slot, big) {
+  const flash = h("button.pbm-flash", { title: "Flash: full while held" }, "Flash");
+  const go = pressNow(h("button.pbm-go", { title: "GO: next cue" }, icon("go"), "GO"), () => { setFocus(slot.n); run("cue_go", { playback: slot.n }); });
+  wireFlash(flash, () => slot.n);
+  return h("div.pbm-btns", go, flash, big ? pressNow(h("button.pbm-back", { title: "Back one cue", "aria-label": "Back one cue" }, icon("back")),
+    () => { setFocus(slot.n); run("cue_back", { playback: slot.n }); }) : null);
+}
+function heroCard() {
+  const slot = { n: 0, shotsOf: 0 };
+  slot.tag = h("div.pbm-tag", h("span.pbm-n"), h("b"), h("span.pbm-level"));
+  slot.shots = h("div.pbm-shots");
+  slot.el = h("div.pbm.big", slot.shots, slot.tag, miniKeys(slot, true));
+  return slot;
+}
 function renderMini(pbs) {
   const row = $("#pb-mini");
   if (!row) return;
   if (!minis.length) {
+    hero = heroCard();
+    const rest = h("div.pbm-rest");
     for (let i = 0; i < PER_PAGE; i++) {
       const slot = { n: 0 };
       const name = h("b"), cue = h("small"), lvl = h("i.pbm-lvl"), pic = h("div.pbm-pic");
-      const flash = h("button.pbm-flash", { title: "Flash: full while held" }, "Flash");
-      const go = pressNow(h("button.pbm-go", { title: "GO: next cue" }, icon("go"), "GO"), () => { setFocus(slot.n); run("cue_go", { playback: slot.n }); });
-      const el = h("div.pbm", h("div.pbm-in", pic, h("div.pbm-top", h("span.pbm-n"), name), cue, h("div.pbm-bar", lvl), h("div.pbm-btns", go, flash)));
-      wireFlash(flash, () => slot.n);
-      minis.push(Object.assign(slot, { el, name, cue, lvl, pic, key: "" }));
-      row.append(el);
+      const pick = h("button.pbm-pick", { title: "Show this list large", onclick: () => makeBig(slot.n) });
+      const el = h("div.pbm", h("div.pbm-in", pic, h("div.pbm-top", h("span.pbm-n"), name), cue, h("div.pbm-bar", lvl), pick, miniKeys(slot)));
+      minis.push(Object.assign(slot, { el, name, cue, lvl, pic, pick, key: "" }));
+      rest.append(el);
     }
+    row.append(hero.el, rest);
   }
-  const page = pbs.slice((pbPage - 1) * PER_PAGE, pbPage * PER_PAGE);
-  let shown = 0;
+  const page = pbs.slice((pbPage - 1) * PER_PAGE, pbPage * PER_PAGE).filter((pb) => (pb.stack || []).length);
+  // the large one: the one picked, or the first that is a real list of cues
+  const main = page.find((pb) => pb.n === bigPb) || page.find((pb) => pb.stack.length > 1) || page[0];
+  row.hidden = !main;
+  if (!main) return;
+  if (hero.shotsOf !== main.n) {
+    hero.shotsOf = hero.n = main.n;
+    hero.cues = cueShots(main.n);
+    hero.shots.replaceChildren(hero.cues.el);
+  }
+  hero.cues.set(main);
+  hero.el.classList.toggle("active", !!main.active);
+  hero.tag.children[0].textContent = String(main.n);
+  hero.tag.children[1].textContent = cardName(main);
+  hero.tag.children[2].textContent = (main.level ?? 100) < 100 ? `at ${main.level}%` : "";
+  const others = page.filter((pb) => pb !== main);
+  row.classList.toggle("alone", !others.length);
+  row.style.setProperty("--pbm-cols", String(Math.ceil(others.length / 2) || 1));
   minis.forEach((m, i) => {
-    const pb = page[i];
-    const stack = (pb && pb.stack) || [];
-    m.el.hidden = !stack.length;
-    if (!stack.length) return;
-    shown++;
+    const pb = others[i];
+    m.el.hidden = !pb;
+    if (!pb) return;
     m.n = pb.n;
-    const cur = pb.index >= 0 ? stack[pb.index] : null;
+    const stack = pb.stack, cur = pb.index >= 0 ? stack[pb.index] : null;
     m.el.querySelector(".pbm-n").textContent = String(pb.n);
     m.name.textContent = cardName(pb);
     // the picture and the words: what GO brings next, or, at the end, what is on
@@ -427,12 +470,12 @@ function renderMini(pbs) {
       m.key = k;
       m.pic.replaceChildren(rigThumb({ cue: show.n, playback: pb.n }));
       m.el.dataset.peek = JSON.stringify({ cue: show.n, playback: pb.n });
-      m.cue.replaceChildren(...(cur ? [h("b", cueLabel(cur)), h("span", next ? `then ${cueLabel(next)}` : stack.length > 1 ? "the last one" : "")] : [h("span", `GO starts ${cueLabel(next)}`)]));
+      m.pick.setAttribute("aria-label", `Show ${cardName(pb)} large`);
+      m.cue.replaceChildren(...(cur ? [h("b", cueLabel(cur)), h("span", next ? `then ${cueLabel(next)}` : stack.length > 1 ? "the last one" : "")] : [h("span", stack.length > 1 ? `GO starts ${cueLabel(next)}` : "Off")]));
     }
     m.lvl.style.width = `${pb.level ?? 100}%`;
     m.el.classList.toggle("active", !!pb.active);
   });
-  row.hidden = !shown;
 }
 
 // The cues of the list in hand.  On the Cues page: under the cards, with

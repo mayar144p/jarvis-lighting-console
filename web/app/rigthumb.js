@@ -14,7 +14,7 @@ const rooms = new Map();                         // "w x h" -> {rig, scene, back
 
 /** The key of what a picture is of. */
 export const picKey = (w) => (w.cue !== undefined ? `c:${w.playback || 1}:${w.cue}` : w.look !== undefined ? `l:${w.look}`
-  : w.button ? `b:${w.button}` : `p:${w.kind}:${w.palette}`);
+  : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : `p:${w.kind}:${w.palette}`);
 
 const eye = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((list) => {
   for (const e of list) {
@@ -74,6 +74,59 @@ function paint(el, it) {
     [n, { a, rgb: rgbOf(hex), pan, tilt, zoom, cells, span: spans[n] }]));
   drawLights(ctx, r.scene, looks);
   el.classList.toggle("none", pic === null);
+  glow(el, looks);
+}
+
+// A button that is on glows in the light it makes: the colour most of its
+// light has, bright enough to be seen as a line round it.
+function glow(el, looks) {
+  const btn = el.closest(".qbtn");
+  if (!btn) return;
+  let r = 0, g = 0, b = 0;
+  for (const l of looks.values()) {
+    const [x, y, z] = l.rgb || [0, 0, 0], w = l.a || 0, sat = w * (0.15 + (Math.max(x, y, z) - Math.min(x, y, z)) / 255);
+    r += x * sat; g += y * sat; b += z * sat;
+  }
+  const top = Math.max(r, g, b);
+  if (!top) { btn.style.removeProperty("--glow"); btn.style.removeProperty("--glow-ink"); return; }
+  const c = [r, g, b].map((v) => Math.round(60 + v / top * 195));
+  btn.style.setProperty("--glow", `rgb(${c.join(" ")})`);
+  btn.style.setProperty("--glow-ink", c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 > 110 ? "var(--lit-ink)" : "var(--text)");
+}
+
+/** The picture played: what moves in `what` moves on it, until the function
+ *  this gives back is called. */
+export function playThumb(el, what) {
+  let on = true;
+  request("/api/console/peek", { ...what, alone: true }, { timeout: 4000 }).then((d) => {
+    const w = el.clientWidth, hh = el.clientHeight;
+    if (!on || !w || !hh || !(d.steps || []).length) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), ctx = el.getContext("2d"), r = roomAt(w, hh, dpr), t0 = performance.now(), frames = d.steps.length + 1;
+    const looks = new Map();
+    const put = ([n, a, hex, pan, tilt, zoom, cells]) => looks.set(n, { a, rgb: rgbOf(hex), pan, tilt, zoom, cells, span: spans[n] });
+    const first = d.rows.map((x) => [x.n, x.a, x.hex, x.pan, x.tilt, (x.beam || {}).zoom, x.cells && x.cells.map((c) => c.hex)]);
+    let at = -1;
+    const frame = () => {
+      if (!on || !el.isConnected) return;
+      const k = Math.floor((performance.now() - t0) / 1000 / d.dt) % frames;
+      if (k !== at) {
+        if (k < at || at < 0) { first.forEach(put); at = 0; }
+        while (at < k) d.steps[at++].forEach(put);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(r.back, 0, 0);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawLights(ctx, r.scene, looks);
+        if (k % 4 === 0) glow(el, looks);
+      }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  }).catch(() => { /* it stays the still picture */ });
+  return () => {
+    on = false;
+    const it = shown.get(el);
+    if (it) { it.mark = ""; paint(el, it); }
+  };
 }
 
 function ask() {

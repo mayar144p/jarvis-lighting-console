@@ -6276,7 +6276,7 @@ def test_arrange_turn_and_move() -> None:
     check("a truss slid sideways goes exactly where it's dragged: no ceiling snap, no joining ends",
           "const vertical = (ax !== \"XYZ\" && /Y/.test(ax))" in ed and "this._showJoint(null)" in ed)
     check("the gizmo stays on a piece the room stops, and goes back onto it after the update",
-          "this.proxy.position.copy(s.start).add(dd)" in ed and 'return this.select({ type: "item", id: s.id }, { silent: true })' in ed)
+          "this.proxy.position.copy(s.start).add(dd)" in ed and 'return this.select({ type: "item", id: s.id, alone: s.alone }, { silent: true })' in ed)
 
 
 def test_batch_e() -> None:
@@ -10616,7 +10616,7 @@ def test_clarity() -> None:
           "In a row across the stage" in lc and '"Arrange ▾"' in lc and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
-          and all(t in cb for t in ("Make the room…", "Rigging…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
+          and all(t in cb for t in ("Choose a room…", "Starter looks…", "Rigging…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
     check("...a query of several words finds by every word", "typed.every((w) => vocab.some((v) => v.startsWith(w)))" in cb, "")
     check("Settings keeps the desk's own, Connect has what it talks to; Show backups and Spare desk named apart",
           "export const CONNECT_PAGES" in st and "Venue" not in st.split("export const SETTINGS_PAGES")[1].split("];")[0] and '["backup", "Show backups"' in st and '["standby", "Spare desk"' in st

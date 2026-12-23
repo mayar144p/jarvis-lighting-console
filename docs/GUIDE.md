@@ -98,9 +98,12 @@ patched lights can use at all - no moving heads, no Position tab.
 **Play is not Live.** Play is a page; **Live** is only the output (**Go
 live…**, top right). On Play with the output still Blind, a bar says so.
 
-Play has the cue lists that hold cues with their GO at the top, the buttons
-page under them, big enough to hit in the dark (a hit holds while your finger
-is on it), and the group faders, each with its group's own lights, live, beside
+At the top is one cue list, large: what is on now with the time it has left,
+what comes next, and **GO**, **Flash** and back one cue. The names can be read
+from across the booth. Your other cue lists are small beside it, each with its
+own GO; click one to make it the large one. (It never changes by itself, so GO
+stays where your finger is.) Under them is the buttons page, big enough to hit
+in the dark, and the group faders, each with its group's own lights, live, beside
 it. (With many groups the faders grow narrower and all stay in reach.) While something plays, a slim strip says
 what: the song (or the track on the master deck), the part it is in with a bar
 running to the next part, and the autopilot (a new look every so many bars,
@@ -139,11 +142,25 @@ by hand.
 
 The stage sits in a real room: floor, walls, ceiling or an open roof, a stage
 deck, zones (dance floor, bar, seating, VIP, DJ, FOH) and the rigging lights
-go on. A fresh desk opens in a **club**. **Room → Room shape…** swaps in a
-template (club, small club, warehouse, concert stage, theatre, ballroom,
-outdoor stage), resizes the room or builds it from words. To add a stage, a bar, speakers or
-walls: **Arrange the room**, then **Add**.
+go on. A fresh desk opens in a **club**. **Room → Choose a room…** shows
+ten ready-made ones as pictures: club, small club, VIP lounge, basement,
+warehouse, tent, concert stage, theatre, ballroom, outdoor stage. Pick one,
+change its size and its walls if you like, **Use this room**. To build
+your own room, the same window makes one from its shape and size, from words, from a drawing or from a
+floor plan. To add a stage, a bar, speakers or walls: **Arrange the room**,
+then **Add**.
 
+* **Walls and floor.** Painted, brick, concrete, wood, drapes, metal or
+  tiles, on **Room → Walls and floor**; six floors beside them. A light
+  raking along bricks or drapes shows every edge and fold, as it does in the
+  real room.
+* **Ready-made corners.** At the top of **Add**: a VIP corner, a couch
+  with a table for a smaller one, a bar with stools, a DJ booth with its
+  speakers. (Single couches, booths, chairs and tables are under **Club
+  furniture**.) Tap one and it goes where such a
+  thing goes in your room, clear of what is there; or drag it to its place.
+  It moves and turns as one. Its panel has a button for each piece, to
+  change just that one, and **Take apart**.
 * **The lights go with the room.** Choose another room and every light finds
   its place in it: what hung goes on the truss that stands where its own one
   stood, shared out evenly; what stood on the stage goes on the new stage. One
@@ -274,7 +291,8 @@ one step back; **Done** leaves.
   guessed; **Room model…** moves, turns, scales or makes it see-through, and
   **Make the room its size** fits the room to it. A SketchUp **.skp** or a
   **DWG** has to be exported first (DAE, or DXF for a plan).
-* **Add** is one library, searched by typing: rigging (trusses, poles,
+* **Add** is one library, searched by typing; tap a thing, or drag it into
+  the room, on the plan or in 3D, to where it goes: rigging (trusses, poles,
   pipes, towers, ladders, stands, bases), the stage and objects (DJ booth,
   bars, speakers, subs, pillars, LED screens, risers, tables, seating,
   marks), your saved **pods** (a truss with its lights), and circles, arcs,
@@ -284,7 +302,7 @@ one step back; **Done** leaves.
   ceiling or not hung, lights pointing into a wall, trusses too low over the
   stage, each with **Show** and a fix), the **Rigging report** (loads,
   pick-up points, a parts list), **Name, floor, walls and sky**, Which way
-  round, templates, and saving.
+  round, ready-made rooms, and saving.
 * On the plans (Plan, Front, Side) drag a light to move it: it snaps to
   wall corners, truss ends, the stage, the centre line and other lights
   (Alt: free), and hangs on a truss it is dropped on. Arrow keys nudge 5 cm
@@ -352,7 +370,7 @@ physically is and who made it:
 * **Mirror floors.** A black dance floor, tiles or polished concrete shows
   the beams, the lenses, the truss and the screens reflected in it - sharp in
   a black floor, softer in concrete, stronger at a glancing angle than looking
-  straight down (the floor is set in Room → Room shape…).
+  straight down (the floor is chosen on the Room page).
 * **True colour.** The colour you pick on the desk is the colour on the
   screen, dim or bright: bright red stays red, green stays green. Only far
   brighter than the screen's white - a lens, the core of a narrow beam - does
@@ -490,7 +508,11 @@ each light in its place, with the colour and beam it gets. Rest the mouse on
 the button and the live picture above plays it, effects and all, without
 touching the lights.
 
-**How it plays:** **Hold** (on while pressed), **On / off**, or **Timed shot**.
+**A button that is on** glows in the colour of its light, says ON, and its
+picture plays what it does: a chase runs, a sweep moves.
+
+**How it plays:** **Hold** (on while pressed; a small ring in its corner),
+**On / off** (a small dot), or **Timed shot**.
 Buttons from older shows keep working as they did.
 
 A **Fader** tile can also be **Some lights**: pick the lights (the
@@ -529,7 +551,7 @@ tile off and on): its colour; its size, 1-4 buttons across and 1-4 down;
 its shape (rounded, square, pill, circle); its fill (outline, solid, glow);
 text size S-XL; *Name only* (no small line under it); *Blink while on*
 (slow, and still when the computer asks for less motion); one of 32 icons,
-or the icon alone. A lit button shows a dot as well as its colour.
+or the icon alone. A lit button says ON as well as its colour.
 **Layout** (in Edit) sets the page's grid: 4-12 buttons across (fewer =
 bigger), the rows, and the row height, for one page or every page.
 Right-click a button in Edit to **Copy look** and **Paste look** onto
@@ -566,6 +588,15 @@ them in five rows: your looks, the colours, the positions, the beams and the
 effects (effects you saved by name, step effects, and the paths you drew). Each
 tile has its number and its name; a look and a position show your rig with it
 on, a colour its colour, a beam its gobo.
+
+**Starter looks…** (on Program → Saved, on the Checklist, and offered when you
+add the first lights of a show) shows twelve looks made for the lights and the
+room you have, from doors open to the big white moment, each as a picture of
+your own rig; rest the pointer on one to see it move. Untick the ones you
+don't want and press **Keep**: they are saved as looks, with a button for each
+on a page called Looks. A rig without moving lights, or without colour, is
+offered the ones it can do. Moved the rig to another room? Open it again: the
+ones you kept are made anew for it.
 
 1. Select lights and set the look in the programmer.
 2. **Save…** → **As a colour palette…** (or position, or beam), or **As a
@@ -887,8 +918,8 @@ The desk aims a light from where it thinks the light hangs and which way it
 faces. In a real venue those are never exact, so line the rig up once per
 venue; it's saved with the show.
 
-1. **Build the room roughly.** Room → Room shape… → a template (club,
-   concert...), then the room size. In **Arrange**, put the trusses at their
+1. **Build the room roughly.** Room → Choose a room… (club,
+   concert...), with its real size. In **Arrange**, put the trusses at their
    real height and position (measure from the middle of the back wall:
    x across, z towards the audience, metres) and draw the dance floor zone.
 2. **Hang each light where it really is.** Drag it onto its truss, or type

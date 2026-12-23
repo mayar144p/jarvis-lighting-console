@@ -372,7 +372,7 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 .grp-dock { display: none; position: relative; min-height: 0; }
 body[data-bottom="groups"]:not([data-mode="live"]) .dock-body { display: none; }
 body[data-bottom="groups"]:not([data-mode="live"]) .grp-dock { display: flex; flex: 1; }
-body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, calc(188px * var(--ctl))); border-top: 1px solid var(--line); }
+body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, calc(150px * var(--ctl))); border-top: 1px solid var(--line); }
 body[data-mode="live"] .grp-dock.none { display: none; }
 body[data-mode="live"] .grp-dock.folded { height: calc(12px * var(--ctl)); }
 .grp-dock.folded .grp-masters { display: none; }

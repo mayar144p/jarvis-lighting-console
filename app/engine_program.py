@@ -1265,12 +1265,14 @@ class ProgrammerMixin:
         nums = {h["head_no"] for h in heads}
         values: dict[str, object] = {}
         used: list[int] = []
+        own: dict[int, dict] = {}
         for h in heads:
             row = {r: v for r, v in (self.programmer.get(h["head_no"]) or {}).items()
                    if r.split("@", 1)[0] in PRESET_ROLES and self.attr_group(r) in parts}
             if not row:
                 continue
             used.append(h["head_no"])
+            own[h["head_no"]] = row
             for role, value in row.items():
                 votes = values.setdefault(role, {})
                 votes.setdefault(repr(value), 0)
@@ -1290,6 +1292,15 @@ class ProgrammerMixin:
                     max(tally.items(), key=lambda kv: kv[1])[0])
             except (TypeError, ValueError):
                 continue
+        # what a light holds that is not what most of them do (its own aim, the
+        # second colour; None: nothing, though it could): each comes back as it was
+        each = {}
+        for h in heads:
+            row = own.get(h["head_no"])
+            if row:
+                d = {r: row.get(r) for r in collapsed if row.get(r) != collapsed[r] and r.split("@", 1)[0] in h["map"]}
+                if d:
+                    each[str(h["head_no"])] = d
         n = int(preset) if preset else max([p["n"] for p in self.presets] or [0]) + 1
         label = str(name).strip()[:32] or f"Look {n}"
         groups = sorted({self.attr_group(r) for r in collapsed})
@@ -1304,6 +1315,8 @@ class ProgrammerMixin:
                  # what kinds of light it was made on: at another venue it can
                  # play on "any light of these types"
                  "types": sorted({fixture_kind.describe(h)["type"] for h in heads if h["head_no"] in used})}
+        if each:
+            entry["each"] = each
         kinds = {}
         for h in heads:
             if h["head_no"] in used:
@@ -1350,9 +1363,10 @@ class ProgrammerMixin:
             if not heads:
                 raise ValueError(f"select the lights for {entry['name']} first")
         applied, skipped = 0, []
+        each = entry.get("each") or {}
         for h in heads:
-            row = {r: v for r, v in (entry.get("values") or {}).items()
-                   if r.split("@", 1)[0] in (h.get("map") or [])}
+            row = {r: v for r, v in {**(entry.get("values") or {}), **(each.get(str(h["head_no"])) or {})}.items()
+                   if v is not None and r.split("@", 1)[0] in (h.get("map") or [])}
             if not row:
                 continue
             self.programmer.setdefault(h["head_no"], {}).update(row)

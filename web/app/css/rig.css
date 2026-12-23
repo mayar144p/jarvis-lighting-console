@@ -30,7 +30,7 @@ body.rig-away .rig-fold .ic { transform: rotate(180deg); }
 body:is([data-page="program"], [data-page="cues"], [data-page="buttons"], [data-page="play"]):not(.no-rig) .rig { display: block; }
 :root.has3d body:is([data-page="program"], [data-page="play"]) .rig, :root[data-window="stage"] .rig { display: none; }
 /* on Play it is the show: taller */
-body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 28vh, calc(360px * var(--ctl))); }
+body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 24vh, calc(360px * var(--ctl))); }
 
 /* the small pictures */
 .rig-thumb { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--well); }
@@ -40,6 +40,17 @@ body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 28vh, c
 .qrig { position: absolute; inset: 0; pointer-events: none; }
 .qbtn:has(> .qrig) { justify-content: flex-end; padding: 0; }
 .qrig + .qline { position: relative; width: 100%; padding: 12px 8px 6px; background: linear-gradient(transparent, var(--scrim) 45%); color: var(--text); }
+.qrig .rig-thumb { opacity: .8; transition: opacity .15s; }
+.qbtn:has(> .qrig):hover .rig-thumb { opacity: 1; }
+.qbtn:has(> .qrig)[data-mode]:not(.on)::before { color: var(--text-2); }
+.qbtn:has(> .qrig)[data-mode="latch"]:not(.on)::before { background: var(--text-2); opacity: .5; }
+/* on: it plays what it does (rigthumb.js), lit in its own light */
+.qbtn:has(> .qrig).on { z-index: 1; background: var(--black); color: var(--text); box-shadow: 0 0 0 2px var(--glow, var(--lit)), 0 0 24px -2px color-mix(in srgb, var(--glow, var(--lit)) 70%, transparent); }
+.qbtn:has(> .qrig).on .rig-thumb { opacity: 1; }
+.qbtn:has(> .qrig).on > .qline { background: linear-gradient(transparent, color-mix(in srgb, var(--glow, var(--lit)) 34%, var(--scrim)) 60%); font-weight: 700; }
+.qbtn:has(> .qrig).on::before { top: 6px; right: 6px; padding: 3px 5px; border-radius: 3px; background: var(--glow, var(--lit)); color: var(--glow-ink, var(--lit-ink)); }
+.qbtn:has(> .qrig).on::after { display: none; }
+.qbtn[data-secs]:has(> .qrig).on::after { display: block; background: var(--glow, var(--lit)); opacity: 1; }
 .qrig ~ small { position: relative; width: 100%; padding: 0 8px 5px; background: var(--scrim); color: var(--text-2); }
 /* in a cue list */
 .cue-table .cue-pic { width: calc(118px * var(--ctl)); padding-block: 3px; }

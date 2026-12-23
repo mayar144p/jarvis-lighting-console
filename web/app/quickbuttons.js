@@ -16,7 +16,7 @@ import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } 
 import { $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { lookPic } from "./lookpic.js";
-import { rigThumb } from "./rigthumb.js";
+import { playThumb, rigThumb } from "./rigthumb.js";
 
 // What a button is, as the editor offers it: nine kinds.  "look" is every
 // button that does something to lights: the desk keeps it as the simplest of
@@ -214,6 +214,26 @@ function showNow(b, on) {
   shown.set(b.id, { on, until: performance.now() + 700 });
   const el = document.querySelector(`#qb-grid .qbtn[data-id="${CSS.escape(b.id)}"]`);
   if (el) el.classList.toggle("on", on);
+}
+// What a button does, played on its picture while it is on: a chase runs, a
+// sweep moves (rigthumb.js).  Not for a plain flash or colour - nothing moves
+// in those - nor for a tap that is over at once; and no more than a few at a
+// time, so the desk stays quick.
+const PLAYED = new Set(["preset", "fx", "move", "strobe", "custom"]);
+const playing = new Map();                // button's element -> the end of its picture
+const PLAY_MOST = 6;
+const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+function playPictures() {
+  for (const [el, end] of [...playing]) if (!el.isConnected || !el.classList.contains("on")) { clearTimeout(end.wait); if (end.stop) end.stop(); playing.delete(el); }
+  if (editing || still.matches) return;
+  for (const el of $$("#qb-grid .qbtn.on[data-id]")) {
+    if (playing.size >= PLAY_MOST) return;
+    const pic = el.querySelector(".qrig > .rig-thumb");
+    if (!pic || playing.has(el) || !PLAYED.has(el.dataset.kind)) continue;
+    const it = {};
+    it.wait = setTimeout(() => { it.stop = playThumb(pic, { button: el.dataset.id }); }, 350);
+    playing.set(el, it);
+  }
 }
 const pendingIds = () => new Set((state.lite && state.lite.quick_pending) || quick().pending || []);
 // buttons that act the moment they're touched, whatever the beat setting
@@ -501,8 +521,8 @@ function render(force = false) {
   if (!editing) {
     let last = 0;
     for (const [slot] of byslot) last = Math.max(last, Math.floor((slot - 1) / COLS) + (span.get(slot) || [1, 1])[1]);
-    // (never fewer than three rows: two buttons don't fill the screen)
-    shown = Math.min(total, Math.max(Math.min(3, lay.rows), last) * COLS);
+    // (never fewer than two rows: two buttons don't fill the screen)
+    shown = Math.min(total, Math.max(Math.min(2, lay.rows), last) * COLS);
   }
   const rowWarn = editing ? rowChecker(byslot, COLS) : () => null;
   box.style.setProperty("--qb-rows", String(Math.ceil(shown / COLS)));
@@ -1771,6 +1791,7 @@ export function initQuickButtons() {
       if (NEEDS_ARM.has(el.dataset.kind)) el.classList.toggle("needs-arm", !armed);
     });
     updateControls();
+    playPictures();
   });
   // a held button must never stay stuck on if the window loses focus
   window.addEventListener("blur", () => {

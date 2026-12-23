@@ -88,7 +88,7 @@ function paintSetup() {
     { name: "The room", page: "room", steps: [
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
-          btn("Room shape…", lazy("./roomdialog.js", "openRoomDialog")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
+          btn("Choose a room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Shape and size…", lazy("./roomdialog.js", "openRoomDialog", "shape")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
           btn("Describe it in words…", lazy("./roomdialog.js", "openRoomDialog", "describe")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
       { at: "room", title: "Line up the moving lights", status: mv.length ? `${lined} of ${mv.length} lined up with the real ones` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Line up…", lazy("./lineup.js", "openLineUp"))] },
@@ -109,7 +109,7 @@ function paintSetup() {
       { title: "Something to play", status: !cues && !keys ? "no cues or buttons yet"
           : [cues ? `${cues} cue${cues === 1 ? "" : "s"}` : "", keys ? `${keys} button${keys === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and "),
         ok: n ? cues + keys > 0 : null,
-        buttons: [btn("Program a look", toPage("program")), btn("Set up the buttons", toPage("buttons")), btn("Cue lists", toPage("cues")),
+        buttons: [...(n && !(s.presets || []).length ? [btn("Starter looks…", lazy("./starters.js", "openStarters"))] : []), btn("Program a look", toPage("program")), btn("Set up the buttons", toPage("buttons")), btn("Cue lists", toPage("cues")),
           btn("Songs…", lazy("./runsby.js", "openAuto", "songs")), btn("Ask the AI for a show…", lazy("./copilot.js", "openCopilot"))] },
       { title: "Saved", status: s.show_file ? `as “${s.show_file}”, and saved again as you work` : "not saved under a name yet",
         ok: n ? !!s.show_file : null,

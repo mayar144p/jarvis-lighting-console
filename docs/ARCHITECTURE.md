@@ -213,6 +213,13 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   rests on (anything with `data-peek`) in the live one and the 3D. The desk
   works both out in `app/engine_peek.py`, on a copy of itself with no outputs.
   (`app/engine_rehang.py` gives every light its place when the room changes.)
+* Starter looks: `app/starters.py` (the recipes), `app/engine_starters.py`
+  (offering and keeping them, worked out on a copy of the desk),
+  `web/app/starters.js` (the window).
+* The room: `roomdialog.js` chooses or makes one, `finishes.js` is the wall
+  and floor pictures, `app/roomsets.py` the furniture placed in sets. The
+  pictures in `web/img/rooms` are photographs of the real 3D, taken by
+  `tools/roompics.mjs`: run it again after changing a room, a finish or a set.
   The numbers behind a beam (travel, motors, strobe) are in
   `js/stage/lightmath.js`, shared with the 3D.
 * Round the 3D: `stagepanel.js` is its toolbar and menus, `lightcard.js` the
