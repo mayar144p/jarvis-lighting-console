@@ -4,9 +4,10 @@
 
 import { state, on, emit } from "./store.js";
 import { run } from "./actions.js";
-import { h, modal, promptBox, menu } from "./ui.js";
+import { h, modal, promptBox, menu, toast } from "./ui.js";
 import { icon } from "./icons.js";
 import { rigThumb } from "./rigthumb.js";
+import { stepEditor, stepSays, stepsMissing } from "./steplist.js";
 
 /** What a cue list is called: its own name, else its number. */
 export const listName = (pb) => (pb && pb.name) || `Cue list ${pb ? pb.n : 1}`;
@@ -182,48 +183,17 @@ function delayFan(n, c, refresh) {
   };
 }
 
-const CUE_ACTS = [
-  ["quick_press", "Press a button", "id", "button id or name"],
-  ["macro_run", "Run a macro", "id", "macro name"],
-  ["cue_go", "GO a cue list", "playback", "its number"],
-  ["playback_release", "Release a cue list", "playback", "its number"],
-  ["timeline_play", "Play the timeline", "", ""],
-  ["timeline_pause", "Pause the timeline", "", ""],
-  ["timeline_seek", "Timeline to (s)", "t", "seconds"],
-  ["tempo_set", "Set the tempo", "bpm", "BPM"],
-  ["step_fx_run", "Run a step effect", "id", "step effect id"],
-  ["master", "Set the master", "level", "0-100"],
-  ["osc_send", "Send OSC", "address", "/go  or  /cue/5/start 1"],
-];
-
-function openCueActions(n, c, done) {
+/** What a cue does beside its own look: the same steps as a button that
+ *  does several things (steplist.js). */
+export function openCueActions(n, c, done) {
   const list = JSON.parse(JSON.stringify(c.actions || []));
-  const box = h("div");
-  const draw = () => box.replaceChildren(...(list.length ? list.map((a, i) => {
-    const def = CUE_ACTS.find((d) => d[0] === a.action) || [a.action, a.action, "", ""];
-    const osc = a.action === "osc_send";
-    const shown = osc ? [a.args.address, a.args.value].filter((x) => x !== undefined && x !== "").join(" ") : a.args[def[2]];
-    const inp = def[2] ? h("input", { type: "text", value: shown ?? "", placeholder: def[3] }) : null;
-    if (inp) inp.addEventListener("change", () => {
-      const v = inp.value.trim();
-      if (osc) {
-        // "/address value": the address, then one value (a number when it is one)
-        const [addr, ...rest] = v.split(/\s+/);
-        const val = rest.join(" ");
-        a.args = { address: addr || "", ...(val !== "" ? { value: !isNaN(+val) ? +val : val } : {}) };
-        return;
-      }
-      a.args[def[2]] = v !== "" && !isNaN(+v) ? +v : v;
-    });
-    return h("div.row-btns", h("b", def[1]), inp, h("button.btn.small.ghost", { onclick: () => { list.splice(i, 1); draw(); } }, "×"));
-  }) : [h("p.muted.small", "Nothing yet: add what this cue does as it plays.")]));
-  const add = h("select.select", h("option", { value: "" }, "+ add…"), ...CUE_ACTS.map((d) => h("option", { value: d[0] }, d[1])));
-  add.addEventListener("change", () => { if (add.value) list.push({ action: add.value, args: {} }); add.value = ""; draw(); });
-  draw();
   const close = modal({
-    title: `Cue ${c.n} · actions`, body: h("div", box, add),
+    title: `When cue ${c.n}${c.name ? ` “${c.name}”` : ""} plays`, wide: true,
+    body: h("div.steps", h("p.muted.small", "The cue brings its own look; this happens with it, in this order."), stepEditor(list)),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: async () => {
+        const lacks = list.length ? stepsMissing(list) : "";
+        if (lacks) { toast(lacks, "bad"); return; }
         const r = await run("cue_set", { playback: n, cue: c.n, actions: list }, { toast: true });
         if (r.ok) { close(); done && done(); }
       } }, "Save")],
@@ -249,7 +219,7 @@ export function cueEditor(n) {
         (c.fx || []).length ? h("span.cue-fx", { title: "Effects this cue runs: they stop at the next cue" }, icon("bolt"), c.fx.join(", ")) : null,
         parts.said ? said(parts.said, parts.items) : null,
         late.said ? said(late.said, late.items) : null,
-        acts ? said(`Also does ${acts} thing${acts > 1 ? "s" : ""}: ${c.actions.map((a) => ((CUE_ACTS.find((d) => d[0] === a.action) || [0, a.action])[1]).toLowerCase()).join(", ")}`, () => openCueActions(n, c, refresh)) : null,
+        acts ? said(`Also: ${c.actions.map(stepSays).join(", ")}`, () => openCueActions(n, c, refresh)) : null,
         onItsOwn(pb, c) && waitsFor(pb, c) < (+c.fade_s || 0) ? h("span.warn", "The next cue comes before this one has faded in") : null,
         c.block ? h("span", { title: "Nothing carries on from the cues before it" }, "Starts afresh") : null].filter(Boolean);
       const tr = h("tr" + (i === now ? ".sel" : i === next ? ".next" : ""), { draggable: "true", dataset: { peek: JSON.stringify({ cue: c.n, playback: n }) } },

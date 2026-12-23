@@ -26,7 +26,6 @@ const P = {
   cues: '<path d="M2 3.5h2M6 3.5h8M2 8h2M6 8h8M2 12.5h2M6 12.5h8"/>',
   patch: '<path d="M5.5 1.5v4M10.5 1.5v4"/><path d="M3.5 5.5h9v2.5a4.5 4.5 0 0 1-9 0z"/><path d="M8 12.5v2"/>',
   outputs: '<path d="M2 8h2.5l2-4.5 3 9 2-4.5H14"/>',
-  macros: '<path d="M3 2.5l5 3-5 3z" class="fill"/><path d="M10 4h4M10 8h4M3 12h11"/>',
   setup: '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
   help: '<circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.3v.4M8 11.8v.2"/>',
   go: '<path d="M4.5 2.5l9 5.5-9 5.5z" class="fill"/>',

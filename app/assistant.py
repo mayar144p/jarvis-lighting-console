@@ -370,7 +370,7 @@ Rules:
 * Only real heads, groups, zones and effects from the rig.
 * Placing lights: place_lights ("middle of the front truss", "both ends", "6 m high").
   The room: add_to_room (a truss, a pole, a zone, a mark), venue_update / venue_rig to
-  change one; groups, cues, playbacks, buttons, timeline, palettes, macros: `do` with
+  change one; groups, cues, playbacks, buttons, timeline, palettes: `do` with
   their actions (make, edit, rename, move).
 * THE OPERATOR CONFIRMS: going live, ARM, firing confetti / CO2 / flame / sparks /
   fog / lasers, saving or opening a show or venue, replacing the room, changing a
@@ -765,7 +765,7 @@ ROUTE_WORDS = {
 }
 ROUTE_ACTIONS = {
     "build": ("record_", "cue_", "edit_cue", "insert_cue", "move_cue", "rename_cue", "quick_", "palette_",
-              "record_palette", "record_preset", "include_", "rename_preset", "macro_", "group_", "playback_",
+              "record_palette", "record_preset", "include_", "rename_preset", "group_", "playback_",
               "move_", "step_", "shape_", "show_", "timeline_", "autopilot", "ready_check", "paperwork", "follow_set"),
     "room": ("venue_", "rig_", "patch_", "add_heads", "attach_heads", "auto_patch", "rename_head", "set_address",
              "set_place", "place_many", "room_fit", "stay_in", "keep_out_here", "floor_safe", "align", "distribute"),

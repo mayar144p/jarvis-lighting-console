@@ -393,7 +393,7 @@ export class Stage {
     for (const f of fixtures) {
       seen.add(f.head_no);
       const sig = [f.body && f.body.type, f.body && f.body.brand, f.model, f.mode, (f.body && f.body.cells) || 1,
-        (f.body && f.body.heads) || 1].join("|");
+        (f.body && f.body.heads) || 1, (f.body && f.body.pans) || 1].join("|");
       let inst = this.fixtures.get(f.head_no);
       if (inst && inst.sig !== sig) {
         this._remove(inst);
@@ -3111,7 +3111,7 @@ export class Stage {
           const cl = L.cells && L.cells[k];
           const ct = cl && cl.tilt !== null ? cl.tilt : tx;
           c.tilt.rotation.x = ct === null ? 0 : lerp(tr[0], tr[1], ct) * DEG;
-          if (c.pan) c.pan.rotation.y = cl && cl.pan !== null ? lerp(pr[0], pr[1], cl.pan) * DEG - pan : 0;
+          if (c.pan) c.pan.rotation.y = cl && cl.pan !== null ? lerp(pr[0], pr[1], cl.pan) * DEG - (sk.ownPan ? 0 : pan) : sk.ownPan ? pan : 0;
         });
       }
     }

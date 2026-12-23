@@ -48,6 +48,7 @@ export async function portrait(body, family, def, fetchModel) {
   if (sk.setHung) sk.setHung(false);
   if (sk.tilt) sk.tilt.rotation.x = moving ? 1.0 : 1.12;               // (its lens towards you, a little up)
   for (const m of sk.lenses || []) if (m.emissive) m.emissive.setRGB(1, 0.93, 0.8).multiplyScalar(1.6);
+  for (const c of sk.cells || []) c.tilt.rotation.x = 0.85;           // (a multi-head light's, each)
   for (const c of sk.cells || []) if (c.lens && c.lens.emissive) c.lens.emissive.setRGB(1, 0.93, 0.8).multiplyScalar(1.6);
   if (sk.pixels) { sk.pixels.instanceColor.array.fill(1.15); sk.pixels.instanceColor.needsUpdate = true; }     // a bar's lamps
   const turn = new THREE.Group();

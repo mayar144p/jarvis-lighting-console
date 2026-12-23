@@ -776,10 +776,12 @@ def test_desk_tools() -> None:
           and 'id="grp-masters"' in html, "")
 
 
-def test_macros() -> None:
-    """Macros: command lines played in one go - all or nothing, one undo
-    step - from the command bar or a button; saved with the show."""
-    print("macros")
+def test_several() -> None:
+    """Several things in a row: a button that presses buttons, types command
+    lines, waits and goes on - what stands before the first wait is one undo
+    step, a second press stops it; a cue does the same steps; the macros of
+    older shows come in as such buttons."""
+    print("several things in a row")
     from app import engine as eng
 
     with tempfile.TemporaryDirectory() as td:
@@ -787,36 +789,106 @@ def test_macros() -> None:
         db = tmp / "f.db"
         fixtures.seed_generics(db)
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+
+        def cmd(text):
+            return {"action": "command", "args": {"text": text}}
         try:
             e.act("add_heads", query="LED PAR 4ch", qty=4)
-            r = e.act("macro_save", macro={"name": "Walk-in", "lines": "1-4 dimmer 40\n# a comment\n1-2 red\n"})
-            check("a macro is saved (comments dropped)", r.get("ok") and e.macros[0]["lines"] == ["1-4 dimmer 40", "1-2 red"], str(r))
-            r = e.act("macro_save", macro={"name": "Bad", "lines": "1-4 wibble 9"})
-            check("a line that doesn't parse is refused at save", not r.get("ok"), str(r))
+            r = e.act("quick_set", page=1, slot=1, button={"kind": "several", "label": "Walk-in", "steps": [cmd("1-4 dimmer 40"), cmd("  "), cmd("1-2 red")]})
+            b = next((x for x in e.quick if x["id"] == "q1-1"), {})
+            check("a button that types two lines (an empty one dropped)", r.get("ok") and [s["args"]["text"] for s in b["steps"]] == ["1-4 dimmer 40", "1-2 red"], str(r))
+            r = e.act("quick_set", page=1, slot=9, button={"kind": "several", "steps": [{"action": "patch_clear", "args": {}}]})
+            check("a step can't edit the show", not r.get("ok") and "can't" in r.get("error", ""), str(r))
             n0 = len(e._undo)
-            r = e.act("macro_run", id="Walk-in")
-            check("it plays every line", r.get("ok") and e.programmer[3].get("dimmer") == 40 and e.programmer[1].get("red") == 255,
-                  str(e.programmer))
-            check("...as ONE undo step, named after it", len(e._undo) == n0 + 1 and e._undo[-1]["label"] == "Walk-in", str(e._undo[-1:]))
+            r = e.act("quick_press", id="q1-1", down=True)
+            check("it does every step", r.get("ok") and e.programmer[3].get("dimmer") == 40 and e.programmer[1].get("red") == 255, f"{r} {e.programmer}")
+            check("...as ONE undo step, named after it", len(e._undo) == n0 + 1 and e._undo[-1]["label"] == "Walk-in", str(e._undo[-1:])[:200])
             e.act("undo")
             check("one undo takes all of it back", not e.programmer.get(3), str(e.programmer))
-            e.macros.append({"id": "m9", "name": "Half", "lines": ["1-4 dimmer 70", "9-12 dimmer 50"]})
+            e.act("quick_set", page=1, slot=2, button={"kind": "several", "label": "Half", "steps": [cmd("1-4 dimmer 70"), cmd("9-12 dimmer 50")]})
             n0 = len(e._undo)
-            r = e.act("macro_run", id="m9")
-            check("a line that fails undoes the lines before it", not r.get("ok") and not e.programmer.get(1)
-                  and len(e._undo) == n0, str(r))
-            r = e.act("quick_set", page=1, slot=1, button={"kind": "macro", "macro": "m1", "label": "Walk-in"})
-            check("a macro button", r.get("ok"), str(r))
-            e.act("quick_press", id="q1-1", down=True)
-            check("...plays it", e.programmer[3].get("dimmer") == 40, "")
-            e.act("save_show", name="mac")
-            e.act("macro_delete", id="m1")
-            e.act("load_show", name="mac")
-            check("saved with the show", [m["name"] for m in e.macros] == ["Walk-in", "Half"], str(e.macros))
+            r = e.act("quick_press", id="q1-2", down=True)
+            check("a step that can't work: nothing happens, and it says which", not r.get("ok") and "step 2" in r.get("error", "")
+                  and not e.programmer.get(1) and len(e._undo) == n0, str(r))
+            # a wait, and a button that stays on
+            e.act("quick_set", page=1, slot=3, button={"kind": "look", "label": "Blue", "mode": "latch", "target": {"all": True}, "colour": "#0000ff", "level": 100})
+            blue = next((x["id"] for x in e.quick if x["slot"] == 3 and x["page"] == 1), None)
+            if blue is None:
+                e.act("quick_set", page=1, slot=3, button={"kind": "flash", "label": "Blue", "mode": "latch", "target": {"all": True}})
+                blue = "q1-3"
+            r = e.act("quick_set", page=1, slot=4, button={"kind": "several", "label": "Drop", "steps": [
+                {"action": "quick_press", "args": {"id": blue, "to": "on"}}, {"action": "wait", "args": {"s": 2}},
+                {"action": "quick_press", "args": {"id": blue, "to": "off"}}, {"action": "master", "args": {"level": 50}}]})
+            check("a button that presses another, waits, and lets it go", r.get("ok"), str(r))
+            r = e.act("quick_press", id="q1-4", down=True)
+            check("the first part happens at once, the rest waits", blue in e.quick_active and "q1-4" in e.several_runs and r["active"], str(r))
+            check("...and it shows as going", "q1-4" in e._quick_public()["active"], str(e._quick_public()["active"]))
+            at = e.several_runs["q1-4"]["at"]
+            e._several_tick(at - 0.1)
+            check("not before its time", blue in e.quick_active, "")
+            e._several_tick(at + 0.01)
+            check("...then the rest", blue not in e.quick_active and e.master == 50 and not e.several_runs, f"{e.master} {e.several_runs}")
+            e.act("master", level=100)
+            e.act("quick_press", id="q1-4", down=True)
+            r = e.act("quick_press", id="q1-4", down=True)
+            check("pressed again while it waits: it stops", not e.several_runs and "stopped" in r.get("summary", ""), str(r))
+            e.act("quick_press", id="q1-4", down=True)
+            e.act("quick_release_all")
+            check("Release all stops it too", not e.several_runs, "")
+            # itself: refused to run for ever
+            loop = lambda b: {"kind": "several", "label": "Loop", "steps": [{"action": "quick_press", "args": {"id": b}}, {"action": "master", "args": {"level": 90}}]}
+            check("a button can't press itself", not e.act("quick_set", page=1, slot=5, button=loop("q1-5")).get("ok"), "")
+            e.act("quick_set", page=1, slot=5, button=loop("q1-1"))
+            e.act("quick_set", page=1, slot=6, button=loop("q1-5"))
+            e.act("quick_set", page=1, slot=5, button=loop("q1-6"))
+            e.act("quick_press", id="q1-5", down=True)
+            check("two that press each other come to an end", not e.several_runs and e.master == 90, f"{e.several_runs} {e.master}")
+            e.act("master", level=100)
+            # a cue does them too
+            e.act("select_all")
+            e.act("set_intensity", level=60)
+            e.act("record_cue", playback=1, cue=1)
+            r = e.act("cue_set", playback=1, cue=1, actions=[{"action": "wait", "args": {"s": 1}}, {"action": "quick_press", "args": {"id": blue, "to": "on"}}])
+            check("a cue takes the same steps", r.get("ok"), str(r))
+            e.act("cue_go", playback=1)
+            check("...and plays them after its wait", "cue:1" in e.several_runs and blue not in e.quick_active, str(e.several_runs))
+            e._several_tick(e.several_runs["cue:1"]["at"] + 0.01)
+            check("...on time", blue in e.quick_active, "")
+            e.act("save_show", name="sev")
+            e.act("quick_clear", id="q1-1")
+            e.act("load_show", name="sev")
+            check("saved with the show", next(x for x in e.quick if x["id"] == "q1-1")["steps"][1]["args"]["text"] == "1-2 red" and not e.several_runs, "")
+            # an older show's macros
+            old = json.loads((tmp / "s" / "sev.json").read_text(encoding="utf-8")) if (tmp / "s" / "sev.json").exists() else e._show_payload()
+            old["macros"] = [{"id": "m1", "name": "House look", "lines": ["1-4 at 90 -30", "3 at 50", "cue 2 at 40"]},
+                             {"id": "m2", "name": "Red", "syntax": 2, "lines": ["1-4 red"]}]
+            old["quick"] = [b for b in old["quick"] if b["id"] != "q1-1"] + [{"id": "q1-1", "page": 1, "slot": 1, "kind": "macro", "macro": "m2", "label": "Go red"}]
+            old["playbacks"][0]["stack"][0]["actions"] = [{"action": "macro_run", "args": {"id": "m1"}}, {"action": "macro_run", "args": {"id": "Red"}}]
+            new = e._macros_as_buttons(old)
+            q = {b["id"] if "id" in b else f"q{b['page']}-{b['slot']}": b for b in new["quick"]}
+            check("an old show's macro button does its lines", q["q1-1"]["kind"] == "several" and q["q1-1"]["steps"] == [cmd("1-4 red")] and "macro" not in q["q1-1"], str(q["q1-1"]))
+            mine = [k for k, b in q.items() if b.get("label") == "House look"]
+            check("...one without a button gets one, on a page called Macros", len(mine) == 1 and new["quick_names"].get(mine[0][1:].split("-")[0]) == "Macros", str(mine))
+            check("...its old words rewritten (`at` was aim then)", [s["args"]["text"] for s in q[mine[0]]["steps"]] == ["1-4 aim 90 -30", "cue 3 at 50", "cue 2 at 40"], str(q[mine[0]]))
+            check("...and its cue presses those buttons", new["playbacks"][0]["stack"][0]["actions"] == [
+                {"action": "quick_press", "args": {"id": mine[0]}}, {"action": "quick_press", "args": {"id": "q1-1"}}], str(new["playbacks"][0]["stack"][0]["actions"]))
+            check("...once: read in again it stays as it is", e._macros_as_buttons(new) == new and "macros" not in new, "")
+            e._apply_show_payload(old, "old")
+            check("the old show opens on this desk", any(b["label"] == "House look" and b["kind"] == "several" for b in e.quick), str([b["label"] for b in e.quick]))
+            was = json.dumps(e.programmer, default=str)
+            pk = e.peek({"button": "q1-1"})
+            lit = [r for r in pk.get("rows") or [] if r["hex"] == "#ff3b30"]
+            check("a picture of how it ends up, the lights themselves untouched", len(lit) == 4 and json.dumps(e.programmer, default=str) == was, str(pk)[:300])
         finally:
             e.shutdown()
     cj = (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8")
-    check("the command bar opens Macros and finds them by name", "openMacros" in cj and "macroCandidates" in cj, "")
+    sl = (ROOT / "web" / "app" / "steplist.js").read_text(encoding="utf-8")
+    offered = set(re.findall(r'^  \["(\w+)", "', sl, re.M))
+    from app.engine_several import STEPS
+    check("the editor offers every step the desk can do, for a button and for a cue", offered == set(STEPS)
+          and "stepEditor" in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
+          and "stepEditor" in (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8"), str(offered ^ set(STEPS)))
+    check("the command box makes one", '"newButton", "several"' in cj and "openMacros" not in cj, "")
 
 
 def test_osc() -> None:
@@ -1350,7 +1422,7 @@ def test_multihead_aim() -> None:
 
 def test_review_fixes_oct() -> None:
     """Fixes from the review of PRs #30-#32: a 0-255 pan / tilt scales to a
-    16-bit mover; one macro is one undo step even with a full stack; junk
+    16-bit mover; several things in a row are one undo step even with a full stack; junk
     OSC never stops the listener; trim is the underside everywhere; a held
     raw channel is not colour-matched."""
     print("Review fixes (Oct)")
@@ -1377,13 +1449,17 @@ def test_review_fixes_oct() -> None:
                 check("pan 255 of 255 is the end of a 16-bit pan", e.programmer[1]["pan"] == 65535, str(e.programmer[1]))
             e.act("patch_clear")
             e.act("add_heads", query="LED PAR", qty=2)
-            for i in range(UNDO_LIMIT + 3):
-                e.act("select_all")
+            e.act("select_all")
+            for i in range(UNDO_LIMIT // 2 + 3):       # (two in turn: the same twice would be one step)
                 e.act("set_intensity", level=i % 100)
-            e.act("macro_save", macro={"name": "M", "lines": ["1 red", "2 blue", "1-2 at 50"]})
-            e.act("macro_run", id="M")
+                e.act("set_colour", hex="#ff0000" if i % 2 else "#0000ff")
+            e.act("quick_set", page=1, slot=1, button={"kind": "several", "label": "M", "steps": [
+                {"action": "command", "args": {"text": t}} for t in ("1 red", "2 blue", "1-2 at 50")]})
+            n = len(e._undo)
+            e.act("quick_press", id="q1-1", down=True)
             acts = [u["action"] for u in e._undo]
-            check("a macro is one undo step with a full stack", acts[-1] == "macro" and acts.count("run_command") == 0, str(acts[-4:]))
+            check("several things in a row are one undo step with a full stack", acts[-1] == "quick_press" and acts.count("run_command") == 0
+                  and acts.count("quick_press") == 1 and n == UNDO_LIMIT, str(acts[-4:]))
             e.act("venue_shape", shape="rectangle", width=14, depth=16, height=6, layout=False)
             r = e.act("rig_add", preset="straight", length=4, trim=4)
             it = next(x for x in e.venue["rigging"] if x["id"] == r["id"])
@@ -3917,7 +3993,7 @@ def test_real_light_look() -> None:
     check("prisms of any facet count, linear prisms, and half beams in the shader",
           "float(6.2831853).div(n)" in mj and "a linear prism" in mj and "look.w.greaterThan(0.5)" in mj
           and "uColor2" in (ROOT / "web" / "js" / "stage" / "beams.js").read_text(encoding="utf-8"), "")
-    check("each head of a multi-head model can pan", "sk.cells.push({ pan: p, tilt: t, lens })" in mo and "c.pan.rotation.y" in sj, "")
+    check("each head of a multi-head model can pan", "sk.cells.push({ pan, tilt: t, lens })" in mo and "sk.ownPan" in mo and "c.pan.rotation.y" in sj and "sk.ownPan ? 0 : pan" in sj, "")
 
 
 def test_real_bodies() -> None:
@@ -4436,7 +4512,7 @@ def test_ai_runs_desk() -> None:
 def test_button_looks() -> None:
     """Buttons as customisable as they look: any size (1-4 across, 1-3
     down; the old wide / tall / big still read), shape, fill, text size,
-    name only, blinking while on, icon only, 32 icons; a page's own grid
+    name only, blinking while on, icon only, 33 icons; a page's own grid
     (buttons across, rows, row height); a look copied onto other buttons.
     All of it saved, undone and kept by the autosave; what a button DOES
     is never touched by its look."""
@@ -4469,7 +4545,7 @@ def test_button_looks() -> None:
                 check(f"refused: {why}", not e.act("quick_set", page=1, slot=12, button={"kind": "flash", **bad}).get("ok"))
             b = e.act("quick_set", page=1, slot=12, button={"kind": "flash", "icon_only": True}).get("button") or {}
             check("icon only with no icon shows the name", "icon_only" not in b, str(b))
-            check("32 icons", len(e.QUICK_ICONS) == 32 and len(set(e.QUICK_ICONS)) == 32)
+            check("33 icons", len(e.QUICK_ICONS) == 33 and len(set(e.QUICK_ICONS)) == 33)
             # a look copied onto other buttons, what they do untouched
             before = {k: v for k, v in next(x for x in e.quick if x["id"] == "q1-11").items()}
             look = {k: v for k, v in next(x for x in e.quick if x["id"] == "q1-1").items() if k in e.STYLE_KEYS}
@@ -6796,7 +6872,7 @@ def test_streamdeck_plugin() -> None:
     check("a desk button by page and number: down 1, up 0",
           dec["btn"] == [("/haze/button/q2-5", [1])] and dec["rel"] == [("/haze/button/q1-5", [0])], dec)
     check("a made-up button id sends nothing", dec["bad"] == [], dec["bad"])
-    check("a macro by name", dec["mac"] == [("/haze/macro", ["Walk-in"])], dec["mac"])
+    check("a button by its name", dec["mac"] == [("/haze/macro", ["Walk-in"])], dec["mac"])
     lv = dec["one"][0][1][0]
     check("a dial at 1% sends 0.01 (never '1', which the desk reads as full)", abs(lv - 0.01) < 1e-6, dec["one"])
     check("a fader dial sends its playback's level", dec["fad"][0][0] == "/haze/playback/3/level"
@@ -8566,7 +8642,7 @@ def test_lights_fader() -> None:
     check("the screen: Effect speed and Strobe speed faders; a group's menu puts its faders on the page",
           '"Effect speed"' in qb and '"Strobe speed"' in qb and "faderHome" in qb and "qmini" in qb
           and "state.lite.master" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-          and '!b.note ? null : h("small", b.note)' in qb and '"Description"' in qb and 'id="grp-dock"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and 'h("small", b.note ||' in qb and '"Description"' in qb and 'id="grp-dock"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "quick_group_controls" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
     css = desk_css()
     check("a fader tile shows its name: on the value's line, two lines when tall, one line in S rows",
@@ -13467,8 +13543,9 @@ def test_easier_screens() -> None:
     check("a laptop's screen: the dock starts lower", "@media (max-height: 960px)" in css, "")
     check("the Level column: a word over Open / Closed, the sentence on hover",
           "box.title = why" in prog and '"Open"),' in prog and '"Closed"),' in prog and "Open - light on" not in prog, "")
-    check("the shutter warning once: the finder on Beam, a small chip elsewhere",
-          'chip.hidden = !bad.length || tab === "beam"' in prog and 'id="open-warn"' not in html and "Test this light…" in prog and 'id="open-chip"' in html and "renderOpenWarning();" in prog, "")
+    check("a light that may stay dark: said once (the finder on Beam, elsewhere a line that names it), with the button that settles it",
+          'const bad = tab === "beam" ? []' in prog and 'id="open-chip"' not in html and "Test this light…" in prog and 'id="prog-dark"' in html
+          and prog.count("renderMayStayDark();") == 2 and "Find what opens it…" in prog, "")
     check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
     check("one Save on the programmer: a button, the next cue, both, or a cue with its options",
           'id="prog-record"' in html and ">Save…</button>" in html and 'id="prog-make"' not in html

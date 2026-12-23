@@ -2,7 +2,7 @@
   "Name": "Haze Lighting Desk",
   "Version": "1.0.0.0",
   "Author": "Haze",
-  "Description": "GO, blackout, the desk's buttons, tap tempo and macros on the keys; the grand master and playback faders on the dials. Talks to the desk over OSC (Settings -> MIDI & OSC -> OSC in).",
+  "Description": "GO, blackout, the desk's buttons and tap tempo on the keys; the grand master and playback faders on the dials. Talks to the desk over OSC (Settings -> MIDI & OSC -> OSC in).",
   "URL": "https://github.com/mayar144p/haze-lighting-console",
   "SDKVersion": 2,
   "Software": { "MinimumVersion": "6.4" },
@@ -49,8 +49,8 @@
       "States": [{ "Image": "imgs/tap", "Title": "TAP", "TitleAlignment": "bottom", "FontSize": "12" }]
     },
     {
-      "UUID": "com.haze.desk.macro", "Name": "Macro", "Icon": "imgs/macro",
-      "Tooltip": "Run one of the desk's macros (its name)",
+      "UUID": "com.haze.desk.macro", "Name": "Button by name", "Icon": "imgs/macro",
+      "Tooltip": "Press one of the desk's buttons by the name on it",
       "PropertyInspectorPath": "pi/macro.html", "Controllers": ["Keypad"],
       "States": [{ "Image": "imgs/macro", "TitleAlignment": "bottom", "FontSize": "11" }]
     },

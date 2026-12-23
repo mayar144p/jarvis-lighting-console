@@ -9,7 +9,7 @@ and blind (edit without the rig seeing it).
 - Move in black: a light that is dark in this cue and comes on in the next
   moves, re-colours and re-gobos while dark (once this cue's fade is done),
   so it doesn't swing on in view.
-- Cue actions: a cue can press buttons, run a macro, GO another list,
+- Cue actions: a cue can press buttons, wait, GO another list,
   start the timeline, set the tempo... when it plays.
 - Blind: the programmer goes to the 3D view only; the rig keeps what it had.
   Blind-edit a cue: its values come into the programmer, 3D shows it,
@@ -22,17 +22,6 @@ from __future__ import annotations
 
 from app.engine_base import _truthy
 from app.engine_support import HTP_ROLES
-
-# what a cue may do when it plays (nothing that edits the show)
-CUE_ACTIONS = {
-    "quick_press": "press a button", "macro_run": "run a macro",
-    "cue_go": "GO a cue list", "playback_release": "release a cue list",
-    "timeline_play": "play the timeline", "timeline_pause": "pause the timeline",
-    "timeline_seek": "move the timeline", "tempo_set": "set the tempo",
-    "step_fx_run": "run a step effect", "master": "set the master",
-    "autopilot": "autopilot on / off", "osc_send": "send OSC (QLab, Resolume...)",
-}
-MAX_CUE_ACTIONS = 8
 
 
 class CueModesMixin:
@@ -147,7 +136,7 @@ class CueModesMixin:
                 entry.pop("block", None)
             said.append("block" if entry.get("block") else "tracks")
         if actions is not None:
-            clean = self._clean_cue_actions(actions)
+            clean = self._clean_steps_row(actions, "a cue")
             if clean:
                 entry["actions"] = clean
             else:
@@ -158,43 +147,17 @@ class CueModesMixin:
         return {"playback": pb["n"], "cue": num, "block": bool(entry.get("block")),
                 "actions": entry.get("actions") or [], "summary": f"cue {num}: " + ", ".join(said)}
 
-    @staticmethod
-    def _clean_cue_actions(actions) -> list[dict]:
-        if not isinstance(actions, list):
-            raise ValueError("actions is a list of {action, args}")
-        out = []
-        for a in actions[:MAX_CUE_ACTIONS]:
-            if not isinstance(a, dict):
-                continue
-            name = str(a.get("action") or "")
-            if name not in CUE_ACTIONS:
-                raise ValueError(f"a cue can't {name!r}: it can " + ", ".join(sorted(CUE_ACTIONS)))
-            args = a.get("args") if isinstance(a.get("args"), dict) else {}
-            out.append({"action": name, "args": {str(k): v for k, v in args.items()
-                                                 if isinstance(v, (int, float, str, bool)) or v is None}})
-        return out
-
     def _run_cue_actions(self, pb: dict, cue: dict) -> list[str]:
-        """Play a cue's actions; errors are reported, never raised (the cue
-        has gone already).  A cue that GOes a list that GOes it back stops
-        after a few rounds."""
+        """Play a cue's actions (app/engine_several.py); errors are
+        reported, never raised (the cue has gone already).  A cue that GOes
+        a list that GOes it back stops after a few rounds; what waits is
+        dropped when the list goes on."""
+        runs = self.__dict__.setdefault("several_runs", {})
+        runs.pop(f"cue:{pb['n']}", None)
         acts = cue.get("actions")
         if not acts:
             return []
-        depth = self.__dict__.get("_cue_act_depth", 0)
-        if depth >= 3:
-            return [f"cue {cue['n']}: actions stopped (a loop of cues)"]
-        self._cue_act_depth = depth + 1
-        errors = []
-        try:
-            for a in acts:
-                try:
-                    getattr(self, "_a_" + a["action"])(**a["args"])
-                except (ValueError, TypeError, KeyError) as exc:
-                    errors.append(f"{CUE_ACTIONS.get(a['action'], a['action'])}: {exc}")
-        finally:
-            self._cue_act_depth = depth
-        return errors
+        return self._several_go(f"cue:{pb['n']}", f"cue {cue['n']}", acts)
 
     # -- blind -------------------------------------------------------------
     def _live_programmer(self, now: float) -> dict:

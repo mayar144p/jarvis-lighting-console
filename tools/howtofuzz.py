@@ -82,6 +82,7 @@ TOPICS: list[tuple[str, list[str]]] = [
     (r"Painting the rig", ["paint a gradient across the rig", "map a picture onto the lights", "make a shape movement"]),
     (r"Turned trusses", ["rotate a truss without moving the real lights"]),
     (r"Point the lights at a spot", ["point the moving lights at the dance floor", "aim the movers at the dj", "make the lights follow my mouse"]),
+    (r"Several things in a row", ["make a button that does several things", "one button for a look then a strobe two seconds later", "how do i make a macro"]),
     (r"Pan and tilt by hand", ["set pan and tilt by hand", "type the pan in degrees", "move the light a tiny step"]),
     (r"Touch screens", ["use it on a touch screen"]),
     (r"Look and help", ["change the theme", "make the screen darker", "turn the tips off"]),

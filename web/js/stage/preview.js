@@ -96,6 +96,7 @@ export class FixturePreview {
       const t = performance.now() / 1000;
       if (this.sk.tilt && this.sk.pan && this.pivot.children.length) {
         this.sk.tilt.rotation.x = 0.5 + Math.sin(t * 0.9) * 0.35;
+        (this.sk.cells || []).forEach((c, k) => { c.tilt.rotation.x = 0.5 + Math.sin(t * 0.9 + k * 0.7) * 0.5; });      // (a wave of its heads)
       }
     }
     this.renderer.render(this.scene, this.camera);

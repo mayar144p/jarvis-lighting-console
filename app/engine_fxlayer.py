@@ -406,6 +406,7 @@ class FxLayerMixin:
         """Stop every effect and laser at once, and disarm (an emergency: a
         spark machine's heater goes off too)."""
         now = time.monotonic()
+        self.several_runs = {}          # (nothing waiting may fire after a stop)
         for key in list(self.fx_runs):
             self._sfx_end(key, now)
         self.fx_armed_until = 0.0
@@ -1207,7 +1208,7 @@ class FxLayerMixin:
 
     def _quick_public(self) -> dict:
         return {"buttons": [{**b, "pic": pic} if (pic := self._quick_pic(b)) else dict(b) for b in self.quick],
-                "active": sorted(self.quick_active),
+                "active": sorted([*self.quick_active, *self._several_on()]),
                 "names": dict(getattr(self, "quick_names", {}) or {}),
                 "profile": self._profiles()["active"], "profiles": list(self._profiles()["order"]),
                 "pages": self.QUICK_PAGES, "slots": self.QUICK_SLOTS,

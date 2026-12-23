@@ -138,6 +138,26 @@ await p.locator(".cue-then select").first().selectOption("auto"); await sleep(90
   check("a next cue that comes before this one has faded in is said", /before this one has faded in/.test(await p.locator(".cue-table").innerText()), "");
   await act("playback_release", { playback: 1 }); await act("follow_set", { playback: 1, on: false }); await act("edit_cue", { playback: 1, cue: 1, fade: 0 }); }
 
+// -- several things in a row ---------------------------------------------------
+console.log("A button that does several things");
+{ await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.newButton("several"))); await p.locator(".st-can").first().waitFor();
+  const add = async (t) => { if (!(await p.locator(".st-can").count())) await p.locator(".st-more").click(); await p.locator(".st-can", { hasText: t }).first().click(); await sleep(120); };
+  await add("Set the master"); await p.locator(".st-row input").last().fill("60");
+  await add("Wait"); await p.locator(".st-row.wait input").fill("1");
+  await add("Set the master"); await p.locator(".st-row input").last().fill("80");
+  check("two steps and the wait between them, numbered 1 and 2", (await p.locator(".st-row").count()) === 3 && (await p.locator(".st-row:not(.wait) .st-grip").allInnerTexts()).join() === "1,2", "");
+  await p.locator(".st-row:not(.wait) .st-grip").last().focus(); await p.keyboard.press("ArrowUp"); await sleep(120);
+  check("the up key moves a step up, and stays on it", (await p.locator(".st-row").nth(1).locator("input").inputValue()) === "80" && await p.evaluate(() => document.activeElement === document.querySelectorAll(".st-grip")[1]), "");
+  await p.keyboard.press("ArrowDown"); await sleep(120);
+  await p.locator(".qb-inspector-foot button", { hasText: "Save" }).click(); await sleep(600);
+  const b = (await snap()).quick.buttons.find((x) => x.kind === "several");
+  check("saved with its three steps", !!b && b.steps.map((x) => x.action).join() === "master,wait,master", JSON.stringify(b));
+  await act("quick_press", { id: b.id, down: true }); await sleep(250);
+  check("pressed: the first happens at once, and the button is on", (await snap()).master === 60 && (await snap()).quick.active.includes(b.id), String((await snap()).master));
+  await sleep(1300);
+  check("...the second after its second, and it is off again", (await snap()).master === 80 && !(await snap()).quick.active.includes(b.id), String((await snap()).master));
+  await act("master", { level: 100 }); await act("quick_clear", { id: b.id }); await closeModals(); }
+
 // -- the timeline: the light along the song -----------------------------------
 console.log("Position");
 { const made = await act("add_heads", { query: "Moving Head Spot", qty: 2 });
@@ -489,7 +509,7 @@ console.log("The button editor");
   const off = before.filter((x, i) => x !== after[i]);
   check("a button of every kind, opened and saved, stays exactly what it was", before.length === old.length && !off.length, `${off[0]} -> ${after[before.indexOf(off[0])]}`);
   await p.locator(`#qb-grid [data-slot="${old.length + 1}"]`).click(); await sleep(200);
-  check("a new button: nine kinds, Look first", (await p.locator(".qe-kind-opt").count()) === 9 && /^Look/.test(await p.locator(".qe-kind-opt").first().innerText()), "");
+  check("a new button: ten kinds, Look first", (await p.locator(".qe-kind-opt").count()) === 10 && /^Look/.test(await p.locator(".qe-kind-opt").first().innerText()), "");
   await p.locator(".qe-kind-opt").first().click(); await sleep(150);
   await p.locator(".qe-seg button", { hasText: "Leave it" }).first().click();
   await p.locator('.qe-sw[title="#ff0000"]').first().click();

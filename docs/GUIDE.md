@@ -501,11 +501,12 @@ when the 3D is on WebGPU the desk offers to switch it and reload, then choose
 
 **Buttons** is a grid of instant buttons on up to 32
 named pages (double-click a page in Edit to name it). Press an empty place to
-make one. There are nine kinds:
+make one. There are ten kinds:
 
 | kind | does |
 |---|---|
 | **Look** | everything lights do: brightness, colour, strobe, effects, in any mix |
+| **Several things** | one press does them one after the other: buttons, a cue, a look, a wait, a command |
 | **Cue list** | **GO** (the next cue, or one you choose), **Release**, or **Now and next** (a tile with the cue now and the one after) |
 | **Special effect** | **Fire** (confetti, CO2, flames, sparks), **Fog**, **Laser** or **ARM** |
 | **Stop** | **Everything dark** while held, or **Effects and lasers**: stops every special effect and laser at once, and disarms |
@@ -575,12 +576,38 @@ button is never an undo step; setting one up is. Buttons save with the show.
 tile off and on): its colour; its size, 1-4 buttons across and 1-4 down;
 its shape (rounded, square, pill, circle); its fill (outline, solid, glow);
 text size S-XL; *Name only* (no small line under it); *Blink while on*
-(slow, and still when the computer asks for less motion); one of 32 icons,
+(slow, and still when the computer asks for less motion); one of 33 icons,
 or the icon alone. A lit button says ON as well as its colour.
 **Layout** (in Edit) sets the page's grid: 4-12 buttons across (fewer =
 bigger), the rows, and the row height, for one page or every page.
 Right-click a button in Edit to **Copy look** and **Paste look** onto
 another button or the whole page; what the buttons do stays the same.
+
+### Several things in a row
+
+*Where:* Buttons
+
+One button for a whole sequence: a look, then the strobe two seconds later,
+then the next cue. One press starts it.
+
+1. **Buttons** → press an empty place → **Several things** (or type *make a
+   button that does several things* in the box at the top).
+2. Under **What happens first?** press what it should do: **Press a button**
+   (on or off), **Play a cue**, **Put on a look**, **Wait**, **Set the
+   master**, **Set the tempo**, **Tell another program** (OSC), **Type a
+   command** and more. Fill in what it asks for.
+3. **Add another** for the next one. Drag the number of a step to move it, or
+   click it and use the up and down keys; **×** takes it out.
+4. **Save**.
+
+It plays from the top. What stands before the first **Wait** happens at once,
+and one Undo takes it back. While it waits the button is on; press it again to
+stop it there. **Release all** stops it too.
+
+A cue can do the same: in the cue's **⋯**, **Do something else with it…**.
+
+**Macros** of older shows open as such buttons: the button that ran one does its
+lines itself, and a macro without a button gets one on a page called *Macros*.
 
 ### Groups
 
@@ -1697,7 +1724,7 @@ the room…) and what is live (each playback's cue and fader, the master,
 blackout, the programmer, the timeline and the buttons that are on) twice a
 second. Its own output stays **off** while it follows, and the status bar
 says *BACKUP DESK*: two desks sending to the same lights would fight. Cue
-actions (OSC to QLab, macros) run on the main desk only.
+actions (OSC to QLab, pressing a button) run on the main desk only.
 
 If the main desk stops answering for the seconds you set (3 by default),
 the backup **takes over**: its output goes on and it carries on from the
@@ -1854,8 +1881,8 @@ newer Haze is out* turns the check off.
 program (QLab listens on 53000, Resolume on 7000). **Test** sends
 `/haze/hello`. Tick *Tell it what the desk does* and it gets
 `/haze/go <list> <cue>`, `/haze/master 0-1`, `/haze/blackout 0|1` and
-`/haze/button <id>` as they happen. A cue sends its own: Cue list → ⋯ →
-**Actions…** → **Send OSC** (e.g. `/go`, or
+`/haze/button <id>` as they happen. A cue or a button sends its own: in the
+cue's **⋯**, **Do something else with it…** → **Tell another program** (e.g. `/go`, or
 `/composition/layers/1/clips/2/connect 1`). Saved with the show, since each
 venue has its own video computer.
 
@@ -1921,7 +1948,7 @@ their MIDI note (Edit → a button → MIDI).
 | Blackout | on / off, the key lights red while it is on | - |
 | Desk button | one of the buttons, held while the key is held | page and button number (counted left to right, top to bottom) |
 | Tap tempo | taps the beat | - |
-| Macro | runs a macro | its name |
+| Button by name | presses the button with that name | the name on the button |
 | Grand master (dial) | turn: the master; press: full / out | % per click |
 | Playback fader (dial) | turn: that playback's fader; press: full / out | playback number, % per click |
 

@@ -86,7 +86,7 @@ class PeekMixin:
         s.fx_runs, s.fx_armed_until = {}, 0.0
         s.vis_source = {"source": "output", "playback": None}
         d["_glide"], d["_pt_glides"] = None, {}
-        d["quick_pending"], d["quick_leases"], d["quick_rel"] = {}, {}, {}
+        d["quick_pending"], d["quick_leases"], d["quick_rel"], d["several_runs"] = {}, {}, {}, {}
         s._video_tick = lambda *_a, **_k: None         # the video player stays the desk's
         s._wake_streams = lambda *_a, **_k: None
         return s
@@ -134,6 +134,8 @@ class PeekMixin:
                 if pb["stack"]:
                     i = (btn["cue"] - 1 if btn.get("cue") else s._next_go_index(pb)[0]) % len(pb["stack"])
                     return self._peek_apply(s, {"cue": pb["stack"][i]["n"], "playback": pb["n"]})
+            if btn is not None and btn["kind"] == "several":
+                return self._peek_several(s, btn)
             if btn is None or btn["kind"] not in s.LIGHT_KINDS:
                 raise ValueError("that button has no picture")
             btn = {**btn, "fade_in": 0, "seconds": None}
@@ -160,20 +162,10 @@ class PeekMixin:
             touched |= played
         elif what.get("steps") or what.get("ask"):
             from app import console_ai
-            before = {n: dict(r) for n, r in s.programmer.items()}
             s.selected = list(self.selected)
-            did = 0
-            for call in console_ai.resolve(self._ask_steps(what), s):
-                if call["action"] not in PLAN_LOOKS or call["params"].get("section"):
-                    continue
-                before_sel = list(s.selected)
-                getattr(s, "_a_" + call["action"])(**call["params"])
-                did += not call["action"].startswith(("select", "clear"))
-                if call["action"] in ("set_colour", "set_intensity", "set_position", "set_attribute", "locate"):
-                    touched |= set(before_sel)
+            did, touched = self._peek_calls(s, console_ai.resolve(self._ask_steps(what), s))
             if not did:
                 raise ValueError("nothing in that plan shows on the lights")
-            touched |= {n for n, row in s.programmer.items() if before.get(n) != row}
             name = str(what.get("ask") or "The plan")
         elif what.get("spot") or what.get("formation"):
             r = s._a_aim_spot(spot=what.get("spot"), formation=what.get("formation"))
@@ -188,6 +180,49 @@ class PeekMixin:
             if f["id"] not in fx_before:
                 touched |= set(f.get("heads") or [])
         return touched, name
+
+    @staticmethod
+    def _peek_calls(s, calls) -> tuple[int, set[int]]:
+        """Desk actions played on the stand-in, those that show on the lights
+        and no others: (how many changed something, the lights they are about)."""
+        before = {n: dict(r) for n, r in s.programmer.items()}
+        did, touched = 0, set()
+        for call in calls:
+            if call["action"] not in PLAN_LOOKS or call["params"].get("section"):
+                continue
+            before_sel = list(s.selected)
+            getattr(s, "_a_" + call["action"])(**call["params"])
+            did += not call["action"].startswith(("select", "clear"))
+            if call["action"] in ("set_colour", "set_intensity", "set_position", "set_attribute", "locate"):
+                touched |= set(before_sel)
+        return did, touched | {n for n, row in s.programmer.items() if before.get(n) != row}
+
+    def _peek_several(self, s, btn: dict) -> tuple[set[int], str]:
+        """A button that does several things: how the rig ends up, the waits
+        left out - and only what the lights show (no OSC, no timeline)."""
+        touched: set[int] = set()
+        kinds = {b["id"]: b["kind"] for b in s.quick}
+        for step in btn["steps"]:
+            a, args = step["action"], step["args"]
+            if a == "quick_press" and args.get("to") == "off":
+                s._quick_off(str(args.get("id")), force=True, fade=False)
+            elif a == "quick_press" and kinds.get(args.get("id")) in s.LIGHT_KINDS | {"preset", "go"}:
+                touched |= self._peek_apply(s, {"button": args["id"]})[0]
+            elif a == "quick_release_all":
+                s._a_quick_release_all()
+            elif a == "include_preset":
+                touched |= self._peek_apply(s, {"look": args.get("preset")})[0]
+            elif a == "cue_go":
+                pb = s._playback(args.get("playback") or 1)
+                if pb["stack"]:
+                    i = (int(args["cue"]) - 1 if args.get("cue") else s._next_go_index(pb)[0]) % len(pb["stack"])
+                    touched |= self._peek_apply(s, {"cue": pb["stack"][i]["n"], "playback": pb["n"]})[0]
+            elif a == "command":
+                calls = [{"action": x["action"], "params": x["params"]} for x in s._a_run_command(text=args["text"], dry=True)["steps"]]
+                touched |= self._peek_calls(s, calls)[1]
+        if not touched:
+            raise ValueError("nothing in it shows on the lights")
+        return touched, btn["label"]
 
     @staticmethod
     def _ask_steps(what: dict) -> list[dict]:

@@ -25,7 +25,7 @@ from . import venue as venue_mod
 MORE = (
     "aim_spot", "autopilot", "autopilot_next", "clear_heads", "cue_info", "cue_set", "desk_strobe", "edit_cue",
     "floor_safe", "fx_available", "get_limits", "group_edit", "group_flash", "group_master", "insert_cue",
-    "macro_run", "macro_save", "move_cue", "move_play", "move_range", "move_rename", "move_save",
+    "move_cue", "move_play", "move_range", "move_rename", "move_save",
     "nudge", "flip", "mirror_pan", "pad_info", "paperwork", "park", "patch_move_free", "place_many", "playback_mode",
     "quick_colour_row", "quick_group_controls", "quick_edit", "quick_fader", "quick_from_programmer", "quick_update", "quick_layout", "quick_move", "quick_page", "quick_press", "quick_profile", "quick_profile_use", "quick_style",
     "quick_quant", "quick_rate", "quick_release_all", "playback_release_all", "quick_xy", "ready_check", "rename_cue",
@@ -68,7 +68,6 @@ CONFIRM = {
     "delete_preset": "Delete a preset",
     "remove_heads": "Remove lights from the patch",
     "patch_clear": "Remove every light from the patch",
-    "macro_delete": "Delete a macro",
     "media_delete": "Delete a picture / clip",
     "move_delete": "Delete a saved move",
     "shape_delete": "Delete a shape",

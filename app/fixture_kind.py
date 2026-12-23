@@ -372,10 +372,13 @@ def describe(head: dict) -> dict:
                          str(head.get("mode") or ""),
                          roles, int(head.get("channels") or len(roles))))
     # a multi-head light (a Wave 360: four tilts on one address) is drawn
-    # as that many small heads on one bar
+    # as that many small heads on one bar; `pans`: each turns by itself too
+    # (a HydraBeam 400), not all together
     tilts = roles.count("tilt")
     if tilts > 1 and out.get("moving"):
         out["heads"] = tilts
+        if roles.count("pan") > 1:
+            out["pans"] = roles.count("pan")
     return out
 
 

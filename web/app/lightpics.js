@@ -7,7 +7,7 @@ import { iconFor } from "./fixtures.js";
 import { modelDefs } from "./real3d.js";
 import { modelBytes } from "./api.js";
 
-const V = 2;                                       // (how a picture is taken changed: they are all taken again)
+const V = 3;                                       // (how a picture is taken changed: they are all taken again)
 const pics = new Map();                            // key -> Promise of an address, or null
 const keyOf = (x, real) => JSON.stringify([V, x.body && [x.body.type, x.body.cells, x.body.heads, x.body.beams, x.body.style], x.manufacturer, x.model, real]);
 

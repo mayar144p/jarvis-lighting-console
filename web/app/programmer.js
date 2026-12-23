@@ -135,20 +135,28 @@ const sendIntensity = throttle((level) => {
   run("set_intensity", { level }, { silentError: false });
 }, 60);
 
-// A small warning in the Level column when a selected light's shutter "open"
-// value is unknown: the classic "it moves but gives no light".  On the Beam
-// tab the finder itself stands there (renderBeamQuick) - once is enough.
-function renderOpenWarning() {
-  const chip = $("#open-chip");
-  if (!chip) return;
-  const bad = selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);
-  chip.hidden = !bad.length || tab === "beam";
-  chip.title = bad.length ? `${[...new Set(bad.map((x) => x.model))].join(", ")}: the desk doesn't know which value opens the shutter, so Full may leave it dark. Click to test it.` : "";
-  chip.onclick = bad.length ? () => openLightTest(bad[0]) : null;
+// A selected light whose shutter "open" value nobody knows moves and takes
+// its colour but may give no light at Full: said in a line of its own, with
+// the way to put it right.  On the Beam tab the finder itself stands there
+// (renderBeamQuick) - once is enough.
+function renderMayStayDark() {
+  const line = $("#prog-dark");
+  if (!line) return;
+  const bad = tab === "beam" ? [] : selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);
+  line.hidden = !bad.length;
+  const key = bad.map((x) => x.head_no).join();
+  if (line.dataset.key === key) return;
+  line.dataset.key = key;
+  if (!bad.length) { line.replaceChildren(); return; }
+  const kinds = [...new Set(bad.map((x) => x.model))];
+  line.replaceChildren(icon("warn"),
+    h("span", h("b", kinds.length > 2 ? `${kinds.length} kinds of light` : kinds.join(" and ")), " may stay dark at Full: Haze doesn't know what opens the shutter. "
+      + (kinds.length > 1 ? "One test on each kind settles it." : "One test on the real light settles it.")),
+    h("button.btn.small", { type: "button", onclick: () => openLightTest(bad[0]) }, kinds.length > 1 ? `Test the ${bad[0].model}…` : "Find what opens it…"));
 }
 
 function renderGate() {
-  renderOpenWarning();
+  renderMayStayDark();
   const box = $("#int-gate");
   const sel = selectionHeads();
   const heads = sel.filter((x) => !(x.map || []).includes("dimmer")
@@ -1246,7 +1254,7 @@ function showTab(name) {
   renderHeader();
   renderProgCells();                               // (the tilt per head shows on Position)
   if (name === "beam" || name === "colour") loadAttributes();
-  renderOpenWarning();
+  renderMayStayDark();
   if (name === "fx") { loadFx(); wake(); }
   if (["colour", "position", "beam"].includes(name)) renderLooks(true);   // (each family's palettes)
   if (name === "desk") { renderLooks(true); renderPools(true); renderSavedFx(true); wake(); }

@@ -79,6 +79,7 @@ from app.engine_recap import RecapMixin
 from app.rider import RiderMixin
 from app.engine_spread import SpreadMixin
 from app.engine_steps import StepsMixin
+from app.engine_several import SeveralMixin
 from app.engine_desk import DeskMixin
 from app.engine_cuemodes import CueModesMixin
 from app.engine_roam import RoamMixin
@@ -105,7 +106,7 @@ _UNDO_WORDS = {
     "quick_update": "Update a button", "run_fx": "Start an effect", "stop_fx": "Stop effects",
     "venue_update": "Change the room", "venue_template": "Room template", "set_place": "Move a light",
     "attach_heads": "Hang lights", "set_orient": "Turn a light", "match_here": "Match a light", "match_forget": "Forget a match", "fader": "Fader", "master": "Master",
-    "blackout": "Blackout", "macro": "Macro", "command": "Command", "load_show": "Open a show",
+    "blackout": "Blackout", "quick_press": "Button", "command": "Command", "load_show": "Open a show",
     "spread": "Spread", "nudge": "A setting",
     "design_show": "AI: design a show", "restyle_show": "AI: restyle a show", "timeline_edit": "Change the timeline",
 }
@@ -124,7 +125,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, MatchMixin, StartersMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, SeveralMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, MatchMixin, StartersMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -320,7 +321,6 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             "sound_cfg": copy.deepcopy(self._sound_cfg()),
             "step_fx": copy.deepcopy(self._steps()),
             "parked": copy.deepcopy(self.__dict__.get("parked") or {}),
-            "macros": copy.deepcopy(self.__dict__.get("macros") or []),
             "songs": copy.deepcopy(self.__dict__.get("songs") or []),
             "schedule": copy.deepcopy(self._schedule_saved()),
             "moves": [dict(m, params=dict(m.get("params") or {})) for m in self.moves],
@@ -376,8 +376,6 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             self.shapes = copy.deepcopy(state["shapes"])
         if "sound_cfg" in state:
             self.sound_cfg = copy.deepcopy(state["sound_cfg"])
-        if "macros" in state:
-            self.macros = copy.deepcopy(state["macros"])
         if "schedule" in state:
             self.schedule = copy.deepcopy(state["schedule"])
         if "songs" in state:
@@ -1446,7 +1444,6 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "step_fx": [dict(f) for f in self._steps()],
                 "media": self.media_public(),
                 "shapes": [dict(s) for s in self._shapes()],
-                "macros": [dict(m) for m in self._macros()],
                 "osc": self.osc_public(),
                 "osc_out": self.osc_out_public(),
                 "hue": self.hue_public(),
@@ -1519,7 +1516,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "lock_has_password": bool(getattr(self, "_lock_hash", "")),
                 "selected": list(self.selected),
                 "step": self._step_public(),
-                "quick_active": sorted(self.quick_active),
+                "quick_active": sorted([*self.quick_active, *self._several_on()]),
                 "quick_pending": sorted(self.__dict__.get("quick_pending") or {}),
                 "aim_glide": self.aim_glide_public(),
                 "sfx": self._sfx_public(),

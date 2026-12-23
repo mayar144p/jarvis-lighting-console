@@ -1494,8 +1494,8 @@ def test_custom_buttons() -> None:
           all(k in js for k in ('b.capture = true', '"Hold down"', "SPLITS", "exclusive", "quick_move",
                                 "quick_page", "Timed shot", '"Leave it"')), "")
     kinds = re.search(r"const BUTTONS = \[(.*?)\n\];", js, re.S).group(1)
-    check("nine kinds of button, one of them for everything lights do (Look); STOP covers E-stop and KILL FX",
-          len(re.findall(r'^  \["(\w+)", "', kinds, re.M)) == 9 and '["look", "Look"' in kinds
+    check("ten kinds of button, one of them for everything lights do (Look); STOP covers E-stop and KILL FX",
+          len(re.findall(r'^  \["(\w+)", "', kinds, re.M)) == 10 and '["look", "Look"' in kinds
           and 'does === "fxkill" ? "stop"' in js and "function kindOf(s)" in js, "")
 
 

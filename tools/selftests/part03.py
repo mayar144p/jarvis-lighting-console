@@ -1145,14 +1145,6 @@ def test_command_line(tmp: Path) -> None:
         r = cmd("%d-%d dimmer 90 -30" % (pars[0], pars[-1]), dry=True)
         check("a word and two numbers is not an aim (only `aim` aims)",
               not r.get("ok"), str(r))
-        mig = e._clean_macro_list([{"id": "m1", "name": "old", "lines": [
-            "1-4 at 90 -30", "3 at 50", "cue 2 at 40"]}])
-        check("an old macro's `at` (aim then) is rewritten on load",
-              mig and mig[0]["lines"] == ["1-4 aim 90 -30", "cue 3 at 50",
-                                          "cue 2 at 40"], str(mig))
-        check("and a macro saved now is left alone",
-              e._clean_macro_list(mig)[0]["lines"] == mig[0]["lines"],
-              str(mig))
         r = cmd("all")
         check("`all` selects every patched head",
               r["selection"] == sorted(h["head_no"] for h in e.patch), str(r))

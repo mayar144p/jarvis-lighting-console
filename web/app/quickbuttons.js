@@ -17,13 +17,15 @@ import { $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch,
 import { shortcutsOn } from "./shortcuts.js";
 import { lookPic } from "./lookpic.js";
 import { playThumb, rigThumb } from "./rigthumb.js";
+import { stepEditor, stepSays, stepsMissing } from "./steplist.js";
 
-// What a button is, as the editor offers it: nine kinds.  "look" is every
+// What a button is, as the editor offers it: ten kinds.  "look" is every
 // button that does something to lights: the desk keeps it as the simplest of
 // its own kinds that does it (kindOf below), so buttons from old shows open
 // here as what they are.
 const BUTTONS = [
   ["look", "Look", "Pick the lights, then what they do: brightness, colour, strobe, effects", "bulb"],
+  ["several", "Several things", "One press does them one after the other: buttons, a cue, a wait, a command", "list"],
   ["cues", "Cue list", "GO, release, or a tile showing the cue now and next", "play"],
   ["special", "Special effect", "Confetti, CO2, flames, sparks, fog, and the ARM key", "fire"],
   ["stop", "Stop", "Everything dark while held, or every effect and laser stopped", "stop"],
@@ -44,7 +46,7 @@ const COVERS = {
 // (KILL FX of old shows is the same button as Stop: effects and lasers)
 const typeOf = (does) => (does === "fxkill" ? "stop" : (Object.entries(COVERS).find(([, ks]) => ks.some(([k]) => k === does)) || [does])[0]);
 const KIND_NAME = { sfx: "Fire", fog: "Fog", laser: "Laser", arm: "ARM", go: "GO", release: "Release", cuelist: "Cue list", blackout: "BLACKOUT",
-  estop: "STOP FX", fxkill: "KILL FX", fader: "Fader", xy: "XY pad", tempo: "Tempo", page: "Page", folder: "Folder", label: "Heading", macro: "Macro" };
+  estop: "STOP FX", fxkill: "KILL FX", fader: "Fader", xy: "XY pad", tempo: "Tempo", page: "Page", folder: "Folder", label: "Heading", several: "Several" };
 const KIND_COLOUR = { flash: "#f8fafc", strobe: "#fde047", colour: null, kill: "#64748b", fx: "#a78bfa",
   custom: "#38bdf8", move: "#a78bfa", go: "#22c55e", release: "#f97316", preset: "#38bdf8", blackout: "#ef4444",
   sfx: "#f97316", fog: "#cbd5e1", laser: "#22d3ee", arm: "#ef4444", fxkill: "#ef4444",
@@ -64,7 +66,7 @@ const SPLITS = [["", "All of them"], ["odd", "Odd"], ["even", "Even"], ["left", 
 const FX_KINDS = new Set(["sfx", "fog", "laser", "arm", "fxkill"]);
 // a button that can be the show's base look (Going off: its lights' colour buttons too)
 const BASE_KINDS = new Set(["custom", "fx", "move", "colour", "flash", "strobe"]);
-const NO_TARGET = new Set(["go", "release", "preset", "blackout", "arm", "fxkill", "fader", "tempo", "cuelist", "estop", "label", "page", "folder"]);
+const NO_TARGET = new Set(["several", "go", "release", "preset", "blackout", "arm", "fxkill", "fader", "tempo", "cuelist", "estop", "label", "page", "folder"]);
 // page tiles: a heading, a jump to a page, a folder (a page with a way back)
 const PAGE_TILES = new Set(["label", "page", "folder"]);
 // buttons that open in the programmer (Edit -> Open in the programmer)
@@ -75,7 +77,7 @@ const ORDERS = [["forward", "1 → last"], ["reverse", "Last → 1"], ["centre_o
 const folderBack = [];
 // the desk's kinds a Look is kept as
 const LOOKS = new Set(["flash", "strobe", "colour", "kill", "fx", "move", "custom", "preset"]);
-const ONE_SHOT = new Set(["go", "release", "preset", "arm", "fxkill", "fader", "xy", "tempo", "cuelist", "estop", "label", "page", "folder"]);
+const ONE_SHOT = new Set(["several", "go", "release", "preset", "arm", "fxkill", "fader", "xy", "tempo", "cuelist", "estop", "label", "page", "folder"]);
 // tiles that are a control, not a button (drawn live, see controlTile)
 const CONTROL = new Set(["fader", "xy", "tempo", "cuelist"]);
 let locked = false;
@@ -113,6 +115,7 @@ const ICONS = {
   zap: "M4 14 14 2l-2 8h8L10 22l2-8z",
   rocket: "M5 19c1-3 3-5 6-6M14.5 4.5C18 3 21 3 21 3s0 3-1.5 6.5L13 16l-5-5zM9 15l-3 6 3-1 1-3M8 11l-5 1 4-4h3",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  list: "M4 5h.01M4 12h.01M4 19h.01M9 5h11M9 12h11M9 19h11",
   party: "M3 21l5-14 9 9zM14 3l1 2M19 5l-2 2M21 10l-2-.5M11 4.5c1 1 1 2.5 0 3.5M16.5 9c1-1 2.5-1 3.5 0",
 };
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -311,6 +314,7 @@ function modeText(b) {
   if (b.kind === "page") return `→ ${pageName(b.to_page)}`;
   if (b.kind === "folder") return `▸ ${pageName(b.to_page)}`;
   if (b.kind === "label") return "";
+  if (b.kind === "several") return b.steps.some((x) => x.action === "wait") ? "press again to stop it" : "tap";
   if (ONE_SHOT.has(b.kind)) return "tap";
   if (b.mode === "tap" && b.seconds) return `${b.seconds}s shot`;
   const m = b.mode === "latch" ? "on/off" : b.mode;
@@ -480,7 +484,7 @@ const fxArmed = () => !!(((state.lite && state.lite.sfx) || (state.snap && state
 // under CONFETTI FIRE read as if it were a light)
 // the rig as it looks with the button on (rigthumb.js); while it is being
 // set up, or with nothing for the lights in it, the drawn beams of lookpic.js
-const PLAYS = new Set(["preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
+const PLAYS = new Set(["several", "preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
 function buttonPic(b) {
   if (!b.id || b.id === "preview" || !PLAYS.has(b.kind) || b.kill) return lookPic(b);
   return h("span.qrig", rigThumb({ button: b.id }));
@@ -488,7 +492,7 @@ function buttonPic(b) {
 function tileContent(b) {
   const name = b.icon_only && b.icon ? null : h("b", b.label);
   return [b.icon_only && b.icon ? null : buttonPic(b), h("span.qline", b.icon ? icon(b.icon) : null, name),
-    b.plain || (b.icon_only && b.icon) || !b.note ? null : h("small", b.note)];
+    b.plain || (b.icon_only && b.icon) || !(b.note || b.kind === "several") ? null : h("small", b.note || b.steps.filter((x) => x.action !== "wait").map(stepSays).join(", "))];
 }
 
 function render(force = false) {
@@ -819,7 +823,7 @@ function pickList(groupsOf, value, pick, label = "") {
 // a short name before a control on the same line ("Part", "Pattern")
 const pair = (label, el) => h("div.qe-pair", h("span.qe-mini", label), el);
 
-// What a button is: the editor shows the kind it is now and opens the nine to change it
+// What a button is: the editor shows the kind it is now and opens them all to change it
 function kindPicker(s, draw, existing) {
   const cur = BUTTONS.find(([k]) => k === typeOf(s.does)) || [s.does, KIND_NAME[s.does] || "Button", "", "star"];
   if (!s.pickKind) {
@@ -870,6 +874,7 @@ function kindOf(s) {
 }
 /** What it is called while it has no name: what it does, in a word or three. */
 function autoName(s) {
+  if (s.does === "several") { const a = s.steps.find((x) => x.action !== "wait"); return a ? stepSays(a).slice(0, 24) : "Several things"; }
   if (s.does !== "look") return KIND_NAME[s.does] || "Button";
   if (s.from === "saved") return (saved("presets").find((p) => p.n === +s.preset) || {}).name || "Look";
   const tone = s.tone ? COLOUR_NAME[s.tone.toLowerCase()] || "Colour" : "";
@@ -908,7 +913,7 @@ function fromButton(b) {
     toPage: b && b.to_page ? b.to_page : (page < (quick().pages || 32) ? page + 1 : 1),
     releaseHere: !!(b && b.release_here), turnOn: b && b.turn_on ? [...b.turn_on] : [],
     order: (b && b.order) || "forward", offset: { pan: 0, tilt: 0, ...((b && b.offset) || {}) },
-    macro: b ? b.macro || "" : "",
+    steps: b && b.steps ? JSON.parse(JSON.stringify(b.steps)) : [],
   };
   return s;
 }
@@ -963,7 +968,7 @@ function toButton(s) {
       }
     }
   }
-  if (d === "macro") b.macro = s.macro;
+  if (d === "several") b.steps = s.steps;
   if (d === "go" || d === "release") b.playback = +s.playback || 1;
   if (d === "go" && s.cue !== "") b.cue = +s.cue;
   if (d === "preset") b.preset = +s.preset;
@@ -1199,18 +1204,26 @@ function dockPanel({ title, body, foot, dirty = () => false }) {
 }
 // another page, Done, Live / Program: the settings beside the page close
 // (what wasn't saved is said, not kept)
+/** A new button of a kind, its settings open (the command box). */
+export async function newButton(does) {
+  await import("./workspaces.js").then((m) => m.usePage("buttons"));
+  const taken = new Set(quick().buttons.filter((b) => b.page === page).map((b) => b.slot));
+  let slot = 1;
+  while (taken.has(slot)) slot++;
+  openEditor(slot, null, does);
+}
 function leavePanel() {
   if (!panel) return;
   const p = panel;
   if (p.dirty()) toast(`${p.title}: closed without saving`);
   p.close();
 }
-async function openEditor(slot, b) {
+async function openEditor(slot, b, does = "") {
   if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return;
   if (panel) panel.close();
   selSlot = slot;
   $$("#qb-grid [data-slot]").forEach((x) => x.classList.toggle("qsel", +x.dataset.slot === slot));
-  editButton(slot, b);
+  editButton(slot, b, does);
 }
 
 // a button dragged to another place, or onto a page's tab; a press without
@@ -1396,9 +1409,10 @@ function fxKnobs(name, p, draw) {
 // The button editor in three tabs - what it does, how it looks, how it
 // plays - so nothing needs scrolling: each tab fits the screen.
 let qeTab = "does";
-function editButton(slot, btn) {
+function editButton(slot, btn, does = "") {
   if (btn) lastTouched = { id: btn.id, label: btn.label, page: btn.page, slot: btn.slot, kind: btn.kind, editing: true };
   const s = fromButton(btn);
+  if (does) s.does = does;
   const body = h("div.qe");
   const tabsBar = h("div.seg.qe-tabs", { role: "tablist" });
   const selected = (state.snap && state.snap.selected) || [];
@@ -1506,6 +1520,7 @@ function editButton(slot, btn) {
       if (c.what === "group") kids.push(row("Group", groups().length ? pickList([[null, groups().map((g) => [g.n, g.name])]], c.n, (v) => { c.n = v; draw(); }, "Group")
         : h("div.qe-note", "No groups yet - make one from a selection (Group).")));
     }
+    if (d === "several") kids.push(row("One after the other", stepEditor(s.steps, { self: btn ? btn.id : "" })));
     if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
     if (BASE_KINDS.has(d)) {
       kids.push(row("Going off", seg([[false, "Only itself"], [true, "Its colour buttons too",
@@ -1584,11 +1599,13 @@ function editButton(slot, btn) {
     body.replaceChildren(tabsBar, h("div.qe-tab", ...tabs[qeTab].filter(Boolean)));
   };
   qeTab = "does";
-  s.pickKind = !btn;
+  s.pickKind = !btn && !does;
   draw();
   const was = JSON.stringify(toButton(s));
 
   const save = async (toSlot = slot) => {
+    const lacks = s.does === "several" ? stepsMissing(s.steps) : "";
+    if (lacks) { toast(lacks, "bad"); return false; }
     if (!kindOf(s)) { toast("Say what it does first: a brightness, a colour, a strobe or an effect", "bad"); return false; }
     const r = await run("quick_set", { page, slot: toSlot, button: toButton(s) });
     // another page picked: it moves there (the first free place)

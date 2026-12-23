@@ -8,7 +8,7 @@ addresses (a value of 0..1 or 0..100 is a level):
     /haze/playback/<n>/level <level>
     /haze/group/<n>/master <level>
     /haze/button/<id> <1 down|0 up>   (id like q1-3)
-    /haze/macro <name or id>   /haze/cmd <command line>
+    /haze/button <name>   /haze/cmd <command line>
     /haze/song <name>          (plays that song's show from its start)
     /haze/tap                  /haze/bpm <bpm>
     /haze/highlight <0|1>      /haze/autopilot <0|1>
@@ -247,8 +247,11 @@ class OscMixin:
             elif cmd == "button" and rest:
                 bid = rest[0] if len(rest) == 1 else f"q{int(rest[0])}-{int(rest[1])}"
                 r = self.act("quick_press", id=bid, down=True if a0 is None else bool(float(a0)))
-            elif cmd == "macro":
-                r = self.act("macro_run", id=str(a0 if a0 is not None else (rest[0] if rest else "")))
+            elif cmd == "macro" or (cmd == "button" and isinstance(a0, str)):
+                # a button by its name (/haze/macro: what a Stream Deck sends)
+                want = str(a0 if a0 is not None else (rest[0] if rest else "")).strip().lower()
+                hit = sorted((b for b in self.quick if str(b.get("label") or "").lower() == want), key=lambda b: b["kind"] != "several")
+                r = self.act("quick_press", id=hit[0]["id"], down=True) if hit else {"ok": False, "error": f"no button called {want!r}"}
             elif cmd == "song":
                 # a laptop DJ (no Pro DJ Link) starts a song's show from a key
                 want = str(a0 if a0 is not None else (rest[0] if rest else "")).strip().lower()

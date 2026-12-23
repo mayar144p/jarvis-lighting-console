@@ -108,8 +108,7 @@ UNDO_EXCLUDED = frozenset({
     "speed_master", "floor_safe", "strobe_limit", "safe_start", "recap", "media_get", "wall_size", "rider",
     "tempo_tap", "tempo_set", "tempo_sync", "tempo_nudge", "tempo_prodj", "tempo_link", "tempo_phrase", "fx_beats", "fx_space", "fx_tweak",
     "step_fx_run", "highlight", "group_master", "desk_strobe",
-    # a macro manages its own undo: its lines are ONE step
-    "macro_run", "osc", "timecode", "blind",
+    "osc", "timecode", "blind",
     "sound_tempo", "autopilot", "autopilot_next", "by_itself",
     # where the DMX goes is desk setup, not an edit to the show
     "set_dmx_target", "virtual_node",
@@ -715,7 +714,7 @@ ACTIONS = (
     "run_gradient", "run_media", "run_matrix", "set_grid", "panel_wall", "wall_size", "media_save", "media_get", "media_delete",
     "shape_save", "shape_delete", "run_shape", "pad_info",
     "highlight", "park", "unpark", "group_master", "desk_strobe", "keep_facing",
-    "macro_save", "macro_delete", "macro_run", "osc", "timecode",
+    "osc", "timecode",
     "playback_mode", "cue_set", "blind",
     "rig_pieces", "rig_add", "rig_trim", "rig_report", "fix_floating", "paperwork", "colour_cal", "colour_cal_get", "teach_slots", "quick_fader", "quick_xy", "roam",
     "vis_source",

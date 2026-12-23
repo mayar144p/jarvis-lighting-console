@@ -15,7 +15,6 @@ import { openAddDialog, openHelp, openSettings, saveShow, openCueDialog } from "
 import { openShowCheck } from "./showcheck.js";
 import { askCopilot } from "./copilot.js";
 import { HAS_3D, stagePanel } from "./view3d.js";
-import { openMacros, macroCandidates } from "./macros.js";
 import { SETTINGS_PAGES, CONNECT_PAGES, openSettingsAt } from "./settings.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
 
@@ -44,7 +43,7 @@ const ACTIONS = [
   { t: "Blackout", k: "blackout dark kill panic", run: () => run("blackout", { state: 1 }) },
   { t: "Release blackout", k: "blackout off release lights back", run: () => run("blackout", { state: 0 }) },
   { t: "Stop all effects", k: "stop effects fx", run: () => run("stop_fx", {}) },
-  { t: "Macros…", k: "macros macro script sequence", run: () => openMacros() },
+  { t: "Make a button that does several things…", k: "macro macros script sequence several things in a row one after the other wait steps", run: () => lazy("./quickbuttons.js", "newButton", "several") },
   { t: "Undo", k: "undo oops", run: () => run("undo") },
   ...(HAS_3D ? [{ t: "Stage full screen", k: "full screen stage view", run: () => stagePanel().then((m) => m.toggleFull()) }] : []),
   { t: "Match the real room (line up the lights)…", k: "match line up align calibrate real lights invert pan tilt which way up offset", run: () => import("./matchroom.js").then((m) => m.openMatchRoom()) },
@@ -234,7 +233,6 @@ function candidates(text) {
   const actions = scored.map(([rank, a]) => ({ kind: "action", title: a.t, run: a.run, rank }));
   // an action by its own name, then what the show has, then looser matches
   out.push(...actions.filter((a) => a.rank === 0), ...own, ...actions.filter((a) => a.rank));
-  out.push(...macroCandidates(q));
   for (const g of (state.snap && state.snap.groups) || []) {
     if (g.name.toLowerCase().includes(q)) out.push({ kind: "group", title: `Select ${g.name}`, desc: `${g.heads.length} fixtures`, run: () => select(g.heads) });
   }

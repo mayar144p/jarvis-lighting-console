@@ -583,10 +583,10 @@ function oscRow() {
   return h("div",
     h("label.check", box, h("span", "OSC in (TouchOSC, Companion, QLab) on UDP port "), port),
     note,
-    h("p.muted.small", "/haze/go 1 · /haze/cue 1 3 · /haze/master 0.8 · /haze/blackout 1 · /haze/button/q1-3 1 · /haze/macro Walk-in · /haze/song \"Track A\" · /haze/cmd \"1-4 red\" · /haze/tap · /haze/bpm 128. Anyone on this network can play the show while it is on."));
+    h("p.muted.small", "/haze/go 1 · /haze/cue 1 3 · /haze/master 0.8 · /haze/blackout 1 · /haze/button/q1-3 1 · /haze/button \"Walk-in\" · /haze/song \"Track A\" · /haze/cmd \"1-4 red\" · /haze/tap · /haze/bpm 128. Anyone on this network can play the show while it is on."));
 }
 
-// The Stream Deck plugin: GO, blackout, buttons, tap and macros on the
+// The Stream Deck plugin: GO, blackout, buttons and tap on the
 // keys; the grand master and playback faders on the dials (Stream Deck +).
 // It talks OSC, so OSC in has to be on.
 function streamDeckRow() {
@@ -607,7 +607,7 @@ function streamDeckRow() {
   return h("div",
     h("div.row-btns", h("button.btn", { onclick: download }, "Get the Stream Deck plugin"),
       h("span.muted.small", "Stream Deck app 6.4 or newer, on Windows or Mac")),
-    h("p.muted.small", "Double-click the file to install it, then drag GO, Blackout, Desk button, Tap tempo or Macro onto keys, and Grand master or Playback fader onto the dials. "
+    h("p.muted.small", "Double-click the file to install it, then drag GO, Blackout, Desk button, Button by name or Tap tempo onto keys, and Grand master or Playback fader onto the dials. "
       + (o.on ? `It talks to OSC in on port ${o.port}: if you change the port, change it in a key's settings too.`
         : "Turn on OSC in above first: the plugin talks to it (port 8000 unless you change it in a key's settings).")
       + " On another computer, put this desk's address in a key's settings."));

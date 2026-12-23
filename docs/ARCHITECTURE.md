@@ -226,6 +226,9 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   goes out lights the same spot in the real room. `web/app/matchplan.js` is
   the plan and the arrows, used by the window (`matchroom.js`) and the
   phone (`web/remote/match.js`).
+* Several things in a row (a button's `steps`, a cue's `actions`):
+  `app/engine_several.py` plays them, waits included; `web/app/steplist.js` is
+  the one editor for both.  Macros of older shows become such buttons on load.
 * Starter looks: `app/starters.py` (the recipes), `app/engine_starters.py`
   (offering and keeping them, worked out on a copy of the desk),
   `web/app/starters.js` (the window).

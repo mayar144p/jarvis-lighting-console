@@ -410,3 +410,52 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 
 .qb-back { font-weight: 700; color: var(--lit); }
 .qb-profile { font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* several things in a row (steplist.js): numbered steps down a line, a wait
+   on the line between them */
+.steps { display: grid; gap: 12px; min-width: 0; }
+.st-list { position: relative; display: grid; gap: 4px; }
+.st-list::before { content: ""; position: absolute; left: calc(16px * var(--ctl)); top: 20px; bottom: 20px; width: 2px; margin-left: -1px; background: var(--line-strong); }
+.st-row { position: relative; display: grid; grid-template-columns: calc(32px * var(--ctl)) calc(72px * var(--ctl)) minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+  min-height: calc(52px * var(--ctl)); padding: 4px 4px 4px 0; border-radius: var(--r); }
+.st-row:hover, .st-row:focus-within { background: var(--raised); }
+.st-row.wait { grid-template-columns: calc(32px * var(--ctl)) auto minmax(0, 1fr) auto; min-height: calc(40px * var(--ctl)); }
+.st-row.wait .st-say { color: var(--text-2); font-weight: 400; }
+.st-row.gone .st-say { color: var(--blind); }
+.st-row.dragging { opacity: .4; }
+.st-row.before { box-shadow: 0 -2px 0 var(--lit); }
+.st-row.after { box-shadow: 0 2px 0 var(--lit); }
+.st-grip { display: grid; place-items: center; justify-self: center; width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); padding: 0; border: 2px solid var(--panel); border-radius: 50%;
+  background: var(--pressed); color: var(--text); font-size: var(--t-s); font-weight: 600; cursor: grab; }
+.st-row.wait .st-grip { background: var(--panel); color: var(--text-2); }
+.st-grip svg { width: calc(15px * var(--ctl)); height: calc(15px * var(--ctl)); }
+.st-pic { display: grid; width: 100%; height: calc(40px * var(--ctl)); overflow: hidden; border-radius: var(--r-s); background: var(--well); }
+.st-pic .rig-thumb { width: 100%; height: 100%; }
+.st-ic { place-items: center; background: none; color: var(--text-2); }
+.st-ic svg { width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); }
+.st-say { font-weight: 600; }
+.st-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.st-row.wait .st-ctl { justify-content: flex-start; }
+.st-ctl .select { flex: 1 1 calc(120px * var(--ctl)); max-width: calc(260px * var(--ctl)); min-width: 0; }
+.st-ctl .seg { flex: none; }
+.st-ctl .st-words { flex: 1 1 calc(160px * var(--ctl)); min-width: 0; }
+.st-num { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.st-num input { width: calc(76px * var(--ctl)); }
+.st-adds { display: grid; gap: 8px; }
+.st-add-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.st-add-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(168px * var(--ctl)), 1fr)); gap: 4px; }
+.st-can { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; padding: 8px 10px; border: 0; border-radius: var(--r); background: var(--raised); text-align: left; }
+.st-can:hover { background: var(--hover); }
+.st-can svg { grid-row: 1 / 3; width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); color: var(--text-2); }
+.st-can b { font-weight: 600; }
+.st-can small { overflow: hidden; color: var(--text-3); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap; }
+.st-more { justify-self: start; }
+/* (in the narrow panel beside the buttons: the controls under the words) */
+.qe .st-row { grid-template-columns: calc(32px * var(--ctl)) calc(56px * var(--ctl)) minmax(0, 1fr) auto; }
+.qe .st-row > .icon-x { grid-area: 1 / 4; }
+.qe .st-row .st-ctl { grid-area: 2 / 2 / auto / -1; justify-content: flex-start; padding-bottom: 4px; }
+.qe .st-row .st-ctl:empty { display: none; }
+.qe .st-row .st-ctl .select { max-width: none; }
+.qe .st-row.wait { grid-template-columns: calc(32px * var(--ctl)) auto minmax(0, 1fr) auto; }
+.qe .st-row.wait .st-ctl { grid-area: 1 / 3; padding: 0; }
+.qe .st-add-list { grid-template-columns: repeat(auto-fill, minmax(calc(140px * var(--ctl)), 1fr)); }

@@ -296,6 +296,8 @@
       <div class="prog-cells" id="prog-cells" hidden></div>
       <div class="prog-held" id="prog-held" hidden></div>
       <div class="prog-held prog-editing" id="prog-editing" hidden></div>
+      <!-- a selected light that may not light at Full: which one, why, and what to do (programmer.js) -->
+      <div class="prog-dark" id="prog-dark" role="status" hidden></div>
       <div class="prog-main">
         <!-- the level of the selected lights: always here, whatever the tab -->
         <div class="level" id="level" aria-label="Level">
@@ -307,7 +309,6 @@
             <button class="btn small" id="int-out" title="Out: level 0">Out</button>
           </div>
           <div class="chip-row" id="int-gate" hidden></div>
-          <button class="chip warn open-chip" id="open-chip" hidden>⚠ may stay dark</button>
         </div>
         <div class="prog-work">
         <div class="prog-body" id="prog-body">

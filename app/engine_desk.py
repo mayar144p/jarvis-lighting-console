@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 
-from app.engine_base import UNDO_LIMIT, _truthy
+from app.engine_base import _truthy
 from app.engine_support import HTP_ROLES
 
 
@@ -195,106 +195,6 @@ class DeskMixin:
             o.pop("kill", None)
             o.pop("scale", None)
             o["set"] = {r: v for r, v in vals.items() if r not in HTP_ROLES}
-
-    # -- macros: command lines played in one go -----------------------------
-    def _macros(self) -> list[dict]:
-        lst = self.__dict__.get("macros")
-        if lst is None:
-            lst = self.macros = []
-        return lst
-
-    @staticmethod
-    def _clean_macro(raw: dict, ident: str) -> dict:
-        raw = raw if isinstance(raw, dict) else {}
-        lines = raw.get("lines")
-        if isinstance(lines, str):
-            lines = lines.splitlines()
-        lines = [str(x).strip()[:200] for x in (lines or []) if str(x).strip() and not str(x).strip().startswith("#")]
-        if not lines:
-            raise ValueError("a macro needs at least one command line")
-        return {"id": ident, "name": (str(raw.get("name") or "").strip() or f"Macro {ident[1:]}")[:30], "lines": lines[:50],
-                "syntax": 2}
-
-    @staticmethod
-    def _macro_line_v2(line: str) -> str:
-        """A line written when `at` meant aim (syntax 1) in today's words:
-        `1-4 at 90` -> `1-4 aim 90`, `3 at 50` (was cue 3) -> `cue 3 at 50`.
-        `at` is a level now, as on other consoles."""
-        toks = line.split()
-        if len(toks) >= 2 and toks[0].isdigit() and toks[1].lower() == "at":
-            return "cue " + line
-        return " ".join("aim" if t.lower() == "at" and not (k >= 2 and toks[k - 2].lower() == "cue") else t
-                        for k, t in enumerate(toks))
-
-    def _clean_macro_list(self, raw) -> list[dict]:
-        out = []
-        for i, m in enumerate(raw or []):
-            try:
-                if isinstance(m, dict) and m.get("syntax") != 2 and isinstance(m.get("lines"), list):
-                    m = {**m, "lines": [self._macro_line_v2(str(x)) for x in m["lines"]]}
-                out.append(self._clean_macro(m, str((m or {}).get("id") or f"m{i + 1}")))
-            except (ValueError, TypeError, AttributeError):
-                continue
-        return out[:64]
-
-    def _a_macro_save(self, macro=None, id=None, **_):
-        """Save a macro: a name and command lines (as typed in the command
-        bar: `1-4 red`, `cue 3 go`, `master 60` ...)."""
-        if macro is not None and not isinstance(macro, dict):
-            raise ValueError("macro is {name, lines: [...]}")
-        lst = self._macros()
-        ident = str(id or (macro or {}).get("id") or "")
-        if not ident:
-            nums = [int(m["id"][1:]) for m in lst if m["id"][1:].isdigit()]
-            ident = f"m{max(nums, default=0) + 1}"
-            if len(lst) >= 64:
-                raise ValueError("at most 64 macros")
-        clean = self._clean_macro(macro or {}, ident)
-        # check every line parses before keeping it
-        for line in clean["lines"]:
-            self._a_run_command(text=line, dry=True)
-        self.macros = [m for m in lst if m["id"] != ident] + [clean]
-        return {"id": ident, "macros": self.macros, "summary": f"macro {clean['name']}: {len(clean['lines'])} line(s)"}
-
-    def _a_macro_delete(self, id=None, **_):
-        lst = self._macros()
-        if not any(m["id"] == str(id) for m in lst):
-            raise ValueError(f"no macro {id!r}")
-        self.macros = [m for m in lst if m["id"] != str(id)]
-        return {"macros": self.macros, "summary": "macro deleted"}
-
-    def _a_macro_run(self, id=None, **_):
-        """Play a macro's lines in order: all of them or none (one undo step)."""
-        m = next((x for x in self._macros() if x["id"] == str(id) or x["name"].lower() == str(id).lower()), None)
-        if m is None:
-            raise ValueError(f"no macro {id!r}")
-        before = self._undo_state()
-        # the entry on top before the macro, by identity: with a full stack
-        # every line's step pushes the oldest out, so the LENGTH never grows
-        # and counting would leave one undo step per line
-        top = self._undo[-1] if self._undo else None
-
-        def drop_lines():
-            k = next((i for i in range(len(self._undo) - 1, -1, -1) if self._undo[i] is top), -1) if top else -1
-            added = len(self._undo) - (k + 1)
-            del self._undo[k + 1:]
-            return added
-        said = []
-        try:
-            for line in m["lines"]:
-                r = self._a_run_command(text=line)
-                said += r.get("transcript") or []
-        except ValueError as exc:
-            self._restore_state(before)
-            drop_lines()
-            raise ValueError(f"{m['name']}: {exc}") from None
-        if drop_lines():
-            # the lines' own steps become the macro's one
-            self._undo.append({"action": "macro", "label": m["name"], "state": before, "at": self._clock()})
-            if len(self._undo) > UNDO_LIMIT:
-                del self._undo[0]
-            self._undo_label = m["name"]
-        return {"macro": m["id"], "transcript": said, "summary": f"{m['name']}: " + ("; ".join(said[:3]) or "done")}
 
     # -- colour matching ----------------------------------------------------
     # LEDs differ between brands: one maker's "red" is orange next to

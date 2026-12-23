@@ -31,8 +31,8 @@ class QuickMixin:
                    "custom",
                    # special effects: their own buttons, never a light's
                    "sfx", "fog", "laser", "fxkill", "arm",
-                   # a macro: its command lines, played in one go
-                   "macro",
+                   # several things in a row (app/engine_several.py)
+                   "several",
                    # control tiles on the buttons page: a fader, a pan/tilt
                    # pad, the tempo, a cue list, the effects' emergency stop
                    "fader", "xy", "tempo", "cuelist", "estop",
@@ -43,7 +43,7 @@ class QuickMixin:
     FX_BUTTONS = frozenset({"sfx", "fog", "laser", "fxkill", "arm"})
 
     # buttons that do one thing and are done: no timer, no radio group
-    ONE_SHOT_BUTTONS = frozenset({"go", "release", "preset", "arm", "fxkill", "macro",
+    ONE_SHOT_BUTTONS = frozenset({"go", "release", "preset", "arm", "fxkill", "several",
                                   "fader", "xy", "tempo", "cuelist", "estop", "label", "page", "folder"})
     PAGE_TILES = frozenset({"label", "page", "folder"})
     # buttons that act on lights (a "one at a time" tag works per lights for these)
@@ -71,7 +71,7 @@ class QuickMixin:
     QUICK_ICONS = ("bolt", "sun", "moon", "star", "heart", "fire", "snow", "drop", "music",
                    "strobe", "spin", "sparkle", "eye", "stop", "up", "down",
                    "play", "pause", "wave", "circle", "beam", "smoke", "laser", "bulb",
-                   "palette", "target", "crown", "diamond", "zap", "rocket", "mic", "party")
+                   "palette", "target", "crown", "diamond", "zap", "rocket", "mic", "party", "list")
 
     # how a tile LOOKS (saved with the button; none of it changes what it does)
     QUICK_SHAPES = ("rounded", "square", "pill", "circle")
@@ -235,10 +235,12 @@ class QuickMixin:
             btn["mode"] = "tap"
         if kind in ("xy", "tempo", "estop"):
             btn["mode"] = "tap"
-        if kind == "macro":
-            if not raw.get("macro"):
-                raise ValueError("a macro button needs a macro")
-            btn["macro"] = str(raw["macro"])[:16]
+        if kind == "several":
+            btn["steps"] = self._clean_steps_row(raw.get("steps") or [])
+            if not btn["steps"]:
+                raise ValueError("add at least one thing for this button to do")
+            if any(s["action"] == "quick_press" and s["args"].get("id") == btn["id"] for s in btn["steps"]):
+                raise ValueError("a button can't press itself")
             btn["mode"] = "tap"
         if kind == "move":
             mid = str(raw.get("move") or "")
@@ -828,6 +830,7 @@ class QuickMixin:
         """Fire the presses waiting for their beat, and let go of the ones
         released before it came (after a quarter beat on)."""
         self._quick_lease_tick(now)
+        self._several_tick(now)
         pend = self.__dict__.get("quick_pending")
         rel = self.__dict__.get("quick_rel")
         if not pend and not rel:
@@ -853,13 +856,15 @@ class QuickMixin:
                     pass
 
     def _a_quick_press(self, id=None, page=None, slot=None, down=True, immediate=False,
-                       seq=None, client=None, lease=False, **_):
+                       seq=None, client=None, lease=False, to=None, **_):
         """Press (down=True) or release (down=False) a quick button.  With
         a beat setting (quant) the press waits for the next beat / bar.
         `seq` (with the screen's `client`): presses are numbered, and one
         that arrives after a later one from the same screen is dropped.
         `lease` (a phone): a hold button it holds is let go by itself if the
-        phone stops checking in (quick_alive, LEASE_S)."""
+        phone stops checking in (quick_alive, LEASE_S).
+        `to`: "on" or "off" - a step in a row says which, whatever the
+        button is doing now."""
         key = str(id) if id else f"q{int(page)}-{int(slot)}"
         btn = next((b for b in self.quick if b["id"] == key), None)
         if not btn:
@@ -929,11 +934,8 @@ class QuickMixin:
             else:
                 r = self._a_fx_kill()
             return {"id": key, "active": False, "summary": r.get("summary") or btn["label"]}
-        if kind == "macro":
-            if not down:
-                return {"id": key, "active": False}
-            r = self._a_macro_run(id=btn["macro"])
-            return {"id": key, "active": False, "summary": r["summary"]}
+        if kind == "several":
+            return self._several_press(btn) if down else {"id": key, "active": key in self._several_on()}
         if kind in self.PAGE_TILES:
             # the screen turns the page; the desk does what the tile says on
             # the way (turn this page's buttons off, turn some on)
@@ -974,9 +976,9 @@ class QuickMixin:
         if mode == "latch":
             if not down:
                 return {"id": key, "active": active}
-            turn_on = not active
+            turn_on = not active if to not in ("on", "off") else to == "on"
         else:                                   # hold (tap behaves as hold)
-            turn_on = down
+            turn_on = down if to not in ("on", "off") else to == "on"
         if turn_on:
             self._quick_on(key, owner="hand")
             if kind in ("sfx", "fog", "laser") and key not in self.quick_active:
@@ -1201,6 +1203,7 @@ class QuickMixin:
         self.__dict__["quick_pending"] = {}
         self.__dict__["quick_leases"] = {}
         self.__dict__["quick_rel"] = {}
+        self.__dict__["several_runs"] = {}
         for key in list(self.quick_active):
             run = self.quick_active.pop(key)
             if run.get("fx_layer"):

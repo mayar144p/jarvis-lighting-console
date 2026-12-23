@@ -449,40 +449,115 @@ function movingSpot(body, variant) {
   return sk;
 }
 
-/** A multi-head light (a Wave 360): N small heads on one bar that pans,
- *  each head tilting and lit on its own.  `sk.cells[k]` = {pan, tilt, lens}. */
+/** One small head of a multi-head light, on its own tilt axis: a cooler with
+ *  its fins behind, a round nose, the lens deep in its well. */
+function smallHead(t, body, R, back, front, lens) {
+  const H = housing(body.style), sq = 0.42;                 // (its back is square with soft corners, its nose round)
+  t.add(loft([[-back + 0.008, R * 0.62, R * 0.62, R * sq * 0.7], [-back + 0.014, R * 0.76, R * 0.76, R * sq], [-0.022, R * 0.88, R * 0.88, R * 0.5], [-0.012, R * 0.97, R * 0.97, R * 0.72],
+    [0.012, R, R, R * 0.86], [front - 0.024, R, R, R], [front - 0.022, R * 0.955, R * 0.955, R * 0.955], [front - 0.018, R * 0.955, R * 0.955, R * 0.955], [front - 0.016, R, R, R],
+    [front - 0.002, R * 0.985, R * 0.985, R * 0.985], [front, R * 0.95, R * 0.95, R * 0.95], [front, R * 0.8, R * 0.8, R * 0.8], [front - 0.013, R * 0.72, R * 0.72, R * 0.72]], H, { k: 6 }));
+  for (let i = 0; i < 4; i++) t.add(part(R * 1.72, 0.0032, R * 1.72, steel(), 0, -back + 0.02 + i * 0.008, 0));
+  put(t, cyl(R * 0.52, R * 0.52, 0.006, rubber(), 20), 0, -back + 0.007, 0);
+  put(t, cyl(R * 0.962, R * 0.962, 0.0035, trim(body.style), 32), 0, front - 0.02, 0);
+  bigLens(t, front - 0.013, R * 0.71, lens, R * 0.24);
+}
+
+/** An upright that holds small heads by their sides: a foot that sweeps up
+ *  round the tilt axis. */
+function upright(parent, body, x, y0, axis, w, r, low, cover = 0) {
+  put(parent, plate((p) => {
+    p.moveTo(-low, y0);
+    p.bezierCurveTo(-low * 0.9, y0 + (axis - y0) * 0.45, -r, axis - r * 1.2, -r, axis);
+    p.absarc(0, axis, r, Math.PI, 0, true);
+    p.bezierCurveTo(r, axis - r * 1.2, low * 0.9, y0 + (axis - y0) * 0.45, low, y0);
+    p.lineTo(-low, y0);
+  }, w, housing(body.style), Math.min(0.004, w * 0.3)), x, 0, 0);
+  if (!cover) return;                                       // the motor's cover, on the outside of the last one
+  const hub = cyl(r * 0.72, r * 0.78, 0.005, steel(), 28);
+  hub.rotation.z = -cover * Math.PI / 2;
+  put(parent, hub, x + cover * (w / 2 + 0.002), axis, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.76, 0.0014, 6, 30), trim(body.style));
+  ring.rotation.y = Math.PI / 2;
+  put(parent, ring, x + cover * (w / 2 + 0.0035), axis, 0);
+}
+
+/** A multi-head light: small heads side by side, each tilting and lit on its
+ *  own.  `sk.cells[k]` = {pan, tilt, lens}.  Two kinds, by its channels: the
+ *  heads stand in one wing that turns as a whole on a low base (a Wave 360:
+ *  56 x 19 x 30 cm), or each has its own yoke and turns by itself on a fixed
+ *  bar (a HydraBeam 400: 81 x 13 x 25 cm; `sk.ownPan`). */
 function multiHead(body, n) {
   const sk = skeleton();
-  const count = Math.max(2, Math.min(8, n));
-  const pitch = 0.13;
-  const barW = count * pitch + 0.08;
-  movingBase(sk, body, Math.max(0.38, barW * 0.7), 0.14, 0.3);
+  const count = Math.max(2, Math.min(8, n)), own = (body.pans || 1) > 1;
   const H = housing(body.style);
-  const armH = 0.2;
-  put(sk.pan, slab(0.16, armH, 0.1, 0.03, H, 0.01), 0, 0.01, 0);       // one column up to the bar
-  put(sk.pan, slab(barW, 0.05, 0.12, 0.045, H, 0.01), 0, armH - 0.005, 0);
-  put(sk.pan, part(barW * 0.86, 0.004, 0.122, trim(body.style)), 0, armH + 0.02, 0);
-  namePlate(sk, sk.pan, body, 0.12, 0, armH * 0.6, 0.0515);
-  sk.tilt.position.y = armH + 0.02;                 // (kept for the generic code; empty)
+  const plain = { ...body, v: { ...PLAIN, handles: false, displayRight: (body.v || PLAIN).displayRight } };
   sk.cells = [];
-  const R = 0.045, len = 0.15;
-  for (let k = 0; k < count; k++) {
-    const p = new THREE.Group();                    // a head that pans on its own
-    p.position.set((k - (count - 1) / 2) * pitch, armH + 0.05, 0);
-    sk.pan.add(p);
+  const head = (parent, x, axis, R, back, front, k, pan) => {
     const t = new THREE.Group();
-    p.add(t);
-    const f = len * 0.6;
-    t.add(loft([[-len * 0.42, R * 0.7], [-len * 0.36, R * 0.9], [-len * 0.1, R], [f - 0.02, R], [f - 0.016, R * 1.06], [f, R * 1.04],
-      [f, R * 0.86], [f - 0.012, R * 0.82]], H, { k: 5 }));
-    for (let i = 0; i < 3; i++) put(t, cyl(R * 1.02, R * 1.02, 0.003, steel(), 24), 0, -len * 0.05 + i * 0.012, 0);
+    t.position.set(pan ? 0 : x, axis, 0);
+    parent.add(t);
     const lens = lensMaterial("cell");
-    bigLens(t, f - 0.011, R * 0.82, lens);
-    sk.emitters.push(emitter(t, f, R * 0.75, { cell: k }));
-    sk.cells.push({ pan: p, tilt: t, lens });
+    smallHead(t, body, R, back, front, lens);
+    const axle = cyl(R * 0.3, R * 0.3, R * 2.5, steel(), 16);
+    axle.rotation.z = Math.PI / 2;
+    t.add(axle);
+    sk.emitters.push(emitter(t, front, R * 0.7, { cell: k }));
+    sk.cells.push({ pan, tilt: t, lens });
+  };
+  if (own) {
+    sk.ownPan = true;
+    const pitch = 0.195, L = count * pitch + 0.03, h = 0.072, d = 0.13, R = 0.046, back = 0.062, front = 0.078, axis = 0.084;
+    // the bar: a long moulded case, its shoulders sloping to the turntables
+    sk.root.add(loft([[0.01, L / 2 - 0.02, d / 2 - 0.018, 0.02], [0.016, L / 2 - 0.01, d / 2 - 0.008, 0.024], [0.026, L / 2, d / 2, 0.026], [h * 0.68, L / 2, d / 2, 0.026],
+      [h * 0.92, L / 2 - 0.01, d / 2 - 0.014, 0.024], [h, L / 2 - 0.018, d / 2 - 0.026, 0.02]], H, { k: 5 }));
+    for (const s of [-1, 1]) {
+      for (const z of [-1, 1]) put(sk.root, cyl(0.012, 0.012, 0.012, rubber(), 10), s * (L / 2 - 0.045), 0.006, z * (d / 2 - 0.032));
+      sk.root.add(part(0.003, h * 0.5, d * 0.62, gloss(), s * (L / 2 + 0.0002), h * 0.42, 0));       // its sockets, at the ends
+      for (const z of [-0.026, 0.004, 0.032]) { const c = cyl(0.0105, 0.0105, 0.006, steel(), 14); c.rotation.z = Math.PI / 2; put(sk.root, c, s * (L / 2 + 0.003), h * 0.42, z); }
+      vents(sk.root, s * L * 0.3, h * 0.26, d / 2 + 0.0005, L * 0.13, 4, 0.009);
+    }
+    sk.root.add(part(L - 0.06, 0.0025, 0.002, trim(body.style), 0, h * 0.72, d / 2 + 0.0002));
+    menuPanel(sk, plain, 0.12, h * 0.44, -0.035, h * 0.41, d / 2 + 0.001);
+    namePlate(sk, sk.root, body, 0.07, 0.072, h * 0.41, d / 2 + 0.0025);
+    clamps(sk, [-L * 0.3, L * 0.3]);
+    for (let k = 0; k < count; k++) {
+      const x = (k - (count - 1) / 2) * pitch;
+      put(sk.root, cyl(0.056, 0.06, 0.008, steel(), 36), x, h + 0.003, 0);
+      put(sk.root, cyl(0.0572, 0.0572, 0.0025, trim(body.style), 36), x, h + 0.0082, 0);
+      const p = new THREE.Group();
+      p.position.set(x, h + 0.01, 0);
+      sk.root.add(p);
+      const half = R + 0.012 + 0.008;
+      p.add(loft([[0, 0.05, 0.036, 0.03], [0.006, half + 0.004, 0.04, 0.03], [0.014, half + 0.006, 0.038, 0.03], [0.018, half, 0.032, 0.026]], H, { k: 4 }));
+      for (const s of [-1, 1]) upright(p, body, s * half, 0.008, axis, 0.014, 0.024, 0.033, s);
+      head(p, x, axis, R, back, front, k, p);
+    }
+    sk.height = h + axis + front + 0.05;
+    sk.radius = L / 2;
+    return sk;
   }
-  sk.height = armH + 0.3;
-  sk.radius = Math.max(0.3, barW / 2);
+  const R = 0.047, back = 0.06, front = 0.074, post = 0.014, end = 0.03, pitch = R * 2 + 0.018 + post, L = count * pitch - post + end * 2;
+  movingBase(sk, plain, Math.max(0.3, L * 0.6), 0.09, 0.19);
+  const top = 0.066, axis = top + 0.068;
+  // the wing: from the turntable out to both ends in one sweep, the heads
+  // standing in it between their uprights
+  sk.pan.add(loft([[0, 0.078, 0.066, 0.06], [0.008, 0.088, 0.072, 0.064], [0.02, L * 0.24, 0.078, 0.05], [0.032, L * 0.4, 0.079, 0.04], [0.042, L / 2 - 0.02, 0.078, 0.032],
+    [0.05, L / 2 - 0.004, 0.076, 0.03], [top - 0.008, L / 2, 0.072, 0.028], [top, L / 2 - 0.006, 0.064, 0.024]], H, { k: 6 }));
+  sk.pan.add(part(L - 0.08, 0.0025, 0.146, trim(body.style), 0, top - 0.011, 0));
+  put(sk.pan, part(L - end * 2 - 0.004, 0.003, 0.1, gloss()), 0, top + 0.001, 0);
+  for (const s of [-1, 1]) for (const z of [-1, 1]) vents(sk.pan, s * L * 0.17, 0.027, z * 0.0785, L * 0.1, 2, 0.008);
+  namePlate(sk, sk.pan, body, 0.085, 0, 0.036, 0.0803);
+  for (let k = 0; k <= count; k++) {
+    const edge = k === 0 ? -1 : k === count ? 1 : 0;
+    const x = edge ? edge * (L / 2 - end / 2) : -L / 2 + end + k * pitch - post / 2;
+    upright(sk.pan, body, x, top - 0.006, axis, edge ? end : post, edge ? 0.034 : 0.026, edge ? 0.06 : 0.046, edge);
+  }
+  for (let k = 0; k < count; k++) {
+    head(sk.pan, -L / 2 + end + (k + 0.5) * pitch - post / 2, axis, R, back, front, k, null);
+  }
+  sk.tilt.position.y = axis;                        // (kept for the generic code; empty)
+  sk.height = 0.1 + axis + front + 0.05;
+  sk.radius = Math.max(0.25, L / 2);
   return sk;
 }
 
@@ -1444,7 +1519,7 @@ export function buildFixture(body, family = "") {
   const fam = family.toLowerCase();
   const make = b.heads > 1 && b.moving ? (bb) => multiHead(bb, b.heads) : (BUILDERS[b.type] || BUILDERS.generic);
   const sk = make({ ...b, v: variantOf(family), family: family.replace(/^\s*generic\s+/i, "") }, fam);
-  const key = `${b.type}|${fam}|${b.cells}|${b.heads || 0}|${b.beams || 0}|${b.combo ? 1 : 0}`;
+  const key = `${b.type}|${fam}|${b.cells}|${b.heads || 0}|${b.pans || 0}|${b.beams || 0}|${b.combo ? 1 : 0}`;
   if (!keptShapes.has(key)) keptShapes.set(key, []);
   mergeStatic(sk, b.style, keptShapes.get(key));
   sk.setHung = (hung) => {

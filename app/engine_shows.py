@@ -114,7 +114,6 @@ class ShowMixin:
             "sound": self._sound_cfg(),
             "step_fx": self._steps(),
             "parked": self.__dict__.get("parked") or {},
-            "macros": self._macros(),
             "moves": self.moves,
             "timeline": self.timeline,
             "output_target": self.dmx_target,
@@ -301,7 +300,7 @@ class ShowMixin:
             return False
         before = self._undo_state()
         try:
-            payload = self._clean_payload(json.loads(self.autosave_path.read_text(encoding="utf-8")))
+            payload = self._macros_as_buttons(self._clean_payload(json.loads(self.autosave_path.read_text(encoding="utf-8"))))
             self._restore_payload(payload)
         except Exception as exc:              # noqa: BLE001 - boot must go on
             self._restore_state(before)
@@ -364,7 +363,6 @@ class ShowMixin:
         self.step_fx = self._clean_step_list(payload.get("step_fx"))
         self._load_media_shapes(payload)
         self.parked = self._clean_parked(payload.get("parked"))
-        self.macros = self._clean_macro_list(payload.get("macros"))
         if isinstance(payload.get("output_target"), dict):
             self.dmx_target = clean_dmx_target(payload["output_target"])
         self._osc_out_load(payload.get("osc_out"))
@@ -402,9 +400,10 @@ class ShowMixin:
             "palettes": {k: [] for k in self.palettes}, "presets": [],
             "playbacks": [_new_playback(i + 1) for i in range(PLAYBACK_COUNT)],
             "venue": venue_mod.empty(), "quick": [], "quick_names": {}, "quick_layout": {}, "quick_quant": 0.0, "quick_profiles": None,
-            "media": {}, "shapes": [], "step_fx": [], "macros": [], "parked": {}, "moves": [],
+            "media": {}, "shapes": [], "step_fx": [], "parked": {}, "moves": [],
             "timeline": tl_mod.empty(), "prog_fx": [], "patch_extra": {}})
         self.quick_active = {}
+        self.several_runs = {}
         self.show_file = ""
         self.blackout = False
         return {"summary": "a new, empty show"}
@@ -458,7 +457,6 @@ class ShowMixin:
                 "sound": json.loads(json.dumps(self._sound_cfg(), default=str)),
                 "step_fx": json.loads(json.dumps(self._steps(), default=str)),
                 "parked": json.loads(json.dumps(self.__dict__.get("parked") or {}, default=str)),
-                "macros": json.loads(json.dumps(self._macros(), default=str)),
                 "moves": json.loads(json.dumps(self.moves, default=str)),
                 "timeline": json.loads(json.dumps(self.timeline, default=str)),
                 "output_target": dict(self.dmx_target),
@@ -888,7 +886,7 @@ class ShowMixin:
     def _apply_show_payload(self, payload: dict, label: str) -> dict:
         """A show (a saved file's contents, or the main desk's for a backup
         desk) onto this desk, replacing what is there."""
-        payload = self._clean_payload(payload)
+        payload = self._macros_as_buttons(self._clean_payload(payload))
         heads = [self._head_from_layout(h) for h in payload.get("patch") or []]
         groups = list(payload.get("groups") or [])
         palettes = self._normalize_palettes(payload.get("palettes"))
@@ -937,7 +935,6 @@ class ShowMixin:
             self.sound_cfg = sound_mod.clean_config(payload.get("sound"))
             self.step_fx = self._clean_step_list(payload.get("step_fx"))
             self.parked = self._clean_parked(payload.get("parked"))
-            self.macros = self._clean_macro_list(payload.get("macros"))
             self.moves = []
             for m in payload.get("moves") or []:
                 try:
@@ -945,6 +942,7 @@ class ShowMixin:
                 except (KeyError, TypeError, ValueError):
                     continue
             self.quick_active = {}
+            self.several_runs = {}
             self._a_fx_kill()                  # a new show starts disarmed
             self._a_timeline_stop()
             self.timeline = tl_mod.normalise(payload.get("timeline") or {})

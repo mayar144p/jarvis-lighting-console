@@ -396,7 +396,9 @@ const STEPS = [
   ["48-motion-cal", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openMotionCalibration", "$hd"); await p.waitForTimeout(500); }],
   ["49-csv-import", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openCsvImport"); }],
   ["50-manual-fixture", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openManualFixture"); }],
-  ["51-macros", async (p) => { await closeAll(p); await mod(p, "macros.js", "openMacros"); await p.waitForTimeout(400); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["51-several", async (p) => { await closeAll(p); await mod(p, "quickbuttons.js", "newButton", "several"); await p.waitForTimeout(500);
+    for (const t of ["Press a button", "Wait", "Type a command"]) { if (!(await p.locator(".st-can").count())) await p.locator(".st-more").click(); await p.locator(".st-can", { hasText: t }).first().click(); }
+    await p.waitForTimeout(300); }, { click: ".steps" }],
   ["52-node-monitor", async (p) => { await closeAll(p); await mod(p, "monitors.js", "openNodeMonitor"); await p.waitForTimeout(600); }],
   ["53-midi-monitor", async (p) => { await closeAll(p); await mod(p, "monitors.js", "openMidiMonitor"); await p.waitForTimeout(400); }],
   ["54-sound", async (p) => { await closeAll(p); await mod(p, "sounddialog.js", "openSoundDialog"); await p.waitForTimeout(500); }],
