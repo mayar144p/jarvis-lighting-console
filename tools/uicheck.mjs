@@ -351,7 +351,7 @@ const STEPS = [
   ["13-pixelbar-fx", async (p) => { await sel(H.pix)(p); await tab("fx")(p); }],
   ["14-laser", async (p) => { await sel(H.laser)(p); await p.click('#prog-tabs [data-tab="laser"]', { timeout: 10000 }); await p.waitForTimeout(500); }, { click: '.tab-pane[data-pane="laser"]' }],
   ["15-sfx", async (p) => { await sel(H.sfx)(p); await p.click('#prog-tabs [data-tab="sfx"]', { timeout: 10000 }); await p.waitForTimeout(500); }, { click: '.tab-pane[data-pane="sfx"]' }],
-  ["16-faders", async (p) => { await sel(H.few.slice(0, 3))(p); await p.click('#pb-mode [data-mode="faders"]'); await p.waitForTimeout(500); }, { click: "#pb-strip" }],
+  ["16-faders", async (p) => { await sel(H.few.slice(0, 3))(p); await p.click('#pb-mode [data-mode="faders"]'); await p.waitForTimeout(500); }, { click: "#pb-slim" }],
   // (the sweep of 16 can open the Cues page: back to Program first)
   ["17-buttons", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.click('#pb-mode [data-mode="buttons"]'); await p.waitForTimeout(600); }],
   ["18-buttons-edit", async (p) => { await p.click('#nav [data-page="buttons"]'); await p.waitForTimeout(500); }],
@@ -410,7 +410,7 @@ const STEPS = [
   ["59a-by-itself-running", async (p) => { await closeAll(p); const { post } = await setup(p); await post("schedule", { add: { time: "03:00", do: "blackout" } }); await post("song_follow", { state: null, between: "autopilot" });
     await p.click("#ra-clock button[aria-expanded]"); await p.locator("#ra-autopilot button", { hasText: "The AI" }).click(); await p.waitForTimeout(700); }],
   ["59b-by-itself-stop", async (p) => { const { post } = await setup(p); await post("by_itself"); await post("autopilot", { by: "looks" }); await p.waitForTimeout(400); }],
-  ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigDialog", "add"); await p.waitForTimeout(500); }],
+  ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigReport"); await p.waitForTimeout(500); }],
   // Set up: the patch table, its universes, Before the show and the light picked
   ["60b-setup", async (p) => { await closeAll(p); await p.click('#nav [data-page="lights"]'); await p.waitForTimeout(700);
     await p.locator("#su-kindlist .su-light").first().click(); await p.waitForTimeout(500); }],

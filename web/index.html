@@ -331,31 +331,38 @@
 
         <div class="tab-pane" data-pane="colour" hidden>
           <div class="mode-hint" id="mode-hint" hidden></div>
-          <!-- the wheel, its hex and a photo | the quick colours, white and its temperature, then the saved colours -->
+          <!-- the disc, how dark, its hex and a photo | the quick colours and your saved ones | a light's own colour wheel, the whites -->
           <div class="col-grid">
             <div class="col-pick">
               <div class="picker" id="picker">
-                <canvas id="picker-canvas" width="440" height="440" aria-label="Colour wheel"></canvas>
+                <canvas id="picker-canvas" width="640" height="640" role="slider" aria-label="Colour: drag on the disc, or the arrow keys" aria-valuetext=""></canvas>
               </div>
+              <label class="shade-row" title="How dark the colour itself is. The Level is usually what you want."><span>Dark to full</span><input type="range" id="shade" min="0" max="100" value="100"></label>
               <div class="colour-row">
-                <label class="hex-field"><span>Hex</span><input type="text" id="hex-in" maxlength="7" spellcheck="false" placeholder="#ffffff"></label>
-                <i class="hex-swatch" id="hex-swatch" aria-hidden="true"></i>
+                <label class="hex-field"><i class="hex-swatch" id="hex-swatch" aria-hidden="true"></i><input type="text" id="hex-in" maxlength="7" spellcheck="false" placeholder="#ffffff" aria-label="The colour as #rrggbb"></label>
+                <button class="btn" id="photo-look" title="Look like a photo: a picture of another show or a mood, its main colours on the selected lights, or the AI copies the whole look">From a photo…</button>
               </div>
-              <button class="btn small" id="photo-look" title="A photo of another show or a mood picture: its main colours on the selected lights, or the AI copies the whole look">Look like a photo…</button>
               <span class="reach" id="colour-reach"></span>
             </div>
             <div class="col-quick">
-              <h3 class="col-h col-quick-h">Quick colours</h3>
-              <div class="swatches" id="swatches"></div>
-              <div class="chip-row" id="wheel-steps" hidden></div>
-              <h3 class="col-h col-white" id="white-h">White</h3>
-              <div class="colour-extra" id="colour-extra"></div>
-              <label class="kelvin-row" id="kelvin-row"><span>Temperature</span>
-                <input type="range" id="kelvin" min="2000" max="10000" step="100" value="5600"><output id="kelvin-out">5600 K</output></label>
+              <section class="col-hues">
+                <h3 class="col-h col-quick-h">Colours</h3>
+                <div class="swatches" id="swatches"></div>
+              </section>
+              <section class="col-saved">
+                <h3 class="col-h">Your saved colours</h3>
+                <div class="palette-strip" data-kind="colour"></div>
+              </section>
             </div>
-            <div class="col-saved">
-              <h3 class="col-h">Saved colours</h3>
-              <div class="palette-strip" data-kind="colour"></div>
+            <div class="col-more">
+              <section class="col-whites" id="white-sec">
+                <h3 class="col-h col-white" id="white-h">White</h3>
+                <div class="swatches whites" id="whites"></div>
+                <label class="kelvin-row" id="kelvin-row"><span>Warm to cold</span>
+                  <input type="range" id="kelvin" min="2000" max="10000" step="100" value="5600"><output id="kelvin-out">5600 K</output></label>
+                <div class="colour-extra" id="colour-extra"></div>
+              </section>
+              <div class="chip-row" id="wheel-steps" hidden></div>
             </div>
           </div>
         </div>
@@ -495,6 +502,8 @@
       </div>
       <div class="dock-body" id="dock-body">
         <div class="pb-strip" id="pb-strip"></div>
+        <!-- Program: the cues in one slim row instead (cuestrip.js) -->
+        <div class="pb-slim" id="pb-slim" aria-label="Cues"></div>
         <aside class="pb-cues" id="pb-cues" aria-label="Cue list"></aside>
         <div class="qb" id="qb" hidden>
           <!-- this page's playbacks above the buttons, when it has any (playbacks.js) -->

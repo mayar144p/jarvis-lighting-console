@@ -4,13 +4,13 @@ import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
 import { openStarters } from "./starters.js";
-import { paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
+import { mixedHex, paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
 import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { MOVE_FX, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
 import { wake } from "./fxpicture.js";
-import { createPicker, rgbToHex } from "./picker.js";
+import { createPicker, hexToRgb, rgbToHex } from "./picker.js";
 import { openCueDialog, openLightTest } from "./dialogs.js";
 import { icon } from "./icons.js";
 import { focusedPlayback } from "./playbacks.js";
@@ -21,8 +21,8 @@ const SWATCHES = [
   ["Red", "#ff2a1f"], ["Orange", "#ff7a00"], ["Amber", "#ffb000"], ["Yellow", "#ffe600"],
   ["Green", "#1aff4a"], ["Cyan", "#00e5ff"], ["Blue", "#1f4bff"], ["Congo", "#5b2bff"],
   ["UV", "#8f00ff"], ["Magenta", "#ff00d4"], ["Pink", "#ff0080"], ["Light pink", "#ff5fa2"], ["Lavender", "#b69cff"],
-  ["Warm", "#ffd9a8"], ["Neutral", "#fff1dc"], ["Cool", "#e6f0ff"], ["White", "#ffffff"], ["Half white", "#808080"],
 ];
+const WHITES = [["Warm", "#ffd9a8"], ["Neutral", "#fff1dc"], ["White", "#ffffff"], ["Cool", "#e6f0ff"], ["Half white", "#808080"]];
 
 let tab = "desk";
 let intFader = null;
@@ -199,6 +199,7 @@ function renderIntensity() {
   renderGate();
   const vals = progValue("dimmer");
   const num = $("#int-num");
+  num.classList.remove("mix");
   if (!vals.length) {
     intFader.set(0, { idle: true });
     num.textContent = "–";
@@ -206,7 +207,8 @@ function renderIntensity() {
   }
   const mixed = new Set(vals).size > 1;
   intFader.set(vals[0], { mixed });
-  num.textContent = mixed ? "mix" : String(vals[0]);
+  num.textContent = mixed ? `${Math.min(...vals)}–${Math.max(...vals)}` : String(vals[0]);
+  num.classList.toggle("mix", mixed);
 }
 
 // -------------------------------------------------------------- colour
@@ -253,12 +255,12 @@ function renderColourExtra() {
   // the heading over them: White (white on top, and the temperature), or what they are
   const head = $("#white-h");
   if (head) {
-    head.textContent = !mixes ? "Its colour channels" : list.some(([r]) => r !== "white") ? "On top of the colour" : "White";
-    head.hidden = !list.length && $("#kelvin-row").hidden;
+    head.textContent = !mixes && hasSel() ? "Its colour channels" : "White";
   }
   box.replaceChildren(...(list.length ? list.map(([role, label, tint]) => {
-    const input = h("input", { type: "range", min: 0, max: 255, value: cur(role), style: { accentColor: tint } });
-    const out = h("output.mono.small", `${Math.round(cur(role) / 2.55)}%`);
+    const input = h("input", { type: "range", min: 0, max: 255, value: cur(role) });
+    input.style.setProperty("--c", tint);
+    const out = h("output", `${Math.round(cur(role) / 2.55)}%`);
     const send = throttle((v) => run("set_attribute", { attribute: role, value: v }, { silentError: true }), 60);
     input.addEventListener("input", () => {
       extraHeld = Date.now() + 800;                 // don't redraw under the finger
@@ -269,25 +271,63 @@ function renderColourExtra() {
   }) : []));
 }
 
+// the selected lights that mix, each with the colour it has now (the 3D's own feed)
+function coloursNow() {
+  const looks = state.looks || {}, vals = ((state.snap && state.snap.programmer) || {}).values || {};
+  return selectionHeads().filter((x) => (x.map || []).some((r) => r === "red" || r === "cyan")).map((x) => {
+    const v = vals[x.head_no] || {}, own = ["red", "green", "blue"].some((r) => v[r] !== undefined) ? rgbToHex(v.red || 0, v.green || 0, v.blue || 0) : null;
+    return { n: x.head_no, hex: own || (looks[x.head_no] || {}).hex };
+  }).filter((x) => x.hex);
+}
+// the temperature a white has, or null for a colour
+function kelvinOf(hex) {
+  const c = hexToRgb(hex), top = c && Math.max(...c);
+  if (!top) return null;
+  let best = null, off = 18;
+  for (let k = 2000; k <= 10000; k += 100) {
+    const w = hexToRgb(kelvinHex(k)), d = Math.max(...c.map((v, i) => Math.abs(v * 255 / top - w[i])));
+    if (d < off) { off = d; best = k; }
+  }
+  return best;
+}
+let whiteHeld = 0;                                  // (a finger on the temperature: it isn't moved under it)
 function renderColour() {
   renderColourExtra();
-  const hex = currentHex();
-  if (hex) {
-    picker.set(hex);
-    if (document.activeElement !== $("#hex-in")) $("#hex-in").value = hex;
-  }
-  $("#hex-swatch").style.background = hex || "";
-  $$("#swatches button").forEach((b) => b.classList.toggle("on", !!hex && b.dataset.hex === hex));
+  const now = coloursNow(), typing = document.activeElement === $("#hex-in");
+  let hex = currentHex();
+  if (hex) picker.set(hex);
+  picker.lights(now);
+  // the lights in several colours: the disc shows each, no one colour is "the" colour
+  if (picker.spots > 1) hex = null;
+  if (!typing) $("#hex-in").value = hex || "";
+  $("#hex-in").placeholder = picker.spots > 1 ? `${picker.spots} colours` : "#ffffff";
+  showColour(hex);
   renderWheel();
-  // the White heading: shown while there is something under it (the
+  markWheel();
+  // the whites: shown while there is something under their heading (the
   // temperature's row is shown or hidden by renderWheel, just above)
-  const wh = $("#white-h");
-  if (wh) wh.hidden = !$("#colour-extra").children.length && $("#kelvin-row").hidden;
+  $("#whites").hidden = $("#kelvin-row").hidden;
+  $("#white-sec").hidden = !$("#colour-extra").children.length && $("#kelvin-row").hidden;
   const heads = selectionHeads();
   const full = (x) => { const m = x.map || []; return ["red", "green", "blue"].every((r) => m.includes(r)) || ["cyan", "magenta", "yellow"].every((r) => m.includes(r)); };
   const mixers = heads.filter(full).length;
   // said only when it matters: some of the selection can't mix
   $("#colour-reach").textContent = mixers && mixers < heads.length ? `${mixers} of ${heads.length} mix any colour - the rest only make their own colours` : "";
+}
+
+/** What shows the colour being picked: the swatches, how dark, the temperature. */
+function showColour(hex) {
+  $("#hex-swatch").style.background = hex || "";
+  $("#picker-canvas").setAttribute("aria-valuetext", hex || "");
+  $$('[data-pane="colour"] .swatches button').forEach((b) => b.classList.toggle("on", !!hex && b.dataset.hex === hex));
+  const shade = $("#shade");
+  shade.style.setProperty("--c", picker.spots > 1 ? "var(--text)" : picker.full);
+  if (document.activeElement !== shade) shade.value = Math.round(picker.shade * 100);
+  if (Date.now() < whiteHeld) return;
+  const k = hex ? kelvinOf(hex) : null, row = $("#kelvin-row");
+  row.classList.toggle("idle", !k);
+  if (k) $("#kelvin").value = k;
+  $("#kelvin-out").textContent = k ? `${k} K` : "";
 }
 
 // Black-body colour for a white temperature (Tanner Helland's fit).
@@ -328,6 +368,15 @@ function renderModeHint() {
       } }, `Use the “${x.better_mode}” mode`)));
 }
 
+// the wheel's colour that is on, for every selected light: lit
+function markWheel() {
+  const v = [...new Set(progValue("wheel"))];
+  for (const b of $$("#wheel-steps .chip[data-from]")) {
+    const on = v.length === 1 && v[0] >= +b.dataset.from && v[0] <= +b.dataset.to;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+}
 function renderWheel() {
   renderModeHint();
   const cap = capabilities();
@@ -394,13 +443,14 @@ function slotButtons(role, entry) {
   if (entry && entry.slots && entry.slots.length) {
     const gobo = role.startsWith("gobo");
     return entry.slots.map((s) => h("button.chip.slot" + (gobo ? ".gobo" : ""), {
-      title: `${s.name} - DMX ${s.from}-${s.to}`, onclick: send(s.value),
+      dataset: { from: s.from, to: s.to }, title: `${s.name} - DMX ${s.from}-${s.to}`, onclick: send(s.value),
     }, gobo ? goboIcon(goboRef(role, s)) : s.hex ? h("i.slot-dot", { style: { background: s.hex } }) : null, slotLabel(s.name)));
   }
+  const colour = role === "wheel" || role === "wheel2";
   return Array.from({ length: 8 }, (_, i) => h("button.chip", {
-    title: `DMX ${i * 16 + 8} - this fixture's file lists no slots, so these are guesses`,
+    dataset: { from: i * 16, to: i * 16 + 15 }, title: `DMX ${i * 16 + 8} - this fixture's file lists no slots, so these are guesses`,
     onclick: send(i * 16 + 8),
-  }, i === 0 ? "Open" : String(i)));
+  }, colour ? h("i.slot-dot.none", i === 0 ? "○" : String(i)) : null, i === 0 ? "Open" : colour ? `Step ${i}` : String(i)));
 }
 
 function wirePhoto() {
@@ -963,27 +1013,43 @@ function renderProgIn() {
   if (moving && !counts.position) counts.position = 0;
   // the effects you started (not a cue's, a button's or the timeline's)
   const mineFx = ((state.snap && state.snap.fx) || []).filter((f) => (f.from || "programmer") === "programmer");
-  const key = JSON.stringify([counts, otherName, mineFx.length]);
+  // the colours held (up to five, most used first) and the levels, so the
+  // bar shows what is kept and not only that something is
+  const seen = new Map(), levels = [];
+  for (const row of Object.values(vals)) {
+    const hex = mixedHex(row);
+    if (hex) seen.set(hex, (seen.get(hex) || 0) + 1);
+    if (typeof row.dimmer === "number") levels.push(row.dimmer);
+  }
+  const dots = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c]) => c);
+  const lo = Math.min(...levels), hi = Math.max(...levels);
+  const key = JSON.stringify([counts, otherName, mineFx.map((f) => f.label), dots, lo, hi]);
   if (key === progInKey) return;          // redraw only on change: keeps the x clickable
   progInKey = key;
   const groups = IN_GROUPS.filter(([g]) => g in counts).map(([g, l]) => [g, g === "other" ? otherName : l]);
-  box.hidden = !groups.length && !mineFx.length;
-  box.classList.toggle("many", groups.length + (mineFx.length ? 1 : 0) > 3);
-  box.replaceChildren(...(groups.length || mineFx.length ? [
-    // what is in the programmer, by family (each in its colour): × clears it
-    // (in the foot row beside Clear: a row of their own pushed the panel
-    // down the moment anything was set)
-    ...groups.map(([g, label]) => h("span.chip.prog-in-chip", { dataset: { g },
-      title: counts[g] ? `The programmer holds ${label.toLowerCase()} for ${counts[g]} light${counts[g] === 1 ? "" : "s"} - it goes into the next cue or palette you record. × clears just that.` : `${label}: a movement is running` },
-      label, counts[g] ? h("small", ` · ${counts[g]} light${counts[g] === 1 ? "" : "s"}`) : null,
-      h("button.x", { title: `Clear ${label.toLowerCase()} only`, onclick: () => run("clear_attrs", { group: g }) }, "×"))),
-    mineFx.length ? h("span.chip.prog-in-chip.prog-fx", { dataset: { g: "fx" }, title: mineFx.map((f) => f.label).join(", ") },
-      "Effects", h("small", ` ${mineFx.length}`),
-      h("button.x", { title: "Stop the effects you started - the lights keep their colour, level and position (cues' and buttons' effects keep playing)",
-        onclick: () => run("stop_fx", { programmer: true }, { toast: true }) }, "×")) : null] : []));
+  const some = groups.length > 0 || mineFx.length > 0;
+  const kinds = groups.length + (mineFx.length ? 1 : 0);
+  box.hidden = false;
+  box.classList.toggle("many", kinds > 3);
+  // what you changed, by family: its picture, what it is, how many lights,
+  // and × to take it back.  Always in the foot row beside Clear: a row of
+  // its own pushed the panel down the moment anything was set
+  const part = (g, pic, label, small, title, x) => h("span.prog-in-chip", { dataset: { g }, title }, h("i.pi-pic", { "aria-hidden": "true" }, pic),
+    h("span.pi-t", h("b", label), h("small", small)), h("button.x", x, "×"));
+  const lights = (n) => `${n} light${n === 1 ? "" : "s"}`;
+  const pic = { intensity: () => h("i.pi-level", { style: { height: `${Math.max(8, hi)}%` } }), colour: () => h("span.pi-dots", ...(dots.length ? dots : ["transparent"]).map((c) => h("i", { style: { background: c } }))) };
+  box.replaceChildren(...(some ? [
+    ...groups.map(([g, label]) => part(g, pic[g] ? pic[g]() : icon({ position: "aim", beam: "beam" }[g] || "sliders"),
+      g === "intensity" && levels.length ? `Level ${lo === hi ? hi : `${lo}–${hi}`}%` : label, counts[g] ? lights(counts[g]) : "moving",
+      counts[g] ? `You changed the ${label.toLowerCase()} of ${lights(counts[g])}. It goes into what you save next. × takes just that back.` : `${label}: a movement is running`,
+      { "aria-label": `Clear ${label.toLowerCase()} only`, title: `Clear ${label.toLowerCase()} only`, onclick: () => run("clear_attrs", { group: g }) })),
+    mineFx.length ? part("fx", icon("wave"), mineFx.length === 1 ? mineFx[0].label : `${mineFx.length} effects`, mineFx.length === 1 ? "effect, running" : "running", mineFx.map((f) => f.label).join(", "),
+      { "aria-label": "Stop the effects you started", title: "Stop the effects you started - the lights keep their colour, level and position (cues' and buttons' effects keep playing)",
+        onclick: () => run("stop_fx", { programmer: true }, { toast: true }) }) : null].filter(Boolean)
+    : [h("span.prog-in-none", "Nothing changed yet. What you set shows here, ready to save.")]));
   // the actions at the foot of the programmer (Make a button… sits next to
   // Record cue… on every tab): live only when there is something to keep
-  const any = groups.length > 0 || mineFx.length > 0;
+  const any = some;
   $("#prog-clear").disabled = !any;
   $("#prog-record").disabled = !any;
   // Update: the cue that is on in the focused playback, by name
@@ -1149,7 +1215,7 @@ function renderLooks(force = false) {
     selected(), ((state.snap && state.snap.programmer) || {}).values || {}]);
   if (!force && key === looksKey) return;  // (same: Record stays put under the pointer)
   looksKey = key;
-  const kinds = ["colour", "position", "beam"];
+  const kinds = ["colour", "position", "beam"], have = familiesFor(sel());
   // each family's own palettes, as tiles at the top of its tab, with a
   // tile to save the current one
   for (const kind of kinds) {
@@ -1158,7 +1224,8 @@ function renderLooks(force = false) {
     // only the palettes the selected lights can take (no gobo wheel: no
     // gobo palettes); nothing selected: all of them
     const fit = (pals[kind] || []).filter((p) => paletteFits(p) !== false);
-    strip.replaceChildren(...(fit.length ? fit.map((p) => paletteTile(kind, p)) : [noneYet(kind)]));
+    const save = kind !== "colour" || !have.has("colour") ? null : h("button.pool-tile.pool-add", { type: "button", title: "Keep the colour these lights have now, by name", onclick: () => savePalette(kind) }, "+ Save this one");
+    strip.replaceChildren(...(fit.length ? fit.map((p) => paletteTile(kind, p)) : save ? [] : [noneYet(kind)]), ...(save ? [save] : []));
   }
   const presets = (state.snap && state.snap.presets) || [];
   // a search box once there are enough looks to need one
@@ -1280,7 +1347,7 @@ function wireActs() {
   rec.prepend(icon("rec"));
   // Clear: the programmer's contents go from the screen the moment it is touched
   pressNow($("#prog-clear"), () => {
-    $("#prog-in").hidden = true;
+    $("#prog-in").replaceChildren();
     progInKey = "";
     run("clear_programmer");
   });
@@ -1349,17 +1416,22 @@ export function initProgrammer() {
   picker = createPicker($("#picker-canvas"), (hex, final) => {
     if (!hasSel()) return;
     $("#hex-in").value = hex;
+    showColour(hex);
     sendColour(hex);
     void final;
   });
-  $("#swatches").replaceChildren(...SWATCHES.map(([name, hex]) => pressNow(h("button", {
-    title: name, dataset: { hex }, style: { background: hex },
+  $("#shade").addEventListener("input", (e) => { picker.shade = +e.target.value / 100; });
+  const keys = (list) => list.map(([name, hex]) => pressNow(h("button", {
+    type: "button", title: name, "aria-label": name, dataset: { hex }, style: { background: hex },
   }), () => {
     if (!hasSel()) { toast("Select fixtures first"); return; }
     picker.set(hex);
-    $$("#swatches button").forEach((b) => b.classList.toggle("on", b.dataset.hex === hex));
+    picker.lights([]);
+    showColour(hex);
     run("set_colour", { hex });
-  })));
+  }));
+  $("#swatches").replaceChildren(...keys(SWATCHES));
+  $("#whites").replaceChildren(...keys(WHITES));
   $("#hex-in").addEventListener("change", (e) => {
     const v = e.target.value.trim();
     if (/^#?[0-9a-f]{6}$/i.test(v)) run("set_colour", { hex: v.startsWith("#") ? v : "#" + v });
@@ -1368,11 +1440,17 @@ export function initProgrammer() {
   wirePhoto();
   wireTools();
   const kel = $("#kelvin");
+  kel.style.setProperty("--k", `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5600, 6600, 8000, 10000].map((k) => `${kelvinHex(k)} ${(k - 2000) / 80}%`).join(", ")})`);
   kel.addEventListener("input", () => {
+    whiteHeld = Date.now() + 900;
+    $("#kelvin-row").classList.remove("idle");
     $("#kelvin-out").textContent = kel.value + " K";
     if (!hasSel()) return;
     const hex = kelvinHex(+kel.value);
     picker.set(hex);
+    picker.lights([]);
+    showColour(hex);
+    $("#hex-in").value = hex;
     sendColour(hex);
   });
   $("#look-search").addEventListener("input", () => renderLooks(true));

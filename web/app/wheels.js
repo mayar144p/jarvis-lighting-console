@@ -83,8 +83,8 @@ function turn(attr, notches) {
 }
 
 // what a cell shows: the value the selected lights have now, where the desk
-// says it (their level, colour and aim - the 3D's own feed); "mix" when they
-// differ, "–" when it isn't known here
+// says it (their level, colour and aim - the 3D's own feed); from–to when
+// they differ, "–" when it isn't known here
 const selHeads = () => (state.lite && state.lite.selected) || (state.snap && state.snap.selected) || [];
 const hexPart = (hex, i) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); return m ? parseInt(m[1].slice(i * 2, i * 2 + 2), 16) / 255 : null; };
 const share = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
@@ -156,7 +156,7 @@ function showValues() {
   for (const el of box.querySelectorAll(".pv")) {
     const got = el.classList.contains("off") ? null : valueOf(el.dataset.attr);
     if (spreading && !el.classList.contains("off")) el.querySelector(".pv-bars").replaceChildren(...lightBars(el.dataset.attr));
-    const text = el.dataset.attr === "colour" ? "" : !got ? "–" : got.mixed ? (spreading ? `${got.lo}–${got.hi}%` : "mix") : `${got.v}%`;
+    const text = el.dataset.attr === "colour" ? "" : !got ? "–" : got.mixed ? `${got.lo}–${got.hi}%` : `${got.v}%`;
     const b = el.querySelector(".pv-val");
     // the number large, its % small after it
     if (b.textContent !== text) b.replaceChildren(...(got && !got.mixed ? [String(got.v), h("small.pv-unit", "%")] : [text]));
@@ -179,7 +179,7 @@ export function renderWheels(name = tab) {
   box.hidden = !WHEELS[name];
   box.classList.toggle("spreading", spreading);
   const sig = name + spreading + list.map(([a]) => (roles.has(a) ? a : "-")).join();
-  if (box.dataset.sig === sig) return;              // the same wheels: keep them (a drag in progress)
+  if (box.dataset.sig === sig) { showValues(); return; }   // the same wheels: keep them (a drag in progress), with these lights' values
   box.dataset.sig = sig;
   const fineBtn = h("button.btn.small" + (fine ? ".on" : ""), { type: "button", "aria-pressed": String(fine),
     title: "Fine: a tenth of the step (or hold Shift)", onclick: () => { fine = !fine; fineBtn.classList.toggle("on", fine); fineBtn.setAttribute("aria-pressed", String(fine)); } }, "Fine");

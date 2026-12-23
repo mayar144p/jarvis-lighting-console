@@ -13,7 +13,7 @@ const HELP = {
   "fx-filter": "Find lights by name, type, brand or DMX address (U1.17).",
   house: "House lights: how lit the room is in the 3D view (not the rig).",
   haze: "Haze in the 3D view: more haze, more visible beams.",
-  "hex-in": "A colour as #rrggbb.",
+  "hex-in": "The colour of the selected lights. Type one as #rrggbb.",
   kelvin: "White by colour temperature: low warm, high cool.",
   "aim-pan": "Pan in degrees: type one and press Enter.", "aim-tilt": "Tilt in degrees: type one and press Enter.",
  

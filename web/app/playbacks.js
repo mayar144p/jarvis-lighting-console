@@ -11,6 +11,7 @@ import { $, h, vfader, throttle, menu, promptBox, confirmBox, modal, toast, grab
 import { onNote, onCC } from "./webmidi.js";
 import { icon } from "./icons.js";
 import { rigThumb } from "./rigthumb.js";
+import { drawCueStrip } from "./cuestrip.js";
 import { liveLights } from "./rigfeed.js";
 import { openCueList, openCueDialog, cueEditor, listName } from "./cuedialogs.js";
 import { setTimelineVisible } from "./timeline.js";
@@ -496,6 +497,14 @@ function renderCues() {
     return;
   }
   editorFor = 0;
+  // under the programmer: one slim row (cuestrip.js); a list of its own first
+  const slim = $("#pb-slim");
+  if (slim && document.body.dataset.page === "program" && !document.documentElement.dataset.window) {
+    if (document.body.dataset.bottom !== "faders") return;
+    if (pb) drawCueStrip(slim, { pb, lists: used, name: cardName, pick: setFocus, record: quickRecord, open: () => import("./workspaces.js").then((m) => m.usePage("cues")) });
+    else if (!slim.querySelector(".cs-none")) slim.replaceChildren(h("p.cs-none", "No cues yet. Make a look above, then "), h("button.btn", { type: "button", onclick: (e) => quickRecord(e, 1) }, "Record it as the first cue…"));
+    return;
+  }
   box.hidden = !pb || document.body.dataset.bottom !== "faders";
   if (!pb) { cuesKey = ""; return; }
   const stack = pb.stack || [];

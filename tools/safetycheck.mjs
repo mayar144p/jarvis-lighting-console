@@ -110,7 +110,8 @@ const upd = await p.evaluate(() => { const b = document.querySelector("#prog-upd
 check("the programmer has Update, naming the cue it merges into", /Update Cue 1/.test(upd.t) && !upd.d, JSON.stringify(upd));
 
 // the playback fader and options are a finger's size
-await p.evaluate(() => import("/app/playbacks.js").then((m) => m.setBottom && m.setBottom("faders")));
+await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("cues")));
+await sleep(600);
 const fader = await p.evaluate(() => { const f = document.querySelector('.pb[data-pb="1"] .vfader'); return f ? f.getBoundingClientRect().width : 0; });
 check("a playback fader is at least 36 px wide", fader >= 35.5, String(fader));
 

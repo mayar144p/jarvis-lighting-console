@@ -104,7 +104,7 @@ await p.keyboard.press("Escape");
 await sleep(200);
 
 // the faders: one finger moves one; a second finger on it doesn't jump it
-await p.click('#pb-mode button[data-mode="faders"]');
+await p.click('#nav [data-page="cues"]');
 await sleep(700);
 const fd = await p.locator('.pb[data-pb="1"] .vfader').boundingBox();
 const fx = fd.x + fd.width / 2;
@@ -154,7 +154,7 @@ const sizes = async (sel) => p.evaluate((s) => [...document.querySelectorAll(s)]
 const small = [];
 const look = async (sels) => { for (const s of sels) for (const [sel, w, ht] of await sizes(s)) if (w < MIN || ht < MIN) small.push(`${sel} ${w}x${ht}`); };
 await look([".qbtn", "#bo-btn", "#pb-relall", "#nav button", ".pb-mode button"]);
-await p.evaluate(() => document.querySelector('#pb-mode button[data-mode="faders"]').click());
+await p.evaluate(() => document.querySelector('#nav [data-page="cues"]').click());
 await sleep(600);
 await look([".pb-btns .go", ".pb-btns .flash", ".pb-btns button", ".pb .vfader", ".pb-pages button"]);
 check(`Gig mode: every control played at a show is at least ${MIN} px each way`, !small.length, [...new Set(small)].slice(0, 12).join(", "));

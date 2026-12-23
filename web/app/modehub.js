@@ -88,7 +88,7 @@ function paintSetup() {
     { name: "The room", page: "room", steps: [
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
-          btn("Choose a room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Shape and size…", lazy("./roomdialog.js", "openRoomDialog", "shape")), btn("Rigging…", lazy("./rigdialog.js", "openRigDialog")),
+          btn("Choose a room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Shape and size…", lazy("./roomdialog.js", "openRoomDialog", "shape")), btn("Add truss…", lazy("./rigdialog.js", "openRigShapes")),
           btn("Describe it in words…", lazy("./roomdialog.js", "openRoomDialog", "describe")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
       { at: "room", title: "Match the real room", status: mv.length ? `${lined} of ${mv.length} moving lights land where the 3D shows` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Match…", lazy("./matchroom.js", "openMatchRoom"))] },

@@ -46,7 +46,7 @@ let busy = false, timer = 0;
 
 /** Look again (at most every second or so, and only while the page is up). */
 export function lookAgain(box, now = false) {
-  if (busy || (!now && asked === state.snap)) return;
+  if (!box || busy || (!now && asked === state.snap)) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (!box.isConnected) return;

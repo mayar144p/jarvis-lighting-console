@@ -676,7 +676,7 @@ function renderInspector(sel) {
           const v = await promptBox("Trim height", "Height of its underside (m)", String(r2(Math.min(found.a[1], found.b[1]) - (found.size || 0.3) / 2)), { ok: "Trim" });
           if (v !== null && v !== "") run("rig_trim", { id: s.id, trim: +v }, { toast: true });
         } }, "Trim…"),
-        h("button.btn.small.ghost", { title: "Loads and pick-up points for every piece", onclick: () => import("./rigdialog.js").then((m) => m.openRigDialog("report")) }, "Report"),
+        h("button.btn.small.ghost", { title: "Loads and pick-up points for every piece", onclick: () => import("./rigdialog.js").then((m) => m.openRigReport()) }, "Report"),
         h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => editor && editor.frameRigById(s.id) }, "Frame")),
       h("p.muted.small", found.bend
         ? "Drag the arrows to move the whole curve, or press Rotate and drag the ring to turn it. Shift+click other rigging to line them up."
@@ -1019,11 +1019,11 @@ async function paintAdd(box) {
   const st = { k: "stage", l: "Stage deck", hint: "8 × 4 m, 60 cm high", disabled: !!venue().stage,
     run: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }).then((r) => { if (r.ok) setTimeout(() => editor.select({ type: "stage" }), 250); }) };
   const shapes = [
-    { k: "ring", l: "Circle", run: () => rigDialog("circle") },
-    { k: "arc", l: "Arc", run: () => rigDialog("arc") },
-    { k: "spiral", l: "Spiral", run: () => rigDialog("spiral") },
-    { k: "scurve", l: "S curve", run: () => rigDialog("scurve") },
-    { k: "library", l: "Corner, frame, goal post", hint: "the rigging library: real pieces, sizes and trim", run: () => rigDialog("frame") },
+    { k: "ring", l: "Circle", run: () => rigShapes("circle") },
+    { k: "arc", l: "Arc", run: () => rigShapes("arc") },
+    { k: "spiral", l: "Spiral", run: () => rigShapes("spiral") },
+    { k: "scurve", l: "S curve", run: () => rigShapes("scurve") },
+    { k: "library", l: "Corner, frame, goal post", hint: "the rigging library: real pieces, sizes and trim", run: () => rigShapes("frame") },
   ];
   const special = [...(split[2] || []), { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) }];
   let pods = [];
@@ -1151,7 +1151,7 @@ async function roundCorners() {
 }
 
 // a shape of truss from the rigging library
-const rigDialog = (shape) => import("./rigdialog.js").then((m) => m.openRigDialog("add", shape));
+const rigShapes = (shape) => import("./rigdialog.js").then((m) => m.openRigShapes(shape));
 
 // ------------------------------------------------------------ My venues
 // A venue saved on its own - room, rigging, zones, objects and (if wanted)
@@ -1166,7 +1166,7 @@ function venueTools(btn) {
     stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
     truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => showTab("add"),
-    rigging: () => import("./rigdialog.js").then((m) => m.openRigDialog()),
+    rigging: () => import("./rigdialog.js").then((m) => m.openRigShapes()),
     lights: () => { toPlan(); hint("Drag lights from the fixture list onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
     check: () => openPlotCheck(stage, editor), save: saveVenue,
   };
@@ -1193,7 +1193,7 @@ function paintRoom(box) {
     h("h3", "Set up and check"),
     line("Set up step by step…", "room, stage, rigging, lights, check", (e) => openSetup(tools(e))),
     line("Check the plot…", "lights outside the room or not hung, low trusses, lights into walls", () => openPlotCheck(stage, editor)),
-    line("Rigging report…", "loads, pick-up points, a parts list", () => import("./rigdialog.js").then((m) => m.openRigDialog("report"))),
+    line("Rigging report…", "loads, pick-up points, a parts list", () => import("./rigdialog.js").then((m) => m.openRigReport())),
     h("h3", "My venues"),
     ...list.map((x) => h("div.arr-venue",
       h("button.arr-link", { type: "button", title: `Open ${x.name}`, onclick: () => openVenue(x) }, h("b", x.name),

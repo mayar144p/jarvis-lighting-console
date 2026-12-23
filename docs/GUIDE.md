@@ -81,11 +81,20 @@ what it holds beside it (*Dimmer · 3 lights ×*: **×** clears just that kind),
 cue, both, a cue with its options, a look, a colour, position or beam palette,
 or an effect. What can't be saved now says why.
 
+The bar under the programmer shows what you have changed and not saved yet: a
+part each for level, colour, position, beam and effects, with the colours
+themselves and how many lights. **×** drops that part only, **Clear** drops it all.
+
 The programmer follows the rig: with nothing selected it shows the tabs the
 patched lights can use at all - no moving heads, no Position tab.
 
-* **Colour**: the picker on the left, with **Look like a photo…** under it; on
-  the right the quick colours, the whites, and your saved colours.
+* **Colour**: every hue round a disc, pale towards the middle, white in it.
+  Drag on it and the selected lights follow. Lights in different colours each
+  have their own spot on the disc, with the light's number (or *3×* for three
+  in one colour). Under it **Dark to full** and **From a photo…**. Beside it the
+  quick colours, your saved colours with **+ Save this one**, and the whites
+  with **Warm to cold**. A light with a colour wheel shows the wheel's own
+  colours, the one it is on ringed.
 * **Position**: your own room to point on, or *Pan and tilt* by hand; beside
   it *Point at* (the dance floor, the DJ, the bar...) and your saved
   positions, each with its picture. Anything that moves is on Effects.
@@ -316,6 +325,9 @@ one step back; **Done** leaves.
   guessed; **Room model…** moves, turns, scales or makes it see-through, and
   **Make the room its size** fits the room to it. A SketchUp **.skp** or a
   **DWG** has to be exported first (DAE, or DXF for a plan).
+* **Truss in a shape** (in **Add**, or type *truss*): corner, frame, circle, arc, S
+  curve, spiral, goal post, tower or stand, each as a picture. Press where it goes on
+  the small plan and drag it to size; the 3D shows it at once.
 * **Add** is one library, searched by typing; tap a thing, or drag it into
   the room, on the plan or in 3D, to where it goes: rigging (trusses, poles,
   pipes, towers, ladders, stands, bases), the stage and objects (DJ booth,
@@ -325,8 +337,9 @@ one step back; **Done** leaves.
 * **Room** has **Shape and size**, **Set up step by step** (room, stage and DJ, rigging,
   lights, check), **Check the plot** (lights outside the room, above the
   ceiling or not hung, lights pointing into a wall, trusses too low over the
-  stage, each with **Show** and a fix), the **Rigging report** (loads,
-  pick-up points, a parts list), **Name, floor, walls and sky**, Which way
+  stage, each with **Show** and a fix), the **Rigging report** (a
+  window with the total weight, the pick-up points on a plan, what each truss
+  carries, and what to bring; it saves as a spreadsheet), **Name, floor, walls and sky**, Which way
   round, ready-made rooms, and saving.
 * On the plans (Plan, Front, Side) drag a light to move it: it snaps to
   wall corners, truss ends, the stage, the centre line and other lights
@@ -665,7 +678,7 @@ ones you kept are made anew for it.
 
 ### Make it look like this (a photo)
 
-*Where:* Program → Colour → Look like a photo… (or type photo)
+*Where:* Program → Colour → From a photo… (or type photo)
 
 Pick a photo of another show, a club you liked or a mood picture. The desk
 finds its main colours (the light in it, not the dark around it), each with
@@ -1280,8 +1293,9 @@ session's tempo and its place in the bar, and joins no session of its own).
   between beats still gives a hit on the beat. Each button can say
   otherwise (**How it plays** → **Timing**: like the page, straight away, on the next beat,
   bar or phrase). Stop, ARM, tempo, faders and XY pads always act at once.
-* **The sound** (tempo menu -> *Sound*): pick the input (a line in from the
-  mixer is steadier than a microphone). A link can move the effects' **size**
+* **The sound** (tempo menu -> *Sound*): press **Listen** and pick the input (a line in from the
+  mixer is steadier than a microphone). The window shows the sound as it goes by,
+  low, mid and high in their own colours, with the tempo it hears and each drop marked. A link can move the effects' **size**
   as well as their speed and the brightness: loud is the effect as made,
   quiet shrinks the movements and the dimmer effects' depth.
 
@@ -1333,7 +1347,9 @@ they are).
 
 The pages are the layout: no menu of screens. On **Program**, **Buttons**,
 **Cues**, **Timeline** and **Group faders** can also stand under the
-programmer (**Also show**, along the bottom). Drag the side panel's inner edge
+programmer (**Also show**, along the bottom). **Cues** is one slim row there:
+the list by name (tap it for another list), its cues as pictures, **Record a cue**,
+Back, Stop and **GO**. Faders, times and loops are on the Cues page. Drag the side panel's inner edge
 and the top edge of what is under the programmer to size them (double-click:
 back to the normal size). The 3D view is a window of its own - close it to
 hide the 3D; **Settings → Screen & 3D → Also show the 3D in this window** puts

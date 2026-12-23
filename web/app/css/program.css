@@ -26,12 +26,34 @@
 .heads-seg { flex: none; }
 .heads-seg button { min-width: calc(28px * var(--ctl)); height: var(--h-s); padding: 0 8px; }
 .heads-seg .slot-dot { width: 7px; height: 7px; }
-/* what the programmer holds: a chip per kind, its x takes it out */
-.prog-in { display: flex; align-items: center; gap: 5px; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-/* (it sits in the foot row beside Clear, and takes the spare width: no row of its own) */
+/* what you changed: a part per family with its picture, its x takes it back.
+   In the foot row beside Clear, and it takes the spare width: no row of its own */
+.prog-in { display: flex; align-items: stretch; gap: 2px; flex: 1 1 0; min-width: 0; height: calc(38px * var(--ctl)); overflow-x: auto; scrollbar-width: none; }
 .prog-in:not([hidden]) + .grow { display: none; }
-/* many kinds held: the names stay, the counts go to the tooltip */
-.prog-in.many .prog-in-chip small { display: none; }
+.prog-in-none { align-self: center; overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
+.prog-in-chip { --fam: var(--text-3); display: flex; flex: none; align-items: center; gap: 9px; padding: 0 2px 0 10px; background: var(--raised); }
+.prog-in-chip:first-child { border-radius: var(--r) 0 0 var(--r); }
+.prog-in-chip:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.prog-in-chip:only-child { border-radius: var(--r); }
+.prog-in-chip[data-g=intensity] { --fam: var(--f-dim); }
+.prog-in-chip[data-g=colour] { --fam: var(--f-col); }
+.prog-in-chip[data-g=position] { --fam: var(--f-pos); }
+.prog-in-chip[data-g=beam] { --fam: var(--f-beam); }
+.prog-in-chip[data-g=fx] { --fam: var(--f-fx); }
+.pi-pic { display: grid; place-items: center; color: var(--fam); }
+.pi-pic .ic { width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); }
+.pi-pic:has(.pi-level) { align-items: end; width: 6px; height: calc(24px * var(--ctl)); border-radius: 2px; background: var(--well); overflow: hidden; }
+.pi-level { width: 6px; background: var(--fam); }
+.pi-dots { display: flex; }
+.pi-dots i { width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); border-radius: 50%; box-shadow: 0 0 0 2px var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
+.pi-dots i + i { margin-left: calc(-6px * var(--ctl)); }
+.pi-t { display: grid; line-height: 1.25; }
+.pi-t b { max-width: calc(130px * var(--ctl)); overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pi-t small { color: var(--text-2); font-size: var(--t-xs); }
+.prog-in-chip .x { display: grid; place-items: center; align-self: stretch; min-width: calc(28px * var(--ctl)); padding: 0; border: 0; background: none; color: var(--text-3); font-size: var(--t-l); line-height: 1; cursor: pointer; }
+.prog-in-chip .x:hover { background: var(--hover); color: var(--text); }
+/* many kinds: the counts go to the tooltip */
+.prog-in.many .pi-t small { display: none; }
 .prog-cells { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--pad); border-bottom: 1px solid var(--line); }
 .prog-cells .chip.on { background: var(--lit); color: var(--lit-ink); }
 /* a button held, a button being changed: a strip saying so, with its keys */
@@ -47,6 +69,7 @@
 .level { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: calc(84px * var(--ctl)); min-height: 0; padding: 10px 8px; border-right: 1px solid var(--line); }
 .level-k { color: var(--text-2); font-size: var(--t-xs); }
 .level .big-num { font-size: var(--t-xl); font-weight: 600; line-height: 1; }
+.level .big-num.mix { font-size: var(--t-m); line-height: calc(22px * var(--ts)); white-space: nowrap; }
 .level .big-fader-row { flex: 1; display: flex; justify-content: center; width: 100%; min-height: calc(80px * var(--ctl)); }
 /* the level as a bar: filled up to it in the level's colour, a grip on top -
    drag anywhere on it (double-click: full) */
@@ -111,7 +134,8 @@
 
 /* -------------------------------------------------------- the actions */
 /* Clear on the left, what keeps the look on the right */
-.prog-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; padding: 8px var(--pad); border-top: 1px solid var(--line); }
+.prog-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; padding: 7px var(--pad); border-top: 1px solid var(--line); }
+.prog-acts > .btn { height: calc(38px * var(--ctl)); }
 .prog-why { flex-basis: 100%; color: var(--text-3); font-size: var(--t-xs); }
 .prog-why:empty { display: none; }
 
@@ -203,7 +227,6 @@
 #hl-btn.on { background: var(--blind); color: var(--lit-ink); border-color: var(--blind); }
 .attr-kind { border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; margin-bottom: 8px; }
 .attr-kind > summary { cursor: pointer; padding: 2px 0 6px; }
-.colour-match .chip-row { margin: 8px 0 10px; flex-wrap: wrap; }
 .attr-rot { display: grid; grid-template-columns: auto auto minmax(calc(60px * var(--ctl)), 1fr) auto; grid-template-areas: "l l l l" "c s1 r s2"; gap: 4px 8px; align-items: center; margin: 8px 0; }
 .attr-rot > label { grid-area: l; }
 .attr-rot > .chip-row { display: flex; flex-wrap: nowrap; gap: 4px; }
@@ -252,10 +275,6 @@
 .mv-running { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .mv-run { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-s); }
 .mv-warn { color: var(--blind); margin: 4px 0; }
-.prog-in-chip { display: inline-flex; align-items: center; gap: 2px; }
-.prog-in-chip .x { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; min-width: calc(22px * var(--ctl)); min-height: calc(22px * var(--ctl)); display: inline-grid; place-items: center; border-radius: 50%; font-size: var(--t-l); line-height: 1; opacity: .7; }
-.prog-in-chip .x:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.prog-in-chip .x:hover { opacity: 1; color: var(--live); }
 .fx-move-note { grid-column: 1 / -1; margin: 4px 0 0; }
 
 .mv-mine { margin-bottom: 12px; }
@@ -295,13 +314,6 @@
 .fx-locked { flex-basis: 100%; margin: 0; }
 .knob { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .mv-sec > .knob { min-height: calc(40px * var(--ctl)); }
-.prog-in-chip { --fam: var(--text-3); height: calc(24px * var(--ctl)); padding: 0 2px 0 8px; font-size: var(--t-s); white-space: nowrap; flex: none; border-color: color-mix(in srgb, var(--fam) 45%, var(--line-strong)); background: color-mix(in srgb, var(--fam) 10%, transparent); }
-.prog-in-chip[data-g=intensity] { --fam: var(--f-dim); }
-.prog-in-chip[data-g=colour] { --fam: var(--f-col); }
-.prog-in-chip[data-g=position] { --fam: var(--f-pos); }
-.prog-in-chip[data-g=beam] { --fam: var(--f-beam); }
-.prog-in-chip[data-g=fx] { --fam: var(--f-fx); }
-.prog-in-chip .x { margin-right: 0; }
 .fx-machine { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; margin: 4px 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
 
 .slot-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); display: inline-block; }
@@ -432,66 +444,97 @@ details.open-find > summary { cursor: pointer; padding: 4px 0; }
 .level-keys .btn { width: 100%; padding: 0; }
 
 /* -------------------------------------------------- the colour tab */
-/* the wheel, its hex and a photo | the quick colours, white and its
-   temperature, the saved colours; narrower: one under the other */
+/* the disc, how dark, its hex and a photo | the quick colours and your saved
+   ones | the whites and a light's own colour wheel: a third column on a wide
+   panel, under the colours on a narrower one */
 .col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 20px clamp(20px, 4cqw, 44px); align-items: start; }
-.col-pick { grid-row: 1 / span 2; }
-.col-pick { display: grid; gap: 12px; justify-items: stretch; }
-.col-saved, .col-quick { display: grid; align-content: start; min-width: 0; }
+.col-pick { display: grid; grid-row: 1 / span 2; gap: 10px; width: clamp(calc(200px * var(--ctl)), calc(var(--ph, 400px) - 116px), min(calc(460px * var(--ctl)), 36cqw)); }
+.col-quick, .col-more { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.col-more { gap: 18px; }
 /* (its parts shrink with the column: nine colours a row were cut off on a laptop) */
 .col-quick > * { min-width: 0; max-width: 100%; }
 .col-h { margin: 0 0 8px; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
-.col-quick .col-white { margin-top: 18px; }
-.col-quick :is(.colour-extra, .kelvin-row) { max-width: calc(560px * var(--ctl)); }
-.col-quick .col-white[hidden] { display: none; }
 .picker { display: flex; justify-content: center; }
-.picker canvas { width: clamp(150px, calc(var(--ph, 400px) - 130px), min(calc(330px * var(--ctl)), 36cqw)); height: auto; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
-.colour-row { display: flex; align-items: center; gap: 8px; }
-.hex-field { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: var(--h); padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--well); }
+.picker canvas { width: min(100%, max(calc(150px * var(--ctl)), calc(var(--ph, 400px) - 128px))); height: auto; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
+.shade-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; color: var(--text-2); font-size: var(--t-s); }
+.colour-row { display: flex; align-items: center; gap: 6px; }
+.hex-field { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: var(--h); padding: 0 8px 0 4px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--well); }
 .hex-field:focus-within { border-color: var(--lit); }
-.hex-field > span { color: var(--text-3); }
-.hex-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
-.hex-swatch { flex: none; width: var(--h); height: var(--h); border-radius: var(--r); background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.hex-field input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; }
+.hex-swatch { flex: none; width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
+.colour-row .btn { flex: none; padding: 0 10px; }
 .reach { color: var(--text-3); font-size: var(--t-s); }
 .reach:empty { display: none; }
 /* a palette's tiles (the same as on the Palettes page): four across here */
 .palette-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); gap: 4px; margin: 0 0 12px; }
-.col-saved .palette-strip { margin: 0; }
-/* the quick colours: nine across, big enough to hit without looking; fewer,
-   on more rows, where the column is narrow */
-.swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; max-width: calc(560px * var(--ctl)); }
-.swatches button { aspect-ratio: 1.2; min-width: 0; padding: 0; border: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
-.swatches button:hover { transform: scale(1.06); }
-.swatches button.on { outline: 2px solid var(--lit); outline-offset: 1px; }
-/* white on top, the temperature: a name, the slider, the value */
-.colour-extra { display: grid; gap: 10px; }
+/* your saved colours: the colour itself, its name beside it */
+.col-saved .palette-strip { grid-template-columns: repeat(auto-fill, minmax(calc(112px * var(--ctl)), 1fr)); gap: 6px; margin: 0; }
+.col-saved .pool-tile { flex-direction: row; justify-content: flex-start; align-items: center; height: calc(44px * var(--ctl)); padding: 0 8px 0 calc(52px * var(--ctl)); }
+.col-saved .pool-sw { inset: 0 auto 0 0; width: calc(44px * var(--ctl)); height: auto; }
+.col-saved .pool-n { top: 3px; left: 3px; }
+.col-saved .pool-add { justify-content: center; padding: 0 8px; }
+.col-saved .pool-none { margin: 0; }
+/* the quick colours: one band to hit without looking, on two rows where it is narrow */
+.swatches { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
+.swatches button { height: clamp(calc(40px * var(--ctl)), calc(var(--ph, 400px) * .1), calc(64px * var(--ctl))); min-width: 0; padding: 0; border: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.swatches button:first-child { border-radius: var(--r) 3px 3px var(--r); }
+.swatches button:last-child { border-radius: 3px var(--r) var(--r) 3px; }
+.swatches button:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--black) 45%, transparent); }
+.swatches button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--lit); z-index: 1; }
+.whites { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 12px; }
+.whites[hidden] { display: none; }
+.whites button { height: calc(34px * var(--ctl)); }
+/* the temperature and what is added on top: the slider in its own colours */
+.colour-extra { display: grid; gap: 6px; margin-top: 6px; }
 .colour-extra:empty { display: none; }
-.extra-row, .kelvin-row { display: grid; grid-template-columns: calc(100px * var(--ctl)) minmax(0, 1fr) calc(56px * var(--ctl)); gap: 12px; align-items: center; color: var(--text-2); }
-.kelvin-row { margin-top: 10px; }
-.kelvin-row[hidden] { display: none; }
+.extra-row, .kelvin-row { display: grid; grid-template-columns: calc(96px * var(--ctl)) minmax(0, 1fr) calc(56px * var(--ctl)); gap: 12px; align-items: center; min-height: calc(28px * var(--ctl)); color: var(--text-2); }
+.kelvin-row[hidden], .col-whites[hidden] { display: none; }
 .extra-row output, .kelvin-row output { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
-#colour-match { justify-self: start; margin-top: 16px; }
-/* a mixing light's colour wheel too: its heading, its colours, a quiet line */
-#wheel-steps:not([hidden]) { margin-top: 18px; }
-.wheel-h { display: flex; flex-basis: 100%; align-items: baseline; gap: 8px; margin: 0 0 4px; }
+:is(.extra-row, .kelvin-row, .shade-row) input { --bar: linear-gradient(90deg, var(--black), var(--c, var(--text))); min-width: 0; width: 100%; }
+.kelvin-row input { --bar: var(--k); }
+:is(.extra-row, .kelvin-row, .shade-row) input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--bar); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+:is(.extra-row, .kelvin-row, .shade-row) input::-webkit-slider-thumb { width: calc(10px * var(--ctl)); height: calc(18px * var(--ctl)); margin-top: calc(-9px * var(--ctl) + 4px); border-radius: 3px; box-shadow: 0 0 0 2px var(--panel); }
+:is(.extra-row, .kelvin-row, .shade-row) input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--bar); }
+:is(.extra-row, .kelvin-row, .shade-row) input::-moz-range-thumb { width: calc(10px * var(--ctl)); height: calc(18px * var(--ctl)); box-shadow: 0 0 0 2px var(--panel); }
+/* (a colour that isn't a white: the temperature has no place to stand) */
+.kelvin-row.idle input::-webkit-slider-thumb { background: var(--text-3); }
+.kelvin-row.idle input::-moz-range-thumb { background: var(--text-3); }
+/* a light's own colour wheel: its slots as the glass they are */
+#wheel-steps:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(58px * var(--ctl)), 1fr)); gap: 6px; }
+#wheel-steps > :is(span, h3, .linkish, .wheel-teach) { grid-column: 1 / -1; justify-self: start; }
+#wheel-steps .chip { display: grid; justify-items: center; align-content: center; gap: 5px; height: auto; min-height: calc(58px * var(--ctl)); padding: 6px 2px 5px; border: 0; border-radius: var(--r); background: none; color: var(--text-2); font-size: var(--t-xs); line-height: 1.15; text-align: center; white-space: normal; }
+#wheel-steps .chip:hover { background: var(--raised); color: var(--text); }
+#wheel-steps .chip.on { background: var(--select); color: var(--text); box-shadow: inset 0 0 0 2px var(--lit); }
+#wheel-steps .slot-dot { width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); margin: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
+#wheel-steps .slot-dot.none { display: grid; place-items: center; background: var(--raised); color: var(--text); font-size: var(--t-s); font-style: normal; font-weight: 600; }
+.wheel-h { display: flex; align-items: baseline; gap: 8px; margin: 0; }
 .wheel-h small { color: var(--text-3); font-size: var(--t-xs); font-weight: 400; }
-.wheel-teach { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; color: var(--text-3); font-size: var(--t-s); }
-/* a light that can't mix: its own colours lead, big, where the wheel was */
-.wheel-only .col-pick, .wheel-only #swatches, .wheel-only .col-quick-h { display: none; }
-.wheel-only .col-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.wheel-only .col-quick { grid-row: 1; grid-column: 1; }
-.wheel-only #wheel-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.wheel-only #wheel-steps[hidden] { display: none; }
-.wheel-only #wheel-steps > :is(span, .linkish, .wheel-teach) { grid-column: 1 / -1; }
-.wheel-only #wheel-steps .chip { min-height: calc(52px * var(--ctl)); justify-content: flex-start; border-radius: var(--r); font-size: var(--t-l); }
-.wheel-only #wheel-steps .slot-dot { width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); flex: none; }
+.wheel-teach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--text-3); font-size: var(--t-s); }
+/* a light that can't mix: its own colours lead, big, where the disc was */
+.wheel-only .col-pick, .wheel-only .col-hues { display: none; }
+.wheel-only .col-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.wheel-only .col-more { grid-row: 1; grid-column: 1; }
+.wheel-only .col-quick { grid-row: 1; grid-column: 2; }
+.wheel-only #wheel-steps:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); gap: 8px; order: -1; }
+.wheel-only #wheel-steps .chip { min-height: calc(92px * var(--ctl)); gap: 8px; background: var(--raised); font-size: var(--t-s); }
+.wheel-only #wheel-steps .chip:hover { background: var(--hover); }
+.wheel-only #wheel-steps .slot-dot { width: calc(46px * var(--ctl)); height: calc(46px * var(--ctl)); font-size: var(--t-m); }
+@container (min-width: 1080px) {
+  .col-pick { grid-row: 1; }
+  .col-grid { grid-template-rows: auto; grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr); }
+  .wheel-only .col-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+/* (seven over six, both the full width) */
 @container (max-width: 740px) {
-  .swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .swatches:not(.whites) { grid-template-columns: repeat(42, minmax(0, 1fr)); gap: 3px 0; }
+  .swatches:not(.whites) button { grid-column: span 6; margin-right: 3px; }
+  .swatches:not(.whites) button:nth-child(n + 8) { grid-column: span 7; }
+  .swatches:not(.whites) button { height: calc(34px * var(--ctl)); border-radius: 3px; }
 }
 @container (max-width: 520px) {
-  .col-grid { grid-template-columns: minmax(0, 1fr); }
+  .col-grid, .wheel-only .col-grid { grid-template-columns: minmax(0, 1fr); }
   .col-grid > .col-pick { display: none; }
-  .wheel-only .col-grid > .col-quick { display: grid; }
+  .col-grid > :is(.col-quick, .col-more) { grid-row: auto; grid-column: 1; }
 }
 
 /* ---------------------------------------------------- the value bar */

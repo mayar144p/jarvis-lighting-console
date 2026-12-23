@@ -204,6 +204,7 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   timeline, play). `setupscreen.js` is Lights (the patch, each universe, the
   lights picked; the pictures are `lightpics.js`: each light's 3D photographed
   once by `web/js/stage/portrait.js` and kept in the browser); `selbar.js` is the bar of what is selected on Program;
+  `cuestrip.js` the slim row of cues under the programmer;
   `setuppages.js` is the Checklist, Room and Connect, fed
   their steps by `modehub.js`. `settings.js` holds every settings page:
   Settings shows the ones about this desk, Connect the ones about what it

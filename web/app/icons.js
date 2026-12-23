@@ -5,6 +5,11 @@
 const P = {
   rec: '<circle cx="8" cy="8" r="4.6" class="fill"/>',
   update: '<path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v3h-3"/><circle cx="8" cy="8" r="1.6" class="fill"/>',
+  // what the programmer holds (its foot): where, the beam, an effect, a channel
+  aim: '<circle cx="8" cy="8" r="4.4"/><path d="M8 1.6v3.2M8 11.2v3.2M1.6 8h3.2M11.2 8h3.2"/>',
+  beam: '<path d="M6 2.5h4M6.2 2.5L2.8 13M9.8 2.5l3.4 10.5"/><path d="M2.8 13c3 1.4 7.400 1.400 10.400 0"/>',
+  wave: '<path d="M1.500 8c1.600-5 3.200-5 4.800 0s3.200 5 4.800 0c.8-2.500 1.900-3.700 3.400-3.600"/>',
+  sliders: '<path d="M4 2v12M8 2v12M12 2v12"/><path class="fill" d="M2.500 9h3v2h-3zM6.500 4h3v2h-3zM10.500 7h3v2h-3z"/>',
   clear: '<path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>',
   undo: '<path d="M6 4L2.5 7.5 6 11"/><path d="M3 7.5h6.5a4 4 0 0 1 0 8H8"/>',
   fadein: '<path d="M2 13.5h3l6-11h3"/><path d="M2 13.5h12" class="dim"/>',

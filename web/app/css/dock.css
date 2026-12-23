@@ -251,3 +251,43 @@ tr:hover > .cue-grip .cue-grip-h { opacity: 1; }
 .cl-none b { font-size: var(--t-l); }
 .modal .cl-head { padding: 0 0 10px; }
 .modal .cl-table { padding: 0; }
+
+/* ------------------------------------------- the cues under the programmer */
+/* one slim row: the list, its cues as pictures, Back / Stop / GO (cuestrip.js) */
+.pb-slim { display: none; }
+:root:not([data-window]) body[data-page="program"][data-bottom="faders"] :is(.pb-strip, .pb-cues, .pb-grip, #pb-pages) { display: none; }
+:root:not([data-window]) body[data-page="program"][data-bottom="faders"] .work > .dock { height: auto; }
+:root:not([data-window]) body[data-page="program"][data-bottom="faders"]:not(.dock-fold) .dock-body { display: flex; }
+:root:not([data-window]) body[data-page="program"][data-bottom="faders"] .pb-slim { display: flex; align-items: stretch; gap: 10px; flex: 1; min-width: 0; height: calc(92px * var(--ctl)); padding: 0 var(--pad) 10px; }
+.cs-list { position: relative; display: grid; flex: none; align-content: center; gap: 2px; width: calc(132px * var(--ctl)); padding: 0 26px 0 12px; border: 0; border-radius: var(--r); background: var(--raised); text-align: left; }
+.cs-list:hover { background: var(--hover); }
+.cs-list small { color: var(--text-2); font-size: var(--t-s); }
+.cs-list b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cs-list .ic { position: absolute; right: 8px; top: calc(50% - 8px); width: 16px; height: 16px; color: var(--text-2); }
+.cs-cues { display: flex; flex: 1; gap: 4px; min-width: 0; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.cs-cues li { flex: none; width: calc(128px * var(--ctl)); }
+.cs-cues button { position: relative; display: block; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--r); background: var(--well); text-align: left; }
+.cs-cues .rig-thumb { display: block; width: 100%; height: 100%; opacity: .78; }
+.cs-cues button:hover .rig-thumb { opacity: 1; }
+.cs-cues button > span { position: absolute; inset: auto 0 0; padding: 14px 8px 5px; overflow: hidden; background: linear-gradient(transparent, color-mix(in srgb, var(--black) 88%, transparent) 65%); font-size: var(--t-s); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.cs-cues span i { margin-right: 6px; color: var(--text-2); font-style: normal; font-weight: 600; }
+.cs-cues .on button { box-shadow: 0 0 0 2px var(--go) inset; }
+.cs-cues .on .rig-thumb { opacity: 1; }
+.cs-cues .on button::after, .cs-cues .was button::after { content: "On"; position: absolute; top: 5px; left: 5px; padding: 1px 7px; border-radius: 3px; background: var(--go); color: var(--black); font-size: var(--t-xs); font-weight: 600; }
+.cs-cues .was button::after { content: "Stopped here"; background: var(--pressed); color: var(--text); }
+.cs-cues .next button::after { content: "Next"; position: absolute; top: 5px; left: 5px; padding: 1px 7px; border-radius: 3px; background: color-mix(in srgb, var(--black) 72%, transparent); color: var(--go); font-size: var(--t-xs); font-weight: 600; }
+.cs-time { position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: var(--go); }
+.cs-add button { display: grid; place-content: center; justify-items: center; gap: 2px; background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
+.cs-add button:hover { background: var(--raised); color: var(--text); }
+.cs-add b { font-size: var(--t-xl); font-weight: 400; line-height: 1; }
+.cs-add button > span { position: static; padding: 0; background: none; }
+.cs-keys { display: grid; flex: none; grid-template-columns: calc(44px * var(--ctl)) calc(118px * var(--ctl)); grid-template-rows: 1fr 1fr; gap: 4px; }
+.cs-keys button { display: grid; place-items: center; align-content: center; min-width: 0; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); }
+.cs-keys button:hover:not(:disabled) { background: var(--hover); }
+.cs-keys button:disabled { color: var(--text-3); }
+.cs-keys .go { grid-area: 1 / 2 / 3 / 3; gap: 2px; padding: 0 8px; background: var(--go); color: var(--black); }
+.cs-keys .go:hover { background: color-mix(in srgb, var(--go) 88%, var(--text)); }
+.cs-keys .go b { font-size: var(--t-xl); font-weight: 700; line-height: 1.1; }
+.cs-keys .go small { max-width: 100%; overflow: hidden; font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
+.cs-none { align-self: center; margin: 0; color: var(--text-2); }
+.cs-none + .btn { align-self: center; }

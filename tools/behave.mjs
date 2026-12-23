@@ -679,7 +679,35 @@ await act("blackout", { state: 0 });
 await act("select_heads", { heads: [3, 4] }); await act("set_intensity", { level: 50 }); await act("set_colour", { hex: "#ff0000" }); await sleep(800);
 const inFoot = await p.evaluate(() => { const x = document.querySelector("#prog-in"); return !x.hidden && !!x.closest("#prog-acts") && x.querySelectorAll(".prog-in-chip .x").length; });
 check("what the programmer holds sits in its foot row beside Clear, each kind with its ×", inFoot >= 2, String(inFoot));
+// the colour disc: the bottom of it is cyan, and both lights take it; one light
+// changed after that has a spot of its own
+await p.click('#prog-tabs [data-tab="colour"]'); await sleep(400);
+const disc = await p.locator("#picker-canvas").boundingBox();
+await p.mouse.click(disc.x + disc.width / 2, disc.y + disc.height * 0.93); await sleep(700);
+const held = async (role) => { const s = (await snap()).programmer || {}; return [3, 4].map((n) => { const x = s[n] || {}; const v = x[role]; return v && typeof v === "object" ? v.value ?? v.v : v; }); };
+const hexNow = await p.inputValue("#hex-in"), [hr, hg, hb] = [1, 3, 5].map((i) => parseInt(hexNow.slice(i, i + 2), 16));
+check("a tap at the bottom of the colour disc is cyan", hr < 60 && hg > 200 && hb > 200, `${hexNow} ${JSON.stringify(await held("red"))}`);
+await act("select_heads", { heads: [4] }); await act("set_colour", { hex: "#ff0000" }); await act("select_heads", { heads: [3, 4] }); await sleep(700);
+check("two lights in two colours: the field says so instead of naming one", (await p.inputValue("#hex-in")) === "" && /^2 colours/.test(await p.getAttribute("#hex-in", "placeholder")), await p.getAttribute("#hex-in", "placeholder"));
 await act("clear_programmer"); await act("clear_selection");
+
+// Program -> Also show -> Cues: a slim row, a tap on a cue goes to it, GO goes on
+const spare = ((await snap()).playbacks || []).filter((x) => !(x.stack || []).length).pop().n;
+for (const [name, hex] of [["Strip one", "#ff0000"], ["Strip two", "#00ff00"], ["Strip three", "#0000ff"]]) {
+  await act("select_heads", { heads: [3, 4] }); await act("set_intensity", { level: 60 }); await act("set_colour", { hex });
+  await act("record_cue", { playback: spare, name });
+}
+await act("clear_programmer"); await act("clear_selection");
+await p.click('#pb-mode [data-mode="faders"]'); await sleep(500);
+await p.click("#pb-slim .cs-list"); await p.locator(".menu button", { hasText: `${spare}  ` }).first().click(); await sleep(500);
+const at = async () => (await snap()).playbacks.find((x) => x.n === spare).index;
+await p.locator("#pb-slim .cs-cues li button", { hasText: "Strip two" }).click(); await sleep(700);
+const second = await at();
+await p.click("#pb-slim .go"); await sleep(700);
+const third = await at(), low = (await p.locator("#pb-slim").boundingBox()).height;
+check("Cues under the programmer: one slim row; a tap on a cue goes to it, GO goes on", second === 1 && third === 2 && low < 130 && !(await p.locator("#pb-strip").isVisible()), `${second} ${third} ${low}`);
+await p.click('#pb-slim .cs-keys [aria-label="Stop"]'); await sleep(500);
+check("...and Stop lets the list go", !(await snap()).playbacks.find((x) => x.n === spare).active);
 
 check("no page errors", !errors.length, errors.join(" | "));
 await browser.close();

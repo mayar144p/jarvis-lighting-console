@@ -1,5 +1,9 @@
-// Colour picker: a hue ring around a saturation/brightness square.
-// Drag either; arrow keys nudge (Shift = bigger steps).
+// Colour picker: a disc with every hue round its edge and white in its
+// middle.  Drag anywhere on it; arrow keys nudge (left / right the hue, up /
+// down how strong; Shift = bigger steps).  The selected lights stand on it
+// where their own colours are, so a mix of colours is a picture, not "mix".
+// How dark a colour is, is not on the disc (that is the Level's job): it
+// keeps the darkness a colour came with, and `shade` sets it.
 
 export function hsvToRgb(h, s, v) {
   const f = (n) => {
@@ -35,94 +39,74 @@ export const rgbToHex = (r, g, b) => "#" + [r, g, b].map((x) => x.toString(16).p
 
 export function createPicker(canvas, onPick) {
   const ctx = canvas.getContext("2d");
-  const W = canvas.width, C = W / 2;
-  const R1 = W * 0.48, R0 = W * 0.38;              // hue ring radii
-  const SQ = R0 * Math.SQRT2 * 0.92;                 // SV square side
-  const sq0 = C - SQ / 2;
-  let hsv = [0, 0, 1];
-  let drag = null;
+  const W = canvas.width, C = W / 2, R = W * 0.455;
+  let hsv = [0, 0, 1], drag = false, lights = [];
 
-  const ring = document.createElement("canvas");
-  ring.width = ring.height = W;
+  // the disc, drawn once: the hues round it (red at the top), white over them towards the middle
+  const disc = document.createElement("canvas");
+  disc.width = disc.height = W;
   {
-    const g = ring.getContext("2d");
-    for (let a = 0; a < 360; a += 0.5) {
-      const r0 = (a - 0.6) * Math.PI / 180, r1 = (a + 0.6) * Math.PI / 180;
-      g.beginPath();
-      g.arc(C, C, R1, r0, r1);
-      g.arc(C, C, R0, r1, r0, true);
-      g.closePath();
-      g.fillStyle = `hsl(${a},100%,50%)`;
-      g.fill();
-    }
+    const g = disc.getContext("2d"), hue = g.createConicGradient(-Math.PI / 2, C, C);
+    for (let a = 0; a <= 360; a += 15) hue.addColorStop(a / 360, `rgb(${hsvToRgb(a % 360, 1, 1).join(",")})`);
+    g.fillStyle = hue;
+    g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.fill();
+    const white = g.createRadialGradient(C, C, 0, C, C, R);
+    white.addColorStop(0, "rgba(255,255,255,1)"); white.addColorStop(0.06, "rgba(255,255,255,1)"); white.addColorStop(0.97, "rgba(255,255,255,0)");
+    g.fillStyle = white;
+    g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = W * 0.004;
+    g.beginPath(); g.arc(C, C, R - W * 0.002, 0, Math.PI * 2); g.stroke();
   }
-
+  const place = (hh, sat) => { const a = (hh - 90) * Math.PI / 180, r = Math.max(0, Math.min(1, sat)) * R; return [C + Math.cos(a) * r, C + Math.sin(a) * r]; };
+  const spot = (px, py, r, fill, line) => {
+    const lim = (v) => Math.max(r + 4, Math.min(W - r - 4, v)), x = lim(px), y = lim(py);      // (never cut off at the edge)
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = W * 0.018; ctx.shadowOffsetY = W * 0.004;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r - line, 0, Math.PI * 2); ctx.fill();
+    return [x, y];
+  };
   function draw() {
     ctx.clearRect(0, 0, W, W);
-    ctx.drawImage(ring, 0, 0);
-    const [r, gg, b] = hsvToRgb(hsv[0], 1, 1);
-    const gx = ctx.createLinearGradient(sq0, 0, sq0 + SQ, 0);
-    gx.addColorStop(0, "#fff");
-    gx.addColorStop(1, `rgb(${r},${gg},${b})`);
-    ctx.fillStyle = gx;
-    ctx.fillRect(sq0, sq0, SQ, SQ);
-    const gy = ctx.createLinearGradient(0, sq0, 0, sq0 + SQ);
-    gy.addColorStop(0, "rgba(0,0,0,0)");
-    gy.addColorStop(1, "#000");
-    ctx.fillStyle = gy;
-    ctx.fillRect(sq0, sq0, SQ, SQ);
-    const a = hsv[0] * Math.PI / 180;
-    const rm = (R0 + R1) / 2;
-    ring_marker(C + Math.cos(a) * rm, C + Math.sin(a) * rm);
-    ring_marker(sq0 + hsv[1] * SQ, sq0 + (1 - hsv[2]) * SQ);
-  }
-  function ring_marker(x, y) {
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(x, y, W * 0.022, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#000";
-    ctx.beginPath();
-    ctx.arc(x, y, W * 0.022 + 2, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.drawImage(disc, 0, 0);
+    // the lights in more than one colour: each colour a spot, its light's number or how many
+    if (!drag && lights.length > 1) {
+      const px = W / (canvas.clientWidth || W);      // (a small disc: the numbers stay readable)
+      const r = Math.max(W * 0.036, 11 * px);
+      for (const l of lights) {
+        const [x, y] = spot(...place(l.hsv[0], l.hsv[1]), r, `rgb(${hsvToRgb(l.hsv[0], l.hsv[1], 1).join(",")})`, 2 * px);
+        ctx.fillStyle = "#000"; ctx.font = `600 ${Math.round(r * 0.95)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(l.text, x, y + W * 0.002);
+      }
+      return;
+    }
+    const [x, y] = place(hsv[0], hsv[1]);
+    spot(x, y, W * (drag ? 0.052 : 0.04), `rgb(${hsvToRgb(...hsv).join(",")})`, W * 0.009);
   }
   const emit = (final) => {
     draw();
     onPick(rgbToHex(...hsvToRgb(...hsv)), final);
   };
-  function at(e) {
-    const r = canvas.getBoundingClientRect();
-    return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * W / r.height];
-  }
-  function apply(x, y) {
-    if (drag === "ring") {
-      let a = Math.atan2(y - C, x - C) * 180 / Math.PI;
-      if (a < 0) a += 360;
-      hsv[0] = a;
-    } else {
-      hsv[1] = Math.max(0, Math.min(1, (x - sq0) / SQ));
-      hsv[2] = Math.max(0, Math.min(1, 1 - (y - sq0) / SQ));
-    }
+  function apply(e) {
+    const q = canvas.getBoundingClientRect();
+    const x = (e.clientX - q.left) * W / q.width - C, y = (e.clientY - q.top) * W / q.height - C;
+    const s = Math.hypot(x, y) / R;
+    if (s > 0.02) hsv[0] = (Math.atan2(y, x) * 180 / Math.PI + 450) % 360;
+    hsv[1] = s < 0.06 ? 0 : s > 0.96 ? 1 : (s - 0.06) / 0.9;       // (the middle is white, the edge full: no need to hit a pixel)
+    if (hsv[2] < 0.02) hsv[2] = 1;                                 // (from black: a picked colour is seen)
   }
   canvas.addEventListener("pointerdown", (e) => {
-    const [x, y] = at(e);
-    const d = Math.hypot(x - C, y - C);
-    if (d >= R0 - 4 && d <= R1 + 6) drag = "ring";
-    else if (x >= sq0 - 6 && x <= sq0 + SQ + 6 && y >= sq0 - 6 && y <= sq0 + SQ + 6) drag = "sq";
-    else return;
+    const q = canvas.getBoundingClientRect();
+    if (e.button || Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) > q.width / 2 + 4) return;
+    drag = true;
     canvas.setPointerCapture(e.pointerId);
-    apply(x, y);
+    apply(e);
     emit(false);
   });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const [x, y] = at(e);
-    apply(x, y);
-    emit(false);
-  });
-  const end = () => { if (drag) { drag = null; emit(true); } };
+  canvas.addEventListener("pointermove", (e) => { if (drag) { apply(e); emit(false); } });
+  const end = () => { if (drag) { drag = false; lights = []; emit(true); } };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
   canvas.tabIndex = 0;
@@ -135,10 +119,11 @@ export function createPicker(canvas, onPick) {
     else return;
     e.preventDefault();
     e.stopPropagation();
+    lights = [];
     emit(true);
   });
   draw();
-  return {
+  const api = {
     set(hex) {
       const rgb = hexToRgb(hex);
       if (!rgb || drag) return;
@@ -147,5 +132,28 @@ export function createPicker(canvas, onPick) {
       hsv = next;
       draw();
     },
+    /** The selected lights' own colours, [{n, hex}]: spots on the disc when they differ. */
+    lights(list) {
+      if (drag) return;
+      const spots = [];
+      for (const { n, hex } of list) {
+        const rgb = hexToRgb(hex);
+        if (!rgb || !Math.max(...rgb)) continue;
+        const c = rgbToHsv(...rgb), at = place(c[0], c[1]);
+        const near = spots.find((q) => Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) < W * 0.05);
+        if (near) near.n.push(n); else spots.push({ n: [n], hsv: c, at });
+      }
+      for (const q of spots) q.text = q.n.length === 1 ? String(q.n[0]) : `${q.n.length}×`;
+      lights = spots;
+      draw();
+    },
+    /** How many colours the selected lights are in (0 or 1: one marker). */
+    get spots() { return lights.length; },
+    /** How dark: 0 (black) to 1. */
+    get shade() { return hsv[2]; },
+    set shade(v) { hsv[2] = Math.max(0, Math.min(1, v)); lights = []; emit(false); },
+    /** The colour at its brightest (what the darkness slider runs up to). */
+    get full() { return rgbToHex(...hsvToRgb(hsv[0], hsv[1], 1)); },
   };
+  return api;
 }

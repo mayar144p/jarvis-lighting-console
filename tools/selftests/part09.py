@@ -55,7 +55,9 @@ def test_virtual_node() -> None:
                 st = {}
                 while time.monotonic() < deadline:
                     st = e.vnode_status(1)
-                    if st.get("frame") and any(st["frame"]) and len(st.get("universes") or []) == 2 \
+                    with e.lock:                       # (going live fades up: wait for the frame it settles on)
+                        settled = list(e.build_frames()[1])
+                    if st.get("frame") == settled and any(settled) and len(st.get("universes") or []) == 2 \
                             and st["universes"][0]["fps"] > 0:
                         break
                     time.sleep(0.05)
@@ -409,7 +411,7 @@ def test_sound_reactive() -> None:
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the browser listens: bands with their own gain, beats, the tempo, drops",
           "getUserMedia" in si and "estimateBpm" in si and "breakdown" in si and '"/api/console/sound"' in si, "")
-    check("the Sound dialog: meters, links, triggers; from the tempo menu",
+    check("the Sound window: the music drawn, links, triggers; from the tempo menu",
           '"sound_link"' in sd and '"sound_trigger"' in sd and "openSoundDialog" in tj, "")
     check("the feed is a route of its own, not an action", 'route == "/api/console/sound"' in mj, "")
 
@@ -9929,7 +9931,7 @@ def test_curved_rigging() -> None:
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
     check("Arc / Spiral / S curve in the rigging library, and as tiles under Arrange, Add",
           all(k in rd for k in ('["arc", "Arc"', '["spiral", "Spiral"', '["scurve", "S curve"'))
-          and all(k in vp for k in ('rigDialog("arc")', 'rigDialog("spiral")', 'rigDialog("scurve")', 'rigDialog("circle")')), "")
+          and all(k in vp for k in ('rigShapes("arc")', 'rigShapes("spiral")', 'rigShapes("scurve")', 'rigShapes("circle")')), "")
 
 
 def test_room_look() -> None:
@@ -10685,9 +10687,9 @@ def test_room_by_pointing() -> None:
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
           "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
           and "paletteTile(kind, p)" in pj, "")
-    check("a wide programmer: the room (or pan and tilt) as big as fits with the places beside it, the quick colours big (nine across, fewer where narrow)",
+    check("a wide programmer: the room (or pan and tilt) as big as fits with the places beside it, the quick colours in one row, taller on a tall panel (seven over six where narrow)",
           "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".aim-room { position: relative; flex: 1 1 0;" in css and ".pad { position: relative; flex: 1 1 0;" in css
-          and ".swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));" in css and ".swatches button { aspect-ratio: 1.2;" in css, "")
+          and ".swatches { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr));" in css and "calc(var(--ph, 400px) * .1)" in css and "grid-column: span 7;" in css, "")
 
     from app import engine as eng
     with tempfile.TemporaryDirectory() as td:
@@ -10850,7 +10852,7 @@ def test_clarity() -> None:
           "In a row across the stage" in lc and '"Arrange ▾"' in lc and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
-          and all(t in cb for t in ("Choose a room…", "Starter looks…", "Rigging…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
+          and all(t in cb for t in ("Choose a room…", "Starter looks…", "Rigging report…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
     check("...a query of several words finds by every word", "typed.every((w) => vocab.some((v) => v.startsWith(w)))" in cb, "")
     check("Settings keeps the desk's own, Connect has what it talks to; Show backups and Spare desk named apart",
           "export const CONNECT_PAGES" in st and "Venue" not in st.split("export const SETTINGS_PAGES")[1].split("];")[0] and '["backup", "Show backups"' in st and '["standby", "Spare desk"' in st
@@ -11001,8 +11003,8 @@ def test_dock_and_desk_fit() -> None:
           ".modal-body:has(> :is(.dmx-map, .qe):only-child)" in css
           and '"tiny-scroll"' in (ROOT / "tools" / "uicheck.mjs").read_text(encoding="utf-8"), "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("what the programmer holds: chips under its tabs, saying how many lights", 'class="prog-head"' in html and '<div class="prog-in" id="prog-in" hidden></div>' in html
-          and "light${counts[g] === 1 ? \"\" : \"s\"}`) : null," in (web / "programmer.js").read_text(encoding="utf-8"), "")
+    check("what the programmer holds: a part for each kind in its foot row, saying how many lights", 'class="prog-head"' in html and '<div class="prog-in" id="prog-in" hidden></div>' in html
+          and "const lights = (n) => `${n} light${n === 1 ? \"\" : \"s\"}`" in (web / "programmer.js").read_text(encoding="utf-8"), "")
 
 
 def test_programmer_overhaul() -> None:

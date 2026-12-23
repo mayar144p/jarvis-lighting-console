@@ -467,7 +467,7 @@ async function steps() {
   ({ F, V } = await layers("cleared"));
   await click('#pb-mode [data-mode="faders"]', "Faders");
   await p.evaluate(() => fetch("/api/console", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "playback_level", params: { playback: 1, level: 100 } }) }));
-  await click("#pb-strip .pb .go", "GO");
+  await click("#pb-slim .go", "GO");
   ({ F, V } = await layers("cue GO", 2500));
   check(lights(V).filter((h) => F[h] && +F[h].a > 0.5).length > lights(V).length / 2, `${tag}GO brings the recorded look back`);
   await shot(`${tag}08-go`);
