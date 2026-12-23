@@ -47,7 +47,7 @@ SYNONYMS: dict[str, str] = {
     "android": "phone tablet remote", "tablet": "tablet remote touch screens", "mobile": "phone remote", "qr": "qr remote phone", "weird": "report problem bug", "broken": "report problem bug",
     "render": "video client", "export": "mvr export video", "apc40": "midi hardware controllers", "apc": "midi hardware controllers",
     "akai": "midi hardware controllers", "launchpad": "midi hardware controllers", "camera": "visualiser camera",
-    "darker": "look themes dark", "brighter": "look themes", "following": "follow speed", "slower": "speed",
+    "darker": "look themes dark", "brighter": "look themes", "following": "follow point spot", "tiny": "step steps small pan tilt hand", "real": "match matching real", "slower": "speed", "mouse": "pointer",
     "updates": "newer haze update", "version": "newer haze update", "remove": "take out", "osc": "osc", "qlab": "osc", "resolume": "osc",
     "artnet": "art-net connecting rig", "art-net": "art-net connecting rig", "sacn": "sacn connecting rig",
     "dmx": "dmx connecting rig output", "node": "art-net connecting rig node", "output": "connecting rig live output",

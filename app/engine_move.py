@@ -450,7 +450,9 @@ class MoveMixin:
             if role not in h["map"]:
                 continue
             dom = attr_domain(h, role)
-            v = max(0, min(dom, self._move_now(h, role) + round(frac * dom)))
+            # (a step finer than the light has: one of its own)
+            by = round(frac * dom) or (frac > 0) - (frac < 0)
+            v = max(0, min(dom, self._move_now(h, role) + by))
             if dom > 255 and 0 < v < 256:
                 v = 256
             self._set_programmer(h["head_no"], role, v)

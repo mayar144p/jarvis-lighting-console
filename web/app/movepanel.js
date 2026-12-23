@@ -13,7 +13,9 @@ import { get } from "./api.js";
 import { state, on, selectionHeads } from "./store.js";
 import { run } from "./actions.js";
 import { $, h, toast } from "./ui.js";
-import { aimBlock, followGlide } from "./aimfollow.js";
+import { aimBlock } from "./aimfollow.js";
+import { roomThumb } from "./aimroom.js";
+import { axisRows } from "./byhand.js";
 import { openShapeEditor, runShape, setShapeKnobs, shapes } from "./shapeeditor.js";
 
 const MOVES = Object.entries(MOVE_NAMES);
@@ -56,7 +58,6 @@ function takeFrom(f) {
       mode: p.mode ?? knobs.mode, fullPan: !!p.full_pan, fullTilt: !!p.full_tilt, tiltSecs: turn(p.tilt_speed), panSecs: turn(p.pan_speed), cells: p.cells || {} });
   }
 }
-let fine = false;
 let lastKey = "";
 let own = { key: "", attrs: [] };         // the selection's own motor channels (Wave spin...)
 
@@ -249,24 +250,29 @@ function section(title, ...kids) {
 function spotsBlock() {
   const spots = (state.snap && state.snap.move_spots) || [];
   if (!spots.length) {
-    return h("p.muted.small", "Draw a dance floor (and DJ / stage / bar zones) in the Venue tab and they appear here as one-tap spots.");
+    return h("div.mv-spotbox", h("h3", "Point at"), h("p.muted.small", "Draw a dance floor on the Room page (and the DJ, the stage, the bar) and each is a press here."));
   }
-  const floor = spots.some((s) => s.key === "floor");
+  const by = Object.fromEntries(spots.map((s) => [s.key, s]));
+  // every place and formation as a picture: your room with these lights
+  // pointing there; rest on one and the lights on screen show it
+  const tile = (label, title, what, to) => h("button.pool-tile.mv-spot", { type: "button", title, dataset: { peek: JSON.stringify(what) },
+    onclick: () => run("aim_spot", what.formation ? { formation: what.formation } : { spot: what.spot }, { toast: true }) }, h("span.pool-pic", roomThumb(to)), h("b", label));
+  const all = (at) => (lights) => Object.fromEntries(lights.map((x) => [x.head_no, at]));
+  // (as the desk lays them out: app/engine_move.py aim_spot)
+  const across = (x) => (lights) => Object.fromEntries([...lights].sort((a, b) => (+a.x || 0) - (+b.x || 0))
+    .map((l, i, a) => [l.head_no, [x(a.length > 1 ? i / (a.length - 1) : 0.5), 0, by.floor.z]]));
   return h("div.mv-spotbox",
     h("h3", "Point at"),
-    h("div.mv-spots", ...spots.map((s, i) => {
+    h("div.pool-tiles", ...spots.map((s) => {
       // two zones with the same name (two DJ zones): numbered, not "DJ DJ"
       const same = spots.filter((x) => x.label === s.label);
       const label = same.length > 1 ? `${s.label} ${same.indexOf(s) + 1}` : s.label;
-      return h("button.btn.mv-spot", {
-        title: `Every selected mover points at ${label}, each from where it hangs`,
-        onclick: () => run("aim_spot", { spot: s.key, glide: followGlide() }, { toast: true }),
-      }, label);
+      return tile(label, `Every selected light points at ${label}, each from where it hangs`, { spot: s.key }, all([s.x, s.y, s.z]));
     })),
-    floor ? h("div.mv-row", h("span.k", "Formation"),
-      h("button.chip", { title: "Spread the lights across the dance floor", onclick: () => run("aim_spot", { formation: "fan", glide: followGlide() }, { toast: true }) }, "Spread out"),
-      h("button.chip", { title: "Left lights to the right side, right lights to the left", onclick: () => run("aim_spot", { formation: "cross", glide: followGlide() }, { toast: true }) }, "Cross"),
-      h("button.chip", { title: "Left half to the left, right half to the right", onclick: () => run("aim_spot", { formation: "split", glide: followGlide() }, { toast: true }) }, "Split")) : null);
+    ...(by.floor && by.left && by.right ? [h("h3", "Across the dance floor"), h("div.pool-tiles",
+      tile("Spread out", "The lights spread across the dance floor", { formation: "fan" }, across((t) => by.left.x + (by.right.x - by.left.x) * t)),
+      tile("Cross", "The left lights to the right side, the right lights to the left", { formation: "cross" }, across((t) => (t < 0.5 ? by.right.x : by.left.x))),
+      tile("Split", "The left half to the left, the right half to the right", { formation: "split" }, across((t) => (t < 0.5 ? by.left.x : by.right.x))))] : []));
 }
 
 // Roam: the selected movers wander inside the zones picked (each light on
@@ -355,23 +361,6 @@ function floorBlock() {
           checking = false;
         },
       }, "Check the floor")));
-}
-
-function nudgeBlock() {
-  const step = () => (fine ? 0.002 : 0.02);
-  const btn = (label, axis, sign, title) => h("button.btn.mv-arrow", {
-    title, onclick: () => run("nudge", { axis, step: sign * step() }, { silentError: false }),
-  }, label);
-  // nudge while watching the real beam; a position worth keeping is saved
-  // with Save… (there was a second Save spot here)
-  return h("div.mv-nudgebox", { title: "Nudge: a small step while you watch the real beam" },
-    h("div.mv-nudge",
-      h("div.mv-pad",
-        h("span"), btn("↑", "tilt", 1, "Tilt up"), h("span"),
-        btn("←", "pan", -1, "Pan left"), h("button.btn.mv-fine" + (fine ? ".on" : ""), {
-          title: "Fine: tiny steps for exact focus", onclick: () => { fine = !fine; render(true); },
-        }, fine ? "fine" : "coarse"), btn("→", "pan", 1, "Pan right"),
-        h("span"), btn("↓", "tilt", -1, "Tilt down"), h("span"))));
 }
 
 /** The Position row of the Effects tab: what can move the selected lights. */
@@ -509,7 +498,7 @@ function nowText() {
 function rangeBlock(sel) {
   const where = "What zones on the floor can't see: the ceiling, a balcony, the truss next to it.";
   if (!sel.length) return section("One light's own range", h("p.muted.small", `Click a moving light on the plan to give it one. ${where}`));
-  const aim = h("div.mv-aimit", nudgeBlock(), rangeButtons());
+  const aim = h("div.mv-aimit", axisRows(), rangeButtons());
   if (sel.length > 1) return section(`The range of these ${sel.length} lights`, h("p.muted.small", `Each at where it points now. ${where}`), aim);
   const lim = sel[0].limits || {};
   const marks = sel[0].range_marks || {};
@@ -591,7 +580,7 @@ function render(force = false) {
     ls.map((x) => [x.head_no, x.y, x.limits || null, x.range_marks || null]),
     ((state.snap && state.snap.move_spots) || []).map((s) => s.key),
     ((state.snap && state.snap.fx) || []).filter((f) => f.lib === "roam").map((f) => f.id),
-    shapes(), roamPct, [...roamPick], fine, own.key, own.attrs.length, own.rev,
+    shapes(), roamPct, [...roamPick], own.key, own.attrs.length, own.rev,
     state.snap && [state.snap.floor_safe, state.snap.floor_lock, state.snap.floor_movers],
     state.snap && state.snap.venue && [state.snap.venue.seq, state.snap.venue.room, state.snap.venue.zones,
       state.snap.venue.objects, state.snap.venue.rigging, state.snap.venue.stage, state.snap.venue_orient],
@@ -601,7 +590,7 @@ function render(force = false) {
   renderRules(sel);
   const safe = $("#laser-safe");
   if (safe) safe.replaceChildren(...[laserBlock(ls)].filter(Boolean));
-  const aim = $("#move-aim"), pt = $("#mv-pt"), nudge = $("#move-nudge"), more = $("#move-more");
+  const aim = $("#move-aim"), pt = $("#mv-pt"), point = $("#mv-point"), more = $("#move-more");
   const show = (on) => { if (aim) aim.hidden = !on; if (pt) pt.hidden = !on; };
   if (!sel.length) {                      // (the tab itself says what to select)
     show(false);
@@ -610,10 +599,10 @@ function render(force = false) {
     return;
   }
   show(true);
-  // aiming at a spot (follow me, the floor map, spots) needs pan and tilt
-  if (aim) aim.replaceChildren(axes().both ? aimBlock(spotsBlock())
-    : h("div.mv-sec", h("h3", "Aim"), h("p.muted.small", `The selected lights only ${axes().tilt ? "tilt" : "pan"}, so they can't be aimed at a spot: use the pad below.`)));
-  if (nudge) nudge.replaceChildren(nudgeBlock());
+  // aiming at a spot (on the room, the places) needs pan and tilt
+  if (aim && aim.firstChild !== aimBlock()) aim.replaceChildren(aimBlock());
+  aimBlock();
+  if (point) point.replaceChildren(...(axes().both ? [spotsBlock()] : []));
   box.replaceChildren(movementRow());
   if (more) more.replaceChildren(...[axes().both ? roamBlock() : null, ownBlock()].filter(Boolean));
   loadOwn();

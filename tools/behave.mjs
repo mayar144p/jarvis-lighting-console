@@ -139,6 +139,35 @@ await p.locator(".cue-then select").first().selectOption("auto"); await sleep(90
   await act("playback_release", { playback: 1 }); await act("follow_set", { playback: 1, on: false }); await act("edit_cue", { playback: 1, cue: 1, fade: 0 }); }
 
 // -- the timeline: the light along the song -----------------------------------
+console.log("Position");
+{ const made = await act("add_heads", { query: "Moving Head Spot", qty: 2 });
+  const mv = made.heads; await act("select_heads", { heads: mv }); await act("set_intensity", { level: 100 });
+  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p.click('#prog-tabs [data-tab="position"]');
+  await p.locator('.aim-head [data-k="room"]').click().catch(() => {});
+  await p.locator(".ar-note").waitFor({ state: "hidden", timeout: 30000 }).catch(() => {});
+  const at = async () => { const v = (await snap()).programmer.values || {}; return mv.map((n) => [v[n] && v[n].pan, v[n] && v[n].tilt]); };
+  const bx = await p.locator(".ar-pic").boundingBox();
+  check("your room is there to point on", bx.width > 200 && await p.evaluate(() => { const c = document.querySelector(".ar-pic"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let hi = 0; for (let i = 0; i < d.length; i += 4000) hi = Math.max(hi, d[i]); return hi > 30; }), JSON.stringify(bx));
+  await p.mouse.move(bx.x + bx.width * 0.4, bx.y + bx.height * 0.6); await p.mouse.down(); await sleep(250); await p.mouse.up(); await sleep(500);
+  const one = await at();
+  check("a spot pressed on it: both lights point there", one.every((v) => typeof v[0] === "number") && one[0][0] !== undefined, JSON.stringify(one));
+  await p.mouse.move(bx.x + bx.width * 0.4, bx.y + bx.height * 0.6); await p.mouse.down(); await p.mouse.move(bx.x + bx.width * 0.7, bx.y + bx.height * 0.7, { steps: 8 }); await sleep(200); await p.mouse.up(); await sleep(600);
+  const two = await at();
+  check("...and dragged, they follow", two.every((v, i) => v[0] !== one[i][0]), JSON.stringify([one, two]));
+  await p.locator(".mv-spot").first().hover(); await sleep(900);
+  check("resting on a place shows it, and the lights don't move", await p.evaluate(() => import("/app/store.js").then((m) => !!m.state.peek)) && JSON.stringify(await at()) === JSON.stringify(two));
+  await p.locator(".mv-spot").first().click(); await sleep(500);
+  check("...pressed, they go there", JSON.stringify(await at()) !== JSON.stringify(two));
+  await p.locator('.aim-head [data-k="hand"]').click(); await sleep(400);
+  const pd = await p.locator("#pad").boundingBox(); await p.mouse.click(pd.x + pd.width * 0.7, pd.y + pd.height * 0.4); await sleep(500);
+  const three = await at();
+  check("pan and tilt: a press puts both lights at the same place of their travel", Math.abs(three[0][0] - three[1][0]) < 2, JSON.stringify(three));
+  await p.locator('.ph-ax[data-axis="tilt"] .btn').last().click(); await sleep(400);
+  const four = await at();
+  check("...an arrow moves them a step", four[0][1] > three[0][1] && four[0][0] === three[0][0], JSON.stringify([three, four]));
+  await p.locator('.aim-head [data-k="room"]').click();
+  await act("clear_programmer"); await act("clear_selection");
+}
 console.log("Timeline");
 { const tr = (await act("timeline_track", { kind: "cue", playback: 1 })).id;
   await act("timeline_set", { length: 30 });

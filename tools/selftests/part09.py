@@ -1675,8 +1675,7 @@ def test_on_the_beat() -> None:
         finally:
             e.shutdown()
         aj = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
-        check("follow-me sends its glide to the desk (straight there: no speed row on screen)",
-              "pending.glide = glide" in aj and "const glide = 0;" in aj)
+        check("follow-me sends its glide to the desk (straight there: no speed row on screen)", "pending.glide = 0;" in aj)
 
         # Ableton Link: the pure part
         node = b"peer0001"
@@ -2063,8 +2062,9 @@ def test_only_what_it_can() -> None:
             e.shutdown()
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     mj = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    check("tabs count real lights; the pad greys what they can't reach; movements need their axes",
-          "lightRoles" in pj and "pad-out" in pj and "pad_info" in pj and "canRun(name, ax)" in mj)
+    bh = (ROOT / "web" / "app" / "byhand.js").read_text(encoding="utf-8")
+    check("tabs count real lights; the pad stripes what they can't reach; movements need their axes",
+          "lightRoles" in pj and 'reach("pan"), [t0, t1] = reach("tilt")' in bh and '"pad_info"' in bh and "canRun(name, ax)" in mj)
 
 
 def test_ai_assistant() -> None:
@@ -2974,7 +2974,7 @@ def test_aim_speed_everywhere() -> None:
     mj = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     aj = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
     check("no Aim speed row: aims go straight there (the engine still glides when asked)",
-          '"Aim speed"' not in aj and "const glide = 0;" in aj and mj.count("glide: followGlide()") == 4, "")
+          '"Aim speed"' not in aj and "pending.glide = 0;" in aj and "glide" not in mj, "")
 
 
 def test_colour_fixes() -> None:
@@ -5487,9 +5487,9 @@ def test_truss_turn_aim() -> None:
             check("the 3D view is handed each light's yaw", "yaw: +h.yaw" in js)
             st = stage_js()
             check("the 3D turns each light's body by its yaw", "f.yaw" in st)
-            am = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
-            check("the room map draws the room's own outline, trusses and objects",
-                  "r.outline" in am and "am-truss" in am and "v.objects" in am)
+            am = (ROOT / "web" / "js" / "stage" / "roomphoto.js").read_text(encoding="utf-8")
+            check("the room to point on is the 3D's own: its outline, trusses and objects",
+                  "buildVenue(auto ? null : venue, patch" in am and "hitDistance(built.planes" in am)
         finally:
             e.shutdown()
 
@@ -8198,8 +8198,10 @@ def test_b5_room() -> None:
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
-    check("the Move map: from the audience / from the DJ / turned, set the booth / middle / front, a spot pad as the DJ sees it",
-          "Seen from the DJ" in af and '"venue_orient"' in af and 'h("div.aim-spotpad"' in af and "room.getScreenCTM()" in af, "")
+    ar = (ROOT / "web" / "app" / "aimroom.js").read_text(encoding="utf-8")
+    check("the room to point on: from the audience / the DJ / above and turned, set the booth / middle / front, the spot moved as the picture lies",
+          '["dj", "DJ"' in af and '"venue_orient"' in af and 'h("div.aim-spotpad"' in af and "photo.pick(px, py)" in ar
+          and "roomphoto.js" in ar and "export function nudgeRoom" in ar, "")
     check("...it redraws when objects, trusses or lights move", "state.snap.venue.objects" in mv and "state.snap.venue.rigging" in mv
           and "x.yaw" in mv, "")
     check("the 3D: a DJ view from the booth (key 7)", '"From the DJ booth"' in sp and 'name === "dj"' in st and "this.djView" in st, "")
@@ -10607,8 +10609,8 @@ def test_room_by_pointing() -> None:
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
           "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
           and "paletteTile(kind, p)" in pj, "")
-    check("a wide programmer: room map + pan/tilt pad side by side, the pad keeps its shape, the quick colours big (nine across, fewer where narrow)",
-          "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".mv-pt .pad { width: 100%; aspect-ratio: 1.6;" in css
+    check("a wide programmer: the room (or pan and tilt) as big as fits with the places beside it, the quick colours big (nine across, fewer where narrow)",
+          "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".aim-room { position: relative; flex: 1 1 0;" in css and ".pad { position: relative; flex: 1 1 0;" in css
           and ".swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));" in css and ".swatches button { aspect-ratio: 1.2;" in css, "")
 
     from app import engine as eng
@@ -10940,8 +10942,8 @@ def test_programmer_overhaul() -> None:
     af = (web / "aimfollow.js").read_text(encoding="utf-8")
     mv = (web / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("Position: the map with its own menu, the spots beside it, the pad sized to the height",
-          'h("div.aim-left"' in af and "mapMenu(e.currentTarget)" in af and "--ph" in css
+    check("Position: the room with its own menu, the places beside it, all sized to the height",
+          'h("div.aim-left"' in af and "roomMenu(e.currentTarget)" in af and "--ph" in css
           and '.tab-pane[data-pane="position"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
     check("Effects in two columns: what can run, and beside it its knobs and what runs",
           ".fxp { display: grid;" in css and "function movementRow()" in mv and "function renderMoveKnobs(" in mv, "")
@@ -10961,9 +10963,9 @@ def test_programmer_overhaul() -> None:
           "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
           and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")
     check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
-    af = (web / "aimfollow.js").read_text(encoding="utf-8")
-    check("the map's DJ marker: an arrow with a head, its zone's label not drawn on top, a tooltip on each mark",
-          "am-front-head" in af and "Math.hypot(cx - bx, cz - bz) < 1.2" in af and "The middle of the room" in af, "")
+    ar = (web / "aimroom.js").read_text(encoding="utf-8")
+    check("while the DJ or the middle is being set, both are drawn on the room, the DJ with an arrow the way they face",
+          "if (hooks.setting()) djMarks(ctx, px, hooks.booth());" in ar and "The DJ, facing the arrow" in ar and "The middle" in ar, "")
     wh = (web / "wheels.js").read_text(encoding="utf-8")
     check("a value the selection doesn't have is greyed in its place (the row never shifts)", 'el.classList.add("off")' in wh and ".pv.off {" in css, "")
     ws = (web / "workspaces.js").read_text(encoding="utf-8")

@@ -395,125 +395,12 @@ function slotButtons(role, entry) {
   }, i === 0 ? "Open" : String(i)));
 }
 
-// ------------------------------------------------------------ position
-const sendPad = throttle((pan, tilt) => {
-  const p = { unit: "255" };
-  if (pan !== null) p.pan = pan;
-  if (tilt !== null) p.tilt = tilt;
-  run("set_position", p);
-}, 70);
-
-// What the selection can do (from the desk): which axes, their degrees,
-// the part every selected light can reach.  The pad shows just that.
-let padInfo = null, padKey = "";
-async function loadPadInfo() {
-  const k = JSON.stringify([sel(), state.snap && state.snap.patch_rev, state.snap && state.snap.floor_lock]);
-  if (k === padKey) return;
-  padKey = k;
-  const r = hasSel() ? await run("pad_info", {}, { silentError: true }) : null;
-  padInfo = r && r.ok && r.heads.length ? r : null;
-  drawPadFrame();
-  renderPad();
-}
-
-const degAt = (role, f) => {
-  const d = padInfo && padInfo.deg[role];
-  return d ? Math.round(d[0] + f * (d[1] - d[0])) : null;
-};
-
-function drawPadFrame() {
-  const pad = $("#pad");
-  if (!pad) return;
-  const info = padInfo;
-  pad.classList.toggle("no-pan", !!info && !info.pan);
-  pad.classList.toggle("no-tilt", !!info && !info.tilt);
-  for (const el of pad.querySelectorAll(".pad-out, .pad-ax")) el.remove();
-  if (!info) return;
-  const rp = info.reach.pan || [0, 1], rt = info.reach.tilt || [0, 1];
-  // grey where these lights can't go (their limits, the dance floor lock)
-  const out = (style) => h("div.pad-out", { style });
-  pad.append(
-    out({ left: "0", top: "0", bottom: "0", width: `${rp[0] * 100}%` }),
-    out({ right: "0", top: "0", bottom: "0", width: `${(1 - rp[1]) * 100}%` }),
-    out({ left: `${rp[0] * 100}%`, right: `${(1 - rp[1]) * 100}%`, top: "0", height: `${(1 - rt[1]) * 100}%` }),
-    out({ left: `${rp[0] * 100}%`, right: `${(1 - rp[1]) * 100}%`, bottom: "0", height: `${rt[0] * 100}%` }));
-  // the lights' own degrees at the edges
-  const ax = (cls, text) => text === null ? null : h("span.pad-ax." + cls, text);
-  const d = (role, f) => { const v = degAt(role, f); return v === null ? null : `${v}°`; };
-  pad.append(...[info.pan ? ax("l", d("pan", 0)) : null, info.pan ? ax("r", d("pan", 1)) : null,
-    info.tilt ? ax("b", d("tilt", 0)) : null, info.tilt ? ax("t", d("tilt", 1)) : null].filter(Boolean));
-  pad.title = !info.pan ? "These lights only tilt: drag up and down"
-    : !info.tilt ? "These lights only pan: drag left and right"
-      : "Drag: pan left-right, tilt up-down" + (info.mixed ? " (the selected models travel differently: degrees are the first one's)" : "");
-}
-
-function renderPad() {
-  const first = sel()[0];
-  const look = first !== undefined ? state.looks[first] : null;
-  const dot = $("#pad-dot");
-  if (look && (typeof look.pan === "number" || typeof look.tilt === "number")) {
-    const pan = look.pan ?? 0.5, tilt = look.tilt ?? 0.5;
-    // (an axis the lights don't have: the dot stays in the middle of it)
-    const pad = $("#pad");
-    dot.style.left = (pad.classList.contains("no-pan") ? 0.5 : pan) * 100 + "%";
-    dot.style.top = (1 - (pad.classList.contains("no-tilt") ? 0.5 : tilt)) * 100 + "%";
-    const parts = [];
-    if (!padInfo || padInfo.pan) { const dg = degAt("pan", pan); parts.push(`pan ${dg !== null ? dg + "°" : Math.round(pan * 255)}`); }
-    if (!padInfo || padInfo.tilt) { const dg = degAt("tilt", tilt); parts.push(`tilt ${dg !== null ? dg + "°" : Math.round(tilt * 255)}`); }
-    $("#pad-read").textContent = parts.join(" · ");
-  } else {
-    $("#pad-read").textContent = hasSel() ? (padInfo ? "not driven - drag the pad to aim" : "the selected lights can't pan or tilt") : "select moving heads to aim them";
-  }
-}
-
-function renderMarks() {
-  const s = $("#aim-mark");
-  const marks = (((state.snap && state.snap.venue) || {}).objects || []).filter((o) => o.kind === "mark");
-  const key = marks.map((m) => m.name).join("|");
-  if (s.dataset.key === key) return;
-  s.dataset.key = key;
-  s.replaceChildren(h("option", { value: "" }, marks.length ? "Aim at a mark…" : "No marks (add one in Arrange)"),
-    ...marks.map((m) => h("option", { value: m.name }, m.name || "mark")));
-}
-
 function wirePhoto() {
   const pl = $("#photo-look");
   if (pl && !pl.dataset.wired) {
     pl.dataset.wired = "1";
     pl.addEventListener("click", () => import("./photolook.js").then((m) => m.openPhotoLook()));
   }
-}
-
-function wirePad() {
-  $("#aim-mark").addEventListener("change", (e) => {
-    const name = e.target.value;
-    e.target.value = "";
-    if (name) run("aim_at", { mark: name }, { toast: true });
-  });
-  $("#aim-home").addEventListener("click", () => run("set_position", { pan: 128, tilt: 128, unit: "255" }, { toast: true }));
-  const pad = $("#pad");
-  let dragging = false;
-  const at = (e) => {
-    const r = pad.getBoundingClientRect();
-    const rp = (padInfo && padInfo.reach.pan) || [0, 1], rt = (padInfo && padInfo.reach.tilt) || [0, 1];
-    // only where these lights can go, and only the axes they have
-    const x = Math.max(rp[0], Math.min(rp[1], (e.clientX - r.left) / r.width));
-    const t = Math.max(rt[0], Math.min(rt[1], 1 - (e.clientY - r.top) / r.height));
-    const hasPan = !padInfo || padInfo.pan, hasTilt = !padInfo || padInfo.tilt;
-    if (hasPan) $("#pad-dot").style.left = x * 100 + "%";
-    if (hasTilt) $("#pad-dot").style.top = (1 - t) * 100 + "%";
-    sendPad(hasPan ? Math.round(x * 255) : null, hasTilt ? Math.round(t * 255) : null);
-  };
-  pad.addEventListener("pointerdown", (e) => { dragging = true; pad.setPointerCapture(e.pointerId); at(e); });
-  pad.addEventListener("pointermove", (e) => { if (dragging) at(e); });
-  pad.addEventListener("pointerup", () => { dragging = false; });
-  $("#aim-btn").addEventListener("click", () => {
-    const pan = $("#aim-pan").value, tilt = $("#aim-tilt").value;
-    const params = { unit: "degree" };
-    if (pan !== "") params.pan = +pan;
-    if (tilt !== "") params.tilt = +tilt;
-    run("set_position", params, { toast: true });
-  });
 }
 
 // ---------------------------------------------------------- attributes
@@ -1348,7 +1235,6 @@ async function saveLook() {
 // for these lights).  Right-click / long-press: update, rename, delete.
 function wireTools() {
   // FLIP / MIRROR on the Position tab
-  $$("[data-pt]").forEach((b) => b.addEventListener("click", () => run(b.dataset.pt === "flip" ? "flip" : "mirror_pan", {}, { toast: true })));
 }
 
 // ------------------------------------------------------------------ tabs
@@ -1365,7 +1251,6 @@ function showTab(name) {
   if (["colour", "position", "beam"].includes(name)) renderLooks(true);   // (each family's palettes)
   if (name === "desk") { renderLooks(true); renderPools(true); renderSavedFx(true); wake(); }
   if (name === "colour") renderColour();
-  if (name === "position") { renderPad(); renderMarks(); }
   if (name === "laser" || name === "sfx") {
     loadAttributes();
     import("./fxpanel.js").then((m) => m.renderFxPane(name, attrState));
@@ -1472,7 +1357,6 @@ export function initProgrammer() {
     if (/^#?[0-9a-f]{6}$/i.test(v)) run("set_colour", { hex: v.startsWith("#") ? v : "#" + v });
     else toast("Colour as #rrggbb", "bad");
   });
-  wirePad();
   wirePhoto();
   wireTools();
   const kel = $("#kelvin");
@@ -1510,9 +1394,8 @@ export function initProgrammer() {
     refresh();
     if (["beam", "colour", "laser", "sfx"].includes(tab)) loadAttributes();
     if (tab === "fx") loadFx();
-    if (tab === "position") renderPad();
   });
-  on("looks", () => { renderProgCells(); if (tab === "position") renderPad(); });
+  on("looks", () => { renderProgCells(); });
   // heads of a multi-head light picked in the 3D (a second click on the light), in this
   // window or the 3D's own window
   const cellsPicked = (m) => {
@@ -1524,7 +1407,5 @@ export function initProgrammer() {
   };
   on("cells", cellsPicked);
   try { new BroadcastChannel("haze.cells").onmessage = (ev) => cellsPicked(ev.data); } catch (e) { /* an old browser */ }
-  on("selection", () => loadPadInfo());
-  on("snapshot", () => loadPadInfo());
   void patch; void select;
 }

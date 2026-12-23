@@ -362,29 +362,9 @@
         <div class="tab-pane" data-pane="position" hidden>
           <div id="move-aim"></div>
           <section class="mv-sec mv-pt" id="mv-pt">
-            <div class="pt-h"><h3>Saved positions</h3>
-              <select class="select" id="aim-mark" title="Point the selection at a performer mark"><option value="">Aim at a mark…</option></select></div>
+            <div id="mv-point"></div>
+            <h3>Saved positions</h3>
             <div class="palette-strip" data-kind="position"></div>
-            <div class="pt-h"><h3>By hand</h3><span class="pad-read" id="pad-read">pan – · tilt –</span></div>
-            <div class="mv-pt-row">
-              <div class="pad" id="pad" aria-label="Pan and tilt pad" title="Drag: pan left-right, tilt up-down">
-                <div class="pad-grid"></div>
-                <div class="pad-dot" id="pad-dot"></div>
-              </div>
-              <div class="pt-side">
-                <div id="move-nudge"></div>
-                <div class="aim-row">
-                  <label class="field inline"><span>Pan °</span><input type="number" id="aim-pan" step="1"></label>
-                  <label class="field inline"><span>Tilt °</span><input type="number" id="aim-tilt" step="1"></label>
-                  <button class="btn small" id="aim-btn">Aim</button>
-                </div>
-                <div class="aim-row">
-                  <button class="btn small" id="aim-home" title="Pan and tilt to the middle of their travel">Home</button>
-                  <button class="btn small" data-pt="flip" title="FLIP: the same spot, reached from the other end of the travel (pan half a turn, tilt the other way)">Flip</button>
-                  <button class="btn small" data-pt="mirror_pan" title="MIRROR: pan reversed about the middle - left becomes right">Mirror</button>
-                </div>
-              </div>
-            </div>
           </section>
         </div>
 

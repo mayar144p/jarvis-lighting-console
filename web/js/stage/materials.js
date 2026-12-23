@@ -499,7 +499,21 @@ export function surfaceMaterial(albedo, opts = {}) {
     uSheen: uniform(opts.sheen || 0),
   };
   m.colorNode = surfaceLight(m.uniforms.uAlbedo, m.uniforms.uGrid, m.uniforms.uSheen, !!opts.mirror, finishMap(opts.finish));
+  m.userData.finish = opts.finish;
   return m;
+}
+
+/** The same surface under ordinary lamps: for a picture of the room with
+ *  the working lights on (roomphoto.js), where no beam lights it. */
+export function litSurface(m) {
+  const lit = new THREE.MeshStandardNodeMaterial({ side: m.side, roughness: 0.92 - 0.5 * m.uniforms.uSheen.value, metalness: 0 });
+  const finish = finishMap(m.userData.finish), col = vec3(m.uniforms.uAlbedo);
+  if (finish) {
+    const a = abs(normalWorld), wp = positionWorld;
+    const at = select(a.y.greaterThan(max(a.x, a.z)), wp.xz, select(a.x.greaterThan(a.z), wp.zy, wp.xy)).div(finish.metres);
+    lit.colorNode = col.mul(texture(finish.map, at).r.mul(2));
+  } else lit.colorNode = col;
+  return lit;
 }
 
 // People: the same beam-lit surface, instanced, each dressed by their

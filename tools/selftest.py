@@ -379,6 +379,7 @@ from tools.selftests.part10 import (  # noqa: E402
     test_rehang,
     test_rooms_and_sets,
     test_starter_looks,
+    test_point_at,
 )
 
 
@@ -541,6 +542,7 @@ def _standalone_suites():
     ("Lights that go with the room", test_rehang),
     ("Rooms by picture, walls and sets", test_rooms_and_sets),
     ("Starter looks", test_starter_looks),
+    ("Point at", test_point_at),
     ("The offline AI's engine, fetched when the app has none", test_ai_engine_fetch),
     ("The AI runs the whole desk (A13)", test_ai_runs_desk),
     ("Button looks: size, shape, fill, text, icons; a page's grid", test_button_looks),

@@ -443,3 +443,42 @@ def test_starter_looks() -> None:
         e.act("include_preset", n=num)
         check("a look with three colours comes back with three colours, and only what each light had",
               {k: dict(v) for k, v in e.programmer.items()} == was, str(e.programmer)[:300])
+
+
+def test_point_at() -> None:
+    """Position: resting on a place to point at shows it without moving a
+    light, and the smallest step by hand always moves one."""
+    print("Position: the places seen before they are pressed, the smallest step")
+    with tempfile.TemporaryDirectory() as td:
+        e = _rig(Path(td))
+        try:
+            e.act("venue_template", name="club")
+            movers = [h["head_no"] for h in e.patch if "pan" in h["map"]]
+            e.act("select_heads", heads=movers)
+            e.act("aim_spot", spot="floor")
+            was = json.dumps(e.programmer, sort_keys=True)
+            undo = len(e._undo)
+            pk = e.peek({"spot": "dj"})
+            now = {r["n"]: (r.get("pan"), r.get("tilt")) for r in e._looks(0)}
+            seen = {r["n"]: (r.get("pan"), r.get("tilt")) for r in pk["rows"]}
+            check("the DJ previewed: named, the lights shown somewhere else", pk["name"] == "DJ" and set(pk["lights"]) == set(movers)
+                  and all(seen[n] != now[n] for n in movers), str((pk["name"], pk["lights"])))
+            check("...while nothing on the desk changed", json.dumps(e.programmer, sort_keys=True) == was and len(e._undo) == undo, "")
+            e.act("aim_spot", spot="dj")
+            there = {r["n"]: (r.get("pan"), r.get("tilt")) for r in e._looks(0)}
+            check("...and pressing it does what was shown", all(abs(there[n][i] - seen[n][i]) < 0.01 for n in movers for i in (0, 1)), str((there, seen))[:300])
+            check("a formation can be seen too", len({round(r["pan"], 3) for r in e.peek({"formation": "fan"})["rows"] if r["n"] in movers}) == len(movers), "")
+            try:
+                e.peek({"spot": "nowhere"})
+                bad = False
+            except ValueError:
+                bad = True
+            check("a place the room doesn't have says so", bad, "")
+            e.act("set_position", pan=100, tilt=100, unit="255")
+            a = {n: dict(e.programmer[n]) for n in movers}
+            e.act("nudge", axis="pan", step=0.0005)
+            e.act("nudge", axis="tilt", step=-0.0005)
+            check("the smallest step moves a light of 256 steps by one", all(e.programmer[n]["pan"] > a[n]["pan"] and e.programmer[n]["tilt"] < a[n]["tilt"] for n in movers),
+                  str([(a[n], e.programmer[n]) for n in movers])[:300])
+        finally:
+            e.shutdown()

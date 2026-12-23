@@ -175,11 +175,15 @@ class PeekMixin:
                 raise ValueError("nothing in that plan shows on the lights")
             touched |= {n for n, row in s.programmer.items() if before.get(n) != row}
             name = str(what.get("ask") or "The plan")
+        elif what.get("spot") or what.get("formation"):
+            r = s._a_aim_spot(spot=what.get("spot"), formation=what.get("formation"))
+            touched |= {int(n) for n in r.get("heads") or []}
+            name = next((x["label"] for x in s._move_spots() if x["key"] == what.get("spot")), str(what.get("formation") or ""))
         elif what.get("fx"):
             r = s._a_run_fx(name=what["fx"], params=what.get("params") or {})
             name = str(r.get("label") or r.get("name") or what["fx"])
         else:
-            raise ValueError("say what to show: a cue, a look, a button, a palette, a starter look, a plan or an effect")
+            raise ValueError("say what to show: a cue, a look, a button, a palette, a place to point at, a starter look, a plan or an effect")
         for f in s.fx:
             if f["id"] not in fx_before:
                 touched |= set(f.get("heads") or [])

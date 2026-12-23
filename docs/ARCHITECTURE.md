@@ -157,7 +157,7 @@ leaves by the default route only.
 | `/api/console/stream` | GET | live server-sent events (below) |
 | `/api/console/ai` | POST | copilot: plan, or apply previewed `steps` |
 | `/api/console/generate` | POST | show concepts from a brief |
-| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` `{at}` seconds into the timeline, or `{ask}` for a Copilot plan); changes nothing |
+| `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` `{spot}` or `{formation}` for the selected lights, `{at}` seconds into the timeline, or `{ask}` for a Copilot plan); changes nothing |
 | `/api/console/song_colours` | POST | the light of the whole timeline as colours, a column per moment and a row per height the lights hang at (`{v, have}`: only the parts not worked out yet); changes nothing |
 | `/api/console/look_pics` | POST | the small pictures: `{want: {key: what}, have: {key: v}}` → those that changed |
 | `/api/console/scan`, `/patch`, `/save`, `/load`, `/import_show`, `/midi`, `/look` | POST | rig and show operations |
@@ -208,7 +208,10 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   their steps by `modehub.js`. `settings.js` holds every settings page:
   Settings shows the ones about this desk, Connect the ones about what it
   talks to. The programmer's tabs are `palettes.js` (Saved), `programmer.js`
-  (Colour, Beam, Effects) and `movepanel.js` (Position, movements).
+  (Colour, Beam, Effects) and `movepanel.js` (Position, movements). Position
+  points lights on a photograph of the room (`aimroom.js`, taken once by
+  `web/js/stage/roomphoto.js`; `aimfollow.js` sends it) or by pan and tilt
+  (`byhand.js`).
 * The rig in pictures: `rigpic.js` draws the lights on a canvas (no three.js),
   `rigfeed.js` runs the live ones (one loop, eased between the desk's reports),
   `rigview.js` is the one over the pages, `rigthumb.js` the small ones on

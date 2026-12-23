@@ -86,10 +86,9 @@ patched lights can use at all - no moving heads, no Position tab.
 
 * **Colour**: the picker on the left, with **Look like a photo…** under it; on
   the right the quick colours, the whites, and your saved colours.
-* **Position**: your saved positions and *Point at* (the stage, the crowd...)
-  on one side; on the other *By hand*: the pad, the nudge keys and the
-  degrees, with **Home**, **Flip** and **Mirror**. Anything that moves is on
-  Effects.
+* **Position**: your own room to point on, or *Pan and tilt* by hand; beside
+  it *Point at* (the dance floor, the DJ, the bar...) and your saved
+  positions, each with its picture. Anything that moves is on Effects.
 * **Beam**: every channel once, each with its own slider and its quick values
   under it (closed / open, slow / fast, the gobos), strobe at the top.
 
@@ -944,20 +943,14 @@ each page of buttons with how to press them, the times the desk runs by
 itself, and a box for notes. It is also on **Show ▾ → Paperwork…** (tick
 *Handover*).
 
-### Turned trusses and the room map
+### Turned trusses
 
 Turn a truss in Arrange and the lights on it turn with it, just as the real
-fixtures do when the truss is hung at an angle. Aiming still lands on the
-spot you point at (the room map, Follow me, positions, the assistant): the
+fixtures do when the truss is hung at an angle. Pointing still lands on the
+spot you press (on the room, a place, a saved position, the Copilot): the
 desk works out each light's pan and tilt from the way its base now faces,
 so the 3D view and the real lights agree. A light keeps its own pan and
 tilt when you slide it along the same truss.
-
-The room map on the Position tab draws the room as it really is: its own
-outline (L-shaped, round...), the stage, zones, the bar and other objects,
-the trusses at their real angle, and each light turned with its truss
-(selected lights in yellow). Drag on it and every selected light points at
-that spot. The pan/tilt dials still move each light's own pan and tilt.
 
 ### Matching the real room (line up the lights)
 
@@ -1026,15 +1019,43 @@ Keep-out zones show red in the 3D and on the plot; the programmer keeps what
 you set (only what goes to the lights is held). **Position → Roam** makes
 lights wander inside the zones you picked.
 
-### Follow me speed
+### Point the lights at a spot
 
-Position: **Follow speed** sets how the beams follow the pointer on
-the floor map or the 3D floor. **Instant** goes straight there, as fast as
-the lights can move. **Fast**, **Medium** and **Slow** make the beams glide
-after it and carry on to where you let go (a dashed ring shows where they
-are aimed right now). The desk does the gliding at the full DMX rate, so
-the real lights glide smoothly even with the page hidden or closed. Nudging
-or re-aiming the lights by hand stops a glide. Remembered on this computer.
+1. Select moving lights and open **Program → Position**. **In the room** is
+   your own room with the beams the lights have right now.
+2. Press any spot - the floor, the stage, a wall - and the selected lights
+   point there; drag and they follow the pointer.
+3. Every selected light has a **ring** where it lands. Drag a ring and they
+   all move along, keeping their shape (hold **Shift** to bring them all to
+   the one spot). The arrows in the corner (or the arrow keys) move them a
+   little.
+4. **Audience**, **DJ** and **Above** are where you see the room from. The
+   ⋯ beside them turns the picture from above, and sets where the DJ stands,
+   the way the DJ faces and the middle of the room.
+5. **Point at** on the right has the places of your room: the dance floor,
+   its front, back, left and right, the DJ, the bar, and every mark you put
+   in the room. **Across the dance floor** spreads the lights out, crosses
+   them or splits them. Rest the pointer on one and the lights on screen show
+   it first; the real lights don't change until you press.
+
+**Follow me on the 3D view** (in the ⋯) does the same in the 3D: press and
+drag there and the lights follow. Esc stops it.
+
+### Pan and tilt by hand
+
+**Program → Position → Pan and tilt** is a square of how far the lights turn,
+in their own degrees (in percent when a light's file doesn't say). Every
+selected light is a dot in its colour. Press anywhere and they all go there;
+drag a dot and they all move along, keeping their shape. The striped part is
+where they can't go: their limits, or the dance floor when they are kept on it.
+
+Under it are **Pan** and **Tilt**: the arrows move the lights a step (hold one
+to keep going), **Step** makes the steps small for exact focus, and you can
+type a number and press Enter. **Centre** is the middle of their travel,
+**Flip** reaches the same spot from the other end of the travel, **Mirror**
+turns left into right.
+
+### What a button of your look keeps
 
 **Save… → As a button** (at the foot of the programmer) shows what goes in -
 Brightness, Colour, Position / movement, Beam - each on when the

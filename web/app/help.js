@@ -15,8 +15,7 @@ const HELP = {
   haze: "Haze in the 3D view: more haze, more visible beams.",
   "hex-in": "A colour as #rrggbb.",
   kelvin: "White by colour temperature: low warm, high cool.",
-  "aim-pan": "Pan in degrees for Aim.", "aim-tilt": "Tilt in degrees for Aim.",
-  "aim-btn": "Point the selection at that pan and tilt.",
+  "aim-pan": "Pan in degrees: type one and press Enter.", "aim-tilt": "Tilt in degrees: type one and press Enter.",
  
   "look-search": "Find a saved look or palette.",
   "arr-axis": "Which way Align / Spread / Mirror works.",

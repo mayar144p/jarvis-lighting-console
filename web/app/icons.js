@@ -39,6 +39,8 @@ const P = {
   rubout: '<path d="M5 3.5h9v9H5L1.5 8z"/><path d="M7.5 6l4 4M11.5 6l-4 4"/>',
   cube: '<path d="M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9z"/><path d="M2.4 4.9L8 8l5.6-3.1M8 8v6.2"/>',
   caret: '<path d="M4 6.5l4 4 4-4"/>',
+  up: '<path d="M4 9.5l4-4 4 4"/>',
+  centre: '<circle cx="8" cy="8" r="5.2" class="dim"/><path d="M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4"/>',
   caretr: '<path d="M6.5 4l4 4-4 4"/>',
   full: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>',
   pages: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
