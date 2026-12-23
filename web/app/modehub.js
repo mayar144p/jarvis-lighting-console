@@ -102,9 +102,9 @@ function paintSetup() {
           btn("Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm"))] },
       { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
         buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./runsby.js", "openAuto", "songs"))] },
-      { at: "connect", title: "Smart lamps and a spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
-        status: [hue.paired ? `Hue: ${hue.links} lamp(s)` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: Philips Hue, a backup desk",
-        buttons: [btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))] }] },
+      { at: "connect", title: hue.paired ? "Smart lamps and a spare desk" : "A spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
+        status: [hue.paired ? `Hue: ${hue.links} lamp(s)` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: a second computer that takes over if this one stops",
+        buttons: [hue.paired && btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))].filter(Boolean) }] },
     { name: "The show", page: "cues", steps: [
       { title: "Something to play", status: !cues && !keys ? "no cues or buttons yet"
           : [cues ? `${cues} cue${cues === 1 ? "" : "s"}` : "", keys ? `${keys} button${keys === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and "),

@@ -10,6 +10,8 @@ import { plotView } from "./plot.js";
 import { HAS_3D, open3d } from "./view3d.js";
 import { connectedControllers } from "./controllers.js";
 import { tempoLine } from "./modehub.js";
+import { addExtra, hasExtra } from "./extras.js";
+import { timecodeLine, timecodeOn } from "./timecode.js";
 
 const snap = () => state.snap || {};
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
@@ -127,8 +129,10 @@ try { picked = localStorage.getItem("haze.connect") || picked; } catch { /* priv
 
 /** Open Connect on one of its lines ("output", "midi", "hue"...). */
 export function openConnection(key) {
+  addExtra(key);
   picked = key;
   import("./workspaces.js").then((m) => m.usePage("connect"));
+  if (last) paintConnect(...last);
   const box = document.querySelector(".cn");
   if (box) pick(box, key);
 }
@@ -136,7 +140,7 @@ export function openConnection(key) {
 function connections(groups) {
   const s = snap();
   const out = groups.flatMap((g) => g.steps).find((st) => st.title === "Output");
-  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {}, sg = s.songs || {}, ndi = s.ndi || {};
+  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {}, sg = s.songs || {};
   const pads = connectedControllers();
   const failing = s.live && o.errors && o.recent_error !== false;
   return [
@@ -161,11 +165,17 @@ function connections(groups) {
       { k: "osc", lamp: osc.on ? (osc.error ? "live" : "go") : "", title: "Stream Deck and OSC", status: osc.error || (osc.on ? `listening on port ${osc.port}` : "off"),
         about: "Stream Deck, Companion, TouchOSC, QLab and Resolume." }]],
     ["Also", [
-      { k: "video", lamp: ndi.sending || (ndi.sources || []).length ? "go" : "", title: "Video (NDI)", status: "video over the network, in and out", about: "" },
-      { k: "hue", lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue", status: hue.error || (hue.paired ? `${hue.links} lamp${hue.links === 1 ? "" : "s"} follow the desk` : "not paired"), about: "" },
-      { k: "standby", lamp: sb.following ? (sb.error ? "live" : "go") : "", title: "Spare desk", status: sb.error || (sb.following ? `this one is the backup of ${sb.host}` : "takes over if this one stops"), about: "" }]],
+      // (most desks have none of these: their lines come with them, or from
+      // Something else… - extras.js)
+      { k: "video", extra: true, lamp: "", title: "Video (NDI)", status: "video over the network, in and out", about: "" },
+      { k: "hue", extra: true, lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue", status: hue.error || (hue.paired ? `${hue.links} lamp${hue.links === 1 ? "" : "s"} follow the desk` : "not paired"), about: "" },
+      { k: "timecode", extra: true, lamp: timecodeOn() ? "go" : "", title: "Timecode", status: timecodeLine(), about: "The timeline follows the show's own clock: MIDI timecode (MTC) or audio timecode (LTC)." },
+      { k: "standby", lamp: sb.following ? (sb.error ? "live" : "go") : "", title: "Spare desk", status: sb.error || (sb.following ? `this one is the backup of ${sb.host}` : "takes over if this one stops"), about: "" }].filter((x) => !x.extra || hasExtra(x.k))],
   ];
 }
+
+const ELSE = [["hue", "Philips Hue lamps", "the room's own lamps follow the desk"], ["video", "Video over the network (NDI)", "OBS, Resolume, vMix, a camera"],
+  ["timecode", "Timecode", "the timeline follows MTC or LTC"]];
 
 let rows = [];
 function pick(box, key) {
@@ -184,18 +194,26 @@ function pick(box, key) {
   import("./settings.js").then((m) => m.settingsPane(x.k)).then((els) => { if (pane.dataset.k === x.k) body.replaceChildren(...els); });
 }
 
+let last = null;                 // the page as it was painted last
 function paintConnect(box, groups) {
+  last = [box, groups];
   rows = connections(groups);
   const list = rows.flatMap(([, l]) => l);
   const lamp = (x) => "lamp" + (x.lamp ? ` ${x.lamp}` : "");
   let page = box.querySelector(":scope > .cn");
+  // (a line more or less: the list again)
+  const keys = list.map((x) => x.k).join();
+  if (page && page.dataset.keys !== keys) { page.remove(); page = null; }
   if (!page) {
     page = h("div.cn",
       h("nav.cn-list", { role: "tablist", "aria-orientation": "vertical", "aria-label": "What the desk talks to" },
         h("h2.page-title", "Connect"),
         ...rows.flatMap(([name, l]) => [h("h3.cn-group", name), ...l.map((x) => h("button.cn-row", { type: "button", role: "tab", dataset: { k: x.k }, onclick: () => pick(page, x.k) },
-          h("i", { class: lamp(x) }), h("span", h("b", x.title), h("small", x.status))))])),
+          h("i", { class: lamp(x) }), h("span", h("b", x.title), h("small", x.status))))]),
+        ELSE.some(([k]) => !hasExtra(k)) ? h("button.cn-else", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget,
+          ELSE.filter(([k]) => !hasExtra(k)).map(([k, label, hint]) => ({ label, hint, run: () => { addExtra(k); picked = k; paintConnect(box, groups); } }))) }, "Something else… ▾") : null),
       h("section.cn-pane", { "aria-label": "Its settings" }));
+    page.dataset.keys = keys;
     box.replaceChildren(page);
     pick(page, picked);
   }

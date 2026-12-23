@@ -4,6 +4,7 @@
 // (The room's own settings are on the Room page, the fixture library's on
 // Lights.)
 
+import { timecodePanel } from "./timecode.js";
 import { get, post, token } from "./api.js";
 import { aiPanel, trainingBlock } from "./aisettings.js";
 import { connectedControllers } from "./controllers.js";
@@ -208,6 +209,7 @@ export const CONNECT_PAGES = [
   ["phone", "Phone or tablet", "phone tablet remote qr code"],
   ["video", "Video (NDI)", "ndi video network led screen wall media server resolume obs vmix send out stream camera"],
   ["hue", "Philips Hue", "hue lamps smart bridge"],
+  ["timecode", "Timecode", "timecode mtc ltc smpte follow timeline clock"],
   ["standby", "Spare desk", "spare desk standby second computer take over failover backup desk"],
 ];
 const LIBRARY = ["library", "Fixture library"];
@@ -223,6 +225,7 @@ export async function settingsPane(key) {
     phone: () => [remotePanel()],
     video: () => [ndiPanel()],
     hue: () => [huePanel()],
+    timecode: () => [timecodePanel()],
     standby: () => [standbyPanel()],
     library: () => libraryPane(status),
     screen: screenPane,

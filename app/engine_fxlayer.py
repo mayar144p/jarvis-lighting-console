@@ -1475,7 +1475,7 @@ class FxLayerMixin:
 
     # -- follow speed: the engine glides the aim, at the full DMX rate --------
     def _a_aim_at(self, x=None, y=None, z=None, mark=None, heads=None,
-                  cell=None, spread=None, glide=None, zone=None, **_):
+                  cell=None, spread=None, glide=None, zone=None, points=None, **_):
         """Point every selected moving head at one spot in the room.
 
         Solved per head from where it hangs and which way up it is, through
@@ -1483,7 +1483,11 @@ class FxLayerMixin:
         on the same mark - the thing you would otherwise do head by head.
         `glide` (seconds): don't jump - glide there, the engine moving the
         aim every frame (Position tab -> Follow speed), whatever the browser does.
+        `points` {light: [x, y, z]}: each light at a spot of its own (the
+        rings dragged in the 3D: the lights keep their shape as they move).
         """
+        if points:
+            return self._aim_points(points, cell)
         if zone is not None or (mark and not any(
                 o.get("kind") == "mark" and str(o.get("name") or "").lower() == str(mark).lower()
                 for o in (self.venue.get("objects") or []))):
@@ -1513,6 +1517,33 @@ class FxLayerMixin:
         nums = tuple(sorted(int(h) for h in heads)) if heads else tuple(sorted(self.selected))
         self.__dict__.setdefault("_aim_rest", {})[nums] = list(r["target"])
         return r
+
+    def _aim_points(self, points, cell=None) -> dict:
+        try:
+            want = {int(n): [float(v) for v in p] for n, p in dict(points).items()}
+            if any(len(p) != 3 or not all(abs(v) <= 1000 for v in p) for p in want.values()):     # (nan is not <= anything)
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ValueError("points is {light: [x, y, z]}, in metres") from None
+        rows = [self._head(n) for n in want]             # (all of them are lights here, before one moves)
+        self.__dict__["_glide"] = None
+        rest = self.__dict__.setdefault("_aim_rest", {})
+        aimed, clamped = [], []
+        for h in rows:
+            n = h["head_no"]
+            if "pan" not in h["map"] and "tilt" not in h["map"]:
+                continue
+            r = self._aim_at_now(*want[n], None, [n], cell if len(rows) == 1 else None, None)
+            rest[(n,)] = list(want[n])
+            aimed += r["heads"]
+            clamped += r["clamped"]
+        if not aimed:
+            raise ValueError("none of those lights can pan and tilt")
+        # (moved apart: a glide later starts from where each one points)
+        rest.pop(tuple(sorted(want)) if len(want) > 1 else None, None)
+        return {"heads": aimed, "skipped": [n for n in want if n not in aimed], "clamped": clamped,
+                "summary": f"aimed {len(aimed)} light(s)"
+                           + (f"; {len(clamped)} can't reach that far and point as close as they can" if clamped else "")}
 
     def _aim_glide_start(self, tx, ty, tz, heads, cell, spread, tau) -> dict:
         import time as _t

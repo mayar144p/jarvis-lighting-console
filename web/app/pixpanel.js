@@ -8,6 +8,7 @@
 // the desktop app) is kept by name and sent the same way while this screen
 // uses it.
 import { post, token } from "./api.js";
+import { hasExtra } from "./extras.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { $, h, toast, confirmBox, promptBox } from "./ui.js";
@@ -333,7 +334,7 @@ export function renderPix(force = false) {
     h("div.pix-media", ...media().map(mediaRow)),
     h("div.row-btns", file, h("button.btn.small", { onclick: () => file.click(),
       title: "A picture or a video, kept with the show (the desk plays a video by itself)" }, "+ Picture or video…"),
-      h("button.btn.small", { onclick: addNdi, title: ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..."
+      hasExtra("video") && h("button.btn.small", { onclick: addNdi, title: ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..."
         : "NDI works in the Haze desktop app" }, "+ NDI source…")),
     h("p.muted.small", (selectedPanels().length ? "Pixel bars and panels count cell by cell. " : "") + "Bring the lights up first: this paints colour, not brightness.")].filter(Boolean));
 }

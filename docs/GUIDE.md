@@ -13,7 +13,7 @@ runs it.
 | **Checklist** | what is still to do before the show, in order, with the next thing at the top |
 | **Lights** | every light: number, name, maker, mode, address, with a strip for each universe. **+ Add lights**, **Import** (a plot, a CSV, a fixture file), **Auto-address**, **Find nodes**; **⋯** has the DMX map, RDM, *Match colours across brands…* and the *Fixture library…*. Pick a light and its settings are beside the list |
 | **Room** | the room from above with every light where it hangs, and beside it the room's shape and rigging, lining up, the zones, where beams may go, each light's own range and the sky |
-| **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, songs, MIDI controllers, phones, requests, Stream Deck and OSC, video (NDI), Philips Hue, a spare desk. Pick one and its settings are beside the list |
+| **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, songs, MIDI controllers, phones, requests, Stream Deck and OSC, a spare desk. **Something else…** adds what most desks don't have: Philips Hue lamps, video over the network (NDI), timecode. Pick one and its settings are beside the list |
 | **Program** | pick lights on the left, set them in the middle: *Saved*, *Colour*, *Position*, *Beam*, *Effects* (and *Laser* or *Special FX* when one is picked). **Level** with **Full** and **Out** stands beside every tab |
 | **Cues** | the cue lists, and every cue of the one picked |
 | **Buttons** | the button pages you play from, and each button's settings |
@@ -134,8 +134,9 @@ walls: **Arrange the room**, then **Add**.
   PARs and bars on the stage lip. A light on a truss is *mounted*, so moving
   the truss moves its lights.
 * **Show ▾** ticks what is drawn: **Zones**, **Lights only** (just the lights
-  and their beams), **The crowd** (**The crowd…**: figures, how packed,
-  dancing; lit by the rig), the **Light map (lux)**, light numbers, room
+  and their beams), **The crowd…** (on or off, figures, how packed,
+  dancing; lit by the rig), **Shadows**, the **Light map (lux)**, light numbers,
+  **Rings to aim by**, room
   sizes, **Layers…** and **Frames per second**. **Capture ▾** takes a
   photo (4K) or records a video.
 * **Camera ▾** has every place to look from: front, house left and right,
@@ -145,6 +146,34 @@ walls: **Arrange the room**, then **Add**.
   focus. Save any view by name.
 * **3D, Plan, Front, Side** switch between the lit room and line drawings to
   scale.
+
+### Programming straight from the 3D
+
+*Where:* the 3D view
+
+You can build a look without leaving the picture. Clicking a light (or drawing
+a box round several with **Select box**) opens the light card at the bottom left, and each selected moving light gets a blue ring where
+its beam lands.
+
+* **Aim:** drag a ring and the light follows, over the floor, the stage, the
+  walls or the ceiling. With several lights, drag any of the rings and they all move
+  together, keeping their shape; hold Shift and they all go to the one spot
+  (**To one spot** on the card does it too). It works with the light off, and
+  in **Plan**, **Front** and **Side** as well. A ring you clicked moves with the
+  arrow keys, a little at a time with Shift. If a light can't reach that far,
+  its ring goes back to where it really points.
+* **Aim at ▾** sends them to a place in the room (the dance floor, the DJ,
+  the bar…) or lays them out: a fan across the dance floor, crossed over, or
+  split.
+* **Colour:** tap a colour on the card for the selected lights. Or **drag it
+  off the card onto any light** in the picture: just that light takes it, and
+  what you had selected stays selected. The rainbow key has any colour.
+* **Level:** the fader on the card, with **Full**, **Out** and **Locate**.
+* **Save ▾** keeps it: as a button, the next cue, a look, a palette. **Clear**
+  lets the lights go back to the cues and buttons.
+
+The rings are only for you: they aren't in photos or videos. **Show ▾ → Rings
+to aim by** turns them off.
 
 ### Haze in the 3D
 
@@ -597,7 +626,8 @@ Copilot makes one). Then the show runs against the music:
 * **Editing.** Double-click a lane to add a clip. Drag a clip to move it and
   its edge to resize it; right-click to edit, duplicate or delete. **+ Track**
   adds a track; **+ Track → Cue list from PB1** lays an existing cue list out in time.
-* **Timecode.** **Music… → Follow timecode…** follows timecode (a **Timecode** key shows on the bar while it does): *MIDI timecode (MTC)* from
+* **Timecode.** **Connect → Something else… → Timecode** makes the timeline
+  follow the show's own clock (a **Timecode** key shows on the timeline's bar while it does): *MIDI timecode (MTC)* from
   the desk's MIDI input, or *audio timecode (LTC)* - a timecode track into the
   sound input picked in Sound (a line in from the playback computer). The
   timeline jumps to it and plays along, and pauses when it stops; you say
@@ -1534,7 +1564,8 @@ never saved in a show.
 ### Philips Hue lamps
 
 Smart bulbs can follow the desk, so a party room or a small bar needs no
-DMX. **Connect → Philips Hue**:
+DMX. **Connect → Something else… → Philips Hue lamps** (once it is there it
+stays in Connect's list):
 
 1. **Find** looks for the bridge (or type its address: the Hue app shows it
    under Settings → My Hue system → the bridge).
@@ -1686,7 +1717,9 @@ NDI is live video over the network: OBS, Resolume, vMix, a media server
 or an NDI camera on the same network sends it. The desktop app can show it
 and send the 3D out as NDI. It needs the free **NDI Tools** (ndi.video/tools)
 installed on the desk computer; start Haze again after installing them.
-Nothing of NDI comes with Haze. (In a web browser there's no NDI.)
+Nothing of NDI comes with Haze. (In a web browser there's no NDI.) With no
+NDI on the computer the desk doesn't show it; **Connect → Something else…**
+brings it up all the same.
 
 * **On an LED screen in the 3D:** Venue → the screen → *Shows* → **Live
   video from the network (NDI)…** and pick the source (the list fills as

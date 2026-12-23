@@ -1648,13 +1648,13 @@ export class Stage {
    *  ring where it lands, and "throw 8.2 m · 2.9 m across". */
   _beamInfo(head) {
     const inst = this.fixtures.get(head);
-    const b = inst && inst.beams && inst.beams.find((x) => x.reach && x.angle);
+    const b = inst && inst.beams && inst.beams.find((x) => x.land && x.angle);
     if (!b || !b.hitN) return null;
-    const end = b.origin.clone().addScaledVector(b.dir, b.reach);
+    const end = b.origin.clone().addScaledVector(b.dir, b.land);
     const half = (b.angle / 2) * DEG;
     // the spot where the cone meets the surface it lands on: a ring
     const cos = Math.max(0.2, Math.abs(b.dir.dot(b.hitN)));
-    const r = Math.tan(half) * b.reach;
+    const r = Math.tan(half) * b.land;
     const n = b.hitN.clone().normalize();
     const u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? UP : X_AXIS).normalize();
     const v = new THREE.Vector3().crossVectors(n, u).normalize();
@@ -1672,7 +1672,202 @@ export class Stage {
       prev = q;
     }
     void v;
-    return { lines, at: end, text: `throw ${b.reach.toFixed(1)} m · ${(2 * r).toFixed(1)} m across · ${b.angle.toFixed(0)}°` };
+    return { lines, at: end, text: `throw ${b.land.toFixed(1)} m · ${(2 * r).toFixed(1)} m across · ${b.angle.toFixed(0)}°` };
+  }
+
+  // ------------------------------------------------------ aim by hand
+  /** Where a light's beam meets the room, lit or not: {from, at, n}. */
+  landing(inst) {
+    const beams = inst.beams.filter((b) => b.em && b.em.node && !b.em.laser);
+    if (!beams.length) return null;
+    const em = beams[beams.length >> 1].em;
+    const from = em.node.getWorldPosition(new THREE.Vector3());
+    const dir = em.dir.clone().transformDirection(em.node.matrixWorld).normalize();
+    const hit = { kind: "", n: new THREE.Vector3() };
+    const len = hitDistance(this.planes, this.boxes, from, dir, 60, this.segments, hit);
+    return { from, at: from.clone().addScaledVector(dir, len), n: hit.kind ? hit.n : UP.clone() };
+  }
+
+  /** The spot in the room under the pointer: what the view shows there -
+   *  the stage, an object, the floor, a far wall or the ceiling. */
+  roomPoint(ev) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const { origin, direction } = this.raycaster.ray;
+    // (walls and planes count from the inside only: the near wall the
+    // camera looks through is not in the way)
+    const far = hitDistance(this.planes, null, origin, direction, 1000, this.segments);
+    const p = this.surfacePoint(ev);
+    const near = p ? p.distanceTo(origin) : Infinity;
+    if (near <= far + 0.05) return p;
+    return far < 999 ? origin.clone().addScaledVector(direction, far) : null;
+  }
+
+  /** The light under a point of the screen (its number), or null. */
+  headAt(clientX, clientY) {
+    const inst = this._hit({ clientX, clientY });
+    return inst ? inst.head : null;
+  }
+
+  /** Point out one light (a colour is held over it), or none. */
+  setHover(head) {
+    if (this.hover === head) return;
+    this.hover = head;
+    this.dirty = true;
+  }
+
+  /** The lights that get a ring to aim them by: the selected moving ones. */
+  _aimable() {
+    if (!this.opts.onAim || this.options.aimRings === false || this.editing || this.walking || this.filming || this.recording || this._follow || this.pickOnce) return [];
+    const out = [];
+    for (const n of this.selected) {
+      const inst = this.fixtures.get(n);
+      const body = inst && inst.data.body;
+      if (body && body.moving && inst.beams.length && !["laser", "atmos"].includes(body.type)) out.push(inst);
+      if (out.length >= 32) break;                       // (dragging one moves them all, ring or no ring)
+    }
+    return out;
+  }
+
+  /** Every selected moving light has a ring where its beam lands: drag
+   *  one and the lights follow, keeping their shape; with Shift they all
+   *  go to the one spot. */
+  _drawAim() {
+    const list = this._aimable();
+    if (!list.length && !this._aimLayer) return;
+    if (!this._aimLayer) {
+      this._aimLayer = document.createElement("div");
+      this._aimLayer.className = "aim-rings";
+      this.el.appendChild(this._aimLayer);
+      this._aimLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0x4fd0ee, transparent: true, opacity: 0.6, toneMapped: false, depthTest: false, depthWrite: false }));
+      this._aimLines.renderOrder = 997;
+      this._aimLines.frustumCulled = false;
+      this.scene.add(this._aimLines);
+      this._aimLand = new Map();
+    }
+    const layer = this._aimLayer;
+    while (layer.children.length > list.length) layer.lastChild.remove();
+    while (layer.children.length < list.length) layer.appendChild(this._aimRing());
+    const land = this._aimLand;
+    for (const n of [...land.keys()]) if (!list.some((i) => i.head === n)) land.delete(n);
+    const w = this.el.clientWidth, h = this.el.clientHeight, now = performance.now();
+    const pts = [];
+    const screen = (v) => { const p = v.clone().project(this.camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h, p.z]; };
+    list.forEach((inst, i) => {
+      const el = layer.children[i];
+      const real = this.landing(inst);
+      if (!real) { el.hidden = true; return; }
+      // held, or just let go: the ring is where you put it while the light
+      // is still on its way; then where it really points
+      const held = land.get(inst.head);
+      const keep = held && (held.drag || (now < held.until && held.at.distanceTo(real.at) > 0.15));
+      if (held && !keep) land.delete(inst.head);
+      if (keep && !held.drag) this.dirty = true;
+      const at = keep ? held.at : real.at;
+      const n = real.n, u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? UP : X_AXIS).normalize();
+      const v = new THREE.Vector3().crossVectors(n, u).normalize();
+      pts.push(real.from, at);
+      let prev = null;
+      for (let k = 0; k <= 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        const q = at.clone().addScaledVector(u, Math.cos(a) * 0.32).addScaledVector(v, Math.sin(a) * 0.32).addScaledVector(n, 0.02);
+        if (prev) pts.push(prev, q);
+        prev = q;
+      }
+      let [x, y, z] = screen(at);
+      // from above, a light pointing straight down has its spot right under
+      // it: its ring stands beside the light, so both can be dragged
+      if (this.proj !== "per" && !(held && held.drag)) {
+        const [lx, ly] = screen(inst.holder.position);
+        if (Math.hypot(lx - x, ly - y) < 20) { x = lx + 18; y = ly + 18; }
+      }
+      el.hidden = z > 1;
+      el.dataset.head = inst.head;
+      const words = `Where ${inst.data.name || `light ${inst.head}`} points: drag it`;
+      if (el.getAttribute("aria-label") !== words) el.setAttribute("aria-label", words);
+      el.tabIndex = i ? -1 : 0;
+      el.style.left = `${x.toFixed(1)}px`;
+      el.style.top = `${y.toFixed(1)}px`;
+    });
+    this._aimLines.geometry.dispose();
+    this._aimLines.geometry = new THREE.BufferGeometry().setFromPoints(pts.length ? pts : [new THREE.Vector3(), new THREE.Vector3()]);
+    this._aimLines.visible = pts.length > 0;
+  }
+
+  _aimRing() {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "aim-ring";
+    el.title = "Drag: the lights follow. Shift: all of them to this one spot. The arrow keys move it a little";
+    let d = null;
+    const spots = () => {
+      const m = new Map();
+      for (const inst of this._aimable()) { const l = this.landing(inst); if (l) m.set(inst.head, (this._aimLand.get(inst.head) || l).at.clone()); }
+      // (more lights than rings: they move along all the same)
+      for (const n of this.selected) {
+        const inst = this.fixtures.get(n);
+        if (inst && !m.has(n) && inst.data.body && inst.data.body.moving && inst.beams.length) { const l = this.landing(inst); if (l) m.set(n, l.at); }
+      }
+      return m;
+    };
+    const move = (from, by, together, drag) => {
+      const out = {};
+      for (const [n, p] of from) {
+        const at = together ? together.clone() : p.clone().add(by);
+        if (at.y < 0) at.y = 0;
+        this._aimLand.set(n, { at, drag, until: performance.now() + 1600 });
+        out[n] = [at.x, at.y, at.z].map((v) => Math.round(v * 1000) / 1000);
+      }
+      this.dirty = true;
+      return out;
+    };
+    el.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const from = spots(), start = this.roomPoint(ev), own = from.get(Number(el.dataset.head));
+      if (!start || !own) return;
+      d = { from, start, own, moved: false, x: ev.clientX, y: ev.clientY, last: null };
+      el.classList.add("held");
+      try { el.setPointerCapture(ev.pointerId); } catch { /* old browsers */ }
+    });
+    el.addEventListener("pointermove", (ev) => {
+      if (!d) return;
+      if (!d.moved && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 3) return;
+      d.moved = true;
+      const p = this.roomPoint(ev);
+      if (!p) return;
+      d.last = move(d.from, p.clone().sub(d.start), ev.shiftKey ? p : null, true);
+      this.opts.onAim(d.last, false);
+    });
+    const end = () => {
+      if (!d) return;
+      const was = d;
+      d = null;
+      el.classList.remove("held");
+      for (const l of this._aimLand.values()) { l.drag = false; l.until = performance.now() + 1600; }
+      this.dirty = true;
+      if (was.last) this.opts.onAim(was.last, true);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("lostpointercapture", end);
+    el.addEventListener("keydown", (ev) => {
+      const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      if (!k) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      // the way the picture lies: right is the view's right, up is away
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).setY(0).normalize();
+      const away = new THREE.Vector3().crossVectors(UP, right).normalize();
+      const step = ev.shiftKey ? 0.05 : 0.25;
+      this.opts.onAim(move(spots(), right.multiplyScalar(k[0] * step).addScaledVector(away, -k[1] * step), null, false), true);
+    });
+    // the wheel still zooms with the pointer on a ring
+    el.addEventListener("wheel", (ev) => { ev.preventDefault(); this.renderer.domElement.dispatchEvent(new WheelEvent("wheel", ev)); }, { passive: false });
+    return el;
   }
 
   // ------------------------------------------------- layers and plot colours
@@ -2419,6 +2614,7 @@ export class Stage {
     this._ndiSend(now);
     this._drawLabels();
     this._drawMeasures();
+    this._drawAim();
     // the frame rate shown on the toolbar: pictures drawn in the last second
     this._fpsN++;
     if (now - this._fpsT >= 1000) {
@@ -2692,6 +2888,7 @@ export class Stage {
     this._still = true;
     this.q.ratio = Math.min(4, Math.max(1, longSide / Math.max(w, h)));
     this.resize();
+    if (this._aimLines) this._aimLines.visible = false;      // (a tool, not the picture)
     this._present(!!this.options.bloom);
     const url = this.renderer.domElement.toDataURL("image/png");
     this._still = false;
@@ -3047,6 +3244,7 @@ export class Stage {
       const cr = cc ? cc.r : L.r, cg = cc ? cc.g : L.g, cb = cc ? cc.b : L.b;
       const volumetric = this._volumetric();
       b.reach = len;
+      b.land = len;                       // where its middle lands (reach grows to the far edge below)
       b.angle = angle;
       if (b.hitN) b.hitN.copy(hit.n); else b.hitN = hit.n.clone();
       // the beam as light in the air (beams.js): the cone runs on past

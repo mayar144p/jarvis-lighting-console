@@ -482,7 +482,54 @@ for (let i = 0; i < 40 && !got3; i++) {
   got3 = await p3.evaluate(() => { const s = window.hazeStage; const f = s && s.fixtures && s.fixtures.get(3); return f && f.data.photo ? f.data.photo : null; }).catch(() => null);
 }
 check("...and the 3D has it", !!got3 && got3.lm === 5200, JSON.stringify(got3));
+
+// -- Programming straight from the 3D: a ring dragged, a colour dropped --------
+console.log("Programming straight from the 3D");
+{
+  const have = (await snap()).patch.filter((x) => (x.map || []).includes("pan") && (x.map || []).includes("tilt") && (x.map || []).includes("red")).map((x) => x.head_no);
+  const mv = have.length >= 3 ? have.slice(0, 3) : (await act("add_heads", { query: "moving head wash", qty: 3 })).heads;
+  await act("clear_programmer"); await act("select_heads", { heads: mv.slice(0, 2) }); await sleep(900);
+  const rings = () => p3.evaluate(() => [...document.querySelectorAll(".aim-ring")].filter((e) => !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, +e.dataset.head]; }));
+  const lands = (n) => p3.evaluate((n) => { const s = window.hazeStage, l = s.landing(s.fixtures.get(n)); return [l.at.x, l.at.y, l.at.z]; }, n);
+  const rr = await rings();
+  check("each selected moving light has a ring where its beam lands, lit or not", rr.length === 2, JSON.stringify(rr));
+  const from = [await lands(mv[0]), await lands(mv[1])];
+  const ring = await p3.locator(`.aim-ring[data-head="${mv[0]}"]`).boundingBox();
+  const cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2;
+  await p3.mouse.move(cx, cy); await p3.mouse.down();
+  for (let i = 1; i <= 8; i++) { await p3.mouse.move(cx - i * 5, cy + i * 2); await sleep(40); }
+  await p3.mouse.up(); await sleep(3000);
+  const to = [await lands(mv[0]), await lands(mv[1])];
+  const by = to.map((t, i) => t.map((v, k) => v - from[i][k]));
+  check("a ring dragged: the lights follow, keeping their shape", by[0][0] < -0.2 && Math.abs(by[0][0] - by[1][0]) < 0.25 && Math.abs(by[0][2] - by[1][2]) < 0.25,
+    JSON.stringify(by.map((x) => x.map((v) => +v.toFixed(2)))));
+  await act("undo"); await sleep(300);
+  check("...one drag is one Undo", !((await snap()).programmer.values || {})[mv[0]], JSON.stringify(((await snap()).programmer.values || {})[mv[0]] || null));
+  const third = await p3.evaluate((n) => { const s = window.hazeStage, i = s.fixtures.get(n); i.pick.updateWorldMatrix(true, false); const v = i.holder.position.clone().setFromMatrixPosition(i.pick.matrixWorld).project(s.camera);
+    const r = s.renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, mv[2]);
+  const hit = await p3.evaluate(([x, y]) => window.hazeStage.headAt(x, y), third);
+  const green = await p3.locator('.lc-c[aria-label="Green"]').boundingBox();
+  await p3.mouse.move(green.x + 8, green.y + 8); await p3.mouse.down(); await p3.mouse.move(third[0] - 30, third[1] + 20, { steps: 5 }); await p3.mouse.move(third[0], third[1], { steps: 4 }); await sleep(150);
+  await p3.mouse.up(); await sleep(700);
+  const vals = (await snap()).programmer.values || {};
+  check("a colour dragged off the card onto a light: that light alone takes it", hit && (vals[hit] || {}).green > 200 && !(vals[mv[0]] || {}).green, `${hit} ${JSON.stringify(vals)}`.slice(0, 200));
+  await p3.locator('.lc-c[aria-label="Red"]').click(); await sleep(500);
+  const v2 = (await snap()).programmer.values || {};
+  check("...tapped: the selected lights take it", mv.slice(0, 2).every((n) => (v2[n] || {}).red > 200), JSON.stringify(v2).slice(0, 200));
+  await act("clear_programmer"); await act("clear_selection"); await sleep(500);
+  check("nothing selected: no rings, no card", (await rings()).length === 0 && !(await p3.locator("#light-card").isVisible()), "");
+}
 await b3.close();
+
+// -- What most desks never have, only once it is there -------------------------
+console.log("Hue, NDI and timecode: only once they are there");
+{
+  await closeModals(); await p.click('#nav [data-page="connect"]'); await sleep(600);
+  const lines = () => p.evaluate(() => [...document.querySelectorAll(".cn-row")].map((x) => x.dataset.k));
+  check("Connect lists none of them at first", !(await lines()).some((k) => ["hue", "video", "timecode"].includes(k)), (await lines()).join());
+  await p.click(".cn-else"); await sleep(150); await p.locator(".menu button", { hasText: "Timecode" }).click(); await sleep(500);
+  check("...Something else… brings one, open at its settings", (await lines()).includes("timecode") && /Not following/.test(await p.locator(".cn-pane").innerText()), (await lines()).join());
+}
 await act("output_set", { head: 3, clear: true });
 await closeModals();
 

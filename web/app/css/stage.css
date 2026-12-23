@@ -311,9 +311,44 @@ body.arranging .light-card:not(.many) { display: none; }
 .lc-name span { color: var(--text-3); font-size: var(--t-s); }
 .lc-cells { color: var(--text-2); font-size: var(--t-s); }
 .lc-row { display: flex; align-items: center; gap: 9px; }
+.lc-dots { display: flex; flex: none; gap: 2px; max-width: 40%; }
 .lc-dot { flex: none; width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.lc-bar { flex: 1; height: 5px; border-radius: 3px; background: var(--well); overflow: hidden; }
-.lc-bar i { display: block; width: 0; height: 100%; background: var(--lit); }
+.lc-dots:has(> :nth-child(4)) > .lc-dot { width: calc(8px * var(--ctl)); }
+input.lc-fader { flex: 1; min-width: 0; height: calc(28px * var(--ctl)); margin: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+input.lc-fader::-webkit-slider-runnable-track { height: calc(10px * var(--ctl)); border-radius: 3px; background: linear-gradient(90deg, var(--lit) var(--v, 0%), var(--well) var(--v, 0%)); }
+input.lc-fader::-moz-range-track { height: calc(10px * var(--ctl)); border-radius: 3px; background: linear-gradient(90deg, var(--lit) var(--v, 0%), var(--well) var(--v, 0%)); }
+input.lc-fader::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: calc(10px * var(--ctl)); height: calc(24px * var(--ctl)); margin-top: calc(-7px * var(--ctl)); border: 0; border-radius: 3px; background: var(--text); }
+input.lc-fader::-moz-range-thumb { width: calc(10px * var(--ctl)); height: calc(24px * var(--ctl)); border: 0; border-radius: 3px; background: var(--text); }
 .lc-level { min-width: calc(38px * var(--ctl)); white-space: nowrap; font-size: var(--t); text-align: right; }
 .lc-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+/* a tap: on the selected lights.  Dragged onto a light: on that one */
+.lc-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.lc-cols > .lc-c:nth-child(7) { grid-row: 2; }
+.lc-c, .lc-any { height: calc(28px * var(--ctl)); padding: 0; border: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); cursor: grab; touch-action: none; }
+.lc-c:hover, .lc-any:hover { box-shadow: inset 0 0 0 2px var(--text); }
+.lc-any { position: relative; grid-column: 7; grid-row: 1 / 3; height: auto; cursor: pointer; }
+.lc-any input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.lc-any:focus-within { outline: 2px solid var(--lit); outline-offset: 2px; }
+.lc-aim, .lc-foot { display: flex; align-items: center; gap: 5px; }
+.lc-aim > span { flex: 1; min-width: 0; color: var(--text-2); font-size: var(--t-s); }
+.lc-aim > .btn { flex: none; }
+.lc-ring { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--plot-sel); border-radius: 50%; margin: 0 4px; vertical-align: -2px; }
+.lc-foot { padding-top: 9px; border-top: 1px solid var(--line); }
+.lc-foot > .btn:last-child { margin-left: auto; }
+/* the colour in the hand, and the light it would land on */
+.lc-drop { position: fixed; top: 0; left: 0; z-index: 90; display: flex; align-items: center; gap: 7px; margin: -14px 0 0 -14px; pointer-events: none; }
+.lc-drop i { width: 28px; height: 28px; border: 2px solid var(--text); border-radius: 50%; }
+.lc-drop span { padding: 3px 7px; border-radius: var(--r); background: var(--panel); font-size: var(--t-s); }
+.lc-drop:not(.on) span { display: none; }
+.lc-drop.on i { box-shadow: 0 0 0 4px var(--plot-sel); }
+
+/* a ring where a selected light's beam lands: drag it, the lights follow */
+.aim-rings { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.aim-ring { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; pointer-events: auto; touch-action: none; }
+.aim-ring::before { content: ""; position: absolute; inset: 8px; border: 2px solid var(--black); border-radius: 50%; background: var(--plot-sel); box-shadow: 0 0 0 1.5px var(--plot-sel); }
+.aim-ring:hover::before, .aim-ring:focus-visible::before { inset: 5px; }
+.aim-ring.held { cursor: grabbing; }
+.aim-ring.held::before { inset: 10px; }
+@media (pointer: coarse) { .aim-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .aim-ring::before { inset: 13px; } }
+body.arranging .aim-rings { display: none; }
 body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }

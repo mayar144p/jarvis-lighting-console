@@ -8,6 +8,7 @@ import { fillet, sharpCorners } from "/js/stage/fillet.js";
 import { doorFrom, balconyFrom, pillarAt } from "./drafting.js";
 import { post, token } from "./api.js";
 import { pickNdiSource } from "./ndipick.js";
+import { hasExtra } from "./extras.js";
 import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
@@ -801,7 +802,7 @@ function screenContent(o, upd) {
     h("option", { value: "file" }, "A clip or picture from this computer…"),
     h("option", { value: "clip" }, "A video clip by link…"),
     h("option", { value: "image" }, "A picture by link…"),
-    h("option", { value: "ndi" }, "Live video from the network (NDI)…"), h("option", { value: "off" }, "Nothing (off)"));
+    hasExtra("video") ? h("option", { value: "ndi" }, "Live video from the network (NDI)…") : null, h("option", { value: "off" }, "Nothing (off)"));
   const uploaded = /^(clip|image):upload:/.test(c);
   const back = () => uploaded ? "file" : c.split(":")[0];
   sel.value = uploaded ? "file" : c.startsWith("clip:") ? "clip" : c.startsWith("image:") ? "image" : c.startsWith("ndi:") ? "ndi" : c;

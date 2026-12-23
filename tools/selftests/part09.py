@@ -13510,6 +13510,62 @@ def test_run_by_clock() -> None:
           and "openAuto()" in (web / "app" / "tempo.js").read_text(encoding="utf-8"), "")
 
 
+def test_program_in_3d() -> None:
+    """Programming straight from the 3D: each light aimed at a spot of its
+    own (the rings), a colour on one light whatever is selected; and what
+    most desks never have stays off the screen until it is there."""
+    print("Programming straight from the 3D; Hue, NDI, timecode and lasers only when they are there")
+    import tempfile
+    from app import engine as eng, fixtures
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        db = Path(td) / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=Path(td) / "s")
+        try:
+            e.act("add_heads", query="Moving Head Spot", qty=3)
+            e.act("add_heads", query="LED PAR", qty=1)
+            mv = [x["head_no"] for x in e.patch if "pan" in x["map"]]
+            par = next(x["head_no"] for x in e.patch if "pan" not in x["map"])
+            e.act("select_heads", heads=mv[:2])
+            r = e.act("aim_at", points={str(mv[0]): [-2, 0, 5], str(mv[1]): [2, 0, 6]})
+            one = e.programmer[mv[0]].get("pan"), e.programmer[mv[0]].get("tilt")
+            check("each light goes to a spot of its own, the others stay", r["ok"] and r["heads"] == mv[:2] and mv[2] not in e.programmer, str(r))
+            e.act("aim_at", x=-2, y=0, z=5, heads=[mv[0]])
+            check("...the same place an aim at that one spot gives", (e.programmer[mv[0]].get("pan"), e.programmer[mv[0]].get("tilt")) == one, "")
+            before = {n: dict(v) for n, v in e.programmer.items()}
+            bad = [e.act("aim_at", points=p) for p in ({str(mv[0]): [1, 2]}, {str(mv[0]): [1, float("nan"), 2]}, {"999": [0, 0, 0]}, {"x": [0, 0, 0]}, {str(par): [0, 0, 3]})]
+            check("...a wrong list moves nothing and says why", not any(b["ok"] for b in bad) and all(b["error"] for b in bad)
+                  and {n: dict(v) for n, v in e.programmer.items()} == before, str([b.get("error") for b in bad]))
+            e.act("set_intensity", level=100)                  # (something else in between: a drag of its own)
+            before = {n: dict(v) for n, v in e.programmer.items()}
+            e.act("aim_at", points={str(mv[0]): [0, 0, 5], str(mv[1]): [1, 0, 5]})
+            e.act("aim_at", points={str(mv[0]): [1, 0, 5], str(mv[1]): [2, 0, 5]})
+            e.act("undo")
+            check("...a drag is one Undo", {n: dict(v) for n, v in e.programmer.items()} == before, str(e.programmer))
+            r = e.act("set_colour", hex="#00ff00", heads=[par])
+            check("a colour dropped on a light: that one alone, the selection as it was", r["ok"] and e.programmer[par].get("green") == 255
+                  and "green" not in e.programmer.get(mv[0], {}) and set(e.selected) == set(mv[:2]), str(r))
+            check("...on a light that isn't there: an error", not e.act("set_colour", hex="#00ff00", heads=[99])["ok"], "")
+        finally:
+            e.shutdown()
+    web = ROOT / "web" / "app"
+    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+    lc = (web / "lightcard.js").read_text(encoding="utf-8")
+    sp = (web / "stagepanel.js").read_text(encoding="utf-8")
+    check("a ring where each selected light's beam lands, lit or not; never in a photo, a film or a recording",
+          all(k in st for k in ("_drawAim()", "landing(inst)", "this.filming || this.recording", "this._aimLines.visible = false")) and "onAim: (points, final)" in sp, "")
+    check("the light card: level, colour (tapped or dropped on a light), aim, Save",
+          all(k in lc for k in ("lc-fader", "colourKey(", "stage.headAt(", '"Aim at ▾"', '"To one spot"', '"Save ▾"')), "")
+    check("one line for the crowd in Show", sp.count('"The crowd') == 1 and '"The crowd…"' in sp, "")
+    ex = (web / "extras.js").read_text(encoding="utf-8")
+    su = (web / "setuppages.js").read_text(encoding="utf-8")
+    check("Hue, NDI and timecode stand in Connect once they are there or asked for", all(k in ex for k in ("hue:", "video:", "timecode:"))
+          and su.count("extra: true") == 3 and '"Something else… ▾"' in su, "")
+    check("...and nowhere else before: the screens' content, the pixel panel, the timeline's menu",
+          all('hasExtra("' in (web / f).read_text(encoding="utf-8") for f in ("venuepanel.js", "pixpanel.js", "timeline.js")), "")
+    check("a laser's button needs a laser in the rig (or is one already)", (web / "quickbuttons.js").read_text(encoding="utf-8").count("hasLaser()") >= 2, "")
+
+
 def test_runs_by_itself() -> None:
     """Everything that plays with no hand on the desk is on one page, with
     one Stop: the autopilot (a cue list, or the AI: one of its settings),

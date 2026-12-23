@@ -8,6 +8,8 @@ import { run } from "./actions.js";
 import { $, h, menu, modal, toast, promptBox, typingInField, cssVar, pressNow } from "./ui.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
 import { icon } from "./icons.js";
+import { hasExtra } from "./extras.js";
+import { timecodeItems } from "./timecode.js";
 import { groupColour, GROUP_TINTS } from "./groupcolour.js";
 import { shortcutsOn } from "./shortcuts.js";
 
@@ -646,7 +648,7 @@ export function initTimeline() {
     stamp = performance.now();
     drawHead();
   });
-  $("#tl-tc").addEventListener("click", (e) => timecodeMenu(e.currentTarget));
+  $("#tl-tc").addEventListener("click", (e) => menu(e.currentTarget, timecodeItems()));
   $("#tl-loop").addEventListener("click", () => run("timeline_set", { loop: !doc().loop }));
   $("#tl-snap").addEventListener("change", (e) => { snap = e.target.value; });
   $("#tl-zoom-in").addEventListener("click", () => { pxs = Math.min(240, pxs * 1.5); docSig = ""; render(); });
@@ -672,11 +674,11 @@ export function initTimeline() {
       "-",
       { label: `Tempo: ${+(+doc().bpm || 120).toFixed(1)} BPM…`, run: setTempo },
       { label: "Tap the tempo", hint: "tap here along with the music (three taps or more)", keep: true, run: tapTempo },
-      { label: "Follow timecode…", hint: "MIDI (MTC) or audio (LTC)", run: () => timecodeMenu(btn) },
+      hasExtra("timecode") && { label: "Follow timecode…", hint: "MIDI (MTC) or audio (LTC)", run: () => menu(btn, timecodeItems()) },
       { label: "Songs…", hint: "a light show per song; follow the DJ's decks", run: () => import("./songs.js").then((m) => m.openSongs()) },
       "-",
       { label: "Remove the music", disabled: !doc().audio, danger: true, run: () => run("timeline_set", { clear_audio: true }) },
-    ]);
+    ].filter(Boolean));
   });
   $("#tl-add").addEventListener("click", (e) => addTrackMenu(e.currentTarget));
   $("#tl-audio-file").addEventListener("change", (e) => {
@@ -685,27 +687,6 @@ export function initTimeline() {
     if (f) uploadAudio(f);
   });
   wireLanes();
-}
-
-// Timecode: follow MIDI (MTC) or audio (LTC) timecode, or stop following
-async function timecodeMenu(btn) {
-    const tc = transport.timecode || {};
-    const { ltcListening, startLtc, stopLtc } = await import("./ltcin.js");
-    const follow = async (title, ltc) => {
-      const off = await promptBox(title, "The timecode where the timeline starts (seconds, or h:mm:ss)", tc.offset ? String(tc.offset) : "0", { ok: "Follow" });
-      if (off === null) return;
-      const secs = String(off).includes(":") ? String(off).split(":").reduce((a, v) => a * 60 + (+v || 0), 0) : +off || 0;
-      if (ltc) {
-        try { await startLtc(); } catch (err) { toast(err.message || String(err), "bad", 7000); return; }
-      } else stopLtc();
-      run("timecode", { state: true, offset: secs }, { toast: true });
-    };
-    menu(btn, [
-      { label: "Follow MIDI timecode (MTC)", hint: "from the desk's MIDI input", run: () => follow("Follow MIDI timecode", false) },
-      { label: "Follow audio timecode (LTC)", hint: "a timecode track into this computer's sound input (picked in Sound)",
-        run: () => follow("Follow audio timecode", true) },
-      { label: "Don't follow timecode", disabled: !tc.follow && !ltcListening(), run: () => { stopLtc(); run("timecode", { state: false }, { toast: true }); } },
-    ]);
 }
 
 // the timeline's tempo: typed, or tapped along with the music

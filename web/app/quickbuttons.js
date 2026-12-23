@@ -8,6 +8,7 @@
 // looks (its name and tile colour).  Pages have names; in Edit, drag a
 // button onto another slot to move it.  Pressing is live (never an undo
 // step); setting a button up is an edit, saved with the show.
+import { hasLaser } from "./extras.js";
 import { state, on, emit, patch } from "./store.js";
 import { run } from "./actions.js";
 import { post } from "./api.js";
@@ -23,7 +24,7 @@ import { lookPic } from "./lookpic.js";
 const BUTTONS = [
   ["look", "Look", "Pick the lights, then what they do: brightness, colour, strobe, effects", "bulb"],
   ["cues", "Cue list", "GO, release, or a tile showing the cue now and next", "play"],
-  ["special", "Special effect", "Confetti, CO2, flames, sparks, fog, lasers, and the ARM key", "fire"],
+  ["special", "Special effect", "Confetti, CO2, flames, sparks, fog, and the ARM key", "fire"],
   ["stop", "Stop", "Everything dark while held, or every effect and laser stopped", "stop"],
   ["fader", "Fader", "The master, a cue list, a group, or some lights' brightness or speed", "up"],
   ["xy", "XY pad", "Drag to point lights", "target"],
@@ -1396,7 +1397,8 @@ function editButton(slot, btn) {
       row("It is a", kindPicker(s, draw, !!btn)),
       // the kinds with a few forms: which one
       COVERS[type] && !isLook ? row(type === "stop" ? "Stops" : type === "special" ? "Which" : "It does",
-        seg(COVERS[type].map(([k, l, t]) => [k, l, t]), s.does === "fxkill" ? "estop" : s.does, (v) => { s.does = v; if (!btn) s.mode = ""; draw(); }),
+        // (Laser: with a laser in the rig, or on a button that is one)
+        seg(COVERS[type].filter(([k]) => k !== "laser" || s.does === k || hasLaser()).map(([k, l, t]) => [k, l, t]), s.does === "fxkill" ? "estop" : s.does, (v) => { s.does = v; if (!btn) s.mode = ""; draw(); }),
         h("span.qe-note", (COVERS[type].find(([k]) => k === (s.does === "fxkill" ? "estop" : s.does)) || [])[2])) : null,
       row("Name", h("input.qe-name", { type: "text", value: s.label, maxlength: 24, placeholder: autoName(s),
         oninput: (e) => { s.label = e.target.value; body.querySelectorAll(".qe-preview .qline b").forEach((x) => { x.textContent = s.label || autoName(s); }); } })),
@@ -1422,7 +1424,7 @@ function editButton(slot, btn) {
     if (!NO_TARGET.has(d) || (d === "fader" && s.control.what === "lights")) {
       const mine = t.heads && tv === "sel" ? `${t.heads.length} chosen light${t.heads.length === 1 ? "" : "s"}` : `The selected lights (${selected.length})`;
       const who = fxKind
-        ? [[null, [["all", "All effects"], ["sel", mine]]], ["Kinds", FX_TYPES.map(([k, l]) => ["t" + k, l])]]
+        ? [[null, [["all", "All effects"], ["sel", mine]]], ["Kinds", FX_TYPES.filter(([k]) => k !== "laser" || tv === "tlaser" || hasLaser()).map(([k, l]) => ["t" + k, l])]]
         : [[null, [["all", "All lights"], ["sel", mine]]], ["Groups", groups().map((g) => ["g" + g.n, g.name])],
           ["Kinds of light", autoGroups().map((g) => ["a" + g.key, `${g.name} (${g.heads.length})`])]];
       kids.push(row(fxKind ? "Which effects" : "Which lights", pickList(who, tv, setT, "Which lights"),

@@ -1394,7 +1394,7 @@ function wireActs() {
 // The one Save (the programmer's foot): what is on the lights, as whatever
 // you want back - a button, a cue, a look, a palette, a move.  What can't be
 // saved now says why.
-function saveMenu(anchor) {
+export function saveMenu(anchor) {
   const pb = focusedPlayback() || 1;
   const pbs = (state.snap && state.snap.playbacks) || [];
   const stack = ((pbs.find((p) => p.n === pb) || {}).stack || []);

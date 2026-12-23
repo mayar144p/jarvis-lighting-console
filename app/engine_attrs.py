@@ -728,13 +728,16 @@ class AttrMixin:
             out[q["role"]] = q["lit"]          # 0 is dark on this light: white is its white slot
         return out
 
-    def _a_set_colour(self, hex=None, colour=None, value=None, cell=None, **_):
+    def _a_set_colour(self, hex=None, colour=None, value=None, cell=None, heads=None, **_):
+        """A colour on the selected lights - or on `heads`, whatever is
+        selected (a colour dropped on a light in the 3D)."""
+        named = [self._head(int(n)) for n in heads] if heads else None
         hexcol = hex or colour or value
         if not hexcol:
             raise ValueError("hex colour is required (#rrggbb)")
         _parse_hex(hexcol)                       # validate before selecting
         cells = self._cells(cell)
-        heads = self._require_selection(lights_only=True)
+        heads = named or self._require_selection(lights_only=True)
         touched = 0
         unknown = 0
         for h in heads:

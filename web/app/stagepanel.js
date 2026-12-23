@@ -11,7 +11,7 @@ import { $, $$, h, menu, modal, promptBox, toast, confirmBox } from "./ui.js";
 import { atPointer, rowMenu } from "./fixtures.js";
 import { openVideoDialog, stopVideo, recording } from "./videorec.js";
 import { toggleLightMap, lightMapOn } from "./lightmap.js";
-import { initLightCard } from "./lightcard.js";
+import { aimPoints, initLightCard } from "./lightcard.js";
 import { vrSupported } from "/js/stage/vr.js";
 
 // a VR headset this browser can use (asked once, and again when one is plugged in)
@@ -304,6 +304,8 @@ export function initStage() {
     // a light dragged in a flat view (Plan / Front / Side): one undo
     // step; dropped on a truss or pipe it hangs there
     onMoveLights: (moves, rig) => run("place_many", { moves, rig }, rig ? { toast: true } : {}),
+    // a ring dragged where a light's beam lands: the lights follow
+    onAim: (points, final) => aimPoints(points, final),
     onPlotEdit: (what, at) => plotEdit(what, at),
     onPlanMenu: (at, ev) => planMenu(atPointer(ev), at),
     onProjection: (kind) => showProjection(kind),
@@ -325,7 +327,7 @@ export function initStage() {
   on("looks", (looks) => stage.setLooks(looks, 90));
 
   initVisBar();
-  initLightCard();
+  initLightCard(stage);
   const haze = $("#haze");
   try { haze.value = localStorage.getItem("haze.haze") ?? haze.value; } catch (e) { /* ignore */ }
   stage.setOptions({ haze: +haze.value });
@@ -373,7 +375,7 @@ export function initStage() {
   $("#arrange-btn").addEventListener("click", () => { if (stage.options.lightsOnly) turn("lightsOnly", false); });
   const dance = pref("dance", "1") === "1";
   // the crowd is off until asked for: it hid the rig (the choice is remembered)
-  stage.setOptions({ people: pref("people", "0") === "1", dance, shadows: pref("shadows", "1") === "1" });
+  stage.setOptions({ people: pref("people", "0") === "1", dance, shadows: pref("shadows", "1") === "1", aimRings: pref("aimRings", "1") === "1" });
   // the mouse hint shows until the 3D view has been used once (empty and
   // arrange hints always show)
   try { if (localStorage.getItem("haze.stagehint")) document.body.classList.add("hint-seen"); } catch (e) { /* private */ }
@@ -389,8 +391,8 @@ export function initStage() {
     const flat = stage.proj !== "per";
     const O = stage.options;
     menu(btn, [
-      { label: tick(O.people) + "The crowd", run: () => turn("people", !O.people) },
-      { label: "The crowd…", hint: "dancing, shadows, how many", run: () => crowdMenu(btn, keep) },
+      { label: tick(O.people) + "The crowd…", hint: O.people ? "how many, dancing, simple or varied" : "off", run: () => crowdMenu(btn, keep) },
+      { label: tick(O.shadows) + "Shadows", hint: "the crowd, the stage and objects block the beams", run: () => turn("shadows", !O.shadows) },
       { label: tick(O.zones) + "Zones", hint: "dance floor, bar, VIP...", run: () => turn("zones", !O.zones) },
       { label: tick(O.lightsOnly) + "Lights only", hint: "no room, truss, stage or crowd", run: () => turn("lightsOnly", !O.lightsOnly) },
       { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
@@ -402,6 +404,7 @@ export function initStage() {
       } },
       { label: tick(!!O.roomSizes) + "Room sizes", hint: "on the plans", run: () => turn("roomSizes", !O.roomSizes) },
       { label: tick(O.beamInfo !== false) + "Throw and beam size", hint: "one light selected: how far it throws, how wide it lands", run: () => turn("beamInfo", O.beamInfo === false) },
+      { label: tick(O.aimRings !== false) + "Rings to aim by", hint: "where a selected light points: drag it", run: () => turn("aimRings", O.aimRings === false) },
       { label: "Colour the lights on the plans…", hint: { type: "by type", universe: "by universe" }[O.plotColour] || "one colour", run: () => colourMenu(btn, keep) },
       { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
       "-",
@@ -453,26 +456,22 @@ function crowdMenu(btn, keep) {
   const v = (state.snap && state.snap.venue) || {};
   const c = v.crowd || { style: "varied", density: 0.45, show: true };
   const shown = stage.options.people;
+  const show = (on) => { stage.setOptions({ people: on }); keep("people", on ? "1" : "0"); };
+  const pick = (what) => { if (!stage.options.people) show(true); run("venue_crowd", what); };
   const tick = (on) => (on ? "✓ " : "   ");
   menu(btn, [
-    { label: tick(shown) + "Show the crowd", run: () => {
-      stage.setOptions({ people: !shown });
-      keep("people", !shown ? "1" : "0");
-    } },
+    { label: tick(shown) + "Show the crowd", run: () => show(!shown) },
     { label: tick(stage.options.dance) + "Dancing", run: () => {
       stage.setOptions({ dance: !stage.options.dance });
       keep("dance", stage.options.dance ? "1" : "0");
     } },
-    { label: tick(stage.options.shadows) + "Shadows", hint: "The crowd, the stage and objects block the beams", run: () => {
-      stage.setOptions({ shadows: !stage.options.shadows });
-      keep("shadows", stage.options.shadows ? "1" : "0");
-    } },
     "-",
-    { label: tick(c.style === "simple") + "Simple figures", hint: "Plain grey, lightest to draw", run: () => run("venue_crowd", { style: "simple" }) },
-    { label: tick(c.style !== "simple") + "Varied crowd", hint: "Clothes, heights, arms up", run: () => run("venue_crowd", { style: "varied" }) },
+    // (choosing what the crowd is shows it)
+    { label: tick(c.style === "simple") + "Simple figures", hint: "Plain grey, lightest to draw", run: () => pick({ style: "simple" }) },
+    { label: tick(c.style !== "simple") + "Varied crowd", hint: "Clothes, heights, arms up", run: () => pick({ style: "varied" }) },
     "-",
     ...DENSITY.map(([label, d]) => ({
-      label: tick(Math.abs((c.density ?? 0.45) - d) < 0.1) + label, run: () => run("venue_crowd", { density: d }),
+      label: tick(Math.abs((c.density ?? 0.45) - d) < 0.1) + label, run: () => pick({ density: d }),
     })),
   ]);
 }

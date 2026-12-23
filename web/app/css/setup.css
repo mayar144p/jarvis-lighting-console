@@ -119,7 +119,8 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .cn-list .page-title { padding: 0 var(--pad); }
 .cn-group { margin: 16px 0 4px; padding: 0 var(--pad); color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
 .cn-row { display: grid; grid-template-columns: calc(9px * var(--ctl)) minmax(0, 1fr); align-items: center; gap: 12px; flex: none; min-height: calc(48px * var(--ctl)); padding: 6px var(--pad); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
-.cn-row:hover { background: var(--raised); }
+.cn-row:hover, .cn-else:hover { background: var(--raised); }
+.cn-else { flex: none; min-height: calc(40px * var(--ctl)); padding: 6px var(--pad) 6px calc(var(--pad) + 9px * var(--ctl) + 12px); border: 0; border-radius: 0; background: none; color: var(--text-2); text-align: left; }
 .cn-row[aria-selected="true"] { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
 .cn-row span { display: grid; min-width: 0; }
 .cn-row b { font-weight: 500; }
