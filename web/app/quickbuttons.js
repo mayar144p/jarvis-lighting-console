@@ -49,7 +49,7 @@ const KIND_COLOUR = { flash: "#f8fafc", strobe: "#fde047", colour: null, kill: "
   fader: "#38bdf8", xy: "#a78bfa", tempo: "#fde047", cuelist: "#22c55e", estop: "#ef4444" };
 const FX = [["rainbow", "Rainbow"], ["colour_chase", "Colour chase"], ["alternate", "Alternate"], ["breathe", "Breathe"],
   ["pulse", "Pulse"], ["dimmer_chase", "Dimmer chase"], ["sparks", "Sparks"], ["circle", "Circle"],
-  ["pan_sweep", "Sweep"], ["tilt_bounce", "Bounce"], ["figure_eight", "Figure 8"], ["fan_pan", "Fan"],
+  ["pan_sweep", "Sweep"], ["tilt_bounce", "Bounce"], ["figure_eight", "Figure 8"], ["fan_pan", "Open and close"],
   ["gobo_spin", "Gobo spin"], ["prism_fan", "Prism fan"], ["zoom_pulse", "Zoom pulse"], ["strobe_random", "Random strobe"]];
 const MOVES = new Set(["circle", "pan_sweep", "tilt_bounce", "figure_eight", "fan_pan", "range"]);
 const TYPES = [["spot", "Spots"], ["beam", "Beams"], ["wash", "Washes"], ["par", "PARs"], ["bar", "Bars"]];
@@ -831,7 +831,7 @@ const saved = (k) => (state.snap && state.snap[k]) || [];
 const fxName = (k) => {
   const named = (list, id) => (saved(list).find((x) => x.id === id) || {}).name;
   if (k.startsWith("step:")) return named("step_fx", k.slice(5)) || "Step effect";
-  if (k.startsWith("move:")) return named("moves", k.slice(5)) || "My move (deleted)";
+  if (k.startsWith("move:")) return named("moves", k.slice(5)) || "Saved effect (deleted)";
   if (k.startsWith("pix:")) return "A painting";
   return k === "roam" ? "Roam" : k.startsWith("shape:") ? "Shape" : (FX.find(([x]) => x === k) || [0, k])[1];
 };

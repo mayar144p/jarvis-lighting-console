@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 
-from app import motion as motion_mod
+from app import fxlib as fxlib_mod
 from app.engine_base import _clamp, _hex_or_none, _truthy
 
 
@@ -451,24 +451,30 @@ class QuickPagesMixin:
 
     def _move_clean(self, raw: dict) -> dict:
         lib = str(raw.get("lib") or raw.get("fx") or "").lower()
-        if lib not in motion_mod.KINDS:
-            raise ValueError(f"a move is one of {', '.join(motion_mod.KINDS)}")
+        if lib not in fxlib_mod.FX:
+            raise ValueError(f"an effect is one of {', '.join(sorted(fxlib_mod.FX))}")
         name = str(raw.get("name") or "").strip()[:32]
         if not name:
-            raise ValueError("a move needs a name")
+            raise ValueError("an effect needs a name")
         mid = str(raw.get("id") or "") or "m" + os.urandom(4).hex()
-        return {"id": mid[:16], "name": name, "lib": lib,
-                "params": self._quick_fx_params(lib, raw.get("params") or {})}
+        given = raw.get("params") if isinstance(raw.get("params"), dict) else {}
+        params = self._quick_fx_params(lib, given)
+        if given.get("beats") not in (None, "", 0, "0", False):
+            params["beats"] = self._clean_beats(given["beats"])
+        if given.get("space"):
+            params["space"] = self._clean_space(given["space"])
+        return {"id": mid[:16], "name": name, "lib": lib, "params": params}
 
     def _a_move_save(self, name="", lib=None, params=None, id=None, **_):
-        """Save a movement under a name.  Without `lib`, the movement running
-        on the selection now (shape and knobs) is what gets saved."""
+        """Save an effect under a name: a movement, a colour, level or beam
+        effect with its knobs.  Without `lib`, the one running on the
+        selection now (the last started) is what gets saved."""
         if lib in (None, ""):
             sel = set(self.selected)
-            row = next((f for f in reversed(self.fx) if f.get("lib") in motion_mod.ALL_KINDS
+            row = next((f for f in reversed(self._programmer_fx()) if f.get("lib") in fxlib_mod.FX
                         and (not sel or sel & set(f.get("heads") or []))), None)
             if row is None:
-                raise ValueError("start a movement first (or give its shape) - then save it")
+                raise ValueError("start an effect first (or name one) - then save it")
             lib, params = row["lib"], params if isinstance(params, dict) else row.get("params")
         mv = self._move_clean({"name": name, "lib": lib, "params": params, "id": id})
         old = next((i for i, m in enumerate(self.moves) if m["id"] == mv["id"]), None)
@@ -476,28 +482,28 @@ class QuickPagesMixin:
             self.moves[old] = mv
         else:
             if len(self.moves) >= self.MOVE_MAX:
-                raise ValueError(f"{self.MOVE_MAX} moves is the most - delete one first")
+                raise ValueError(f"{self.MOVE_MAX} saved effects is the most - delete one first")
             if any(m["name"].lower() == mv["name"].lower() for m in self.moves):
-                raise ValueError(f"there is already a move called {mv['name']!r}")
+                raise ValueError(f"there is already an effect called {mv['name']!r}")
             self.moves.append(mv)
-        return {"move": mv, "summary": f"saved move {mv['name']!r}"}
+        return {"move": mv, "summary": f"saved effect {mv['name']!r}"}
 
     def _move_find(self, id=None, name=None) -> dict:
         for m in self.moves:
             if (id and m["id"] == str(id)) or (name and m["name"].lower() == str(name).lower()):
                 return m
-        raise ValueError(f"no move {id or name!r}")
+        raise ValueError(f"no saved effect {id or name!r}")
 
     def _a_move_play(self, id=None, name=None, heads=None, group=None, **_):
-        """Play a saved move on the selection (or heads / a group); a
-        movement already on those lights makes way for it."""
+        """Play a saved effect on the selection (or heads / a group); one that
+        changes the same thing on those lights makes way for it."""
         mv = self._move_find(id, name)
         rows = self._fx_targets(heads, group)
         nums = {h["head_no"] for h in rows}
         if not nums:
-            raise ValueError("select the lights to move first")
-        self.fx = [f for f in self.fx if not (f.get("lib") in motion_mod.ALL_KINDS
-                                              and nums & set(f.get("heads") or []))]
+            raise ValueError("select the lights first")
+        what = self._fx_changes({"lib": mv["lib"]})
+        self.fx = [f for f in self.fx if not (nums & set(f.get("heads") or []) and self._fx_changes(f) == what)]
         r = self._a_run_fx_named(mv["lib"], mv["params"], None, sorted(nums), None)
         for f in self.fx:
             if f["id"] == r["fx"]:
@@ -507,12 +513,12 @@ class QuickPagesMixin:
     def _a_move_delete(self, id=None, name=None, **_):
         mv = self._move_find(id, name)
         self.moves = [m for m in self.moves if m is not mv]
-        return {"summary": f"deleted move {mv['name']!r}"}
+        return {"summary": f"deleted effect {mv['name']!r}"}
 
     def _a_move_rename(self, id=None, name="", **_):
         mv = self._move_find(id)
         new = str(name or "").strip()[:32]
         if not new:
-            raise ValueError("a move needs a name")
+            raise ValueError("an effect needs a name")
         mv["name"] = new
         return {"move": mv, "summary": f"renamed to {new!r}"}

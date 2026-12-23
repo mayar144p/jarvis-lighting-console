@@ -6,32 +6,30 @@
 // Built from the venue (spots come from its dance floor and zones) and the
 // engine's movement effects (app/motion.py): a shape of a given size around
 // the aim, fitted inside each light's range, never faster than its motor.
-import { fxSide } from "./programmer.js";
-import { knob, TURN_PRESETS } from "./speedpick.js";
+import { MOVE_NAMES, currentMove, fxBeats, fxSide, fxTile, mineHere } from "./effects.js";
+import { pathPicture } from "./fxpicture.js";
+import { speedRow, spreadRow } from "./fxrows.js";
 import { get } from "./api.js";
 import { state, on, selectionHeads } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, toast, promptBox, confirmBox, menu } from "./ui.js";
+import { $, h, toast } from "./ui.js";
 import { aimBlock, followGlide } from "./aimfollow.js";
-import { shapesRow, setShapeKnobs, shapes } from "./shapeeditor.js";
+import { openShapeEditor, runShape, setShapeKnobs, shapes } from "./shapeeditor.js";
 
-const MOVES = [
-  ["circle", "Circle", "↻"], ["pan_sweep", "Sweep", "↔"], ["tilt_bounce", "Bounce", "↕"],
-  ["figure_eight", "Figure 8", "∞"], ["fan_pan", "Fan", "⋔"], ["range", "A → B", "⇄"],
-];
+const MOVES = Object.entries(MOVE_NAMES);
 const MOVE_KINDS = new Set([...MOVES.map((m) => m[0]), "shape"]);
 const SIZES = [["S", 10], ["M", 20], ["L", 40]];
 
 // the knobs, remembered while the page is open
 const knobs = { direction: 1, arc: 360, size: 20, secs: 8, spread: 0, lock: 0, across: false, zone: "",
   // A → B: degrees from the middle of each light's travel; bounce / loop / once
-  panA: -45, panB: 45, tiltA: 0, tiltB: 0, mode: 0, fullPan: false, fullTilt: false, cells: {}, tiltSecs: 0, panSecs: 0, mult: 1 };
+  panA: -45, panB: 45, tiltA: 0, tiltB: 0, mode: 0, fullPan: false, fullTilt: false, cells: {}, tiltSecs: 0, panSecs: 0 };
 // EACH LIGHT'S OWN: selecting another light shows ITS settings (from the
 // movement running on it, else the ones last used for it, else the
 // defaults) - one set for the whole desk showed the last light's numbers
 const KNOB_DEFAULTS = JSON.parse(JSON.stringify(knobs));
 const PER_LIGHT = ["direction", "arc", "size", "secs", "spread", "lock", "across", "panA", "panB", "tiltA", "tiltB",
-  "mode", "fullPan", "fullTilt", "cells", "tiltSecs", "panSecs", "mult"];
+  "mode", "fullPan", "fullTilt", "cells", "tiltSecs", "panSecs"];
 let perLight = (() => { try { return JSON.parse(localStorage.getItem("haze.moveKnobs") || "{}"); } catch { return {}; } })();
 let knobsFor = "";
 function rememberKnobs() {
@@ -41,18 +39,21 @@ function rememberKnobs() {
   try { localStorage.setItem("haze.moveKnobs", JSON.stringify(perLight)); } catch { /* private window */ }
 }
 function loadKnobs(sel) {
-  const first = sel[0];
-  const run = first && running().find((f) => f.heads.includes(first.head_no) && f.lib === "range");
-  const mem = first && perLight[first.head_no];
+  const mem = sel[0] && perLight[sel[0].head_no];
   for (const k of PER_LIGHT) knobs[k] = JSON.parse(JSON.stringify(mem && mem[k] !== undefined ? mem[k] : KNOB_DEFAULTS[k]));
-  if (run && !mem) {
-    // a movement already running on it (a button's, an older desk's): its own numbers
-    const p = run.params || {};
-    Object.assign(knobs, { panA: p.pan_a ?? knobs.panA, panB: p.pan_b ?? knobs.panB, tiltA: p.tilt_a ?? knobs.tiltA,
-      tiltB: p.tilt_b ?? knobs.tiltB, mode: p.mode ?? knobs.mode, fullPan: !!p.full_pan, fullTilt: !!p.full_tilt,
-      secs: p.speed ? Math.round(10 / p.speed) / 10 : knobs.secs, mult: 1,
-      tiltSecs: p.tilt_speed ? Math.round(10 / p.tilt_speed) / 10 : 0, panSecs: p.pan_speed ? Math.round(10 / p.pan_speed) / 10 : 0,
-      spread: p.spread ?? knobs.spread, cells: p.cells || {}, across: !!p.across });
+}
+// what a running movement plays now, wherever it was set (a button's, a
+// phone, a command): the knobs show that
+function takeFrom(f) {
+  const p = f.params || {}, turn = (v) => (v ? Math.round(10 / v) / 10 : 0);
+  const zones = ((state.snap && state.snap.venue) || {}).zones || [];
+  Object.assign(knobs, {
+    ...(p.speed && !p.beats ? { secs: turn(p.speed) } : {}), size: p.size ?? knobs.size, arc: p.arc ?? knobs.arc,
+    direction: p.direction ?? knobs.direction, spread: p.spread ?? knobs.spread, lock: p.lock ?? knobs.lock, across: !!p.across,
+    zone: (zones.find((z) => z.id === p.zone) || {}).kind || "" });
+  if (f.lib === "range") {
+    Object.assign(knobs, { panA: p.pan_a ?? knobs.panA, panB: p.pan_b ?? knobs.panB, tiltA: p.tilt_a ?? knobs.tiltA, tiltB: p.tilt_b ?? knobs.tiltB,
+      mode: p.mode ?? knobs.mode, fullPan: !!p.full_pan, fullTilt: !!p.full_tilt, tiltSecs: turn(p.tilt_speed), panSecs: turn(p.pan_speed), cells: p.cells || {} });
   }
 }
 let fine = false;
@@ -172,19 +173,13 @@ const NEEDS = { circle: "both", figure_eight: "both", pan_sweep: "pan", fan_pan:
 const canRun = (name, ax = axes()) => { const n = NEEDS[name]; return !n || (n === "both" ? ax.both : ax[n]); };
 const lasers = () => selectionHeads().filter((x) => (x.map || []).some((r) => r === "laser_on" || r === "laser_y" || r.startsWith("laser_beam")));
 const EYE_SAFE_M = 3;                      // beams stay at least this high over a crowd
-// the programmer's own movements - the only ones the Effects tab changes: a
-// button's (or a cue's, the timeline's) is that button's, and a knob turned
-// here must never replace or retune it
-const running = () => ((state.snap && state.snap.fx) || []).filter((f) => MOVE_KINDS.has(f.lib) && (f.from || "programmer") === "programmer");
-const othersOn = (heads) => ((state.snap && state.snap.fx) || []).filter((f) => MOVE_KINDS.has(f.lib)
-  && (f.from || "programmer") !== "programmer" && f.heads.some((n) => heads.has(n)));
 const params = () => ({
-  speed: +(knobs.mult / knobs.secs).toFixed(4), size: knobs.size, arc: knobs.arc,
+  speed: +(1 / knobs.secs).toFixed(4), size: knobs.size, arc: knobs.arc,
   direction: knobs.direction, spread: knobs.spread, lock: knobs.lock,
   pan_a: knobs.panA, pan_b: knobs.panB, tilt_a: knobs.tiltA, tilt_b: knobs.tiltB, mode: knobs.mode,
   full_pan: knobs.fullPan ? 1 : 0, full_tilt: knobs.fullTilt ? 1 : 0,
-  tilt_speed: knobs.tiltSecs ? +(knobs.mult / knobs.tiltSecs).toFixed(4) : 0,
-  pan_speed: knobs.panSecs ? +(knobs.mult / knobs.panSecs).toFixed(4) : 0,
+  tilt_speed: knobs.tiltSecs ? +(1 / knobs.tiltSecs).toFixed(4) : 0,
+  pan_speed: knobs.panSecs ? +(1 / knobs.panSecs).toFixed(4) : 0,
   ...(Object.keys(knobs.cells).length ? { cells: knobs.cells } : {}),
   ...(knobs.zone && zoneKinds().some(([k]) => k === knobs.zone) ? { zone: knobs.zone } : {}),
 });
@@ -192,53 +187,58 @@ const params = () => ({
 export const zoneKinds = () => [...new Map((((state.snap && state.snap.venue) || {}).zones || [])
   .map((z) => [z.kind, z.name || z.kind])).entries()];
 const zoneName = () => ((zoneKinds().find(([k]) => k === knobs.zone) || [])[1] || "zone").toLowerCase();
-// "· on the dance floor" for a running movement kept on a zone (by its id)
-const onZone = (f) => {
-  const z = f.params && f.params.zone && ((((state.snap && state.snap.venue) || {}).zones || []).find((x) => x.id === f.params.zone));
-  return z ? ` · on the ${(z.name || z.kind).toLowerCase()}` : "";
-};
 
-let lastLib = "circle";
-setShapeKnobs(() => ({ ...params(), zoneName: knobs.zone ? zoneName() : "" }));
+// (a path takes the knobs, and the beat and the way through the room of the
+// movement it takes over from)
+const kept = () => { const f = mineHere().find((x) => MOVE_KINDS.has(x.lib)); return f ? { beats: fxBeats(f) || undefined, space: (f.params || {}).space || undefined } : {}; };
+setShapeKnobs(() => ({ ...params(), ...kept(), zoneName: knobs.zone ? zoneName() : "" }));
 
-async function startMove(name) {
-  lastLib = name;
-  fxSide("move");
-  knobs.showAB = name === "range";
-  rememberKnobs();
+// a tile: start it - or stop it, when it runs here
+async function tapMove(name) {
   const heads = movers().map((x) => x.head_no);
   if (!heads.length) { toast("Select a moving light first"); return; }
-  for (const f of running()) {
-    if (f.heads.some((n) => heads.includes(n)) && (f.lib === "shape" || f.lib === "roam")) await run("stop_fx", { id: f.id }, { silentError: true });
-  }
+  const on = mineHere().filter((f) => f.lib === name);
+  if (on.length) { for (const f of on) run("stop_fx", { id: f.id }); return; }
+  rememberKnobs();
   // replace: the desk swaps out the movement already on these lights (never two at once)
-  run("run_fx", { name, params: params(), heads, across: knobs.across && multiTilt(), replace: true }, { toast: true });
+  const r = await run("run_fx", { name, params: { ...params(), ...kept() }, heads, across: knobs.across && multiTilt(), replace: true }, { toast: true });
+  if (r.ok) fxSide(r.fx);
+}
+async function tapPath(sh) {
+  const on = mineHere().filter((f) => f.lib === "shape" && (f.params || {}).shape === sh.id);
+  if (on.length) { for (const f of on) run("stop_fx", { id: f.id }); return; }
+  rememberKnobs();
+  const r = await runShape(sh.id);
+  if (r.ok) fxSide(r.fx);
 }
 
 // a Wave 360 has four tilts: a movement can run across them (a tilt wave)
 const multiTilt = () => movers().some((x) => (x.map || []).filter((r) => r === "tilt").length > 1);
 
-// a knob changed while a movement runs on these lights: restart it with the new knobs
-// (one at a time: two quick changes must not both start one)
-let reapplying = Promise.resolve();
-function reapply() { rememberKnobs(); reapplying = reapplying.then(reapplyNow, reapplyNow); return reapplying; }
-async function reapplyNow() {
-  const heads = movers().map((x) => x.head_no);
-  const mine = running().filter((f) => f.heads.some((n) => heads.includes(n)));
-  for (const f of mine) {
-    await run("stop_fx", { id: f.id }, { silentError: true });
-    if (f.lib === "shape") {
-      const p = params();
-      await run("run_shape", { id: f.params.shape, heads: f.heads, speed: p.speed, size: p.size, spread: p.spread, direction: p.direction, zone: p.zone }, { silentError: true });
-      continue;
-    }
-    await run("run_fx", { name: f.lib, params: params(), heads: f.heads, across: knobs.across && multiTilt(), replace: true }, { silentError: true });
+// A knob turned: the movement on show changes as it runs, from where it is.
+// Where it runs (a zone), or head by head, it starts again with the new ones.
+let changed = 0;                          // (when: what the desk says is a moment behind the finger)
+let applying = Promise.resolve();
+function reapply(again = false) { rememberKnobs(); changed = performance.now(); applying = applying.then(() => apply(again), () => apply(again)); return applying; }
+async function apply(again) {
+  const f = currentMove();
+  if (!f) return;
+  const p = params(), was = f.params || {};
+  if (!again) {
+    const diff = Object.fromEntries(Object.entries(p).filter(([k, v]) => typeof v === "number" && k in was && Math.abs(v - was[k]) > 1e-6 && !(k === "speed" && was.beats)));
+    if (Object.keys(diff).length) await run("fx_tweak", { id: f.id, params: diff }, { silentError: true });
+    return;
   }
+  const keep = { beats: fxBeats(f) || undefined, space: was.space || undefined };
+  const r = f.lib === "shape"
+    ? await run("run_shape", { id: was.shape, heads: f.heads, speed: p.speed, size: p.size, spread: p.spread, direction: p.direction, zone: p.zone, ...keep }, { silentError: true })
+    : await run("run_fx", { name: f.lib, params: { ...p, ...keep }, heads: f.heads, across: knobs.across && multiTilt(), replace: true }, { silentError: true });
+  if (r.ok) fxSide(r.fx);
 }
 
-function chips(items, isOn, pick, cls = "") {
-  return items.map(([label, value, title]) => h("button.chip" + cls + (isOn(value) ? ".on" : ""), {
-    title: title || "", onclick: () => { pick(value); render(true); reapply(); },
+function chips(items, isOn, pick, again = false) {
+  return items.map(([label, value, title]) => h("button.chip" + (isOn(value) ? ".on" : ""), {
+    type: "button", title: title || "", onclick: () => { pick(value); renderMoveKnobs(true); reapply(again); },
   }, label));
 }
 
@@ -264,7 +264,7 @@ function spotsBlock() {
       }, label);
     })),
     floor ? h("div.mv-row", h("span.k", "Formation"),
-      h("button.chip", { title: "Spread the lights across the dance floor", onclick: () => run("aim_spot", { formation: "fan", glide: followGlide() }, { toast: true }) }, "Fan out"),
+      h("button.chip", { title: "Spread the lights across the dance floor", onclick: () => run("aim_spot", { formation: "fan", glide: followGlide() }, { toast: true }) }, "Spread out"),
       h("button.chip", { title: "Left lights to the right side, right lights to the left", onclick: () => run("aim_spot", { formation: "cross", glide: followGlide() }, { toast: true }) }, "Cross"),
       h("button.chip", { title: "Left half to the left, right half to the right", onclick: () => run("aim_spot", { formation: "split", glide: followGlide() }, { toast: true }) }, "Split")) : null);
 }
@@ -374,137 +374,69 @@ function nudgeBlock() {
         h("span"), btn("↓", "tilt", -1, "Tilt down"), h("span"))));
 }
 
-// Who a button made here plays on: the group, when the selection is
-// exactly a group (lights added to the group later follow it), else just
-// the selected moving lights.
-function buttonTarget() {
-  const sel = new Set(((state.snap && state.snap.selected) || []).map(Number));
-  const g = ((state.snap && state.snap.groups) || []).find((x) =>
-    x.heads.length && x.heads.length === sel.size && x.heads.every((n) => sel.has(n)));
-  if (g) return { target: { group: g.n }, who: `group ${g.name}` };
-  const heads = movers().map((x) => x.head_no);
-  return { target: { heads }, who: `${heads.length} light(s)` };
+/** The Position row of the Effects tab: what can move the selected lights. */
+function movementRow() {
+  const here = (test) => () => mineHere().some(test);
+  const ax = axes();
+  return h("div.fx-fam", { dataset: { fam: "position" }, title: "Movements run around where the lights point now. They fit the dance floor - or the zone a light is kept in - and no beam crosses a keep-out zone (the Room page)." },
+    h("span.k", "Position"),
+    h("div.fx-cards", ...MOVES.filter(([name]) => canRun(name, ax)).map(([name, label]) => fxTile(name, label, { on: here((f) => f.lib === name), tap: () => tapMove(name) })),
+      ...(ax.both ? [...shapes().map((sh) => fxTile(`shape:${sh.id}`, sh.name, { pic: (on) => pathPicture(sh, on), on: here((f) => f.lib === "shape" && (f.params || {}).shape === sh.id),
+        tap: () => tapPath(sh), title: `${sh.name}: a path you drew` })),
+      h("button.fx-card.fx-new", { type: "button", title: "Draw a path of your own for the beams to follow", onclick: () => openShapeEditor(null) }, h("span", "+"), h("b", "Draw a path…"))] : [])));
 }
 
-// A button that plays this, made at once (rename it in Edit any time); a
-// saved move follows the move when it's updated
-async function makeButton(button, label) {
-  if (!movers().length) { toast("Select moving lights first"); return; }
-  const { target, who } = buttonTarget();
-  const r = await run("quick_set", { page: 1, slot: "free", button: { ...button, label: label.slice(0, 24), mode: "latch", target } });
-  if (r.ok) toast(`Button “${label}” made for ${who} - ${r.summary.replace(/^button /, "Buttons page ").replace(/:.*$/, "")}`, "ok", 4000);
-}
-
-// Move speed: THIS movement's speed - the whole move, its pan and tilt
-// speeds together (their balance kept).  It changes the movement running on
-// the selected lights without a restart, and a button made from it keeps it.
-// Other buttons and effects are not touched.
-function moveSpeed() {
-  const input = h("input.mv-mult", { type: "range", min: 10, max: 400, step: 5, value: Math.round(knobs.mult * 100) });
-  const out = h("span.mono.small", `${Math.round(knobs.mult * 100)}%`);
-  let t = 0;
-  input.addEventListener("input", () => {
-    knobs.mult = +input.value / 100;
-    out.textContent = input.value + "%";
-    clearTimeout(t);
-    t = setTimeout(() => {
-      const heads = movers().map((x) => x.head_no), p = params();
-      for (const f of running().filter((x) => x.heads.some((n) => heads.includes(n)) && x.lib !== "shape" && x.lib !== "roam")) {
-        const want = { speed: p.speed };
-        if (f.lib === "range") { want.pan_speed = p.pan_speed; want.tilt_speed = p.tilt_speed; }
-        run("fx_tweak", { id: f.id, params: want }, { silentError: true });
-      }
-    }, 80);
-  });
-  const set = (v) => () => { input.value = v; input.dispatchEvent(new Event("input")); };
-  return h("div.mv-row", { title: "This movement's speed: the whole move, pan and tilt together. Saved with a button made from it; other buttons keep theirs." },
-    h("span.k", "Move speed"), input, out,
-    h("span.chip-row", h("button.chip", { onclick: set(50) }, "½×"), h("button.chip", { onclick: set(100) }, "1×"),
-      h("button.chip", { onclick: set(200) }, "2×")));
-}
-
-// the movements on the SELECTED lights only (one a button runs on another
-// light is that light's, and showed up here whichever light was picked)
-function movesHere() {
-  const mine = new Set(movers().map((x) => x.head_no));
-  return running().filter((f) => f.heads.some((n) => mine.has(n)));
-}
-
-/** Effects' first section: what can move the selected lights. */
-function movementBlock() {
-  const act = movesHere();
-  return h("section.fxp-sec.mv-move", { title: "Movements run around where the lights point now. They fit the dance floor - or the zone a light is kept in - and no beam crosses a keep-out zone (the Room page)." },
-    h("h3", "Movements"),
-    h("div.mv-tiles", ...MOVES.filter(([name]) => canRun(name)).map(([name, label, icon]) => h("button.mv-tile" + (act.some((f) => f.lib === name) || (name === "range" && knobs.showAB) ? ".on" : ""), {
-      title: params().zone ? `${label} across the ${zoneName()}` : `${label} around where the lights point now`, onclick: () => startMove(name),
-    }, h("b", icon), h("span", label)))),
-    axes().both ? shapesRow() : h("p.muted.small", axes().tilt ? "These lights only tilt: Bounce is the movement they can do."
-      : "These lights only pan: Sweep and Fan are the movements they can do."),
-    myMoves(act),
-    axes().both ? roamBlock() : null);
-}
-
-let playing = "";
 let moreOpen = false;                     // the finer knobs stay as they were left
-/** Beside the effects: the knobs of the movement picked or running. */
-function knobsBlock() {
-  const act = movesHere();
-  if (act[0] && act[0].lib !== "range") {         // what it plays now, wherever it was changed (a phone, a command)
-    const p = act[0].params || {}, now = `${act[0].id}:${p.speed}:${p.size}`;
-    if (now !== playing) {
-      playing = now;
-      if (p.speed && !p.beats) knobs.secs = Math.round(10 / p.speed) / 10;
-      if (p.size) knobs.size = p.size;
-    }
-  }
-  // tap or type the seconds for one turn; what runs changes as it runs
-  const secs = knob({ label: "Speed", unit: "s / turn", value: knobs.secs, min: 0.5, max: 200, presets: TURN_PRESETS, invert: true,
-    minusTitle: "Faster (fewer seconds)", plusTitle: "Slower (more seconds)",
-    onSet: (v) => {
-      knobs.secs = v;
-      const heads = movers().map((x) => x.head_no);
-      for (const f of running().filter((x) => x.heads.some((n) => heads.includes(n)))) {
-        run("fx_tweak", { id: f.id, speed: +(1 / v).toFixed(4) }, { silentError: true });
-      }
-    } });
-  const abOn = knobs.showAB || act.some((f) => f.lib === "range");
-  const on = act[0] && act[0].lib !== "shape" ? act[0].lib : lastLib;
-  const name = act[0] && act[0].lib === "shape" ? act[0].label : (MOVES.find((m) => m[0] === on) || [0, "Movement"])[1];
-  return [
-    act.length ? null : h("h3", name, h("small.muted", " tap a movement to start it")),
-    abOn ? rangeBlock2() : null,
-    zoneKinds().length ? h("div.mv-row", h("span.k", "Where"), h("span.chip-row",
+let knobKey = "", knobFx = "";
+/** Beside the tiles: the knobs of the movement on show, in the order every
+ *  effect has them (fxrows.js), then a movement's own. */
+export function renderMoveKnobs(force = false) {
+  const side = $("#move-knobs");
+  if (!side) return;
+  const f = currentMove();
+  if (!f) { if (knobKey) { knobKey = ""; side.replaceChildren(); } return; }
+  const p = JSON.stringify([f.id, f.params]);
+  if (p !== knobFx && performance.now() - changed > 700) { knobFx = p; takeFrom(f); }
+  const key = JSON.stringify([f.id, fxBeats(f), (f.params || {}).space, knobs, zoneKinds(), (f.heads || []).length]);
+  if (!force && (key === knobKey || side.querySelector(".sgraph.on") || (side.contains(document.activeElement) && document.activeElement.tagName === "INPUT"))) return;
+  knobKey = key;
+  const range = f.lib === "range", drawn = f.lib === "shape";
+  const lights = (f.heads || []).length;
+  side.replaceChildren(...[
+    range ? rangeBlock2() : null,
+    speedRow({ secs: true, value: knobs.secs, beats: fxBeats(f), onBeats: (b) => run("fx_beats", { id: f.id, beats: b }),
+      onSpeed: (v) => {                   // (pan and tilt at speeds of their own keep their balance)
+        const k = v / knobs.secs;
+        for (const a of ["panSecs", "tiltSecs"]) if (knobs[a]) knobs[a] = Math.round(knobs[a] * k * 100) / 100;
+        knobs.secs = v; reapply();
+      } }),
+    range ? null : h("div.fxr", h("div.fxr-h", h("span.k", "Size")), h("div.chip-row",
+      ...chips(SIZES.map(([l, v], i) => [l, v, params().zone ? `${["a quarter", "half", "all"][i]} of the ${zoneName()}` : `${v}° around the aim`]),
+        (v) => knobs.size === v, (v) => { knobs.size = v; }), degIn(knobs.size, 1, 270, (v) => { knobs.size = v; }, "How far the beam goes, in degrees"))),
+    spreadRow({ value: knobs.spread, count: lights, space: (f.params || {}).space, onSpread: (v) => { knobs.spread = v; reapply(); },
+      onSpace: (v) => run("fx_space", { id: f.id, space: v }),
+      extra: multiTilt() && !drawn ? h("div.chip-row", ...chips([["heads together", false], ["through the heads", true, "Each head of a multi-head light moves in turn"]],
+        (v) => knobs.across === v, (v) => { knobs.across = v; }, true)) : null }),
+    zoneKinds().length && !range ? h("div.fxr", h("div.fxr-h", h("span.k", "Where")), h("div.chip-row",
       ...chips([["around the aim", "", "The movement goes round wherever the lights point now"],
         ...zoneKinds().map(([k, z]) => [z, k, `The movement is drawn on the ${z}: every beam stays on it, wherever the light hangs`])],
-      (v) => (params().zone || "") === v, (v) => { knobs.zone = v; }))) : null,
-    h("div.mv-row", h("span.k", "Size"), h("span.chip-row",
-      ...chips(SIZES.map(([l, v], i) => [l, v, params().zone ? `${["a quarter", "half", "all"][i]} of the ${zoneName()}` : `${v}° around the aim`]),
-        (v) => knobs.size === v, (v) => { knobs.size = v; }))),
-    secs,
-    h("div.mv-row", h("span.k", "Lights"), h("span.chip-row",
-      ...chips([["together", 0, "Every light at the same point"], ["½ wave", 180, "Half a cycle between the first light and the last"],
-        ["wave", 360, "A smooth wave: each light a step behind the one before"], ["2 waves", 720]], (v) => knobs.spread === v, (v) => { knobs.spread = v; }),
-      degIn(knobs.spread, 0, 720, (v) => { knobs.spread = v; }, "The wave's spread, in degrees of the cycle"))),
-    multiTilt() ? h("div.mv-row", h("span.k", "Heads"), h("span.chip-row",
-      ...chips([["all together", false], ["a wave through the heads", true, "Each head of a multi-head light moves in turn"]],
-        (v) => knobs.across === v, (v) => { knobs.across = v; }))) : null,
-    h("details.mv-more", { open: moreOpen, ontoggle: (e) => { moreOpen = e.currentTarget.open; } }, h("summary", "Direction, arc, lock and fine speed"),
+      (v) => (params().zone || "") === v, (v) => { knobs.zone = v; }, true))) : null,
+    range ? null : h("details.mv-more", { open: moreOpen, ontoggle: (e) => { moreOpen = e.currentTarget.open; } }, h("summary", drawn ? "Direction" : "Direction, arc and lock"),
       h("div.mv-row", h("span.k", "Direction"), h("span.chip-row",
         ...chips([["↻", 1, "Clockwise"], ["↺", -1, "Counter-clockwise"]], (v) => knobs.direction === v, (v) => { knobs.direction = v; }))),
-      h("div.mv-row", h("span.k", "Arc"), h("span.chip-row",
+      drawn ? null : h("div.mv-row", h("span.k", "Arc"), h("span.chip-row",
         ...chips([["90°", 90], ["180°", 180], ["270°", 270], ["full", 360]], (v) => knobs.arc === v, (v) => { knobs.arc = v; }),
         degIn(knobs.arc, 10, 360, (v) => { knobs.arc = v; }, "Any arc, in degrees"))),
-      h("div.mv-row", h("span.k", "Lock"), h("span.chip-row",
+      drawn ? null : h("div.mv-row", h("span.k", "Lock"), h("span.chip-row",
         ...chips([["none", 0], ["keep tilt", 1, "Only pan moves"], ["keep pan", 2, "Only tilt moves"]],
-          (v) => knobs.lock === v, (v) => { knobs.lock = v; }))),
-      moveSpeed()),
-  ].filter(Boolean);
+          (v) => knobs.lock === v, (v) => { knobs.lock = v; })))),
+  ].filter(Boolean));
 }
 
 // a number of degrees, typed (no fixed stops); Enter or leaving the box applies it
-function degIn(value, min, max, set, title) {
+function degIn(value, min, max, set, title, again = false) {
   return h("label.mv-deg", { title }, h("input", { type: "number", min, max, step: 5, value,
-    onchange: (e) => { const v = Math.max(min, Math.min(max, +e.target.value || 0)); set(v); render(true); reapply(); } }), "°");
+    onchange: (e) => { const v = Math.max(min, Math.min(max, +e.target.value || 0)); set(v); renderMoveKnobs(true); reapply(again); } }), "°");
 }
 
 // A → B: from one angle to another, in the lights' own degrees (0 = the
@@ -529,14 +461,14 @@ function rangeBlock2() {
       ax.pan ? h("span.mv-deg", "Pan ", degIn(knobs.panA, -360, 360, (v) => { knobs.panA = v; knobs.fullPan = false; }, "Pan from, degrees (- is left of centre)"), " → ",
         degIn(knobs.panB, -360, 360, (v) => { knobs.panB = v; knobs.fullPan = false; }, "Pan to, degrees")) : null,
       ax.pan ? h("button.chip" + (knobs.fullPan ? ".on" : ""), { title: `The light's whole pan, end to end (${Math.round(span[0])}°)`,
-        onclick: () => { knobs.fullPan = !knobs.fullPan; render(true); reapply(); } }, "whole pan") : null,
+        onclick: () => { knobs.fullPan = !knobs.fullPan; renderMoveKnobs(true); reapply(); } }, "whole pan") : null,
       // the pan at its own speed (empty: at the Speed above)
       ax.pan ? secsIn("Pan speed ", "panSecs", "Seconds for one pan trip - empty: the Speed above") : null)),
     ax.tilt ? h("div.mv-row", h("span.k", ""), h("span.chip-row",
       h("span.mv-deg", "Tilt ", degIn(knobs.tiltA, -180, 180, (v) => { knobs.tiltA = v; knobs.fullTilt = false; }, "Tilt from, degrees (- is down from straight out)"), " → ",
         degIn(knobs.tiltB, -180, 180, (v) => { knobs.tiltB = v; knobs.fullTilt = false; }, "Tilt to, degrees")),
       h("button.chip" + (knobs.fullTilt ? ".on" : ""), { title: `The light's whole tilt (${Math.round(span[1])}°)`,
-        onclick: () => { knobs.fullTilt = !knobs.fullTilt; render(true); reapply(); } }, "whole tilt"),
+        onclick: () => { knobs.fullTilt = !knobs.fullTilt; renderMoveKnobs(true); reapply(); } }, "whole tilt"),
       // the tilt at its own speed (empty: with the pan, at the Speed above)
       secsIn("Tilt speed ", "tiltSecs", "Seconds for one tilt trip - empty: the Speed above"))) : null,
     h("div.mv-row", h("span.k", ""), h("span.chip-row",
@@ -547,10 +479,10 @@ function rangeBlock2() {
         const c = knobs.cells[i + 1] || {};
         const setC = (key) => (v) => { knobs.cells = { ...knobs.cells, [i + 1]: { ...c, [key]: v } }; };
         return h("span.mv-deg", { title: `Head ${i + 1}'s own tilt, from → to (empty: as above)` }, `${i + 1}: `,
-          degIn(c.tilt_a ?? knobs.tiltA, -180, 180, setC("tilt_a")), "→", degIn(c.tilt_b ?? knobs.tiltB, -180, 180, setC("tilt_b")));
+          degIn(c.tilt_a ?? knobs.tiltA, -180, 180, setC("tilt_a"), "", true), "→", degIn(c.tilt_b ?? knobs.tiltB, -180, 180, setC("tilt_b"), "", true));
       }),
-      Object.keys(knobs.cells).length ? h("button.chip", { onclick: () => { knobs.cells = {}; render(true); reapply(); } }, "all the same") : null)) : null,
-    h("p.small.mv-preview", `A → B: ${what} · ${modeWord} · ${trip}${knobs.mult !== 1 ? ` (at ${Math.round(knobs.mult * 100)}%)` : ""}${knobs.spread ? ` · a wave across the lights (${knobs.spread}°)` : ""}.`),
+      Object.keys(knobs.cells).length ? h("button.chip", { onclick: () => { knobs.cells = {}; renderMoveKnobs(true); reapply(true); } }, "all the same") : null)) : null,
+    h("p.small.mv-preview", `A → B: ${what} · ${modeWord} · ${trip}${knobs.spread ? ` · a wave across the lights (${knobs.spread}°)` : ""}.`),
     h("p.small.muted.mv-now", { id: "mv-now" }, nowText()));
 }
 
@@ -558,7 +490,7 @@ function rangeBlock2() {
 function secsIn(label, key, title) {
   return h("label.mv-deg.mv-tsecs", { title }, label,
     h("input", { type: "number", min: 0.5, max: 200, step: 0.5, value: knobs[key] || "", placeholder: String(knobs.secs),
-      onchange: (e) => { const v = +e.target.value; knobs[key] = v > 0 ? Math.max(0.5, Math.min(200, v)) : 0; render(true); reapply(); } }),
+      onchange: (e) => { const v = +e.target.value; knobs[key] = v > 0 ? Math.max(0.5, Math.min(200, v)) : 0; renderMoveKnobs(true); reapply(); } }),
     " s a trip");
 }
 
@@ -572,68 +504,6 @@ function nowText() {
   const span = hd.span || [540, 270];
   const d = (f, s) => `${f >= 0.5 ? "+" : ""}${Math.round((f - 0.5) * s)}°`;
   return `Now: #${hd.head_no} pan ${d(lk.pan, span[0])}` + (lk.tilt !== undefined ? `, tilt ${d(lk.tilt, span[1])}` : "");
-}
-
-// ------------------------------------------------------------- My moves
-// A movement you made and named ("Slow half-turn CCW"): tap to play it on
-// the selected lights, and it loops until stopped - not a cue.
-const moves = () => (state.snap && state.snap.moves) || [];
-
-function moveText(m) {
-  const p = m.params || {};
-  const shape = (MOVES.find((x) => x[0] === m.lib) || [0, m.lib])[1];
-  const bits = [shape];
-  if (p.arc && p.arc < 360) bits.push(`${Math.round(p.arc)}°`);
-  if (p.direction < 0) bits.push("CCW");
-  if (p.speed) bits.push(`${Math.round(1 / p.speed)} s`);
-  return bits.join(" · ");
-}
-
-/** The movement on the selected lights and its knobs, by name (Save…). */
-export async function saveMove(existing = null) {
-  const name = existing ? existing.name : await promptBox("Save as my move", "Name", "", { ok: "Save", placeholder: "e.g. Slow half-turn CCW" });
-  if (!name) return;
-  // buttons that play this move change with it: never without saying so
-  const users = existing ? (((state.snap && state.snap.quick) || {}).buttons || []).filter((b) => b.kind === "move" && b.move === existing.id) : [];
-  if (users.length && !await confirmBox(`Update “${name}”?`,
-    `${users.length} button(s) play this move (${users.slice(0, 4).map((b) => b.label).join(", ")}${users.length > 4 ? "…" : ""}) - they will play the new one too.`,
-    { ok: "Update it and its buttons" })) return;
-  const heads = movers().map((x) => x.head_no);
-  const mine = running().find((f) => f.heads.some((n) => heads.includes(n)));
-  const lib = mine ? mine.lib : lastLib;
-  run("move_save", { name, lib, params: params(), id: existing ? existing.id : undefined }, { toast: true });
-}
-
-function myMoves(act) {
-  const list = moves();
-  const heads = movers().map((x) => x.head_no);
-  const playing = (m) => act.some((f) => f.move === m.id && f.heads.some((n) => heads.includes(n)));
-  if (!list.length) return null;
-  return h("div.mv-mine", h("span.k", "My moves"),
-    h("div.mv-mytiles", ...list.map((m) => {
-      const more = h("button.mv-opts", { "aria-label": `${m.name} options`, title: "Rename, update, delete",
-        onclick: (e) => {
-          e.stopPropagation();
-          menu(e.currentTarget, [
-            { label: "Update to the knobs now", run: () => saveMove(m) },
-            { label: "Make a button", run: () => makeButton({ kind: "move", move: m.id }, m.name) },
-            { label: "Rename…", run: async () => {
-              const name = await promptBox("Rename move", "Name", m.name, { ok: "Rename" });
-              if (name) run("move_rename", { id: m.id, name });
-            } },
-            { label: "Delete", danger: true, run: async () => {
-              if (await confirmBox("Delete move", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) run("move_delete", { id: m.id });
-            } },
-          ]);
-        } }, "⋯");
-      return h("div.mv-my" + (playing(m) ? ".on" : ""),
-        h("button.mv-play", { title: playing(m) ? `Stop ${m.name}` : `Play ${m.name} on the selected lights`,
-          onclick: () => {
-            if (playing(m)) { for (const f of act.filter((x) => x.move === m.id)) run("stop_fx", { id: f.id }); }
-            else run("move_play", { id: m.id, heads }, { toast: true });
-          } },
-        h("b", m.name), h("small", moveText(m))), more);
-    })));
 }
 
 function rangeBlock(sel) {
@@ -720,8 +590,8 @@ function render(force = false) {
   const key = JSON.stringify([sel.map((x) => [x.head_no, x.limits || null, x.range_marks || null]),
     ls.map((x) => [x.head_no, x.y, x.limits || null, x.range_marks || null]),
     ((state.snap && state.snap.move_spots) || []).map((s) => s.key),
-    running().map((f) => [f.id, f.lib, f.move, f.params && f.params.speed, f.params && f.params.size, f.params && f.params.beats]), othersOn(new Set(sel.map((x) => x.head_no))).map((f) => [f.id, f.from]), ((state.snap && state.snap.fx) || []).filter((f) => f.lib === "roam").map((f) => f.id),
-    moves(), shapes(), knobs, fine, own.key, own.attrs.length, own.rev,
+    ((state.snap && state.snap.fx) || []).filter((f) => f.lib === "roam").map((f) => f.id),
+    shapes(), roamPct, [...roamPick], fine, own.key, own.attrs.length, own.rev,
     state.snap && [state.snap.floor_safe, state.snap.floor_lock, state.snap.floor_movers],
     state.snap && state.snap.venue && [state.snap.venue.seq, state.snap.venue.room, state.snap.venue.zones,
       state.snap.venue.objects, state.snap.venue.rigging, state.snap.venue.stage, state.snap.venue_orient],
@@ -731,12 +601,12 @@ function render(force = false) {
   renderRules(sel);
   const safe = $("#laser-safe");
   if (safe) safe.replaceChildren(...[laserBlock(ls)].filter(Boolean));
-  const aim = $("#move-aim"), pt = $("#mv-pt"), nudge = $("#move-nudge"), side = $("#move-knobs");
+  const aim = $("#move-aim"), pt = $("#mv-pt"), nudge = $("#move-nudge"), more = $("#move-more");
   const show = (on) => { if (aim) aim.hidden = !on; if (pt) pt.hidden = !on; };
   if (!sel.length) {                      // (the tab itself says what to select)
     show(false);
     box.replaceChildren();
-    if (side) side.replaceChildren();
+    if (more) more.replaceChildren();
     return;
   }
   show(true);
@@ -744,8 +614,8 @@ function render(force = false) {
   if (aim) aim.replaceChildren(axes().both ? aimBlock(spotsBlock())
     : h("div.mv-sec", h("h3", "Aim"), h("p.muted.small", `The selected lights only ${axes().tilt ? "tilt" : "pan"}, so they can't be aimed at a spot: use the pad below.`)));
   if (nudge) nudge.replaceChildren(nudgeBlock());
-  box.replaceChildren(...[movementBlock(), ownBlock()].filter(Boolean));
-  if (side) side.replaceChildren(...knobsBlock());
+  box.replaceChildren(movementRow());
+  if (more) more.replaceChildren(...[axes().both ? roamBlock() : null, ownBlock()].filter(Boolean));
   loadOwn();
 }
 
@@ -762,8 +632,8 @@ export function initMovePanel() {
   // Position sizes its map and pad from the height there is (app.css --ph)
   const pane = document.querySelector('.tab-pane[data-pane="position"]');
   if (pane && window.ResizeObserver) new ResizeObserver(() => pane.style.setProperty("--ph", `${pane.clientHeight}px`)).observe(pane);
-  on("snapshot", () => render());
-  on("lite", () => render());
+  on("snapshot", () => { render(); renderMoveKnobs(); });
+  on("lite", () => { render(); renderMoveKnobs(); });
   on("selection", () => render());
   // the live degrees line, without redrawing the tab
   on("looks", () => { const el = document.getElementById("mv-now"); if (el) { const t = nowText(); if (el.textContent !== t) el.textContent = t; } });

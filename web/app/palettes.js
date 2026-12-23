@@ -1,12 +1,13 @@
-// The Saved tab: what the show has saved, in four fixed pools, one
+// The Saved tab: what the show has saved, in five fixed pools, one
 // under the other - the looks (everything at once), the colours, the
-// positions and the beams.  A tile is numbered and named (a colour shows
+// positions, the beams and the effects (savedfx.js).  A tile is numbered and named (a colour shows
 // its colour, a beam its gobo); tap one and the selection takes it; it is
 // lit while the selected lights hold it; right-click to update, rename or
 // delete.  Nothing to arrange: each pool has its place.
 import { state, selected, patch } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, toast, promptBox, confirmBox } from "./ui.js";
+import { $, h, menu, toast, promptBox } from "./ui.js";
+import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { goboIcon } from "./goboicon.js";
 
 const POOLS = [["colour", "Colours", "C"], ["position", "Positions", "P"], ["beam", "Beams", "B"]];
@@ -106,13 +107,12 @@ function paletteMenu(anchor, kind, p) {
   menu(anchor, [
     { label: "Update from the programmer", hint: "the cues that use it follow", run: () => {
       if (!selected().length) { toast("Select the lights and set them first"); return; }
-      run("record_palette", { kind, palette: p.n, name: p.name }, { toast: true });
+      changeSaved(kind, p.n, p.name, () => run("record_palette", { kind, palette: p.n, name: p.name }, { toast: true }));
     } },
     { label: "Rename…", run: async () => { const name = await promptBox("Rename palette", "Name", p.name, { ok: "Rename" }); if (name) run("palette_edit", { kind, palette: p.n, name }, { toast: true }); } },
+    usedItem(kind, p.n, p.name),
     "-",
-    { label: "Delete", danger: true, hint: "cues keep their values", run: async () => {
-      if (await confirmBox("Delete palette", `Delete “${p.name}”?`, { ok: "Delete", danger: true })) run("palette_edit", { kind, palette: p.n, delete: true }, { toast: true });
-    } },
+    { label: "Delete…", danger: true, run: () => deleteSaved(kind, p.n, p.name, () => run("palette_edit", { kind, palette: p.n, delete: true }, { toast: true })) },
   ]);
 }
 

@@ -272,8 +272,8 @@ def test_cue_fx_parts() -> None:
             check("...and the next one after it", r.get("id") == "q1-2", str(r))
         finally:
             e.shutdown()
-    mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    check("a movement, one of my moves or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
+    mv = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")
+    check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
     dl = dialogs_js()
     check("the cue list shows effects and part times", "cue-fx" in dl and "partTimes" in dl, "")
 
@@ -1058,7 +1058,7 @@ def test_multi_head() -> None:
     check("a multi-head 3D model: heads on a bar, each tilting and coloured on its own",
           "function multiHead" in md and "sk.cells" in sj and "L.cells" in sj, "")
     check("the programmer offers Heads: All 1 2 3 4 and 'across each light's heads'",
-          "renderProgCells" in js and "Across each light's heads" in js and "state.cells" in ac, "")
+          "renderProgCells" in js and "Through each light's heads" in (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8") and "state.cells" in ac, "")
 
 
 def test_dmx_clashes() -> None:
@@ -1343,10 +1343,10 @@ def test_my_moves() -> None:
             check("the Move tab gets them in the snapshot", len(e.snapshot().get("moves") or []) == 2, "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    check("the Move tab lists My moves with save / rename / delete",
+    js = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")
+    check("Saved lists your effects with save / play / rename / delete",
           all(k in js for k in ('"move_save"', '"move_play"', '"move_rename"', '"move_delete"'))
-          and "As one of my moves…" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
+          and "As an effect…" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
 
 
 def test_arm_for_set() -> None:

@@ -341,11 +341,11 @@ def _pulse(base, have, p, elapsed, index, count):
 
 
 def _dimmer_chase(base, have, p, elapsed, index, count):
-    """Stepped levels, one per head, marching forward."""
-    steps = max(2, int(p["high"] - p["low"]) or 2)
-    pos = int(elapsed * p["speed"] * p["rate"]) * count + index
-    v = (pos % (steps * count)) // count
-    _apply_brightness(base, have, p["low"] + (p["high"] - p["low"]) * v / steps)
+    """One light at full, a short tail behind it, marching through the lights;
+    a long row runs several at once, one to every eight or so."""
+    row = max(2.0, count / max(1, round(count / 8.0)))
+    behind = (int(elapsed * p["speed"] * p["rate"]) - index) % row
+    _apply_brightness(base, have, p["low"] + (p["high"] - p["low"]) * max(0.0, 1.0 - behind * 0.45))
 
 
 def _apply_brightness(base, have, pct):
@@ -591,7 +591,7 @@ FX: dict[str, dict] = {
                   "needs": (("red", "green", "blue", "white", "amber", "uv",
                              "cyan", "magenta", "yellow"),),
                   "params": _COLOURP, "fn": _alternate},
-    "fan": {"label": "Fan", "group": "colour",
+    "fan": {"label": "Centre out", "group": "colour",
             "needs": (("red", "green", "blue", "white", "amber", "uv",
                        "cyan", "magenta", "yellow"),),
             "params": _COLOURP, "fn": _fan},
@@ -609,7 +609,7 @@ FX: dict[str, dict] = {
                   "params": _MOVE, "fn": _pan_sweep},
     "tilt_bounce": {"label": "Tilt bounce", "group": "position",
                     "needs": (TILT,), "params": _MOVE, "fn": _tilt_bounce},
-    "fan_pan": {"label": "Fan pan", "group": "position", "needs": (PAN,),
+    "fan_pan": {"label": "Open and close", "group": "position", "needs": (PAN,),
                 "params": _MOVE, "fn": _fan_pan},
     "range": {"label": "Move A → B", "group": "position", "needs": (("pan", "tilt"),),
               "params": _RANGE, "fn": _range},

@@ -5,7 +5,8 @@
 // or straight from point to point, at the movement's Size and Speed.
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, modal, toast, confirmBox } from "./ui.js";
+import { h, modal, toast } from "./ui.js";
+import { deleteSaved } from "./whereused.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SIZE = 240;
@@ -222,7 +223,7 @@ export function openShapeEditor(shape) {
   spin();
   const how = zone
     ? `The box is the ${zone} on the floor, seen from above: every beam draws this shape on it, wherever the light hangs.`
-    : `The box is what the light can reach round where it is aimed: ${deg}° each way (the movement's Size). Seen from behind the light - right is pan right, up is tilt up. The dot is the beam; the two tracks below are what the pan and the tilt motors do in one loop (${loopS} s at the Move tab's Speed).`;
+    : `The box is what the light can reach round where it is aimed: ${deg}° each way (the movement's Size). Seen from behind the light - right is pan right, up is tilt up. The dot is the beam; the two tracks below are what the pan and the tilt motors do in one loop (${loopS} s at the movement's speed).`;
   const body = h("div.shape-ed",
     h("div.shape-left", svg, now,
       h("div.shape-tracks", panT.box, tiltT.box),
@@ -240,9 +241,8 @@ export function openShapeEditor(shape) {
   };
   const close = modal({
     title: shape ? `Shape: ${shape.name}` : "New shape", body, wide: true,
-    foot: [shape ? h("button.btn.ghost", { onclick: async () => {
-      if (await confirmBox("Delete shape", `Delete “${shape.name}”?`, { ok: "Delete", danger: true })) { await run("shape_delete", { id: shape.id }, { toast: true }); close(); }
-    } }, "Delete") : null, h("span.grow"), h("button.btn", { onclick: () => save(false) }, "Save"),
+    foot: [shape ? h("button.btn.ghost", { onclick: () =>
+      deleteSaved("shape", shape.id, shape.name, async () => { await run("shape_delete", { id: shape.id }, { toast: true }); close(); }) }, "Delete") : null, h("span.grow"), h("button.btn", { onclick: () => save(false) }, "Save"),
     h("button.btn.primary", { title: "Save it and run it on the selected moving lights", onclick: () => save(true) }, "Save and run")].filter(Boolean),
     onClose: () => cancelAnimationFrame(raf),
   });
@@ -254,14 +254,5 @@ export function setShapeKnobs(fn) { knobsOf = fn; }
 /** Run a shape on the selected movers with the movement's knobs. */
 export function runShape(id) {
   const k = knobsOf();
-  return run("run_shape", { id, speed: k.speed, size: k.size, spread: k.spread, direction: k.direction, zone: k.zone }, { toast: true });
-}
-
-/** The Shapes row of the Effects tab. */
-export function shapesRow() {
-  return h("div.mv-row", h("span.k", "Shapes"), h("span.chip-row",
-    ...shapes().map((sh) => h("span.shape-chip",
-      h("button.chip", { title: `Run ${sh.name} (${sh.points.length} points) with the Size and Speed below`, onclick: () => runShape(sh.id) }, sh.name),
-      h("button.chip.ghost", { title: "Edit", onclick: () => openShapeEditor(sh) }, "✎"))),
-    h("button.chip", { title: "Draw a movement of your own", onclick: () => openShapeEditor(null) }, "+ New shape…")));
+  return run("run_shape", { id, speed: k.speed, size: k.size, spread: k.spread, direction: k.direction, zone: k.zone, beats: k.beats, space: k.space }, { toast: true });
 }

@@ -408,7 +408,7 @@ make one. There are nine kinds:
   this) or **Dark**.
 * **Colour**, and **Strobe** with its speed.
 * **Effects:** up to four at once, each with its own size and speed. Your own
-  moves and step effects are in the same list.
+  saved effects and step effects are in the same list.
 
 Or take the look from somewhere else: **What's on now** (what these lights show
 on stage, as it is) or **A saved look**. If you give it no name, it is called
@@ -491,7 +491,8 @@ A group is a set of lights you pick often (the back truss, the floor PARs).
 A palette is a colour, a position or a beam setting, saved once and used
 everywhere: cues and buttons point at it, so changing the palette changes
 every cue that uses it. A look is all of it together. The **Saved** tab keeps
-them in four rows: your looks, the colours, the positions and the beams. Each tile has its number (C1, P1, B1...) and its name; a colour
+them in five rows: your looks, the colours, the positions, the beams and the
+effects (effects you saved by name, step effects, and the paths you drew). Each tile has its number (C1, P1, B1...) and its name; a colour
 shows its colour, a beam its gobo.
 
 1. Select lights and set the look in the programmer.
@@ -502,7 +503,10 @@ shows its colour, a beam its gobo.
    on lights with no gobo wheel). Your saved colours, positions and beams are
    on the Colour, Position and Beam tabs too.
 4. To change it everywhere: set the new look, then right-click the palette →
-   **Update from the programmer**. **Rename…** and **Delete** are there too.
+   **Update from the programmer**. **Rename…** and **Delete…** are there too.
+5. **Where is this used?** is in the menu of anything saved, and of a group: it
+   lists every cue, button and song that plays it, and a tap goes there. Before
+   something in use is changed or deleted, the desk says what would change.
 
 ### Make it look like this (a photo)
 
@@ -543,21 +547,32 @@ picked.
 
 *Where:* Program → Effects
 
-One page for everything that runs: on the left what can run on the selected
-lights, on the right what is running now and the knobs of the one you picked.
+Every effect is made the same way: **what changes** (a row), **in which shape**
+(a tile that shows it moving), then beside them **how fast** and **how it
+spreads** over the lights.
 
-1. Select the lights, open **Effects** and tap one: it starts at once.
-   *Movements* (circle, sweep, figure 8, A → B, shapes of your own, roaming),
-   *Effects* by what they change (colour, level, beam, position), *Step
-   effects* from your own looks, and *Paint the rig* (gradients and patterns).
-2. The one you picked is at the top on the right, with its **Stop**, its order
-   through the room, its beat (**free**, or a round every beat, bar...) and its
-   knobs: size, speed, where it goes. What runs changes as you turn them.
-3. Under **Running** is everything that runs now, a line each: tap one to have
-   its knobs above. It says where an effect comes from: **Stop mine** leaves the ones of cues, buttons and the timeline
+1. Select the lights and tap a tile: it starts at once. Tap it again to stop
+   it. The rows are **Position** (circle, sweep, figure 8, A → B, a path of
+   your own), **Colour**, **Level**, **Beam** and **One value** (any one channel,
+   in a wave). Another tile in the same row takes over from the last one and
+   keeps its speed, beat and spread.
+2. On the right are the lights themselves, live, and the knobs. **How fast**:
+   seconds or a rate, or lock it to the beat (♩).
+3. **Spread**: drag across the picture of your lights. All the way left they
+   move together; in the middle one wave runs across them, at the right two.
+   **Runs** picks the way through the room: left to right, centre out, from
+   the stage out, round the room.
+4. Under them are the knobs only some effects have: the size, the colours it
+   goes through, the lowest and highest level, where a movement is drawn.
+5. **Also running** lists the rest: tap one for its knobs. An effect of a cue
+   or a button says so and is changed there. **Stop mine** leaves those
    running. The × on *Effects* at the programmer's foot does the same.
-4. **Save…** keeps it: it is recorded into cues, looks and buttons like
-   anything else, and **As one of my moves…** keeps a movement with its knobs.
+6. **Save…** keeps it: it is recorded into cues, looks and buttons like
+   anything else, and **As an effect…** keeps the effect with its knobs in
+   Saved, to play on any lights.
+
+Below the rows: **Roam**, the light's own programs, **New step effect…** (from
+your own looks) and *Paint the rig* (gradients and patterns).
 
 ### Timeline
 
@@ -785,7 +800,7 @@ venue; it's saved with the show.
    If the arrows move it the wrong way, that link has Invert / Swap; another
    spot is under **Use a different spot**.
 5. **Check.** Aim the whole rig at a spot (Position → room map, or a
-   palette like Fan out) and look at the floor. If the box said the marks
+   palette like Spread out) and look at the floor. If the box said the marks
    disagree by more than a few degrees, that light's height or position in
    the room is off: fix it in Arrange and line it up again.
 
@@ -844,7 +859,7 @@ group (lights added to the group later follow it). Rename it in Edit.
 **Stopping effects:** the foot of the programmer shows **Effects** with
 a ×: it stops the effects you started and leaves the lights' colour, level
 and position (and the effects of cues, buttons and the timeline) alone.
-The Effects tab's Running list says where each effect comes from; **Stop mine**
+The Effects tab's Also running list says where each effect comes from; **Stop mine**
 and **Stop all** are there too. **Clear all** no longer stops the effects
 of cues and buttons.
 
@@ -885,15 +900,15 @@ and settings are on its Laser or Special FX tab.
   *Bounce* goes there and back, *loop* starts from A again, *once* goes to
   B and stays.  Speed is seconds a trip (or on the beat).  The line under
   it says what will happen, and *Now:* shows where the first light points,
-  in degrees, live.  The arc and the wave take any number of degrees, not
-  only the chips.  *Lights: wave* spreads the start across the lights for
-  a smooth wave (½ wave, 2 waves, or any degrees).  On a multi-head light
+  in degrees, live.  The arc takes any number of degrees, not only the
+  chips.  *Spread* starts each light a little after the one before, for a
+  smooth wave.  On a multi-head light
   (a Wave 360) *Per head* gives each head its own tilt from → to.
 * **Head strip** (programmer, multi-head lights): each head's colour dot,
   *Copy 1 to all*, *Spread a gradient* from head 1 to the last, and on a
   light with a tilt per head a bar of tilt sliders in degrees and a *Wave*
   through the heads.
-* **Effects → Shapes.** Draw your own movement: key points round where
+* **Effects → Draw a path….** Draw your own movement: key points round where
   the lights aim, a smooth curve or straight lines, starting from a
   triangle, square, star, wave or zig-zag if you like. It runs with the
   movement's size, speed, direction and wave.
@@ -1564,8 +1579,14 @@ of the open tab (colour, pan / tilt, zoom, focus, iris, frost, gobo spin),
 with its value now; one the selected lights don't have is greyed in its
 place. Drag a cell sideways or scroll on it to change it - every selected
 light moves by the same share of its travel. **Fine**, or holding Shift,
-moves a tenth as far; arrow keys work too. **Fan…** spreads one value
-across the selection, from the first light to the last.
+moves a tenth as far; arrow keys work too. **Spread** turns
+the same drag into a fan: the value opens out over the selected lights
+instead of moving all of them, and each cell shows the lights as bars. Level
+and Hue join the row, so you can spread brightness or a rainbow the same way.
+Pick the shape (one end to the other, out from the centre, every other one, at
+random) and the order (across the room, or as you picked them); the lights
+follow at once. **No spread**, or a double-click on the value, puts every
+light back.
 
 **More universes:** Connect → Output → *More universes* sends any universe
 to a node of its own (one node per truss), over Art-Net or sACN. With sACN
@@ -1740,7 +1761,7 @@ in what took the evenings:
   movement on its lights, round the EFX's centre, its size and speed, one
   light after another if it was serial in QLC+. A circle is a circle and an
   eight a figure eight; a line is a pan sweep or a tilt bounce; a square, a
-  diamond or a leaf becomes a movement shape (Effects → Shapes).
+  diamond or a leaf becomes a path of your own (Effects, the Position row).
 - **Every RGB matrix** as its own cue list of one cue running the nearest
   pixel pattern (plasma, stripes, fill, balls, rings, sparkle, text...) in
   its colours over the lights of its QLC+ group. The group also tells each

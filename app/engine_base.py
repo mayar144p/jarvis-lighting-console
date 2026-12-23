@@ -93,7 +93,7 @@ UNDO_EXCLUDED = frozenset({
     "line_up_marks", "status", "undo", "redo", "cue_go", "cue_back", "cue_forward", "quick_fader", "show_templates", "beam_spot",
     # quick buttons are played, not edited: a flash is not an undo step
     "quick_press", "quick_release_all", "quick_rate", "group_flash", "quick_profile_use", "quick_alive",
-    "ready_check", "lights_plan", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info", "pod_list", "pod_save",
+    "ready_check", "lights_plan", "fx_pictures", "where_used", "show_versions", "show_export", "show_files", "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "song_follow", "standby", "standby_take", "standby_stop", "show_rename", "show_copy", "show_delete", "notice_seen", "osc_send", "timecode_ltc", "rdm_compare", "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "pad_info", "venue_info", "pod_list", "pod_save",
     # the timeline's transport is playing the show, not editing it
     "timeline_play", "timeline_pause", "timeline_stop", "timeline_seek",
     "blackout", "master", "playback_level", "playback_activate",
@@ -141,7 +141,7 @@ _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_l
                         "export_patch", "venue_info", "pod_list", "motion_get", "output_get", "recap", "media_get", "wall_size",
                         "fx_status", "ready_check", "show_versions", "show_export", "show_files", "rdm_compare",
                         "backup", "backup_now", "backup_shows", "hue", "hue_find", "hue_lights", "hue_flash",
-                        "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "lights_plan"})
+                        "venue_preview", "step_capture", "rig_pieces", "rig_report", "paperwork", "colour_cal_get", "lights_plan", "fx_pictures", "where_used"})
 
 # Actions where a run of calls is one intent, so they collapse into a
 # single step.  Only genuinely CONTINUOUS ones belong here: a value the
@@ -150,7 +150,7 @@ _READ_ONLY = frozenset({"show_templates", "status", "line_up_marks", "timecode_l
 # throw the first away.
 UNDO_COALESCE = frozenset({
     "set_intensity", "set_attribute", "set_colour", "set_position",
-    "set_address", "set_place", "aim_at", "nudge", "quick_xy",
+    "set_address", "set_place", "aim_at", "nudge", "spread", "quick_xy",
 })
 
 # --- channel roles ------------------------------------------------------
@@ -680,7 +680,7 @@ ACTIONS = (
     "record_cue", "record_palette", "remove_heads", "run_command",
     "run_fx", "save_show", "fx_available",
     "select_all", "select_group", "select_heads", "select_similar", "select_split",
-    "select_query", "select_step", "set_address", "rename_head", "fan",
+    "select_query", "select_step", "set_address", "rename_head", "fan", "spread", "fx_pictures", "where_used",
     "align", "distribute", "mirror", "export_patch",
     "set_limits", "clear_limits", "set_orient", "line_up", "get_limits", "flip", "mirror_pan", "select_step",
     "beam_spot", "keep_out_here", "stay_in", "room_fit",

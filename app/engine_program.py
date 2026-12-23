@@ -169,15 +169,11 @@ class ProgrammerMixin:
         thing you cannot run an effect on.
         """
         if name not in (None, ""):
-            if _truthy(_.get("replace")) and str(name).lower() in motion_mod.KINDS:
-                # the Effects tab changing a knob: the programmer's own movement on
-                # these lights is replaced, never stacked (the screen asking to
-                # stop it by number raced its own last update and missed it)
-                want = {int(n) for n in (heads if heads is not None else self.selected)}
-                mine = {f["id"] for f in self._programmer_fx()
-                        if not f.get("live") and f.get("lib") in motion_mod.ALL_KINDS
-                        and set(f.get("heads") or []) & want}
-                self.fx = [f for f in self.fx if f["id"] not in mine]
+            if _truthy(_.get("replace")):
+                # the Effects tab: another shape of the same thing takes over on
+                # these lights, never stacked (the screen asking to stop it by
+                # number raced its own last update and missed it)
+                self._fx_make_way({"lib": str(name).lower()}, heads)
             return self._a_run_fx_named(
                 str(name).lower(), params, duration, heads, group,
                 across=_truthy(_.get("across")))
@@ -236,6 +232,8 @@ class ProgrammerMixin:
             d = num(duration, 0.0)
             dur = min(d, 86400.0) if d > 0 else None
 
+        if _truthy(_.get("replace")):
+            self._fx_make_way({"role": role}, wanted)
         self._fx_seq += 1
         row = {"id": self._fx_seq, "role": role, "kind": name,
                "speed": hz, "spread": spread_deg,
@@ -246,6 +244,32 @@ class ProgrammerMixin:
         self.fx.append(row)
         return {"fx": row["id"], "heads": len(wanted),
                 "summary": f"{name} {role} fx on {len(wanted)} head(s)"}
+
+    def _fx_changes(self, row: dict) -> str:
+        """What a running effect changes, in one word: position, colour,
+        intensity, or the one beam channel it drives."""
+        if row.get("pix"):
+            return "colour"
+        if row.get("steps"):
+            return "steps"
+        if row.get("role"):
+            fam = self._family(row["role"])
+            return fam if fam != "beam" else str(row["role"])
+        lib = "roam" if row.get("roam") else str(row.get("lib") or "")
+        fam = self._fx_family(lib)
+        if fam != "beam":
+            return fam
+        needs = (fxlib_mod.FX.get(lib) or {}).get("needs") or ((lib,),)
+        return str(needs[0][0])
+
+    def _fx_make_way(self, row: dict, heads=None) -> None:
+        """Stop the programmer's own effects that change the same thing on
+        these lights (a button's, a cue's and the timeline's stay)."""
+        want = {int(n) for n in (heads if heads is not None else self.selected)}
+        what = self._fx_changes(row)
+        mine = {f["id"] for f in self._programmer_fx() if not f.get("live")
+                and set(f.get("heads") or []) & want and self._fx_changes(f) == what}
+        self.fx = [f for f in self.fx if f["id"] not in mine]
 
     def _a_run_fx_named(self, name: str, params, duration, heads,
                          group, across: bool = False) -> dict:
@@ -845,9 +869,10 @@ class ProgrammerMixin:
                         self._fx_gate(by_no.get(head_no), vals)
                         o.setdefault(head_no, {}).update(vals)
                 continue
+            spatial = self._space_index(row, heads)
             for i, head_no in enumerate(heads):
-                cycles = fxmod.cycles_for(elapsed, row["speed"], row["phase"],
-                                          row["spread"], i, count)
+                cycles = fxmod.cycles_for(elapsed, row["speed"], row["phase"], row["spread"],
+                                          spatial.get(head_no, i) if spatial else i, count)
                 value = fxmod.fx_value(row["kind"], cycles, row["base"],
                                        row["depth"] * float(self.__dict__.get("_sound_size", 1.0)),
                                        seed=row["id"] * 1000 + head_no,
@@ -1083,7 +1108,7 @@ class ProgrammerMixin:
                         self._a_aim_at(x=float(h.get("x") or 0), y=0.0, z=float(h.get("z") or 0), heads=[n])
                 one("Down", movers, down)
                 one("Out", movers, lambda: self._a_aim_at(x=0.0, y=1.5, z=depth))
-                one("Fan out", movers, lambda: self._a_aim_spot(formation="fan"))
+                one("Spread out", movers, lambda: self._a_aim_spot(formation="fan"))
                 one("Cross", movers, lambda: self._a_aim_spot(formation="cross"))
             else:
                 zooms = heads_with("zoom")

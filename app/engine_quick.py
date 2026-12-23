@@ -243,7 +243,7 @@ class QuickMixin:
         if kind == "move":
             mid = str(raw.get("move") or "")
             if not mid:
-                raise ValueError("a move button needs one of My moves")
+                raise ValueError("a saved-effect button needs one of the saved effects")
             btn["move"] = mid
         if kind in ("sfx", "fog", "laser") and raw.get("seconds") not in (None, ""):
             btn["seconds"] = _fclamp(raw.get("seconds"), 0.2, 600)
@@ -1424,13 +1424,11 @@ class QuickMixin:
 
     MOVE_ROLES = ("pan", "tilt")
 
-    @staticmethod
-    def _button_moves(btn: dict) -> bool:
+    def _button_moves(self, btn: dict) -> bool:
         """Does the button run a movement (it drives pan / tilt itself)?"""
-        if btn.get("kind") == "move":
-            return True
-        names = [btn.get("fx")] if btn.get("kind") == "fx" else [i.get("name") for i in btn.get("fx_list") or []]
-        return any(n and (n in motion_mod.ALL_KINDS or n == "roam" or str(n).startswith(("shape:", "move:"))) for n in names)
+        names = [f"move:{btn.get('move')}"] if btn.get("kind") == "move" else \
+            [btn.get("fx")] if btn.get("kind") == "fx" else [i.get("name") for i in btn.get("fx_list") or []]
+        return any(n and self._fx_family(str(n)) == "position" for n in names)
 
     def _quick_move_item(self, item: dict) -> dict | None:
         """An effect on a button as it runs: "move:ID" becomes that one of My
@@ -1451,7 +1449,7 @@ class QuickMixin:
             return None
         cache = self.__dict__.setdefault("_pic_cache", {})
         groups = [(g["n"], tuple(g.get("heads") or ())) for g in self.groups]
-        key = (self.patch_rev, hash(tuple(groups)), hash(repr(btn)), len(self.moves))
+        key = (self.patch_rev, hash(tuple(groups)), hash(repr(btn)), tuple((m["id"], m["lib"]) for m in self.moves))
         hit = cache.get(btn["id"])
         if hit and hit[0] == key:
             return hit[1]
@@ -1512,7 +1510,7 @@ class QuickMixin:
         return out
 
     # what each programmer action changes, for the hold lock
-    _HOLD_MOVE = frozenset({"set_position", "aim_at", "aim_spot", "nudge", "fan", "move_play", "roam",
+    _HOLD_MOVE = frozenset({"set_position", "aim_at", "aim_spot", "nudge", "fan", "roam",
                             "run_shape", "move_range", "follow_set"})
     _HOLD_COLOUR = frozenset({"set_colour", "chase_colours", "run_gradient", "run_media"})
     _COLOUR_ROLES = frozenset({"red", "green", "blue", "white", "amber", "uv", "lime", "cyan", "magenta",
@@ -1525,7 +1523,11 @@ class QuickMixin:
         if not self.quick_active:
             return
         touch: set = set()
-        if name in self._HOLD_MOVE:
+        if name == "spread":
+            what = str(params.get("attribute") or "level").lower()
+            role = _attr_role(what)
+            touch = {"_colour"} if what in ("colour", "hue") or role in self._COLOUR_ROLES else {role or what}
+        elif name in self._HOLD_MOVE:
             touch = set(self.MOVE_ROLES)
         elif name in self._HOLD_COLOUR:
             touch = {"_colour"}
@@ -1533,6 +1535,9 @@ class QuickMixin:
             role = _attr_role(params.get("attribute") or params.get("role") or "")
             if role:
                 touch = {"_colour"} if role in self._COLOUR_ROLES else {role}
+        elif name == "move_play" and self._fx_family(f"move:{params.get('id')}") != "beam":
+            touch = {"position": set(self.MOVE_ROLES), "colour": {"_colour"},
+                     "intensity": {"dimmer"}}[self._fx_family(f"move:{params.get('id')}")]
         elif name == "run_fx" and str(params.get("name") or "").lower() in motion_mod.ALL_KINDS:
             touch = set(self.MOVE_ROLES)
         elif name == "run_fx" and fxlib_mod.FX.get(str(params.get("name") or "").lower(), {}).get("group") == "colour":
@@ -1588,7 +1593,10 @@ class QuickMixin:
     def _fx_family(self, name: str) -> str:
         if str(name).startswith("pix:"):
             return "colour"             # a painting: colour, pixel by pixel
-        if name in motion_mod.ALL_KINDS or name == "roam" or str(name).startswith(("shape:", "move:")):
+        if str(name).startswith("move:"):
+            mv = next((m for m in self.moves if m["id"] == str(name)[5:]), None)
+            name = mv["lib"] if mv else "circle"
+        if name in motion_mod.ALL_KINDS or name == "roam" or str(name).startswith("shape:"):
             return "position"
         grp = (fxlib_mod.FX.get(name) or {}).get("group")
         return {"colour": "colour", "dimmer": "intensity"}.get(grp, "beam")

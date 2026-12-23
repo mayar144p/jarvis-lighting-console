@@ -434,10 +434,10 @@ function addClip(tr, t, ev, existing = null) {
     menu(anchor, buttons.map((b) => ({ label: b.label, hint: `${b.kind} · page ${b.page}`,
       run: () => save({ button: b.id, dur: existing ? existing.dur : +(beat()).toFixed(3) }) })));
   } else if (tr.kind === "fx") {
-    // the effects, and the show's own saved moves (My moves) with their settings
+    // the effects, and the show's own saved effects with their settings
     const moves = (state.snap && state.snap.moves) || [];
     const fx = h("select.select", h("optgroup", { label: "Effects" }, ...FX.map(([k, l]) => h("option", { value: k }, l))),
-      moves.length ? h("optgroup", { label: "My moves" }, ...moves.map((m) => h("option", { value: "move:" + m.id }, m.name))) : null);
+      moves.length ? h("optgroup", { label: "Your saved effects" }, ...moves.map((m) => h("option", { value: "move:" + m.id }, m.name))) : null);
     const who = h("select.select", ...TARGETS.map(([k, l]) => h("option", { value: k }, l)),
       ...((state.snap && state.snap.groups) || []).map((g) => h("option", { value: "g" + g.n }, "Group: " + g.name)));
     const dur = h("input", { type: "number", min: 0.1, step: 0.5, value: existing ? existing.dur : +(beat() * 16).toFixed(2) });

@@ -330,8 +330,12 @@ const STEPS = [
   ["02-select-all", async (p) => { const { post } = await setup(p); await post("select_all"); await p.waitForTimeout(600); }],
   ["03-level", tab("colour"), { click: "#level" }],
   ["04-colour", tab("colour"), { click: '.tab-pane[data-pane="colour"]' }],
+  ["04a-spread", async (p) => { await p.click(".pv-spread"); await p.waitForTimeout(400); }, { click: "#prog-wheels" }],
+  ["04b-spread-off", async (p) => { if (await p.locator(".pv-spread.on").count()) await p.click(".pv-spread"); await p.waitForTimeout(200); }],
   ["05-beam", tab("beam"), { click: '.tab-pane[data-pane="beam"]' }],
   ["06-fx", tab("fx"), { click: '.tab-pane[data-pane="fx"]' }],
+  ["06a-fx-knobs", async (p) => { await tab("fx")(p); await p.click('.fx-card[data-fx="rainbow"]:not(.on)', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(700); }],
+  ["06b-fx-stop", async (p) => { const { post } = await setup(p); await post("stop_fx"); await p.waitForTimeout(300); }],
   ["07-palettes", tab("desk"), { click: '.tab-pane[data-pane="desk"]' }],
   ["08-rig-tools", async (p) => { await closeAll(p); await sel(H.movers)(p); await mod(p, "rigtools.js", "openLimits"); await p.waitForTimeout(500); }, { click: ".modal-scrim:last-of-type .modal" }],
   // (the step before leaves its window open: the click-through puts each step back after)

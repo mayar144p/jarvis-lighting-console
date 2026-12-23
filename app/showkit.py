@@ -27,9 +27,9 @@ PAGES = ("Default", "Show", "Colours", "Intensity", "Shoutout")
 STANDARD = (("Red", "#ff0000"), ("Blue", "#0000ff"), ("Green", "#00ff00"), ("White", "#ffffff"),
             ("Magenta", "#ff00ff"), ("Pink", "#ff4fa0"), ("Amber", "#ffbf00"), ("Yellow", "#ffff00"),
             ("Orange", "#ff6a00"), ("Cyan", "#00ffff"), ("UV", "#5b2bff"))
-MOVES_SHOW = (("circle", "Circle"), ("figure_eight", "Figure 8"), ("pan_sweep", "Sweep"), ("fan_pan", "Fan"))
+MOVES_SHOW = (("circle", "Circle"), ("figure_eight", "Figure 8"), ("pan_sweep", "Sweep"), ("fan_pan", "Open and close"))
 COLOUR_FX = (("colour_chase", "Colour chase"), ("rainbow", "Rainbow"), ("breathe", "Breathe"),
-             ("dimmer_chase", "Dimmer chase"), ("fan", "Fan colours"))
+             ("dimmer_chase", "Dimmer chase"), ("fan", "Centre out"))
 NAV_TINT = "#b8862b"           # the page buttons: one warm colour, like the operator's own
 
 

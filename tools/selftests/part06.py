@@ -1357,8 +1357,9 @@ def test_motion() -> None:
     js = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("tidy: an 'In the programmer' bar, FX tab without movements, keyed Stop / Record",
-          '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in pj and "runningKey" in pj and "looksKey" in pj
+          '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in ej and "runKey" in ej and "looksKey" in pj
           and 'id="prog-in"' in html and 'data-tab="tools"' not in html and 'id="fx-more"' in html, "")
     check("the Move tab has a laser safe zone", "Laser safe zone" in js and '"laser_size", "max"' in js, "")
     check("moving lights: spots, nudge, movement tiles, the speed of all, range",

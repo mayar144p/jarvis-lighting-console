@@ -59,7 +59,7 @@ def spread_cycles(spread_deg: float, index: int, count: int) -> float:
     """Phase offset in cycles for head `index` of `count` under a spread."""
     if count <= 1:
         return 0.0
-    deg = float(spread_deg) % 360.0
+    deg = float(spread_deg)            # (360 = one whole wave across the lights)
     return deg * float(index) / float(count) / 360.0
 
 

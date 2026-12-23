@@ -1,4 +1,4 @@
-// Step effects in the FX tab: effects made of your own looks.  Take a step
+// Step effects: effects made of your own looks (saved in Saved > Effects).  Take a step
 // from the programmer (the look the selected lights have now) or from a
 // palette, give each step a time and a crossfade, pick a curve and how far
 // the lights are spread round the cycle; save it with the show and run it
@@ -6,28 +6,8 @@
 import { act } from "./api.js";
 import { run } from "./actions.js";
 import { state, on } from "./store.js";
-import { $, h, modal, toast, confirmBox } from "./ui.js";
+import { $, h, modal, toast } from "./ui.js";
 import { renderPix } from "./pixpanel.js";
-
-const list = () => (state.snap && state.snap.step_fx) || [];
-let key = "";
-
-export function renderStepFx(force = false) {
-  const box = $("#stepfx-list");
-  if (!box) return;
-  const k = JSON.stringify(list());
-  if (!force && k === key) return;
-  key = k;
-  box.replaceChildren(
-    ...list().map((f) => h("div.fx-run",
-      h("b", f.name), h("small", `${f.steps.length} steps · ${f.steps.reduce((a, s) => a + s.time, 0).toFixed(1)} s`),
-      h("button.btn.small", { onclick: () => run("step_fx_run", { id: f.id }, { toast: true }) }, "Run"),
-      h("button.btn.small.ghost", { onclick: () => openStepEditor(f) }, "Edit"),
-      h("button.btn.small.ghost", { title: "Delete", onclick: async () => {
-        if (await confirmBox("Delete step effect", `Delete “${f.name}”?`, { ok: "Delete", danger: true })) run("step_fx_delete", { id: f.id }, { toast: true });
-      } }, "×"))),
-    h("button.btn.small", { onclick: () => openStepEditor(null) }, "+ New step effect…"));
-}
 
 function paletteOptions() {
   const pals = (state.snap && state.snap.palettes) || {};
@@ -107,7 +87,7 @@ export function openStepEditor(existing) {
 }
 
 export function initStepFx() {
-  on("snapshot", () => { renderStepFx(); renderPix(); });
-  renderStepFx(true);
+  $("#stepfx-new").addEventListener("click", () => openStepEditor(null));
+  on("snapshot", () => renderPix());
   renderPix(true);
 }

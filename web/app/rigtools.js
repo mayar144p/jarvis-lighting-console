@@ -1,7 +1,4 @@
 // The rig tools, each where it is wanted rather than on a tab of its own:
-//  * Fan - the value bar's Fan… key: one value spread across the selection,
-//    from the first light to the last (or the other way, from the centre
-//    out, into the centre, at random).
 //  * Limits and orientation - each light's menu and the side panel's tools:
 //    how far an attribute may go, which way pan and tilt run, line up.
 //  * The selection's shortcuts - the Lights ⋯: the same type as the
@@ -25,41 +22,6 @@ function pick(id, roles, cur) {
   const s = h("select.select#" + id, ...roles.map((r) => h("option", { value: r }, r)));
   if (cur && roles.includes(cur)) s.value = cur;
   return s;
-}
-const choice = (id, list) => h("select.select#" + id, ...list.map(([v, l]) => h("option", { value: v }, l)));
-const LEVELS = new Set(["dimmer", "intensity"]);
-
-/** Fan: spread one value across the selected lights. */
-export function openFan(attr = "") {
-  const heads = selected();
-  if (heads.length < 2) { toast("Select two lights or more to fan a value across them"); return; }
-  const roles = rolesOf(heads);
-  if (!roles.length) { toast("The selected lights have nothing to fan"); return; }
-  const what = pick("fan-attr", roles, attr || (roles.includes("dimmer") ? "dimmer" : roles[0]));
-  const lo = h("input.num#fan-lo", { type: "number", placeholder: "first" });
-  const hi = h("input.num#fan-hi", { type: "number", placeholder: "last" });
-  const range = h("small.muted");
-  const showRange = () => { range.textContent = LEVELS.has(what.value) ? "a level: 0-100" : "a channel: 0-255"; };
-  what.addEventListener("change", showRange);
-  showRange();
-  const how = choice("fan-mode", [["normal", "First light to last"], ["reverse", "Last light to first"], ["centre_out", "From the centre out"],
-    ["into_centre", "Into the centre"], ["random", "At random"]]);
-  const by = choice("fan-by", [["order", "In the order you picked them"], ["position", "Left to right on the stage"]]);
-  let close = () => {};
-  const go = async () => {
-    if (lo.value === "" || hi.value === "") { toast("Give the first and the last light's value"); return; }
-    const r = await run("fan", { attribute: what.value, from_value: +lo.value, to_value: +hi.value, mode: how.value, by: by.value }, { toast: true });
-    if (r.ok) close();
-  };
-  close = modal({
-    title: "Fan a value",
-    body: h("div.rig-form",
-      h("p.muted.small", `One value spread across the ${heads.length} selected lights - a warm-to-cool sweep, movers fanned out.`),
-      field("Attribute", what),
-      h("div.rig-pair", field("First light", lo), field("Last light", hi), range),
-      h("div.rig-pair", field("Which way", how), field("Their order", by))),
-    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: go }, "Fan")],
-  });
 }
 
 /** Limits and orientation of some lights (the selection by default). */

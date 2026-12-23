@@ -4,7 +4,10 @@ import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
 import { paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
-import { knob, SPEED_PRESETS, TURN_PRESETS, SIZE_PRESETS } from "./speedpick.js";
+import { renderSavedFx, saveEffect } from "./savedfx.js";
+import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
+import { MOVE_FX, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
+import { wake } from "./fxpicture.js";
 import { createPicker, rgbToHex } from "./picker.js";
 import { openCueDialog, openLightTest } from "./dialogs.js";
 import { icon } from "./icons.js";
@@ -24,8 +27,6 @@ let intFader = null;
 let picker = null;
 let attrState = null;
 let attrTimer = 0;
-let fxAvailable = null;
-let fxChosen = null;
 
 const sel = () => selected();
 const hasSel = () => sel().length > 0;
@@ -923,11 +924,6 @@ function attrRow(a, heads = null) {
 // A Wave 360 has four heads (four tilts, four colour cells) on one address.
 // Pick heads here and colour / attribute changes go to just those; "All"
 // is the whole light again.
-function headCount(hd) {
-  const n = {};
-  for (const r of hd.map || []) if (!/_fine$|^unused$|^raw$/.test(r)) n[r] = (n[r] || 0) + 1;
-  return Math.max(0, ...Object.values(n).filter((c) => c > 1));
-}
 let cellsKey = "";
 let cellsSel = "";
 
@@ -1043,10 +1039,7 @@ const GROUP_OF = (() => {
   for (const r of ["gobo", "gobo_rot", "prism", "zoom", "focus", "frost", "iris"]) m[r] = "beam";
   return m;
 })();
-const MOVE_FX = new Set(["circle", "figure_eight", "pan_sweep", "tilt_bounce", "fan_pan", "range"]);
 let progInKey = "";
-let fxGridKey = "";
-let runningKey = "";
 let looksKey = "";
 
 function renderProgIn() {
@@ -1251,243 +1244,6 @@ export async function makeHoldButton() {
   if (r.ok) toast(r.summary, "ok", 6000);
 }
 
-// --------------------------------------------------------------- effects
-async function loadFx() {
-  if (!hasSel()) { fxAvailable = null; renderFx(); return; }
-  const r = await run("fx_available", { heads: sel() }, { silentError: true });
-  fxAvailable = r.ok ? r : null;
-  renderFx();
-}
-
-const FX_FAMS = { colour: "Colour", dimmer: "Level", beam: "Beam", position: "Position" };
-function renderFx() {
-  const grid = $("#fx-grid");
-  if (!fxAvailable) {
-    fxGridKey = "";
-    grid.replaceChildren(h("p.muted.small", "Select lights to see the effects they can run."));
-    $("#fx-params").replaceChildren();
-  } else {
-    const list = (fxAvailable.available || []).filter((fx) => !MOVE_FX.has(fx.name));
-    const key = JSON.stringify([list.map((fx) => fx.name), fxChosen, fxAcross, selectionHeads().map((x) => x.head_no)]);
-    if (key !== fxGridKey) {               // redraw only on change: keeps the cards clickable
-      fxGridKey = key;
-      const card = (fx) => h("button.fx-card" + (fxChosen === fx.name ? ".on" : ""), {
-        title: "Run " + fx.label, onclick: () => startFx(fx) }, h("b", fx.label));
-      grid.replaceChildren(...[...new Set([...Object.keys(FX_FAMS), ...list.map((fx) => fx.group)])]
-        .map((k) => [k, list.filter((fx) => fx.group === k)]).filter(([, of]) => of.length)
-        .map(([k, of]) => h("div.fx-fam", { dataset: { fam: k } }, h("span.k", FX_FAMS[k] || k), h("div.fx-cards", ...of.map(card)))),
-      selectionHeads().some((x) => headCount(x) > 1) ? h("button.chip.fx-across" + (fxAcross ? ".on" : ""), {
-        title: "Run the effect across each light's own heads (a Wave 360's four cells) as if each were a light",
-        onclick: () => { fxAcross = !fxAcross; fxGridKey = ""; renderFx(); } }, "Across each light's heads") : null);
-    }
-  }
-  renderRunning();
-  pickSide();
-  const attrs = new Set();
-  for (const hd of selectionHeads()) for (const r of hd.map || []) if (!["raw", "unused"].includes(r) && !r.endsWith("_fine")) attrs.add(r);
-  const lfo = $("#lfo-attr");
-  const cur = lfo.value;
-  lfo.replaceChildren(...[...attrs].sort().map((r) => h("option", { value: r }, r)));
-  if (cur && attrs.has(cur)) lfo.value = cur;
-}
-
-let fxAcross = false;
-
-/** The knobs beside the effects: a movement's ("move") or an effect's ("fx")
- *  - the one picked last - or one tapped in the Running list ("run"). */
-let fxPicked = null;                       // that one's id, while it runs
-export function fxSide(pick, id = null) {
-  fxPicked = id;
-  const el = $("#fxp");
-  if (el) el.dataset.pick = pick;
-  renderRunning();
-}
-// lights that can't move have no movement to set
-function pickSide() {
-  if (fxPicked !== null) return;
-  const moves = selectionHeads().some((x) => (x.map || []).some((r) => r === "pan" || r === "tilt"));
-  const now = $("#fxp").dataset.pick;
-  const want = !moves ? "fx" : !fxChosen ? "move" : now === "run" ? "fx" : now;
-  if (want !== now) fxSide(want);
-}
-
-// Your own colours for a colour effect (and Breathe): the colours it goes
-// through, in order - none chosen, every colour the light can make.  Kept
-// per effect between runs.
-const COLOUR_FX = new Set(["rainbow", "colour_chase", "alternate", "fan", "breathe"]);
-const FX_SWATCHES = [["#ff0000", "Red"], ["#ff6a00", "Orange"], ["#ffd000", "Yellow"], ["#00ff00", "Green"], ["#00ffff", "Cyan"],
-  ["#0040ff", "Blue"], ["#7a00ff", "Purple"], ["#ff00ff", "Magenta"], ["#ff4fa0", "Pink"], ["#ffffff", "White"]];
-const FX_COLS_KEY = "haze.fxColours";
-function fxColours(name) {
-  try { return (JSON.parse(localStorage.getItem(FX_COLS_KEY) || "{}")[name] || []).slice(0, 8); } catch { return []; }
-}
-function setFxColours(name, cols) {
-  try {
-    const all = JSON.parse(localStorage.getItem(FX_COLS_KEY) || "{}");
-    all[name] = cols;
-    localStorage.setItem(FX_COLS_KEY, JSON.stringify(all));
-  } catch { /* private window */ }
-}
-function colourPicker(fx, params, mine) {
-  const box = h("div.fx-cols");
-  const apply = (cols) => {
-    setFxColours(fx.name, cols);
-    params.colours = cols;
-    for (const f of mine()) run("fx_tweak", { id: f.id, params: { colours: cols } }, { silentError: true });
-    draw();
-  };
-  const draw = () => {
-    const cols = fxColours(fx.name);
-    const custom = h("input", { type: "color", value: "#ff00aa", "aria-label": "Any colour",
-      onchange: (e) => { if (cols.length < 8) apply([...cols, e.target.value]); } });
-    box.replaceChildren(
-      h("div.fx-cols-head", h("b", "Colours"),
-        h("span.muted.small", cols.length ? (fx.name === "breathe" ? "a new one each breath, in this order"
-          : fx.name === "fan" ? "from the middle out, in this order" : "in this order")
-          : fx.name === "breathe" ? "none: it breathes in the colour the lights have"
-          : "none chosen: every colour the light can make"),
-        cols.length ? h("button.btn.small.ghost", { title: "Back to every colour the light can make", onclick: () => apply([]) }, "Clear") : null),
-      h("div.fx-cols-row",
-        ...cols.map((c, i) => h("button.fx-col.on", { style: `--c:${c}`, title: "Take this colour out", "aria-label": `Take colour ${i + 1} out`,
-          onclick: () => apply(cols.filter((_, j) => j !== i)) }, h("span", String(i + 1)))),
-        cols.length < 8 ? h("span.fx-cols-add", h("span.muted.small", cols.length ? "add" : "pick"),
-          ...FX_SWATCHES.map(([c, n]) => h("button.fx-col", { style: `--c:${c}`, title: `Add ${n}`, "aria-label": `Add ${n}`, onclick: () => apply([...cols, c]) })),
-          h("label.fx-col.fx-col-any", { title: "Add any colour" }, "+", custom)) : h("span.muted.small", "8 at most")));
-  };
-  draw();
-  return box;
-}
-
-function startFx(fx) {
-  fxChosen = fx.name;
-  const params = {};
-  for (const p of fx.params || []) params[p.key] = p.default;
-  if (COLOUR_FX.has(fx.name) && fxColours(fx.name).length) params.colours = fxColours(fx.name);
-  drawParams(fx, params);
-  fxSide("fx");
-  run("run_fx", { name: fx.name, params, heads: sel(), across: fxAcross }, { toast: true }).then(() => renderFx());
-}
-
-function drawParams(fx, params) {
-  // its other knobs (speed is just above, once it runs): tap or type, and
-  // the running effect changes as it runs - no restart, no jump
-  const mine = () => ((state.snap && state.snap.fx) || []).filter((f) => f.lib === fx.name && (f.from || "programmer") === "programmer");
-  $("#fx-params").replaceChildren(COLOUR_FX.has(fx.name) ? colourPicker(fx, params, mine) : "", ...(fx.params || []).filter((p) => !["phase", "speed"].includes(p.key)).map((p) => knob({
-    label: p.label.replace(/^./, (c) => c.toUpperCase()), value: params[p.key] ?? p.default, min: p.min, max: p.max,
-    step: { add: Math.max(0.01, +((p.max - p.min) / 20).toPrecision(2)) }, halves: false,
-    onSet: (v) => {
-      params[p.key] = v;
-      for (const f of mine()) run("fx_tweak", { id: f.id, params: { [p.key]: v } }, { silentError: true });
-    },
-  })));
-}
-
-// A running effect's speed (and a movement's size), as taps and a number:
-// changed while it runs, carrying on from where it is
-const isMove = (f) => f.lib in MOVE_SET || f.lib === "shape";
-const MOVE_SET = Object.fromEntries([...MOVE_FX].map((k) => [k, 1]));
-const fxSpeed = (f) => +((f.params && f.params.speed) ?? f.speed ?? 1);
-function fxKnobs(f) {
-  if (f.steps || f.lib === "roam" || fxBeats(f)) {
-    return fxBeats(f) ? h("p.muted.small.fx-locked", "Locked to the beat - set it back to free to change its speed here") : null;
-  }
-  const tweak = (args) => run("fx_tweak", { id: f.id, ...args }, { silentError: true });
-  if (isMove(f)) {
-    return h("div.fx-knobs",
-      knob({ label: "Speed", unit: "s / turn", value: +(1 / Math.max(0.005, fxSpeed(f))).toFixed(1), min: 0.5, max: 200,
-        presets: TURN_PRESETS, invert: true, minusTitle: "Faster (fewer seconds)", plusTitle: "Slower (more seconds)",
-        onSet: (v) => tweak({ speed: +(1 / v).toFixed(4) }) }),
-      knob({ label: "Size", unit: "°", value: +((f.params && f.params.size) || 20), min: 1, max: 270, presets: SIZE_PRESETS,
-        halves: false, onSet: (v) => tweak({ size: v }) }));
-  }
-  return h("div.fx-knobs", knob({ label: "Speed", unit: "×", value: fxSpeed(f), min: 0.01, max: 20, presets: SPEED_PRESETS,
-    minusTitle: "Slower", plusTitle: "Faster", onSet: (v) => tweak({ speed: v }) }));
-}
-
-// Lock a running effect to the beat clock: one cycle per 1, 2, 4 ... beats,
-// in phase with the bar - or free, on its own speed.
-const fxBeats = (f) => (f.params && f.params.beats) || f.beats || 0;
-function beatSelect(f) {
-  const sel = h("select.select.fx-beats", { title: "Lock it to the beat: one cycle every … (the tempo in the top bar)" },
-    h("option", { value: 0 }, "free"),
-    ...[[0.25, "¼ beat"], [0.5, "½ beat"], [1, "1 beat"], [2, "2 beats"], [4, "1 bar"], [8, "2 bars"], [16, "4 bars"], [32, "8 bars"]]
-      .map(([v, l]) => h("option", { value: v }, "♩ " + l)));
-  sel.value = String(fxBeats(f));
-  sel.addEventListener("change", () => run("fx_beats", { id: f.id, beats: +sel.value }, { toast: true }));
-  return sel;
-}
-
-// Run it through the room by where the lights are, not by their numbers
-const SPACES = [["", "in light order"], ["left-right", "→ left to right"], ["right-left", "← right to left"],
-  ["stage-out", "↓ from the stage out"], ["back-in", "↑ back to the stage"], ["up", "bottom to top"], ["down", "top to bottom"],
-  ["centre-out", "◎ centre out"], ["outside-in", "outside in"], ["around", "↻ round the room"]];
-const fxSpace = (f) => (f.params && f.params.space) || "";
-function spaceSelect(f) {
-  const sel = h("select.select.fx-beats", { title: "Which way it runs through the room (by where the lights are)" },
-    ...SPACES.map(([v, l]) => h("option", { value: v }, l)));
-  sel.value = fxSpace(f);
-  sel.addEventListener("change", () => run("fx_space", { id: f.id, space: sel.value || null }, { toast: true }));
-  return sel;
-}
-
-// a movement on the selected lights has its speed and size in the knobs
-// under it (movepanel.js): not twice
-const knobsBeside = (f) => isMove(f) && ($("#fxp") || { dataset: {} }).dataset.pick === "move" && (f.heads || []).some((n) => sel().includes(n));
-const isMine = (f) => (f.from || "programmer") === "programmer";
-const fxName = (f) => f.label || `${f.kind || "wave"} ${f.role || ""}`;
-
-// the running one whose knobs show: the one tapped in the list, else the
-// movement on the selected lights, or the effect started last
-function pickedRun(list) {
-  const own = list.filter(isMine);
-  const kept = own.find((f) => f.id === fxPicked);
-  if (kept) return kept;
-  fxPicked = null;
-  return own.find(($("#fxp") || { dataset: {} }).dataset.pick === "move" ? knobsBeside : (f) => fxChosen && f.lib === fxChosen) || null;
-}
-
-/** Tapped in the Running list: its knobs. */
-function pickRun(f) {
-  const lib = ((fxAvailable && fxAvailable.available) || []).find((x) => x.name === f.lib);
-  if (isMove(f) && (f.heads || []).some((n) => sel().includes(n))) fxSide("move", f.id);
-  else if (lib && !isMove(f)) { fxChosen = lib.name; drawParams(lib, { ...f.params }); fxSide("fx", f.id); }
-  else fxSide("run", f.id);
-  renderFx();
-}
-
-function renderRunning(force = false) {
-  const list = (state.snap && state.snap.fx) || [];
-  const box = $("#fx-running");
-  const pick = ($("#fxp") || { dataset: {} }).dataset.pick;
-  const cur = pickedRun(list);
-  // redraw only when the list changes: rebuilt on every live update, Stop
-  // flickered and a click could land on a button already replaced
-  const key = JSON.stringify([pick, cur && cur.id, fxChosen, list.map((f) => [f.id, f.label, f.kind, f.role, f.from, (f.heads || []).length, fxBeats(f), fxSpace(f),
-    fxSpeed(f).toPrecision(3), f.params && f.params.size, knobsBeside(f)])]);
-  if (!force && key === runningKey) return;
-  runningKey = key;
-  const lights = (f) => `${(f.heads || []).length} light${(f.heads || []).length === 1 ? "" : "s"}`;
-  const stop = (f) => h("button.btn.small", { "aria-label": `Stop ${fxName(f)}`, onclick: () => run("stop_fx", { id: f.id }) }, "Stop");
-  // the one picked: how it runs, and its speed
-  const chosen = pick === "fx" && ((fxAvailable && fxAvailable.available) || []).find((x) => x.name === fxChosen);
-  $("#fx-now").replaceChildren(...(cur ? [
-    h("header.fx-now-h", h("h3", fxName(cur)), h("small.muted", lights(cur)), stop(cur)),
-    h("div.fx-how", cur.lib ? spaceSelect(cur) : null, beatSelect(cur)),
-    knobsBeside(cur) && !fxBeats(cur) ? null : fxKnobs(cur)].filter(Boolean)
-    : pick === "move" ? [] : [h("h3", chosen ? chosen.label : "No effect picked", h("small.muted", chosen ? " tap it to start it" : " tap one to start it"))]));
-  $("#fx-stops").replaceChildren(...[
-    list.some(isMine) && list.some((f) => !isMine(f))
-      ? h("button.btn.small.ghost", { title: "Stop the effects you started; cues' and buttons' effects keep playing", onclick: () => run("stop_fx", { programmer: true }) }, "Stop mine") : null,
-    list.length ? h("button.btn.small.ghost", { title: "Stop every effect, cues' and buttons' too", onclick: () => run("stop_fx", {}) }, "Stop all") : null].filter(Boolean));
-  if (!list.length) { box.replaceChildren(h("p.muted.small", "Nothing is running.")); return; }
-  // a button's, cue's or the timeline's effect: Stop only - its knobs are
-  // changed in it (turned here, they changed a playing button by accident)
-  box.replaceChildren(...list.map((f) => h("div.fx-run" + (f === cur ? ".on" : ""),
-    isMine(f) ? h("button.fx-run-n", { title: "Its knobs", "aria-pressed": String(f === cur), onclick: () => pickRun(f) }, h("b", fxName(f)), h("small", lights(f)))
-      : h("span.fx-run-n", { title: `Its speed, size and timing are the ${f.from}'s - change them there` }, h("b", fxName(f)), h("small", `${lights(f)} · from a ${f.from}`)),
-    stop(f))));
-}
-
 // ----------------------------------------------------------------- looks
 function renderLooks(force = false) {
   const pals = (state.snap && state.snap.palettes) || {};
@@ -1525,7 +1281,7 @@ function lookTile(p) {
     onclick: (e) => {
       e.stopPropagation();
       menu(e.currentTarget, [
-        { label: "Update to what is on the lights now", run: () => run("record_preset", { name: p.name, preset: p.n }, { toast: true }) },
+        { label: "Update to what is on the lights now", run: () => changeSaved("look", p.n, p.name, () => run("record_preset", { name: p.name, preset: p.n }, { toast: true })) },
         { label: "Rename…", run: async () => {
           const name = await promptBox("Rename look", "Name", p.name, { ok: "Rename" });
           if (name) run("rename_preset", { preset: p.n, name });
@@ -1533,10 +1289,9 @@ function lookTile(p) {
         { label: "Make a button for it", run: () => makeLookButton(p) },
         (p.types || []).length ? { label: `Play on every ${(p.type_labels || p.types).join(" / ")}`, hint: "any light of these kinds",
           run: () => run("include_preset", { preset: p.n, on: "types" }, { toast: true }) } : null,
+        usedItem("look", p.n, p.name),
         "-",
-        { label: "Delete", danger: true, run: async () => {
-          if (await confirmBox("Delete look", `Delete “${p.name}”?`, { ok: "Delete", danger: true })) run("delete_preset", { preset: p.n });
-        } },
+        { label: "Delete…", danger: true, run: () => deleteSaved("look", p.n, p.name, () => run("delete_preset", { preset: p.n })) },
       ]);
     } }, "⋯");
   return h("div.look",
@@ -1603,9 +1358,9 @@ function showTab(name) {
   renderProgCells();                               // (the tilt per head shows on Position)
   if (name === "beam" || name === "colour") loadAttributes();
   renderOpenWarning();
-  if (name === "fx") loadFx();
+  if (name === "fx") { loadFx(); wake(); }
   if (["colour", "position", "beam"].includes(name)) renderLooks(true);   // (each family's palettes)
-  if (name === "desk") { renderLooks(true); renderPools(true); }
+  if (name === "desk") { renderLooks(true); renderPools(true); renderSavedFx(true); wake(); }
   if (name === "colour") renderColour();
   if (name === "position") { renderPad(); renderMarks(); }
   if (name === "laser" || name === "sfx") {
@@ -1650,9 +1405,7 @@ function saveMenu(anchor) {
   const have = familiesFor(sel());
   const palette = (kind, label, words) => ({ label, disabled: noSel || !have.has(kind),
     hint: noSel ? first : have.has(kind) ? words : `no ${kind} set on these lights`, run: () => savePalette(kind) });
-  const mine = new Set(sel());
-  const moving = ((state.snap && state.snap.fx) || []).some((f) => (MOVE_FX.has(f.lib) || f.lib === "shape")
-    && (f.from || "programmer") === "programmer" && (f.heads || []).some((n) => mine.has(n)));
+  const fx = savable();
   menu(anchor, [
     { label: "As a button…", hint: noSel ? first : "one tap brings it back, on the buttons page", disabled: noSel, run: makeHoldButton },
     { label: "As the next cue", hint: next, run: nextCue },
@@ -1664,8 +1417,8 @@ function saveMenu(anchor) {
     palette("colour", "As a colour palette…", "the colour alone, for any light"),
     palette("position", "As a position palette…", "where they point"),
     palette("beam", "As a beam palette…", "gobo, zoom, focus and the rest"),
-    { label: "As one of my moves…", disabled: !moving, hint: moving ? "the movement and its knobs, by name" : "start a movement on these lights first",
-      run: () => import("./movepanel.js").then((m) => m.saveMove()) },
+    { label: "As an effect…", disabled: !fx, hint: fx ? "the effect that runs and its knobs, for any light" : "start one on these lights first",
+      run: () => saveEffect() },
   ]);
 }
 
@@ -1727,13 +1480,10 @@ export function initProgrammer() {
     picker.set(hex);
     sendColour(hex);
   });
-  $("#lfo-run").addEventListener("click", () => run("run_fx", {
-    attribute: $("#lfo-attr").value, kind: $("#lfo-wave").value,
-    speed: +$("#lfo-speed").value || 1, spread: +$("#lfo-spread").value || 0, heads: sel(),
-  }, { toast: true }));
   $("#look-search").addEventListener("input", () => renderLooks(true));
   $$("#prog-tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   initWheels();
+  initEffects();
   // the desk opens on Saved (looks, colours, positions, beams) every time
   showTab("desk");
 
@@ -1743,9 +1493,9 @@ export function initProgrammer() {
     renderProgCells();
     renderIntensity();
     if (tab === "colour") renderColour();
-    if (tab === "fx") { renderRunning(); pickSide(); }
+    if (tab === "fx") renderRunning();
     if (["colour", "position", "beam", "desk"].includes(tab)) renderLooks();
-    if (tab === "desk") renderPools();
+    if (tab === "desk") { renderPools(); renderSavedFx(); }
   };
   on("snapshot", () => {
     refresh();

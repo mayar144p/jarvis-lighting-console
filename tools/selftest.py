@@ -142,6 +142,7 @@ from tools.selftests.part08 import (  # noqa: E402
     test_show_building,
 )
 from tools.selftests.part09 import (  # noqa: E402
+    test_spread,
     test_autopilot,
     test_beat_clock,
     test_desk_tools,
@@ -366,6 +367,7 @@ from tools.selftests.part09 import (  # noqa: E402
     test_sound_analysis,
     test_sound_reactive,
     test_spatial_fx,
+    test_spread,
     test_step_fx,
     test_virtual_node,
 )
@@ -483,6 +485,7 @@ def _standalone_suites():
     ("sound analysis: beats, tempo and drops from a made-up track", test_sound_analysis),
     ("autopilot: a cue list plays itself on the phrase, by the room", test_autopilot),
     ("spatial effects: through the room by where the lights are", test_spatial_fx),
+    ("Spread, saved effects, where is this used?", test_spread),
     ("step effects: from your own looks and palettes", test_step_fx),
     ("desk tools: highlight / solo, park, group masters", test_desk_tools),
     ("macros: command lines in one go, one undo step", test_macros),

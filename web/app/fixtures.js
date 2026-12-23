@@ -1,5 +1,6 @@
 // The fixture list: what is patched, where, and what is selected.
 import { state, on, patch, selected } from "./store.js";
+import { deleteSaved, usedItem } from "./whereused.js";
 import { run, select } from "./actions.js";
 import { $, h, menu, promptBox, confirmBox, toast, modal } from "./ui.js";
 import { openAddDialog, openChannels, openProfileEditor, openCsvImport, openMotionCalibration, openLightTest } from "./dialogs.js";
@@ -386,12 +387,9 @@ export function groupMenu(anchor, g) {
       const name = await promptBox("Rename group", "Name", g.name, { ok: "Rename" });
       if (name && name.trim() && name.trim() !== g.name) run("group_edit", { group: g.n, name: name.trim() }, { toast: true });
     } },
+    usedItem("group", g.n, g.name),
     "-",
-    { label: "Delete group…", danger: true, run: async () => {
-      if (await confirmBox("Delete group", `Delete the group “${g.name}”? The fixtures stay patched.`, { ok: "Delete", danger: true })) {
-        run("group_delete", { group: g.n });
-      }
-    } },
+    { label: "Delete group…", danger: true, run: () => deleteSaved("group", g.n, g.name, () => run("group_delete", { group: g.n })) },
   ]);
 }
 

@@ -73,6 +73,7 @@ from app.engine_clock import ClockMixin
 from app.engine_qlc import QlcMixin
 from app.engine_recap import RecapMixin
 from app.rider import RiderMixin
+from app.engine_spread import SpreadMixin
 from app.engine_steps import StepsMixin
 from app.engine_desk import DeskMixin
 from app.engine_cuemodes import CueModesMixin
@@ -101,6 +102,7 @@ _UNDO_WORDS = {
     "venue_update": "Change the room", "venue_template": "Room template", "set_place": "Move a light",
     "attach_heads": "Hang lights", "set_orient": "Turn a light", "fader": "Fader", "master": "Master",
     "blackout": "Blackout", "macro": "Macro", "command": "Command", "load_show": "Open a show",
+    "spread": "Spread", "nudge": "A setting",
     "design_show": "AI: design a show", "restyle_show": "AI: restyle a show", "timeline_edit": "Change the timeline",
 }
 
@@ -118,7 +120,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,

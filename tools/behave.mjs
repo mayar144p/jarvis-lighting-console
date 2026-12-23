@@ -311,6 +311,50 @@ await fetch(BASE + "api/howto?q=" + encodeURIComponent("how do I connect to spot
 const un = await fetch(BASE + "api/howto?unanswered=1").then((r) => r.json());
 check("a question the guide couldn't answer is kept for filling the guide in", (un.unanswered || []).some((r) => /spotify/.test(r.q)), "");
 
+// -- Effects: made one way, whatever they change; Spread; Saved -----------------
+console.log("Effects, Spread and Saved");
+{
+  const prog = async (t) => { await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p.click(`#prog-tabs [data-tab="${t}"]`); await sleep(700); };
+  const mine = async () => ((await snap()).fx || []).filter((f) => (f.from || "programmer") === "programmer");
+  const across = async (sel, share) => { const g = await p.locator(sel).first().boundingBox(); await p.mouse.move(g.x + 3, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(g.x + g.width * share, g.y + g.height / 2, { steps: 8 }); await p.mouse.up(); await sleep(500); };
+  await closeModals(); await act("stop_fx"); await act("clear_programmer"); await act("select_all"); await prog("fx");
+  await p.click('.fx-card[data-fx="rainbow"]'); await sleep(700);
+  let fx = await mine();
+  check("a tap on a tile starts it, and its knobs are beside it", fx.length === 1 && fx[0].lib === "rainbow" && await p.locator("#fx-params .sgraph").isVisible(), JSON.stringify(fx));
+  await across("#fx-params .sgraph", 0.5);
+  await p.selectOption("#fx-params .fx-beats", "4"); await sleep(400);
+  fx = await mine();
+  check("a drag across the lights spreads it one wave, and it locks to the bar", fx[0].params.spread === 360 && fx[0].params.beats === 4, JSON.stringify(fx[0].params));
+  await p.click('.fx-card[data-fx="breathe"]'); await sleep(600);
+  await p.locator("#fx-running .fx-run-n", { hasText: "Rainbow" }).click(); await sleep(400);
+  await p.click('.fx-card[data-fx="alternate"]'); await sleep(700);
+  fx = await mine();
+  check("another shape of the same thing takes over, at its beat and spread; the rest plays on", fx.map((f) => f.lib).join() === "breathe,alternate" && fx[1].params.beats === 4 && fx[1].params.spread === 360, JSON.stringify(fx.map((f) => [f.lib, f.params])));
+  await p.click("#prog-record"); await p.locator(".menu button, .menu-item", { hasText: "As an effect" }).first().click(); await sleep(300);
+  await p.locator(".modal input").last().fill("Two by two"); await p.keyboard.press("Enter"); await sleep(600);
+  await act("stop_fx"); await prog("desk");
+  await p.locator(".fx-saved", { hasText: "Two by two" }).locator(".look-play").click(); await sleep(600);
+  fx = await mine();
+  check("saved by name, it plays from Saved as it was", fx.length === 1 && fx[0].lib === "alternate" && fx[0].params.beats === 4, JSON.stringify(fx));
+  const saved = (await snap()).moves.find((m) => m.name === "Two by two");
+  await act("quick_set", { page: 21, slot: 1, button: { kind: "move", move: saved.id, label: "TwoTwo", target: { all: true } } }); await sleep(500);
+  await p.locator(".fx-saved", { hasText: "Two by two" }).locator(".look-more").click(); await sleep(200);
+  await p.getByText("Where is this used?", { exact: true }).click(); await sleep(500);
+  check("Where is this used? names the button that plays it", /TwoTwo/.test(await p.locator(".modal .wu-row").first().innerText().catch(() => "")), "");
+  await p.locator(".wu-row").first().click(); await sleep(700);
+  check("...and a tap goes there", await p.locator("#qb-grid", { hasText: "TwoTwo" }).isVisible(), "");
+  await act("quick_set", { page: 21, slot: 1, clear: true }); await act("move_delete", { id: saved.id }); await act("stop_fx");
+  await act("select_all"); await act("set_intensity", { level: 100 }); await prog("colour");
+  const levels = async () => { const v = (await snap()).programmer.values; return Object.values(v).map((r) => r.dimmer).filter((x) => x !== undefined); };
+  await p.click(".pv-spread"); await sleep(200);
+  await across('.pv[data-attr="level"]', 0.9);
+  const spread = await levels();
+  check("Spread: a drag on Level opens it out over the lights", new Set(spread).size > 3 && Math.max(...spread) === 100, JSON.stringify(spread));
+  await p.locator(".pv-tools button", { hasText: "No spread" }).click(); await sleep(400);
+  check("...and No spread puts them back", new Set(await levels()).size === 1, JSON.stringify(await levels()));
+  await p.click(".pv-spread"); await act("clear_programmer"); await act("clear_selection");
+}
+
 // -- The button editor: buttons of every kind, from before there was one Look ---
 console.log("The button editor");
 {

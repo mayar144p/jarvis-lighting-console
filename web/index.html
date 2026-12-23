@@ -297,7 +297,7 @@
         <div class="prog-work">
         <div class="prog-body" id="prog-body">
 
-        <!-- Saved: what the show has, in four fixed pools (saved with Save…) -->
+        <!-- Saved: what the show has, in five fixed pools (saved with Save…) -->
         <div class="tab-pane" data-pane="desk" hidden>
           <div class="pools" id="pools">
             <section class="pool pool-looks">
@@ -308,6 +308,7 @@
             <section class="pool pool-colour"><header><h3>Colours <span class="count" id="pool-colour-n"></span></h3></header><div class="pool-tiles" id="pool-colour"></div></section>
             <section class="pool pool-position"><header><h3>Positions <span class="count" id="pool-position-n"></span></h3></header><div class="pool-tiles" id="pool-position"></div></section>
             <section class="pool pool-beam"><header><h3>Beams <span class="count" id="pool-beam-n"></span></h3></header><div class="pool-tiles" id="pool-beam"></div></section>
+            <section class="pool pool-effect"><header><h3>Effects <span class="count" id="pool-effect-n"></span></h3></header><div class="look-grid" id="pool-effect"></div></section>
           </div>
         </div>
 
@@ -379,42 +380,30 @@
           </div>
         </div>
 
-        <!-- Effects, one page: everything that can run on the left; on the
-             right the one picked and what is running now -->
+        <!-- Effects: what changes and in which shape on the left; how fast and
+             how it spreads on the right, the same for every one -->
         <div class="tab-pane" data-pane="fx" hidden>
-          <div class="fxp" id="fxp" data-pick="move">
+          <div class="fxp" id="fxp" data-pick="none">
             <div class="fxp-lib">
               <div id="move-panel"></div>
-              <section class="fxp-sec">
-                <h3>Effects</h3>
-                <div class="fx-grid" id="fx-grid"></div>
-              </section>
-              <section class="fxp-sec">
-                <h3>Step effects <small class="muted">from your own looks</small></h3>
-                <div class="fx-running" id="stepfx-list"></div>
+              <div class="fx-grid" id="fx-grid"></div>
+              <div id="move-more"></div>
+              <section class="fxp-sec fx-make">
+                <h3>From your own looks <small class="muted">each look a step, one after the other</small></h3>
+                <button class="btn small" id="stepfx-new">New step effect…</button>
               </section>
               <section class="fxp-sec">
                 <h3>Paint the rig <small class="muted">gradients, patterns, pictures and video across the lights</small></h3>
                 <div class="pix-pane" id="pix-pane"></div>
               </section>
-              <details class="more fxp-sec">
-                <summary>Custom wave on one attribute</summary>
-                <div class="lfo">
-                  <label class="field"><span>Attribute</span><select id="lfo-attr"></select></label>
-                  <label class="field"><span>Wave</span><select id="lfo-wave"><option>sine</option><option>saw</option><option>square</option><option>triangle</option><option>random</option></select></label>
-                  <label class="field"><span>Speed Hz</span><input type="number" id="lfo-speed" value="1" min="0.01" max="20" step="0.1"></label>
-                  <label class="field"><span>Spread °</span><input type="number" id="lfo-spread" value="0" min="0" max="720" step="15"></label>
-                  <button class="btn" id="lfo-run">Run</button>
-                </div>
-              </details>
             </div>
             <aside class="fxp-side">
               <section class="fxp-sec fx-now" id="fx-now"></section>
               <section class="fxp-sec" id="move-knobs"></section>
               <section class="fxp-sec fx-params" id="fx-params"></section>
-              <section class="fxp-sec fxp-run" aria-label="Running">
-                <header class="fxp-run-h"><h3>Running</h3><span class="row-btns" id="fx-stops"></span></header>
-                <div class="fx-running" id="fx-running"><p class="muted small">Nothing is running.</p></div>
+              <section class="fxp-sec fxp-run" aria-label="Also running" hidden>
+                <header class="fxp-run-h"><h3>Also running</h3><span class="row-btns" id="fx-stops"></span></header>
+                <div class="fx-running" id="fx-running"></div>
               </section>
             </aside>
           </div>
@@ -437,8 +426,8 @@
         <div class="prog-in" id="prog-in" hidden></div>
         <span class="grow"></span>
         <button class="btn" id="prog-update" title="Update: merge the programmer into the cue that is on">Update</button>
-        <!-- the one Save: what is on the lights, as a button, a cue, a look, a palette or a move -->
-        <button class="btn rec" id="prog-record" aria-haspopup="menu" title="Save what is on the lights: as a button, a cue, a look, a palette or a move">Save…</button>
+        <!-- the one Save: what is on the lights, as a button, a cue, a look, a palette or an effect -->
+        <button class="btn rec" id="prog-record" aria-haspopup="menu" title="Save what is on the lights: as a button, a cue, a look, a palette or an effect">Save…</button>
         <span class="muted small prog-why" id="prog-why" aria-live="polite"></span>
       </div>
     </section>

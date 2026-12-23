@@ -311,7 +311,8 @@ def test_beat_clock() -> None:
     check("the top bar has the tempo, a beat light, tap (T) and the 1 (Shift+T)",
           'id="tempo"' in html and 'id="tempo-dot"' in html and '"tempo_tap"' in tj and "downbeat" in kj, "")
     check("browser MIDI clock feeds the desk's tempo about once a second", '"tempo_set"' in wm and "0xf8" in wm, "")
-    check("running effects can be locked to the beat", '"fx_beats"' in pj and "beatSelect" in pj, "")
+    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    check("running effects can be locked to the beat", '"fx_beats"' in ej and "speedRow(" in ej, "")
     mj = (ROOT / "app" / "midi.py").read_text(encoding="utf-8")
     check("the desk's MIDI input hands clock bytes to the beat clock", "tempo_midi" in mj and "0xF8" in mj, "")
 
@@ -572,9 +573,63 @@ def test_spatial_fx() -> None:
             check("it still runs", len(vals) == 4, str(vals))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("running effects and movements can pick which way they run through the room",
-          '"fx_space"' in pj and "cur.lib ? spaceSelect(cur) : null, beatSelect(cur)" in pj, "")
+          '"fx_space"' in pj and '"fx_space"' in (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
+          and "export function spreadRow(" in (ROOT / "web" / "app" / "fxrows.js").read_text(encoding="utf-8"), "")
+
+
+def test_spread() -> None:
+    """One value opened out over the selected lights (the value bar's
+    Spread); where a saved thing is used; any effect saved by name; the
+    effects' pictures; a dimmer chase that runs from light to light."""
+    print("Spread, saved effects, where is this used?")
+    import tempfile
+    from app import engine as eng, engine_spread as sp, fixtures, fxlib
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        db = Path(td) / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=Path(td) / "s")
+        try:
+            e.act("add_heads", query="Moving Head", qty=5)
+            nums = [h["head_no"] for h in e.patch]
+            e.act("select_heads", heads=nums)
+            for i, n in enumerate(nums):
+                e.patch[i]["x"] = float(i)
+            e.act("set_intensity", level=100)
+            lv = lambda: [e.programmer[n].get("dimmer") for n in nums]       # noqa: E731
+            r = e.act("spread", attribute="level", amount=0.5)
+            check("half a spread of the level: the ends half the travel apart, evenly between", r["ok"] and lv() == [50, 62, 75, 88, 100], str(lv()))
+            e.act("spread", attribute="level", step=-1.0)
+            check("...the drag goes on from there, and through to the other way", lv() == [100, 88, 75, 62, 50], str(lv()))
+            e.act("spread", attribute="level", amount=0)
+            check("...and none puts every light back", lv() == [100] * 5, str(lv()))
+            e.act("spread", attribute="level", amount=1, shape="alternate")
+            check("every other light", lv()[0] == lv()[2] == lv()[4] != lv()[1] == lv()[3], str(lv()))
+            e.act("select_heads", heads=nums[:1])
+            check("one light can't be spread, and it says so", "two lights" in str(e.act("spread", attribute="level", amount=0.5).get("error")), "")
+            e.act("select_heads", heads=nums)
+            pics = e.act("fx_pictures")["pictures"]
+            check("every effect has its picture: 32 moments of 8 lights", set(pics) == set(fxlib.FX)
+                  and all(len(r) == 32 and len(r[0]) == 8 for v in pics.values() for r in v["lights"].values()), str(sorted(set(fxlib.FX) - set(pics))))
+            top = [max(range(8), key=lambda i, r=r: r[i]) for r in pics["dimmer_chase"]["lights"]["l"]]
+            check("a dimmer chase runs from one light to the next", len(set(top)) == 8 and all(max(r) > 90 and min(r) < 10 for r in pics["dimmer_chase"]["lights"]["l"]), str(top))
+            r = e.act("move_save", name="Slow rainbow", lib="rainbow", params={"speed": 0.2, "spread": 360, "beats": 4, "space": "left-right"})
+            mid = e.moves[-1]["id"]
+            e.act("move_play", id=mid)
+            p = e.fx[-1]["params"]
+            check("any effect is saved by name, with its beat and its way through the room", r["ok"] and e.fx[-1]["lib"] == "rainbow"
+                  and (p["spread"], p["beats"], p["space"]) == (360, 4, "left-right"), str(p))
+            e.act("run_fx", name="circle", replace=True)
+            e.act("run_fx", name="alternate", replace=True)
+            check("another colour effect takes over the colour, and leaves the movement", [f["lib"] for f in e.fx] == ["circle", "alternate"], str([f["lib"] for f in e.fx]))
+            check("nothing uses it yet, and it says so", e.act("where_used", kind="effect", id=mid)["summary"] == "nothing uses it", "")
+            e.act("quick_set", page=2, slot=3, button={"kind": "move", "move": mid, "label": "Slow", "target": {"all": True}})
+            u = e.act("where_used", kind="effect", id=mid)
+            check("where is it used: the button that plays it, with its page", u["summary"] == "1 button" and u["uses"][0]["page"] == 2 and u["uses"][0]["name"] == "Slow", str(u))
+            check("the shapes on screen are the desk's", len(sp.SHAPES) == 4, "")
+        finally:
+            e.shutdown()
 
 
 def test_step_fx() -> None:
@@ -647,8 +702,8 @@ def test_step_fx() -> None:
             e.shutdown()
     sj = (ROOT / "web" / "app" / "stepfx.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("the FX tab lists step effects; the editor takes looks and palettes as steps",
-          'id="stepfx-list"' in html and '"step_capture"' in sj and '"step_fx_save"' in sj and "palette" in sj, "")
+    check("Saved lists step effects; the editor takes looks and palettes as steps",
+          'id="stepfx-new"' in html and '"step_fx_run"' in (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8") and '"step_capture"' in sj and '"step_fx_save"' in sj and "palette" in sj, "")
 
 
 def test_desk_tools() -> None:
@@ -2009,7 +2064,7 @@ def test_only_what_it_can() -> None:
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     mj = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     check("tabs count real lights; the pad greys what they can't reach; movements need their axes",
-          "lightRoles" in pj and "pad-out" in pj and "pad_info" in pj and "canRun(name)" in mj)
+          "lightRoles" in pj and "pad-out" in pj and "pad_info" in pj and "canRun(name, ax)" in mj)
 
 
 def test_ai_assistant() -> None:
@@ -8091,9 +8146,10 @@ def test_b4_movement() -> None:
             e.shutdown()
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("the Move tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
-          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and '"Move speed"' in mv and "knobs.mult" in mv and "replace: true" in mv and "reapplying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "return running().filter((f) => f.heads.some((n) => mine.has(n)))" in mv and '(f.from || "programmer") === "programmer");' in mv and "they will play the new one too" in mv and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
-          and "degIn(knobs.arc" in mv and "degIn(knobs.spread" in mv, "")
+          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and "pan and tilt at speeds of their own keep their balance" in mv and "replace: true" in mv and "applying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const f = currentMove();" in mv and '(f.from || "programmer") === "programmer"' in ej and "they will play the new one too" in (ROOT / "web" / "app" / "whereused.js").read_text(encoding="utf-8") and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
+          and "degIn(knobs.arc" in mv and "spreadRow({ value: knobs.spread" in mv, "")
     check("the head strip: copy to all, a gradient, tilt per head as a bar and a wave",
           "Copy head 1's colour to all" in pj and "Spread a gradient" in pj and "function headBar" in pj, "")
 
@@ -8304,9 +8360,9 @@ def test_colour_row() -> None:
         finally:
             e.shutdown()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    pjs = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pjs = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("FX -> Running: a button's / cue's effect has Stop only, no knobs (no changing a playing button by accident)",
-          "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "knobsBeside(cur) && !fxBeats(cur) ? null : fxKnobs(cur)" in pjs, "")
+          "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "const list = all().filter(isMine);" in pjs, "")
     check("the screen: + Colour row... in Edit, and on a light's menu",
           "export function makeColourRow" in qb and "makeColourRow" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
 
@@ -8529,22 +8585,23 @@ def test_programmer_pages() -> None:
     pane = lambda k: html[html.index(f'data-pane="{k}"'):].split('class="tab-pane"')[0]
     check("Position only aims; the movements are on Effects, with what is running beside them",
           'id="move-panel"' not in pane("position") and 'id="move-aim"' in pane("position")
-          and all(f'id="{k}"' in pane("fx") for k in ("move-panel", "fx-grid", "stepfx-list", "pix-pane", "move-knobs", "fx-params", "fx-running")), "")
+          and all(f'id="{k}"' in pane("fx") for k in ("move-panel", "fx-grid", "stepfx-new", "pix-pane", "move-knobs", "fx-params", "fx-running")), "")
     check("Beam: every channel once, its quick values under its slider", 'id="beam-quick"' in pane("beam") and 'id="attr-list"' in pane("beam")
           and "const quick = heads ? null : quickValues(a);" in pj and "strobeRow = strobe && !mixed ? attrRow(strobe) : null" in pj, "")
+    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("Effects: what they change in front of each row; the one picked over what is running",
-          'const FX_FAMS = { colour: "Colour", dimmer: "Level"' in pj and pane("fx").index('id="fx-now"') < pane("fx").index('id="move-knobs"') < pane("fx").index('id="fx-running"'), "")
-    check("a movement's speed and size are shown once (its knobs), not on its Running row too", "const knobsBeside = (f) =>" in pj, "")
+          'const ROWS = [["colour", "Colour"], ["dimmer", "Level"], ["beam", "Beam"]];' in ej and pane("fx").index('id="fx-now"') < pane("fx").index('id="move-knobs"') < pane("fx").index('id="fx-running"'), "")
+    check("a movement's speed and size are shown once (its knobs), not on its Running row too", "const others = list.filter((f) => f !== cur);" in ej, "")
     check("one speed knob: no second Speed master beside the movements", "speed_master" not in mv and "speedMaster" not in mv, "")
     check("where the beams may go, the floor and a light's own range: the Room page", 'id: "room-rules"' in sp and "showRules()" in sp
           and "zonesBlock(), floorBlock(), rangeBlock(sel)" in mv and '"move_range"' in mv, "")
     check("the lasers' safe zone is on the Laser tab", 'id="laser-safe"' in pane("laser") and "laserBlock(ls)" in mv, "")
     check("direction, arc and lock fold away; the shutter's open-value finder once it is known",
-          "Direction, arc, lock and fine speed" in mv and 'h("span.k", "Direction")' in mv and "Find its open value" in pj, "")
+          "Direction, arc and lock" in mv and 'h("span.k", "Direction")' in mv and "Find its open value" in pj, "")
     save = pj[pj.index("function saveMenu("):pj.index("export function initProgrammer()")]
-    check("one Save for all of it: button, cue, look, palettes, moves", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
+    check("one Save for all of it: button, cue, look, palettes, effects", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
           "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a colour palette…", "As a position palette…",
-          "As a beam palette…", "As one of my moves…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
+          "As a beam palette…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
     px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
     check("the panel tools only with a panel or a pixel bar in the rig", '!selectedPanels().length ? null : h("div.pix-row", h("span.k", "Panels")' in px, "")
 
@@ -9298,8 +9355,8 @@ def test_programmer_pro_tools() -> None:
     cd = (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
     tj = (ROOT / "web" / "app" / "timeline.js").read_text(encoding="utf-8")
-    check("on screen: delay / fan per cue, playback pages, My moves on the timeline",
-          "delayFan" in cd and "renderPages" in pj and "My moves" in tj, "")
+    check("on screen: delay / fan per cue, playback pages, your saved effects on the timeline",
+          "delayFan" in cd and "renderPages" in pj and "Your saved effects" in tj, "")
 
 
 def test_desk_view() -> None:
@@ -10287,14 +10344,16 @@ def test_council_fixes() -> None:
           ">Saved</button>" in html and 'data-tab="tools"' not in html
           and "#prog-tabs :is([data-tab=looks], [data-tab=tools]) span { display: none; }" not in css, "")
     rt = (ROOT / "web" / "app" / "rigtools.js").read_text(encoding="utf-8")
-    check("...Fan on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
-          'm.openFan(' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
+    check("...Spread on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
+          'act("spread", {' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
           and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
           and "...selectItems()," in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") and "export function selectItems()" in rt
           and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"', '"select_query"', '"select_step"'))
           and all(f'"{a}"' in (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
-    check("...and Fan offers what the desk does (no 'center' / 'mirror' it would refuse)",
-          all(f'["{m}",' in rt for m in ("normal", "reverse", "centre_out", "into_centre", "random")) and '"center"' not in rt, "")
+    from app.engine_spread import SHAPES as spread_shapes
+    wj = (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
+    check("...and Spread offers just the shapes the desk does",
+          re.findall(r'\["(\w+)", "[^"]+", "M', wj) == list(spread_shapes), str(re.findall(r'\["(\w+)", "[^"]+", "M', wj)))
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     check("the show-safety check runs in CI", "node tools/safetycheck.mjs" in ci
           and (ROOT / "tools" / "safetycheck.mjs").exists(), "")
@@ -10728,7 +10787,7 @@ def test_programmer_overhaul() -> None:
           'h("div.aim-left"' in af and "mapMenu(e.currentTarget)" in af and "--ph" in css
           and '.tab-pane[data-pane="position"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
     check("Effects in two columns: what can run, and beside it its knobs and what runs",
-          ".fxp { display: grid;" in css and "function movementBlock()" in mv and "function knobsBlock()" in mv, "")
+          ".fxp { display: grid;" in css and "function movementRow()" in mv and "function renderMoveKnobs(" in mv, "")
     check("the level a bar beside every tab (Full and Out under it, no fade box); Colour and Beam made for a wide panel", ".level .level-bar {" in css and 'id="int-full"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and 'id="int-fade"' not in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and ".col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css and ".picker canvas {" in css
           and ".beam-cols { columns: calc(300px * var(--ctl)) 3;" in css, "")
@@ -10738,9 +10797,9 @@ def test_programmer_overhaul() -> None:
     check("the programmer's foot doesn't move (the why is a tooltip)", 'if (w) w.textContent = "";' in pj, "")
     mp = (web / "movepanel.js").read_text(encoding="utf-8")
     check("Roam's speed is a slider (any speed, named as it moves)", "function roamSlider()" in mp and '"Roam speed"' in mp, "")
-    pj2 = (web / "programmer.js").read_text(encoding="utf-8")
+    pj2 = (web / "effects.js").read_text(encoding="utf-8")
     check("a colour effect (and Breathe) goes through the colours you pick, in order",
-          "function colourPicker(fx, params, mine)" in pj2 and '"haze.fxColours"' in pj2, "")
+          "function colourPicker(f)" in pj2 and '"haze.fxColours"' in pj2, "")
     check("Set up follows its panel: the patch and the light picked side by side, one under the other when it is narrow",
           "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
           and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")

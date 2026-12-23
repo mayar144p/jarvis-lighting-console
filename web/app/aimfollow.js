@@ -290,7 +290,7 @@ export function aimBlock(...after) {
     h("button.btn.small", { title: "The middle of the room", onclick: () => { const o = orient(); target = null; aimTo({ x: o.centre[0], y: 0, z: o.centre[1] }, true); } }, "Middle"));
   queueMicrotask(drawTarget);
   const heads = multiHead() ? h("div.mv-row", h("span.k", "Heads"),
-    h("span.chip-row", ...[[0, "Together"], [0.8, "Fan out"], [2, "Wide fan"]].map(([v, l]) => h("button.chip" + (fan === v ? ".on" : ""), {
+    h("span.chip-row", ...[[0, "Together"], [0.8, "Spread out"], [2, "Spread wide"]].map(([v, l]) => h("button.chip" + (fan === v ? ".on" : ""), {
       title: v ? `Each head of a multi-head light aims at its own spot, ${v} m apart along the throw` : "Every head on the spot (they sit side by side on the bar) - or pick heads in the title row to move them alone",
       onclick: (e) => { fan = v; for (const c of e.currentTarget.parentNode.children) c.classList.toggle("on", c === e.currentTarget); },
     }, l)))) : null;
