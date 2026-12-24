@@ -11,11 +11,9 @@ const NAMES = { "#38bdf8": "Sky blue", "#22c55e": "Green", "#f59e0b": "Amber", "
 
 export function groupColourMenu(anchor, g, index) {
   const now = groupColour(g, index);
-  const dot = (c) => h("span", { style: { display: "inline-block", width: "14px", height: "14px", borderRadius: "50%",
-    background: c, marginRight: "8px", verticalAlign: "-2px", boxShadow: c === now ? "0 0 0 2px var(--text)" : "none" } });
   const set = (c) => run("group_edit", { group: g.n, colour: c }, { toast: false });
   menu(anchor, [
-    ...GROUP_TINTS.map((c) => ({ label: h("span", dot(c), NAMES[c] || c), hint: c === now ? "now" : "", run: () => set(c) })),
+    ...GROUP_TINTS.map((c) => ({ label: (c === now ? "✓ " : "  ") + (NAMES[c] || c), swatch: c, run: () => set(c) })),
     "-",
     { label: "Any colour…", run: () => {
       const pick = h("input", { type: "color", value: now, style: { position: "fixed", left: "-100px", opacity: "0" } });

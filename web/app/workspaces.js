@@ -146,7 +146,7 @@ export function setDockFold(folded) {
 
 // Into Live with the show still open for editing: offer the lock, once a
 // session (a stray drag on a busy night can't move a cue or a light).
-// The padlock's own menu has the switch that ends the offer (kept on this computer).
+// (Settings, Safety has the switch that ends the offer, kept on this computer.)
 let lockAsked = false;
 async function offerLock() {
   const s = state.snap || {};

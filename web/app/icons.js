@@ -62,6 +62,7 @@ const P = {
   pages: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
   music: '<path d="M6 12V3.5l7-1.5v8.5"/><circle cx="4.3" cy="12" r="1.8" class="fill"/><circle cx="11.3" cy="10.5" r="1.8" class="fill"/>',
   camera: '<path d="M2 5.5h3l1.2-2h3.6l1.2 2h3v7.5H2z"/><circle cx="8" cy="9" r="2.3"/>',
+  print: '<path d="M5 6V2.5h6V6M5 11.500H3.500a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v3.500a1 1 0 0 1-1 1H11"/><path d="M5 9.500h6v4H5z"/>',
   play: '<path d="M4.5 2.5l9 5.5-9 5.5z" class="fill"/>',
   pause: '<rect x="4" y="3" width="3" height="10" rx="1" class="fill"/><rect x="9" y="3" width="3" height="10" rx="1" class="fill"/>',
   pen: '<path d="M10.8 2.6l2.600 2.600-7.900 7.900-3.200.600.600-3.200zM9.200 4.200l2.600 2.600"/>',

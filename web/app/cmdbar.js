@@ -30,6 +30,8 @@ const ACTIONS = [
   { t: "Go live… (send to the lights)", k: "go live output send lights on dmx start", run: () => import("./topbar.js").then((m) => m.goLive()) },
   { t: "Back to blind (stop sending)", k: "blind stop output sending back offline", run: () => run("set_output", { state: 0 }, { toast: true }).then((r) => r.recap && lazy("./recap.js", "offerRecap", r.recap)) },
   { t: "Hand over to a guest…", w: "hand_over", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
+  { t: "Tempo and speed of every effect…", k: "tempo bpm tap half double phrase downbeat speed of every effect faster slower speed master", run: () => $("#tempo-more").click() },
+  { t: "Sound: listen to the room…", w: "sound", k: "sound music microphone line in listen room beat drop audio reactive", run: () => lazy("./sounddialog.js", "openSoundDialog") },
   { t: "Practise with a recorded set…", w: "practise", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("./sounddialog.js", "openSoundDialog") },
   { t: "Tonight's rider…", w: "rider", k: "rider dj artist requirements no strobes haze tech rider paste", run: () => lazy("./riderdialog.js", "openRider") },
   { t: "Colours from a photo…", w: "photo_colours", k: "photo picture look like this copy look colours from image mood", run: () => lazy("./photolook.js", "openPhotoLook") },
@@ -100,7 +102,7 @@ const PLACES = [
   { w: "page_checklist", page: "check" }, { w: "page_lights", page: "lights" }, { w: "page_room", page: "room" }, { w: "page_connect", page: "connect" },
   { w: "page_program", page: "program" }, { w: "page_cues", page: "cues" }, { w: "page_buttons", page: "buttons" }, { w: "page_timeline", page: "timeline" }, { w: "page_play", page: "play" },
   { w: "output" }, { w: "decks" }, { w: "midi" }, { w: "requests" }, { w: "osc" }, { w: "phone" }, { w: "video" }, { w: "hue" }, { w: "timecode" }, { w: "standby" },
-  { w: "screen" }, { w: "safety" }, { w: "ai" },
+  { w: "look" }, { w: "screen" }, { w: "safety" }, { w: "ai" },
 ];
 /** Open a window or a page by its name (the Copilot, "I'll open it for you"). */
 export function openWindow(key) {

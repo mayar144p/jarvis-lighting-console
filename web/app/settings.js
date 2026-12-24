@@ -202,9 +202,9 @@ function outputSection(con) {
   box.append(status,
     h("section", h("h3", "Send DMX to"), ways,
       h("div.ow-set", h("label.field", h("span", "Address"), ip), h("label.field", h("span", "Protocol"), proto), kindField, usbField, useBtn), usbHint),
-    h("section.ow-found", nodes, adapters, h("div.row-btns", findBtn, h("button.btn", { onclick: refresh }, "Check again"))),
-    h("section", h("h3", "Try it"), h("div.ow-tools",
-      tool("node", virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…", "see everything that is sent, with no lights plugged in", () => openNodeMonitor()))),
+    h("div.out-two", h("section.ow-found", nodes, adapters, h("div.row-btns", findBtn, h("button.btn", { onclick: refresh }, "Check again"))),
+      h("section", h("h3", "Try it"), h("div.ow-tools",
+        tool("node", virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…", "see everything that is sent, with no lights plugged in", () => openNodeMonitor())))),
     h("details.out-more", h("summary.small", "More universes: a node per universe, sACN priority"),
       routesBox, h("div.form-grid", priField)),
     h("p.muted.small", "Kept with the show, so each venue has its own. A change counts straight away."));
@@ -214,11 +214,12 @@ function outputSection(con) {
   return box;
 }
 
-// The Settings window's pages, and Connect's own settings, with the words
+// The Settings window's pages (each fits its window: nothing to scroll), and Connect's own settings, with the words
 // the command box finds them by
 export const SETTINGS_PAGES = [
-  ["screen", "Screen & 3D", "screen gig mode theme dark show dark 3d quality window number keys text size"],
-  ["safety", "Safety", "strobe flashes epilepsy photosensitive calm flashing safe start fade up"],
+  ["look", "Look", "look text size density gig mode big buttons theme colour accent brightness show dark red reduce motion"],
+  ["screen", "Screen & 3D", "screen 3d window monitor hover help live picture number keys touch swipes updates"],
+  ["safety", "Safety", "strobe flashes epilepsy photosensitive calm flashing safe start fade up lock going live"],
   ["backup", "Show backups", "backup show copy usb onedrive dropbox cloud folder"],
   ["ai", "AI", "ai copilot key model memory"],
 ];
@@ -252,9 +253,10 @@ export async function settingsPane(key) {
     timecode: () => [timecodePanel()],
     standby: () => [standbyPane()],
     library: () => libraryPane(status),
+    look: () => [themeRow()],
     screen: screenPane,
-    safety: () => [h("div.out-box", strobeSafetyRow(), safeStartRow(), h("section", h("h3", "On this screen"), calmRow(),
-      h("p.ow-word", "For anyone who mustn't watch flashing light. The real lights strobe as programmed.")))],
+    safety: () => [h("div.out-box.out-two", strobeSafetyRow(), safeStartRow(), h("section", h("h3", "On this screen"), calmRow()),
+      h("section", h("h3", "The lock"), offerLockRow()))],
     backup: () => [backupPanel()],
     ai: () => [aiPanel()],
   }[key];
@@ -288,50 +290,52 @@ function calmRow() {
     try { localStorage.setItem("haze.calm", box.checked ? "1" : "0"); } catch (e) { /* private */ }
     stagePanel().then((m) => { const st = m && m.getStage(); if (st) st.setOptions({ calm: box.checked }); }).catch(() => {});
   });
-  return h("label.check", { title: "For anyone who mustn't watch flashing light: in the 3D a strobing light glows and shimmers slowly instead of flashing. The real lights strobe as programmed." },
-    box, h("span", "Calm flashing: strobes in the 3D shimmer instead of flashing the screen"));
+  return sw(box, "Calm flashing", "strobes in the 3D shimmer slowly; the real lights strobe as programmed");
+}
+
+// A switch: its name, what it does under it, the switch at the end of the row
+const sw = (box, name, says) => h("label.check", box, h("span", name, says ? h("small", says) : null));
+
+/** Going live with the show open for editing offers the lock (workspaces.js). */
+function offerLockRow() {
+  const box = h("input", { type: "checkbox", checked: true });
+  try { box.checked = localStorage.getItem("haze.noLockAsk") !== "1"; } catch (e) { /* private window */ }
+  box.addEventListener("change", () => { try { localStorage.setItem("haze.noLockAsk", box.checked ? "0" : "1"); } catch (e) { /* private window */ } });
+  return sw(box, "Offer to lock when I go live", "so stray taps can't change the show while it plays");
 }
 
 /** Resting the pointer on a cue, a look or a button shows it in the live
  *  picture (peek.js).  Kept on this computer. */
 function peekRow() {
   const box = h("input", { type: "checkbox", checked: !peekOff(), onchange: () => setPeek(box.checked) });
-  return h("label.check", box, h("span", "Show a cue, look or button in the live picture while the pointer rests on it (the lights don't change)"));
+  return sw(box, "Try a look by resting on it", "a cue, look or button shows in the live picture; the lights don't change");
 }
 
 function screenPane() {
   const swipes = h("div");
   if (window.hazeDesk && window.hazeDesk.swipes) import("./screens.js").then((m) => m.swipesRow()).then((r) => { if (r) swipes.replaceWith(r); });
-  const view3d = h("input", { type: "checkbox", checked: HAS_3D });
-  view3d.addEventListener("change", () => set3d(view3d.checked));
-  const gigBox = h("input", { type: "checkbox" });
-  gigBox.checked = document.body.classList.contains("gig");
-  gigBox.addEventListener("change", () => {
-    document.body.classList.toggle("gig", gigBox.checked);
-    try { localStorage.setItem("haze.gig", gigBox.checked ? "1" : "0"); } catch (e) { /* ignore */ }
-  });
+  const tips = h("input", { type: "checkbox", checked: tipsOn(), onchange: () => setTips(tips.checked) });
   // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
   const digits = !shortcutsOn() ? null : (() => {
     const box = h("input", { type: "checkbox" });
     try { box.checked = localStorage.getItem("haze.digitsSelect") === "1"; } catch (e) { /* fine */ }
     box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
-    return h("label.check", box, h("span", "Number keys pick lights 1-9 directly (the old way; normally they start a command: 1 THRU 4 @ 70)"));
+    return sw(box, "Number keys pick lights 1 to 9", "normally they start a command: 1 THRU 4 @ 70");
   })();
+  const where = (k, name, says) => h("button" + ((k === "in") === HAS_3D ? ".on" : ""), { type: "button", "aria-pressed": String((k === "in") === HAS_3D), onclick: () => { if ((k === "in") !== HAS_3D) set3d(k === "in"); } },
+    h("span.scr-ex", { dataset: { k }, "aria-hidden": "true" }, h("i"), h("i")), h("b", name), h("small", says));
   return [h("div.out-box",
-    themeRow(),
-    h("section", h("h3", "While you work"),
-      h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
-      peekRow(),
-      digits,
-      updateRow()),
-    h("section", h("h3", "3D view"),
-      h("label.check", view3d, h("span", "Also show the 3D in this window (the desk reloads)")),
+    h("section", h("h3", "Where the 3D shows"),
+      h("div.ow-ways.look-pick.two", { role: "group", "aria-label": "Where the 3D shows" }, where("own", "In a window of its own", "opened by 3D view, bottom left"), where("in", "In this window too", "beside the pages; the desk reloads")),
       window.hazeDesk && window.hazeDesk.screens ? h("div.row-btns",
         h("button.btn", { type: "button", onclick: () => import("./screens.js").then((m) => m.openScreens()) }, "Screens…"),
-        h("span.muted.small", "put the 3D on a second monitor, or in front of the desk")) : null,
-      h("p.ow-word", "The 3D always draws at its best, on any computer: beams as light in the haze, 16 lights casting shadows, "
-        + "mirror floors and smooth edges, on the screen, in films and in VR.")),
-    swipes)];
+        h("span.muted.small", "put it on a second monitor, or in front of the desk")) : null),
+    swipes,
+    h("section", h("h3", "While you work"), h("div.look-checks",
+      peekRow(),
+      sw(tips, "Hover help", "rest the pointer on any control for what it does"),
+      digits,
+      updateRow())))];
 }
 
 function libraryPane(status) {
@@ -351,7 +355,7 @@ export async function openSettings(at) {
   const keys = SETTINGS_PAGES.map(([k]) => k);
   let last = typeof at === "string" ? at : "";
   try { last = last || localStorage.getItem("haze.settingsTab") || ""; } catch (e) { /* fine */ }
-  if (!keys.includes(last)) last = "screen";
+  if (!keys.includes(last)) last = "look";
   const panes = {};
   const nav = h("nav.set-nav", { role: "tablist", "aria-orientation": "vertical", "aria-label": "Settings sections" });
   const pane = h("div.set-pane");
@@ -361,14 +365,13 @@ export async function openSettings(at) {
     for (const b of nav.children) b.setAttribute("aria-selected", String(b.dataset.k === key));
     try { localStorage.setItem("haze.settingsTab", key); } catch (e) { /* fine */ }
     panes[key] = panes[key] || await settingsPane(key);
-    if (shown === key) pane.replaceChildren(h("h2.set-title", nameOf(key)), ...panes[key]);
+    if (shown === key) pane.replaceChildren(...panes[key]);
   };
   nav.append(...SETTINGS_PAGES.map(([k, name]) => h("button", { role: "tab", dataset: { k }, onclick: () => show(k) }, name)));
   await show(last);
   let close = () => {};
   close = modal({ title: "Settings", body: h("div.settings", nav, pane), wide: true, foot: [
-    h("span.muted.small", "Changes apply straight away. What the desk talks to is on the Connect page."),
-    h("button.btn.ghost", { onclick: () => { close(); import("./workspaces.js").then((m) => m.usePage("connect")); } }, "Open Connect"),
+    h("span.muted.small", "Changes apply straight away. What the desk is connected to is on the Connect page."),
     h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
 }
 
@@ -385,8 +388,7 @@ function strobeSafetyRow() {
   return h("section",
     h("h3", "Strobe safety"),
     h("div.safe-pic", pic, h("small", "one second of a strobe")),
-    h("label.check", box, h("span", "Strobes at most 3 flashes a second")),
-    h("p.ow-word", "Slows every strobe, also in cues. Safer for people with epilepsy, and many venues ask for it."));
+    sw(box, "At most 3 flashes a second", "every strobe, also in cues: safer for people with epilepsy, and many venues ask for it"));
 }
 
 // Safe start: going live (or opening a show while live) fades the lights up
@@ -398,7 +400,7 @@ function safeStartRow() {
   ramp.setAttribute("preserveAspectRatio", "none");
   ramp.setAttribute("aria-hidden", "true");
   ramp.append(shape);
-  const seg = h("div.seg", { role: "radiogroup", "aria-label": "Fade up over" }, ...[[0, "At once"], [1, "1 second"], [3, "3 seconds"], [5, "5 seconds"], [10, "10 seconds"]]
+  const seg = h("div.seg", { role: "radiogroup", "aria-label": "Fade up over" }, ...[[0, "At once"], [1, "1 s"], [3, "3 s"], [5, "5 s"], [10, "10 s"]]
     .map(([v, t]) => h("button", { type: "button", role: "radio", dataset: { v }, onclick: () => { now = v; paint(); run("safe_start", { seconds: v }, { toast: true }); } }, t)));
   const paint = () => {
     for (const b of seg.children) { b.classList.toggle("on", +b.dataset.v === now); b.setAttribute("aria-checked", String(+b.dataset.v === now)); }
@@ -408,8 +410,7 @@ function safeStartRow() {
   return h("section",
     h("h3", "Safe start"),
     h("div.safe-pic", h("div.safe-ramp", ramp), h("small", "the lights when you go live, over 12 seconds")),
-    h("p.safe-line", "Going live, the lights fade up from black over"), seg,
-    h("p.ow-word", "So the rig doesn't slam on at full. The same when you open a show while live."));
+    h("p.safe-line", "Going live, or opening a show while live, the lights fade up from black over"), seg);
 }
 
 // Backup: every saved show copied off this computer (a dead laptop at a
@@ -513,11 +514,11 @@ function updateRow() {
   if (!u.installed) return null;
   const box = h("input", { type: "checkbox", checked: !u.off,
     onchange: () => post("/api/update", { off: !box.checked }).then(() => toast(box.checked ? "You'll hear when a new Haze is out" : "No more update checks", "ok")).catch(() => {}) });
-  return h("label.check", box, h("span", `Tell me when a newer Haze is out (you have ${u.version || "this version"}; it's never installed by itself)`));
+  return sw(box, "Tell me when a newer Haze is out", `you have ${u.version || "this version"}; nothing installs by itself`);
 }
 
 function themeRow() {
-  const box = h("section");
+  const box = h("div.out-box.look-page");
   const paint = () => {
     const t = themeNow();
     // three small screens to choose from: the same rows, larger or closer
@@ -532,26 +533,26 @@ function themeRow() {
     const custom = /^#/.test(t.accent);
     const pickColour = h("input", { type: "color", value: custom ? t.accent : (ACCENTS[t.accent] || ACCENTS.lit)[0], "aria-label": "Your own accent colour", title: "Your own colour" });
     pickColour.addEventListener("change", () => { setTheme({ accent: pickColour.value }); paint(); });
-    const sw = h("div.qe-swatches", ...Object.entries(ACCENTS).map(([k, [c]]) => h("button.qe-sw" + (t.accent === k ? ".on" : ""), {
+    const sw2 = h("div.qe-swatches", ...Object.entries(ACCENTS).map(([k, [c]]) => h("button.qe-sw" + (t.accent === k ? ".on" : ""), {
       type: "button", title: ACCENT_NAMES[k] || k, "aria-label": `Accent: ${ACCENT_NAMES[k] || k}`, style: { background: c }, onclick: () => { setTheme({ accent: k }); paint(); },
     })), h("label.qe-sw-custom" + (custom ? ".on" : ""), pickColour));
     const motion = h("input", { type: "checkbox", checked: t.motion === "reduced" });
     motion.addEventListener("change", () => setTheme({ motion: motion.checked ? "reduced" : "full" }));
-    const tips = h("input", { type: "checkbox", checked: tipsOn() });
-    tips.addEventListener("change", () => setTips(tips.checked));
+    const gig = h("input", { type: "checkbox", checked: document.body.classList.contains("gig"), onchange: () => {
+      document.body.classList.toggle("gig", gig.checked);
+      try { localStorage.setItem("haze.gig", gig.checked ? "1" : "0"); } catch (e) { /* ignore */ }
+    } });
     box.replaceChildren(
-      h("h3", "Look"),
-      h("p.ow-word", "For this computer only. The side panel's width and the tray's height: drag their edges, and each page keeps them."),
-      h("div.look-rows",
-        h("div.look-row", h("span", "Text size", h("small", "buttons and rows grow with it")), seg("Text size", Object.entries(TEXT_SCALE), t.text, letters, (k) => setTheme({ text: k }))),
-        h("div.look-row", h("span", "Density", h("small", "more on screen, or more room around it")), seg("Density", Object.entries(DENSITIES), t.density, rows, (k) => setTheme({ density: k }))),
-        h("div.look-row", h("span", "Accent"), sw),
-        h("div.look-row", h("span", "Panel brightness"), bright)),
+      h("div.out-two",
+        h("section", h("h3", "Text size", h("small", "buttons and rows grow with it")), seg("Text size", Object.entries(TEXT_SCALE), t.text, letters, (k) => setTheme({ text: k }))),
+        h("section", h("h3", "Density", h("small", "more on screen, or more room around it")), seg("Density", Object.entries(DENSITIES), t.density, rows, (k) => setTheme({ density: k }))),
+        h("section", h("h3", "Accent", h("small", "what is chosen or on")), sw2),
+        h("section", h("h3", "Panel brightness"), bright)),
       h("div.look-checks",
-        h("label.check", dark, h("span", "Show dark: the panels in dim red for a dark venue (the 3D view keeps its colours)")),
-        h("label.check", motion, h("span", "Reduce motion: no sliding, fading or pulsing")),
-        h("label.check", tips, h("span", "Hover help: hold the pointer on any control for what it does"))),
-      h("div.row-btns", h("button.btn.ghost", { onclick: () => { resetTheme(); paint(); } }, "Put the look back")));
+        sw(gig, "Gig mode", "big buttons and text everywhere, for a touch screen or a dark booth"),
+        sw(dark, "Show dark", "the panels in dim red, so your eyes stay used to the dark; the 3D keeps its colours"),
+        sw(motion, "Reduce motion", "nothing slides, fades or pulses")),
+      h("div.row-btns", h("span.muted.small", "For this computer only."), h("span.grow"), h("button.btn.ghost", { type: "button", onclick: () => { resetTheme(); paint(); } }, "Put the look back")));
   };
   paint();
   return box;

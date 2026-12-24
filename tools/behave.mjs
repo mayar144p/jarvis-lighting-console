@@ -249,13 +249,80 @@ await closeModals();
 // -- Settings: strobe safety; the update check ---------------------------------
 console.log("Settings");
 await p.evaluate(() => import("/app/settings.js").then((m) => m.openSettingsAt("safety"))); await sleep(1200);
-const strobe = p.locator("label.check", { hasText: "Strobes at most 3 flashes" }).locator("input");
+const strobe = p.locator("label.check", { hasText: "At most 3 flashes a second" }).locator("input");
 check("the strobe safety switch is there", (await strobe.count()) === 1, "");
 if (await strobe.count()) {
   await strobe.check(); await sleep(800);
   check("...and on, the desk caps every strobe at 3 a second", +((await snap()).strobe_cap || 0) === 3, "");
 }
+const offer = p.locator("label.check", { hasText: "Offer to lock when I go live" }).locator("input");
+await offer.setChecked(false);
+check("the offer to lock when going live is switched here, not in the padlock's panel", (await p.evaluate(() => localStorage.getItem("haze.noLockAsk"))) === "1", "");
 await closeModals();
+{ // every page fits its window, also on the smallest screen the desk is made for
+  const was = p.viewportSize(), long = [];
+  for (const [width, height] of [[1280, 720], [1440, 900]]) {
+    await p.setViewportSize({ width, height });
+    for (const k of ["look", "screen", "safety", "backup", "ai"]) {
+      await p.evaluate((x) => import("/app/settings.js").then((m) => m.openSettings(x)), k); await sleep(500);
+      const [a, b] = await p.locator(".settings > .set-pane").evaluate((e) => [e.scrollHeight, e.clientHeight]);
+      if (a > b + 1) long.push(`${k} at ${width}x${height}: ${a}/${b}`);
+      await closeModals();
+    }
+  }
+  await p.setViewportSize(was);
+  check("no page of Settings needs scrolling, at 1280x720 and at 1440x900", !long.length, long.join(", "));
+}
+
+// -- the tempo, a button's speed and the lock: panels under their keys ----------
+console.log("The tempo's, the speed's and the lock's panels");
+{
+  const page0 = await p.evaluate(() => document.body.dataset.page);
+  const pop = p.locator(".pop"), tempoNow = async () => (await snap()).tempo;
+  await p.click("#tempo-more"); await sleep(300);
+  await pop.locator(".tp-bpm input").fill("128"); await p.keyboard.press("Enter"); await sleep(600);
+  check("the BPM is typed where it stands", Math.round((await tempoNow()).bpm) === 128, JSON.stringify(await tempoNow()));
+  await pop.locator("button", { hasText: "Half" }).click(); await sleep(500);
+  const half = Math.round((await tempoNow()).bpm);
+  await pop.locator("button", { hasText: "Double" }).click(); await sleep(500);
+  check("Half and Double, and the panel stays open between them", half === 64 && Math.round((await tempoNow()).bpm) === 128 && await pop.isVisible(), `${half}`);
+  await pop.locator('.tp-speed [data-v="0.5"]').click(); await sleep(600);
+  const slow = await snap();
+  check("the speed of every effect by one press; it no longer follows the tempo, and the panel says so", slow.speed_master === 0.5 && !slow.tempo.follow
+    && !(await pop.locator(".tp-speed input[type=checkbox]").isChecked()) && (await pop.locator(".tp-pct input").inputValue()) === "50", `${slow.speed_master}`);
+  await pop.locator(".tp-speed input[type=checkbox]").check(); await sleep(600);
+  check("...and with the switch on, the tempo sets it again", Math.abs((await snap()).speed_master - 128 / 120) < 0.02, `${(await snap()).speed_master}`);
+  await p.keyboard.press("Escape"); await sleep(200);
+  check("Esc closes it", !(await pop.count()), "");
+  await act("tempo_set", { bpm: 120 });
+
+  const first = ((await snap()).quick.buttons || []).find((x) => (x.page || 1) === 1 && x.slot === 1);
+  await act("quick_set", { page: 1, slot: 1, button: { kind: "fx", fx: "rainbow", mode: "latch", label: "Wave" } });
+  await p.click('#nav [data-page="play"]'); await sleep(700);
+  const tile = p.locator(".qbtn:visible", { hasText: "Wave" }).first(), id = await tile.getAttribute("data-id");
+  const mine = async () => (await snap()).quick.buttons.find((x) => x.id === id);
+  await tile.click({ button: "right" }); await sleep(300);
+  await pop.locator('[data-v="2"]').click(); await sleep(500);
+  await pop.locator("input[type=checkbox]").check(); await sleep(500);
+  check("a button's speed and Keeps its own speed, in one opening", (await mine()).rate === 2 && (await mine()).free === true, JSON.stringify(await mine()));
+  await p.keyboard.press("Escape");
+  await act("quick_set", first ? { page: 1, slot: 1, button: first } : { page: 1, slot: 1, clear: true });
+
+  const lock = async () => (await act("status")).lock;
+  await p.click("#lock-btn"); await sleep(300);
+  await pop.locator('[data-k="locked"]').click(); await sleep(600);
+  check("Locked by one press in the padlock's panel", (await lock()) === "locked" && !(await pop.count()), (await lock()));
+  await p.click("#lock-btn"); await sleep(300);
+  await pop.locator('[data-k="design"]').click(); await sleep(600);
+  check("...and open again", (await lock()) === "design", (await lock()));
+  await act("set_lock", { state: "operate", password: "door" }); await sleep(500);
+  await p.click("#lock-btn"); await sleep(300);
+  check("with a password, what is looser says it asks for it", /asks for the password/.test(await pop.locator('[data-k="design"]').innerText()), "");
+  await pop.locator('[data-k="design"]').click(); await sleep(400);
+  await p.locator(".modal input").last().fill("door"); await p.keyboard.press("Enter"); await sleep(700);
+  check("...and does", (await lock()) === "design", (await lock()));
+  await p.click(`#nav [data-page="${page0}"]`); await sleep(500);
+}
 check("a newer Haze shows by the name", /Haze 9\.9\.0 is out/.test(await p.locator(".update-pill").innerText().catch(() => "")), "");
 
 // -- talking with the copilot (Google's side stood in for) ----------------------

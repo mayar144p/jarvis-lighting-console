@@ -5,7 +5,7 @@ import { icon } from "./icons.js";
 import { state, on, outputState } from "./store.js";
 import { get, post } from "./api.js";
 import { run } from "./actions.js";
-import { count, $, h, menu, modal, confirmBox, promptBox, toast, plain } from "./ui.js";
+import { count, $, h, menu, modal, confirmBox, popup, promptBox, toast, plain } from "./ui.js";
 import { openShowMenu, openSettings, openHelp } from "./dialogs.js";
 import { deskMenuItems } from "./wincontrols.js";
 
@@ -189,24 +189,21 @@ function lockedPress(e) {
   strip.classList.add("ask");
 }
 
+// The padlock: the three ways the desk can stand, each with what works in it.
+// (Whether going live offers the lock is in Settings, Safety.)
+const WORKS = [["play", "Play"], ["sliders", "Program"], ["pen", "Edit"]];
 function lockMenu(anchor) {
-  const cur = (state.snap && state.snap.lock) || "design";
-  const setTo = setLock;
-  let asks = true;
-  try { asks = localStorage.getItem("haze.noLockAsk") !== "1"; } catch (e) { /* private window */ }
-  menu(anchor, [
-    { label: (cur === "design" ? "✓ " : "") + "Design", hint: "edit anything", run: () => setTo("design") },
-    { label: (cur === "operate" ? "✓ " : "") + "Operate", hint: "play and busk with the programmer - the show can't be edited", run: () => setTo("operate") },
-    { label: (cur === "locked" ? "✓ " : "") + "Locked", hint: "playing only: GO, faders, buttons, blackout", run: () => setTo("locked") },
-    "-",
-    cur !== "design" && state.snap && state.snap.lock_has_password ? null : { label: "Lock with a password…", run: async () => {
-      const pw = await promptBox("Lock with a password", "Password (needed to unlock)", "", { ok: "Lock" });
-      if (pw) run("set_lock", { state: "operate", password: pw }, { quiet: true });
-    } },
-    { label: "Hand over to a guest…", hint: "lock it and print a one-page sheet for tonight's operator", run: handOver },
-    "-",
-    { label: (asks ? "✓ " : "") + "Offer to lock when I go live", run: () => { try { localStorage.setItem("haze.noLockAsk", asks ? "1" : "0"); } catch (e) { /* private window */ } } },
-  ]);
+  const s = state.snap || {}, cur = s.lock || "design", order = Object.keys(LOCKS);
+  const says = { design: "everything works", operate: "play, and make looks", locked: "GO, faders, buttons and Blackout only" };
+  const el = h("div.lk", h("div.lk-ways", { role: "radiogroup", "aria-label": "What works on this desk" }, ...order.map((k, i) => {
+    const asks = s.lock_has_password && i < order.indexOf(cur);
+    return h("button.lk-way" + (k === cur ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(k === cur), dataset: { k }, onclick: () => { close(); if (k !== cur) setLock(k); } },
+      h("span", h("b", LOCKS[k][0]), h("small", asks ? "asks for the password" : says[k])),
+      ...WORKS.map(([ic, name], j) => h("i" + (j < 3 - i ? ".yes" : ""), icon(ic), h("em", name))));
+  })),
+  h("button.pop-go", { type: "button", onclick: () => { close(); handOver(); } }, icon("print"),
+    h("span", "Hand over to a guest…", h("small", "a password to unlock, and a one-page sheet for them")), icon("caretr")));
+  const close = popup(anchor, "Lock", el);
 }
 
 // The house show: a guest operator runs tonight.  Lock the desk (playing

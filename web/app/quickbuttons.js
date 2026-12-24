@@ -13,7 +13,8 @@ import { state, on, emit, patch } from "./store.js";
 import { run } from "./actions.js";
 import { post } from "./api.js";
 import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } from "./webmidi.js";
-import { count, $, $$, h, modal, toast, promptBox, confirmBox, choiceBox, menu, throttle, byTouch, grab } from "./ui.js";
+import { count, $, $$, h, modal, toast, promptBox, confirmBox, choiceBox, menu, popup, throttle, byTouch, grab } from "./ui.js";
+import { RATES, rateKeys, rateText } from "./ratepick.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { lookThumb, playThumb, rigThumb, showThumbs } from "./rigthumb.js";
 import { solidColour, solidTile } from "./solid.js";
@@ -149,8 +150,6 @@ function icon(name) {
 
 // kinds that run effects, so have a speed of their own
 const PACED = new Set(["fx", "move", "custom"]);
-const RATES = [[0.25, "¼×"], [0.5, "½×"], [0.75, "¾×"], [1, "1×"], [1.5, "1½×"], [2, "2×"], [3, "3×"], [4, "4×"]];
-const rateText = (r) => (RATES.find(([v]) => v === r) || [0, `${r}×`])[1];
 
 // kinds whose brightness can fade in / out
 const FADES = new Set(["flash", "custom", "kill"]);
@@ -1733,10 +1732,10 @@ function editButton(slot, btn, does = "") {
     }
     if (d === "fog") kids.push(row("Output", slider(s.fogLevel, 5, 100, 5, (v) => { s.fogLevel = v; })));
     if (PACED.has(d) && (s.fxList.length || s.from === "stage")) {
-      kids.push(row("Button speed", h("div.qe-line", pickList([[null, RATES]], s.rate, (v) => { s.rate = v; draw(); }, "Button speed"),
+      kids.push(row("Speed", rateKeys("Speed", s.rate || 1, (v) => { s.rate = v; draw(); }),
         h("label.check", h("input", { type: "checkbox", checked: !!s.free, onchange: (e) => { s.free = e.target.checked; } }),
-          h("span", { title: "Ignore the Speed master: this button keeps its own speed" }, "Its own speed"))),
-        h("span.qe-note", "Multiplies its effects' speed. Live: scroll on the tile, or right-click it.")));
+          h("span", "Keeps its own speed, whatever the speed of every effect")),
+        h("span.qe-note", "While playing: scroll on the button, or right-click it.")));
     }
     if (FADES.has(d) && (s.bright || s.from === "stage")) {
       const fades = [[0, "None"], [0.5, "0.5 s"], [1, "1 s"], [2, "2 s"], [5, "5 s"]];
@@ -1847,11 +1846,14 @@ function tryIt(btn, save) {
   return el;
 }
 
+// its own speed, while it plays: each press counts at once, and the panel
+// stays open to try the next
 function speedMenu(el, b) {
-  menu(el, [...RATES.map(([v, t]) => ({ label: `${t} speed${(b.rate || 1) === v ? " ✓" : ""}`,
-    run: () => run("quick_rate", { id: b.id, rate: v }) })), "-",
-  { label: b.free ? "Follow the Speed master" : "Own speed (ignore the Speed master)",
-    run: () => run("quick_rate", { id: b.id, free: !b.free }) }]);
+  const free = h("input", { type: "checkbox", checked: !!b.free, onchange: () => run("quick_rate", { id: b.id, free: free.checked }) });
+  popup(el, "Speed", h("div.qr",
+    h("div.pop-head", h("b", "Speed"), h("small", b.label || "this button")),
+    rateKeys("Speed", b.rate || 1, (v) => run("quick_rate", { id: b.id, rate: v })),
+    h("label.sw-row", h("span", "Keeps its own speed", h("small", "the speed of every effect doesn't change it")), free)));
 }
 
 // MIDI learn: wait up to 10 s for a note, from the desk's MIDI input or

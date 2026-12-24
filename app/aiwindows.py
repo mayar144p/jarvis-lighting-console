@@ -24,11 +24,11 @@ WINDOWS: dict[str, str] = {
     # the show
     "record_cue": "Record cue", "starter_looks": "Starter looks", "photo_colours": "Colours from a photo", "songs": "Songs",
     "check_show": "Check the show", "check_in": "Venue check-in", "rider": "Tonight's rider", "recap": "The night's recap",
-    "practise": "Practise with a recorded set", "autopilot": "Autopilot", "clock": "Run by the clock", "hand_over": "Hand over to a guest",
+    "sound": "Sound: listen to the room", "practise": "Practise with a recorded set", "autopilot": "Autopilot", "clock": "Run by the clock", "hand_over": "Hand over to a guest",
     # connecting and settings
     "output": "Output", "decks": "Tempo and DJ decks", "requests": "Requests from the DJ", "midi": "MIDI controllers", "midi_monitor": "MIDI monitor", "osc": "Stream Deck and OSC",
     "phone": "Phones and other computers", "video": "Video (NDI)", "hue": "Philips Hue", "timecode": "Timecode", "standby": "Spare desk",
-    "screen": "Screen & 3D", "safety": "Safety", "backup": "Show backups", "ai": "AI settings", "help": "Help",
+    "look": "Look", "screen": "Screen & 3D", "safety": "Safety", "backup": "Show backups", "ai": "AI settings", "help": "Help",
 }
 
 

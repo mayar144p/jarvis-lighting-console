@@ -11,8 +11,8 @@ import { icon } from "./icons.js";
 import { openMidiMonitor } from "./monitors.js";
 import { rigThumb } from "./rigthumb.js";
 import { on, state } from "./store.js";
-import { downbeat, tap, tempo } from "./tempo.js";
-import { h, confirmBox, promptBox, toast } from "./ui.js";
+import { readout, tempo } from "./tempo.js";
+import { h, confirmBox, toast } from "./ui.js";
 import { onMidiChange, setWebMidi, webMidiError, webMidiInputs, webMidiOn, webMidiSupported } from "./webmidi.js";
 
 const snap = () => state.snap || {};
@@ -47,21 +47,9 @@ const wordLine = (text, bad) => h(bad ? "p.ow-word.bad" : "p.ow-word", bad ? ico
 
 // ------------------------------------------------- the tempo and the decks
 export function tempoPane() {
-  const bpm = h("b"), lamps = h("div.tp-lamps", h("i"), h("i"), h("i"), h("i")), from = h("small");
-  const nudge = (d) => run("tempo_nudge", { bpm: d });
-  const times = (k) => run("tempo_set", { bpm: ((tempo() || {}).bpm || 120) * k }, { toast: true });
-  const key = (label, title, fn) => h("button.btn", { type: "button", title, onclick: fn }, label);
-  const face = h("div.tp-face",
-    h("div.tp-now", h("button.tp-bpm", { type: "button", title: "Type the tempo", onclick: async () => {
-      const v = await promptBox("Tempo", "BPM", ((tempo() || {}).bpm || 120).toFixed(1), { ok: "Set" });
-      if (v) run("tempo_set", { bpm: +v }, { toast: true });
-    } }, bpm, h("span", "BPM")), lamps, from),
-    h("button.tp-tap", { type: "button", onpointerdown: (e) => { e.preventDefault(); tap(); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); } } }, h("b", "Tap"), h("small", "on the beat")),
-    h("div.tp-keys", key("−0.5", "A little slower", () => nudge(-0.5)), key("+0.5", "A little faster", () => nudge(0.5)),
-      key("Half", "It counts twice as fast as the music", () => times(0.5)), key("Double", "It counts half as fast as the music", () => times(2)),
-      key("This is the 1", "The bar starts now", downbeat)));
+  const now = readout();
   const src = ways("Where the tempo comes from", [
-    ["manual", "hand", "By hand", "tap it, or type it"],
+    ["manual", "hand", "By hand", "tap it at the top of the screen, or type it above"],
     ["prodj", "headphones", "The DJ's decks", "CDJs and XDJs on the same network (Pro DJ Link)"],
     ["link", "computer", "Ableton Link", "Live, Traktor, rekordbox or djay on this network"],
     ["sound", "mic", "The music in the room", "this computer listens for the beat"]], async (k) => {
@@ -77,27 +65,17 @@ export function tempoPane() {
       if (s.tempo) await run("sound_tempo", { state: false });
     }
   });
-  const speed = h("input", { type: "checkbox", onchange: () => run("tempo_set", { follow: speed.checked }, { toast: true }) });
-  const el = h("div.out-box", face,
+  const el = h("div.out-box", h("div.tp-face", now),
     h("section", h("h3", "Where it comes from"), src, h("p.ow-word", "More than one can be on. MIDI clock works too, from any controller or program on MIDI.")),
-    h("section", h("h3", "What follows it"),
-      h("label.check", speed, h("span", "Every effect runs faster and slower with the tempo (120 BPM is as set)")),
-      h("p.ow-word", "Buttons and effects set to the beat always follow it.")),
-    h("section", h("h3", "Also"), h("div.ow-tools",
-      h("button.ow-tool", { type: "button", onclick: () => import("./sounddialog.js").then((m) => m.openSoundDialog()) }, icon("mic"), h("b", "Sound…"), h("small", "the music moves lights and plays buttons")),
-      h("button.ow-tool", { type: "button", onclick: () => import("./runsby.js").then((m) => m.openAuto()) }, icon("music"), h("b", "Runs by itself…"), h("small", "the autopilot, songs and the clock")))));
+    h("section", h("h3", "The music itself"), h("div.ow-tools",
+      h("button.ow-tool", { type: "button", onclick: () => import("./sounddialog.js").then((m) => m.openSoundDialog()) }, icon("mic"), h("b", "Sound…"), h("small", "the music in the room moves lights and presses buttons")))));
   follow(el, () => {
-    const t = tempo() || {}, s = snap().sound || {}, d = t.deck;
-    const show = (t.bpm || 120).toFixed(1);
-    if (bpm.textContent !== show) bpm.textContent = show;
-    [...lamps.children].forEach((x, i) => x.classList.toggle("on", i === ((Math.round(t.beat || 1) - 1) % 4)));
-    from.textContent = d && t.prodj ? `from ${d.name || `deck ${d.device}`}${d.master ? ", the master deck" : ""}` : t.source === "link" ? "from Ableton Link" : t.source === "audio" ? "heard in the room"
-      : t.source === "midi" || t.source === "browser" ? "from MIDI clock" : t.source === "tap" ? "as you tapped it" : "set by hand";
+    const t = tempo() || {}, s = snap().sound || {};
+    now.paint();
     light(src, "manual", !t.prodj && !t.link && !s.tempo);
     light(src, "prodj", t.prodj, !t.prodj ? "CDJs and XDJs on the same network (Pro DJ Link)" : t.decks ? `${t.decks} deck${t.decks === 1 ? "" : "s"} heard` : "listening, none heard yet");
     light(src, "link", t.link, !t.link ? "Live, Traktor, rekordbox or djay on this network" : t.link.peers ? `${t.link.peers} in the session` : "listening, none heard yet");
     light(src, "sound", s.tempo, !s.tempo ? "this computer listens for the beat" : s.listening ? "listening" : "on: press Listen in Sound");
-    speed.checked = !!t.follow;
   });
   return el;
 }
@@ -146,15 +124,14 @@ export function midiPane(midi) {
       const here = ready.some((c) => c.layout === p.name);
       return h("div.ctl-card" + (here ? ".on" : ""), controllerPic(p, id), h("b", p.name.replace(/^Mackie Control \((.*)\)$/, "$1")),
         h("small", here ? "plugged in, ready" : `${p.pads < 16 ? `${p.pads} strips` : `${p.pads} pads`}${p.faders ? `, ${p.faders + 1} ${p.motor ? "motor " : ""}faders` : ""}`));
-    }));
+    }), h("div.ctl-card.ctl-any", h("button.ow-tool", { type: "button", onclick: () => openMidiMonitor() }, icon("eye"), h("b", "MIDI monitor…"), h("small", "see what it sends")),
+      h("b", "Any other"), h("small", "press Learn on a button or a cue list, then the pad or fader")));
   };
   box.addEventListener("change", async () => { if (!(await setWebMidi(box.checked))) box.checked = false; paint(); });
   const el = h("div.out-box", path,
     h("section", h("label.check", box, h("span", "Listen to controllers plugged into this computer")),
       webMidiSupported() ? null : wordLine("This browser has no MIDI: use the Haze app, Chrome or Edge.", true)),
-    h("section", h("h3", "Work by themselves"), h("p.ow-word", "Plug one in: the pads light up in the colours of the page of buttons, the faders move the cue lists."), found),
-    h("section", h("h3", "Any other"), h("p.ow-word", "Use Learn on a button or a cue list, then press the pad or move the fader."),
-      h("div.ow-tools", h("button.ow-tool", { type: "button", onclick: () => openMidiMonitor() }, icon("eye"), h("b", "MIDI monitor…"), h("small", "see what a controller sends, and what it did")))));
+    h("section", h("h3", "Work by themselves"), h("p.ow-word", "Plug one in: the pads light up in the colours of the page of buttons, the faders move the cue lists."), found));
   paint();
   const off = onMidiChange(() => { if (el.isConnected) paint(); else if (el.dataset.seen) off(); });
   setTimeout(() => { el.dataset.seen = "1"; }, 1000);
@@ -190,19 +167,17 @@ export function oscPane() {
   for (const x of [host, port, fb]) x.addEventListener("change", applyOut);
   const path = h("div");
   const el = h("div.out-box", path,
-    h("section", h("h3", "Let them play this desk"), h("label.check", inOn, h("span", "Listen for OSC")),
-      h("div.ow-set", h("label.field", h("span", "Port"), inPort)), words(HEARS),
-      h("p.ow-word", "While it is on, anyone on this network can play the show.")),
-    h("section", h("h3", "Stream Deck"), h("ol.rq-steps", h("li", h("b", "Listen for OSC, above"), "the keys reach the desk that way"),
+    h("section", h("h3", "Let them play this desk"), h("label.check", inOn, h("span", "Listen for OSC", h("small", "anyone on this network can then play the show"))),
+      h("div.ow-set", h("label.field", h("span", "Port"), inPort)), words(HEARS)),
+    h("div.out-two", h("section", h("h3", "Stream Deck"), h("ol.rq-steps", h("li", h("b", "Listen for OSC, above"), "the keys reach the desk that way"),
       h("li", h("b", "Get the plugin and double-click it"), "Stream Deck app 6.4 or newer, on Windows or Mac"),
       h("li", h("b", "Drag Haze's keys onto the Stream Deck"), "GO, Blackout, a button by name, Tap tempo; the master or a cue list on a dial. On another computer, put this desk's address in a key's settings.")),
     h("div.row-btns", h("button.btn", { type: "button", onclick: streamDeckPlugin }, "Get the Stream Deck plugin"))),
     h("section", h("h3", "Tell another program what this desk does"),
       h("div.ow-set", h("label.field", h("span", "Its address"), host), h("label.field", h("span", "Port"), port),
         h("button.btn", { type: "button", title: "Sends /haze/hello: see it arrive there", onclick: () => run("osc_send", { address: "/haze/hello", value: 1 }, { toast: true }) }, "Send a test")),
-      h("p.ow-word", "QLab listens on 53000, Resolume on 7000."),
       h("label.check", fb, h("span", "Tell it every GO, button and fader")), words(SAYS),
-      h("p.ow-word", "A cue can send a message of its own: the cue's ⋯, Actions…, Send OSC.")));
+      h("p.ow-word", "QLab listens on 53000, Resolume on 7000. A cue can send a message of its own: the cue's ⋯, Actions…, Send OSC."))));
   follow(el, () => {
     const a = snap().osc || {}, b = snap().osc_out || {}, k = JSON.stringify([a, b]);
     if (path.dataset.k === k) return;

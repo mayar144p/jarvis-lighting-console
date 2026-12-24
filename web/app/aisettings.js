@@ -31,11 +31,13 @@ export const aiModes = MODES;
 export function aiPanel() {
   const root = h("div.ai-panel.out-box", h("p.ow-word", "Loading…"));
   const teach = trainingBlock();
-  const fold = (name, label) => h("details.out-more", { open: open.has(name), ontoggle: (e) => { if (e.target.open) open.add(name); else open.delete(name); } }, h("summary.small", label));
-  const open = new Set();                    // what is folded open stays open while a download redraws the page
+  let more = false;                          // the second page: other AIs, files, addresses, training
+  let last = null;
+  const turn = (to) => { more = to; if (last) render(last); };
   let timer = 0;
   const render = (d) => {
     clearTimeout(timer);
+    last = d;
     const off = d.offline_ai || {};
     const dl = off.download || {};
     const sug = off.suggest || {};
@@ -60,7 +62,6 @@ export function aiPanel() {
       ? "It can't look at photos or sketches of the room. The online AI can, and so can one marked \"sees pictures\"."
       : "It can also look at a photo or a sketch of the room.");
     const ollama = h("input", { type: "text", value: d.local_url || "", placeholder: "http://127.0.0.1:11434/v1" });
-    const pack = h("input", { type: "text", placeholder: "the AI pack's path, e.g. E:\\qwen3-8b.gguf" });
     // or pick the file: streamed to the desk (a 5 GB pack takes a minute or two)
     const packNote = h("span.muted.small");
     const packFile = h("input", { type: "file", accept: ".gguf", hidden: true, onchange: () => {
@@ -95,7 +96,7 @@ export function aiPanel() {
     const ago = ci.checked ? Math.max(0, Math.round((Date.now() / 1000 - ci.checked) / 3600)) : null;
     const catLine = (ci.source === "online" ? `Model list from the Haze site (${ci.updated})` : `Model list: the one built in (${ci.updated || "?"})`)
       + ((ci.new || []).length ? ` · ${ci.new.length} new` : "")
-      + (ci.error ? ` · couldn't check: ${ci.error}` : ago === null ? (ci.off ? " · checks are off (Settings → Screen & 3D)" : "") : ` · checked ${ago < 1 ? "just now" : ago + " h ago"}`);
+      + (ci.error ? ` · couldn't check: ${ci.error}` : ago === null ? (ci.off ? " · checks are off" : "") : ` · checked ${ago < 1 ? "just now" : ago + " h ago"}`);
     const pct = dl.total ? Math.min(100, (dl.done || 0) * 100 / dl.total) : 0;
     const dlRow = dl.running || dl.paused || dl.error
       ? h("div.ai-dl",
@@ -120,51 +121,54 @@ export function aiPanel() {
     };
     const offer = (off.runtime || off.can_fetch_engine) && !dl.running ? off.catalog || [] : [];
     const best = offer.filter((m) => m.id === sug.id), rest = offer.filter((m) => m.id !== sug.id);
-    const others = fold("others", `${best.length ? "Other AIs" : "AIs"} to download (${rest.length})`);
-    others.append(h("p.ow-word", `This computer has ${sug.ram_gb} GB of memory${sug.vram_gb ? `, a ${sug.vram_gb} GB graphics card` : ""} and ${sug.free_gb} GB free on the disk.`),
+    const others = rest.length ? h("section", h("h3", best.length ? "Other AIs to download" : "AIs to download"),
+      h("p.ow-word", `This computer has ${sug.ram_gb} GB of memory${sug.vram_gb ? `, a ${sug.vram_gb} GB graphics card` : ""} and ${sug.free_gb} GB free on the disk.`),
       h("div.ai-models", ...rest.map(modelRow)),
       // the list itself: read from the Haze repository once a day, so new
       // models show up here without a new version of the desk
-      h("div.row-btns", h("span.muted.small", catLine), h("button.btn.small", { type: "button", onclick: () => local({ catalog: true }) }, "Check for new models")));
-    const more = fold("more", "Advanced: the model, an AI from a file, another program, training");
-    more.append(
-      h("section", h("h3", "The online model"),
+      h("div.row-btns", h("span.muted.small", catLine), h("button.btn.small", { type: "button", onclick: () => local({ catalog: true }) }, "Check for new models"))) : null;
+    const none = !off.runtime && !off.can_fetch_engine;
+    // the second page, in place of the first, with the way back on top
+    if (more) root.replaceChildren(
+      h("button.btn.ai-back", { type: "button", onclick: () => turn(false) }, icon("prev"), "Back to the AI"),
+      h("div.out-two",
+      others,
+      h("div.ai-rest", h("section", h("h3", "The online model"),
         h("div.ow-set", h("label.field", h("span", "Name"), model, modelList), h("button.btn", { type: "button", onclick: () => save({ model: model.value.trim() }) }, "Save")), modelNote),
       h("section", h("h3", "An AI pack from a file"), ...(off.runtime || off.can_fetch_engine ? [
         h("p.ow-word", "A .gguf file, for example from a USB stick when there is no internet."),
-        h("div.row-btns", h("button.btn", { type: "button", title: "A .gguf model file, e.g. from a USB stick", onclick: () => packFile.click() }, "Choose an AI pack…"), packFile, packNote),
-        h("div.ow-set", h("label.field", h("span", "Or where the file is"), pack), h("button.btn", { type: "button", onclick: () => pack.value.trim() && local({ import: pack.value.trim() }) }, "Use this path"))]
+        h("div.row-btns", h("button.btn", { type: "button", title: "A .gguf model file, e.g. from a USB stick", onclick: () => packFile.click() }, "Choose an AI pack…"), packFile, packNote)]
         : [h("p.ow-word", "This kind of computer can't run one inside Haze. Use Ollama or LM Studio, below.")])),
       h("section", h("h3", "Ollama or LM Studio instead"),
         h("p.ow-word", "If you run your own AI in one of them, give its address."),
         h("div.ow-set", h("label.field", h("span", "Address"), ollama), h("button.btn", { type: "button", onclick: () => save({ local_url: ollama.value.trim() }) }, "Save"))),
-      teach);
-    if (!off.runtime && !off.can_fetch_engine) { open.add("more"); more.open = true; }
-    root.replaceChildren(
+      teach)));
+    if (!more) root.replaceChildren(
       h("section", h("h3", "Which AI answers"), which,
         d.last_note ? h("p.ow-word", `Last time: ${d.last_note}`) : null,
         d.available ? sees : null),
+      h("div.out-two",
       h("section", h("h3", "Online", d.has_key ? h("small.ai-ok", "a key is saved") : null),
         h("div.ow-set", h("label.field", h("span", "Your key"), key),
           h("button.btn", { type: "button", onclick: () => key.value.trim() && save({ key: key.value.trim() }) }, "Save")),
-        h("p.ow-word", "The key is free: make one at aistudio.google.com and paste it here. It stays on this computer, never in a show or a bug report."),
+        h("p.ow-word", "Free: make one at aistudio.google.com. It stays on this computer."),
         mc.gone && d.has_key ? h("p.ow-word.bad", icon("warn"), `The service doesn't offer ${d.model} any more: it can't answer until another is chosen.`, mc.suggest ? useModel(mc.suggest) : null) : null),
       h("section", h("h3", "On this computer", d.local_running ? h("small.ai-ok", "running") : (off.models || []).length ? h("small.ai-ok", "ready") : null),
         h("p.ow-word", d.local_running ? `Running: ${(d.local_models || []).join(", ")}`
           : (off.models || []).length ? "It starts by itself the first time it is asked; that first answer takes a minute."
-            : "Nothing downloaded yet. Once it is, it answers with no internet at all."),
+            : none ? "This kind of computer can't run one inside Haze. Use Ollama or LM Studio." : "Downloaded once, it answers with no internet at all."),
         ...(off.models || []).map((m) => h("div.ai-model", h("div", h("b", m.file), m.sees ? h("span.ai-sees", "sees pictures") : null, h("small", gb(m.bytes))),
           h("button.btn.danger", { type: "button", onclick: () => local({ remove: m.file }) }, "Remove"))),
-        ...((off.models || []).length ? [] : best.map(modelRow)), dlRow, rest.length ? others : null),
-      h("section", h("h3", "Looking things up"),
+        ...((off.models || []).length ? [] : best.map(modelRow)), dlRow),
+      h("section.wide",
         h("label.check", h("input", { type: "checkbox", checked: d.web !== false, onchange: (e) => save({ web: e.target.checked }) }),
-          h("span", "Let it look things up online for ideas")),
-        h("p.ow-word", d.web === false ? "Off: it uses only what it already knows."
-          : `A theme's colours, a genre's style, what a light can really do. It searches ${d.google_search ? "Google with your key" : "DuckDuckGo and Bing"}, and shows what it looked up and where it read it.`)),
-      h("section", h("h3", "What it has learned"),
+          h("span", "Look things up online", h("small", d.web === false ? "off: it uses only what it already knows"
+            : `with ${d.google_search ? "Google, on your key" : "DuckDuckGo and Bing"}; it says where it read it`)))),
+      h("section.wide", 
         h("div.ow-tools", h("button.ow-tool", { type: "button", onclick: () => import("./ailearning.js").then((m) => m.openLearning()) },
-          icon("book"), h("b", "What the AI has learned…"), h("small", "its notes, your habits, the requests you kept and undid")))),
-      more);
+          icon("book"), h("b", "What the AI has learned…"), h("small", "its notes, your habits, the requests you kept and undid")),
+        h("button.ow-tool", { type: "button", onclick: () => turn(true) },
+          icon("sliders"), h("b", "Advanced…"), h("small", none ? "Ollama or LM Studio, the online model, training" : "another AI, one from a file or another program, training"))))));
     if (dl.running) timer = setTimeout(refresh, 1000);
   };
   const refresh = () => get("/api/ai").then((d) => { if (root.isConnected || !root.parentNode) render(d); })

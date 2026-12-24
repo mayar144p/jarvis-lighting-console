@@ -108,7 +108,7 @@ const OPENERS = {
   "Safe start": lazy("./settings.js", "openSettingsAt", "safety"),
   "Connecting a rig": lazy("./settings.js", "openSettingsAt", "output"),
   "Hardware controllers": lazy("./settings.js", "openSettingsAt", "midi"),
-  "Look and help": lazy("./settings.js", "openSettingsAt", "screen"),
+  "Look and help": lazy("./settings.js", "openSettingsAt", "look"),
   "A newer Haze": lazy("./settings.js", "openSettingsAt", "screen"),
   "The AI assistant": lazy("./copilot.js", "openCopilot"),
   "Talking with the copilot": lazy("./copilot.js", "openCopilot"),

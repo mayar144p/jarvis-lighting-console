@@ -204,13 +204,19 @@ export function promptBox(title, label, value = "", { ok = "OK", placeholder = "
 
 // ------------------------------------------------------------------- menus
 let openMenu = null, openAnchor = null;
-export function menu(anchor, items) {
+export function menu(anchor, items, { panel = "" } = {}) {
   // (its own button pressed again: it closes)
   const again = openMenu && openAnchor === anchor;
   if (openMenu) openMenu();
   if (again) return () => {};
-  const box = h("div.menu", { role: "menu" });
-  const fill = (list) => { box.replaceChildren(); for (const it of list) add(it); box.scrollTop = 0; };
+  const box = panel ? h("div.pop", { role: "dialog", "aria-label": panel }) : h("div.menu", { role: "menu" });
+  // ("✓ " before a label, or the spaces that stand in for it: a choice.  Its
+  // tick is drawn, in a column of its own that every line of the menu keeps)
+  const MARK = /^(✓ | {2,})/;
+  let ticks = false;
+  // (lines left out can leave two rules together, or one at an end)
+  const tidy = (list) => { const l = list.filter(Boolean); return l.filter((it, i) => it !== "-" || (i > 0 && l[i - 1] !== "-" && l.slice(i).some((x) => x !== "-"))); };
+  const fill = (all) => { const list = tidy(all); ticks = list.some((it) => it && MARK.test(it.label || "")); box.replaceChildren(); for (const it of list) add(it); box.scrollTop = 0; };
   function add(it) {
     if (it === "-") { box.append(h("hr")); return; }
     if (!it) return;
@@ -223,15 +229,15 @@ export function menu(anchor, items) {
     } : null;
     // a short hint (a key, a count) sits at the right; a description goes
     // under the item, where the eye already is
-    const long = it.hint && String(it.hint).length > 14;
+    const long = it.hint && String(it.hint).length > 14, mark = MARK.test(it.label) ? it.label[0] === "✓" : null, name = typeof it.label === "string" ? it.label.replace(MARK, "") : it.label;
     box.append(h("button" + (it.danger ? ".danger" : "") + (long ? ".has-desc" : "") + (it.back ? ".mi-back" : "") + (it.sub ? ".mi-sub" : ""), {
-      role: "menuitem", disabled: it.disabled, ...(it.id ? { id: it.id } : {}), ...(it.sub ? { "aria-haspopup": "menu" } : {}),
+      role: mark === null ? "menuitem" : "menuitemcheckbox", ...(mark === null ? {} : { "aria-checked": String(mark) }), disabled: it.disabled, ...(it.id ? { id: it.id } : {}), ...(it.sub ? { "aria-haspopup": "menu" } : {}),
       onclick: () => {
         if (go) { go(); return; }
         if (it.keep) { it.run(); if (typeof it.keep === "function") it.keep(); return; }   // a toggle: the menu stays
         close(); it.run();
       },
-    }, it.icon ? icon(it.icon) : null, it.swatch ? h("i.mi-sw", { style: { "--c": it.swatch } }) : null, long ? h("span.mi", h("span.mi-label", it.label), h("small.mi-desc", it.hint)) : h("span.mi-label", it.label),
+    }, ticks && !it.back ? h("i.mi-tick", mark ? icon("check") : null) : null, it.icon ? icon(it.icon) : null, it.swatch ? h("i.mi-sw", { style: { "--c": it.swatch } }) : null, long ? h("span.mi", h("span.mi-label", name), h("small.mi-desc", it.hint)) : h("span.mi-label", name),
     !long && it.hint ? h("small", it.hint) : null));
   }
   fill(items);
@@ -266,6 +272,10 @@ export function menu(anchor, items) {
   openMenu = close; openAnchor = anchor;
   return close;
 }
+
+/** A small panel of controls under its key (the tempo, a speed, the lock):
+ *  it stays while they are used; a press beside it or Esc closes it. */
+export const popup = (anchor, label, el) => menu(anchor, [{ el }], { panel: label });
 
 // ---------------------------------------------------------------- faders
 /**

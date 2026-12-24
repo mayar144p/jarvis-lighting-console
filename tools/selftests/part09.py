@@ -566,8 +566,9 @@ def test_sound_reactive() -> None:
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the browser listens: bands with their own gain, beats, the tempo, drops",
           "getUserMedia" in si and "estimateBpm" in si and "breakdown" in si and '"/api/console/sound"' in si, "")
-    check("the Sound window: the music drawn, links, triggers; from the tempo menu",
-          '"sound_link"' in sd and '"sound_trigger"' in sd and "openSoundDialog" in tj, "")
+    cp = (web / "connectpanes.js").read_text(encoding="utf-8")
+    check("the Sound window: the music drawn, links, triggers; from Connect, Tempo and DJ decks, where the tempo's panel leads",
+          '"sound_link"' in sd and '"sound_trigger"' in sd and "openSoundDialog" in cp and 'openSettingsAt("decks")' in tj, "")
     check("the feed is a route of its own, not an action", 'route == "/api/console/sound"' in mj, "")
 
 
@@ -689,8 +690,8 @@ def test_autopilot() -> None:
             e.shutdown()
     tj = (ROOT / "web" / "app" / "tempo.js").read_text(encoding="utf-8")
     aj = (ROOT / "web" / "app" / "autopilot.js").read_text(encoding="utf-8")
-    check("the tempo menu opens the autopilot; it shows when it's flying",
-          "openAuto()" in tj and '"autopilot"' in aj and '"autopilot_next"' in (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8") and "auto" in tj, "")
+    check("the autopilot is under By itself, not in the tempo's panel too; the pill shows when it's flying",
+          "openAuto" not in tj and '"autopilot"' in aj and '"autopilot_next"' in (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8") and "auto" in tj, "")
 
 
 def test_spatial_fx() -> None:
@@ -4025,8 +4026,8 @@ def test_3d_detail() -> None:
           'tex.createView({ swizzle: "rgba" })' in sj and "forceWebGL: true" in sj and "export const GPU_DEVICE = await probeWebGPU()" in sj, "")
     check("fog, CO2, flame and confetti are sprites (WebGPU points are one pixel)",
           "new THREE.Sprite(m)" in (stage_dir / "sfx.js").read_text(encoding="utf-8"), "")
-    check("no quality to choose: Settings says the 3D always draws at its best, an older desk's choice is dropped",
-          "The 3D always draws at its best" in dj and "haze.quality" not in dj and "Medium:" not in dj
+    check("no quality to choose: the 3D always draws at its best, an older desk's choice is dropped",
+          "haze.quality" not in dj and "Medium:" not in dj
           and "quality" not in (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
           and "delete this.options.quality" in sj, "")
     with tempfile.TemporaryDirectory() as td:
@@ -11339,7 +11340,7 @@ def test_dock_and_desk_fit() -> None:
     check("the usual-palettes tile only when the rig can do it, and it can be put away",
           "canMake(kind) && !noOffer().includes(kind)" in dv and '"haze.dvNoOffer"' in dv, "")
     check("Settings keeps one size whichever page is open; a long page scrolls inside",
-          ".modal:has(.modal-body > .settings) { width: min(980px, 94vw); height: min(760px, 88vh);" in css
+          ".modal:has(.modal-body > .settings) { width: min(calc(980px * var(--ctl)), 94vw); height: min(calc(690px * var(--ctl)), 88vh);" in css
           and ".settings > .set-pane { overflow-y: auto;" in css, "")
     check("the pools: looks, colours, positions, beams, a row each with its name in front - over its tiles where it is narrow",
           ".pool { display: grid; grid-template-columns: calc(104px * var(--ctl)) minmax(0, 1fr);" in css and "@container (max-width: 560px)" in css and ".pool-tile.on { box-shadow: inset 0 0 0 2px var(--lit); }" in css, "")
@@ -14058,8 +14059,7 @@ def test_run_by_clock() -> None:
     rb = (web / "app" / "runsby.js").read_text(encoding="utf-8")
     check("the screen: the clock is on the page Runs by itself; the command box opens it",
           'data-page="auto"' in (web / "index.html").read_text(encoding="utf-8") and "clockCard()" in rb
-          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8")
-          and "openAuto()" in (web / "app" / "tempo.js").read_text(encoding="utf-8"), "")
+          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
 
 
 def test_furniture_and_people() -> None:

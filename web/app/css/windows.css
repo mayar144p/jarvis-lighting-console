@@ -608,8 +608,10 @@
 .tp-face { display: flex; align-items: stretch; gap: 20px; padding: 18px 20px; border-radius: var(--r); background: var(--well); }
 .tp-now { display: grid; flex: 1; align-content: center; gap: 8px; }
 .tp-now small { color: var(--text-2); font-size: var(--t-s); }
-.tp-bpm { display: flex; align-items: baseline; gap: 8px; justify-self: start; padding: 0; border: 0; background: none; color: var(--text); }
-.tp-bpm b { font-size: calc(var(--t-xl) * 2.2); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.tp-bpm { display: flex; align-items: baseline; gap: 8px; justify-self: start; border-radius: var(--r); }
+.tp-bpm input { width: 2.35em; padding: 0; border: 0; background: none; color: var(--text); font-size: calc(var(--t-xl) * 2.2); font-weight: 600; line-height: 1; height: auto; font-variant-numeric: tabular-nums; cursor: text; }
+.tp-bpm:hover input { color: var(--lit); }
+.tp-bpm input:focus { outline: 0; box-shadow: 0 2px 0 var(--lit); }
 .tp-bpm span { color: var(--text-3); }
 .tp-lamps { display: flex; gap: 6px; }
 .tp-lamps i { width: 34px; height: 5px; border-radius: 3px; background: var(--raised); }
@@ -620,13 +622,12 @@
 .tp-tap:hover { background: var(--hover); }
 .tp-tap:active { background: var(--lit); color: var(--lit-ink); }
 .tp-tap:active small { color: inherit; }
-.tp-keys { display: grid; grid-template-columns: repeat(2, calc(74px * var(--ctl))); align-content: center; gap: 6px; }
-.tp-keys .btn:last-child { grid-column: 1 / -1; }
 .ctl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ctl)), 1fr)); gap: 14px 12px; }
 .ctl-card { display: grid; align-content: start; gap: 1px; min-width: 0; }
 .ctl-card b { font-weight: 600; }
 .ctl-card small { color: var(--text-2); font-size: var(--t-s); }
 .ctl-card.on small { color: var(--go); }
+.ctl-any > .ow-tool { width: 100%; margin-bottom: 6px; aspect-ratio: 120 / 84; align-content: center; justify-items: center; text-align: center; }
 .ctl-pic { width: 100%; margin-bottom: 6px; padding: 10px; border-radius: var(--r); background: var(--well); }
 .ctl-card.on .ctl-pic { box-shadow: 0 0 0 2px var(--lit); }
 .ctl-pic .case { fill: var(--raised); stroke: var(--line-strong); stroke-width: .6; }

@@ -41,8 +41,8 @@ What stays in the same place on every page:
   last save.
 
 The 3D view opens in a window of its own: put it on a second screen.
-**Settings → Screen & 3D → Also show the 3D in this window** puts it beside
-the programmer instead. The desk is made for a desktop or laptop screen
+**Settings → Screen & 3D → In this window too** also puts it beside
+the programmer. The desk is made for a desktop or laptop screen
 (1280 px wide and up).
 
 ### Groups and lights
@@ -437,7 +437,7 @@ physically is and who made it:
   picture the screen can show and counts the flashes, so a 10 Hz strobe
   flashes ten times a second. Faster than half the screen's pictures a second
   (30 on most screens) it flickers as fast as the screen can.
-  **Settings → Screen & 3D → Calm flashing** shows strobes as a slow shimmer
+  **Settings → Safety → Calm flashing** shows strobes as a slow shimmer
   instead, for anyone who mustn't watch flashing light; the real lights
   strobe as programmed.
 * **Gobos.** A light's own gobo pictures are projected for the slot its gobo
@@ -487,8 +487,8 @@ physically is and who made it:
   more over every picture waits as long again (up to two seconds) before the
   next, so the desk's own buttons still answer. Fixture parts and truss are merged into a few draw
   calls, and the view only redraws when something changes. On a computer
-  that struggles, keep the 3D in its own window (**HAZE → Screens…**), and untick showing it in
-  the desk's window (Settings → Screen & 3D): the desk's own buttons stay quick however long a picture takes.
+  that struggles, keep the 3D in its own window (**HAZE → Screens…**), and choose **In a window of its own**
+  (Settings → Screen & 3D): the desk's own buttons stay quick however long a picture takes.
 
 Views: the 3D view's **Camera ▾** (front, house left, house right, back,
 above, corner) and **Frame the selection**.
@@ -954,7 +954,7 @@ its **▶**, or from a Stream Deck / Companion key with the OSC message
 
 ### Runs by itself: the autopilot, the AI and one Stop
 
-*Where:* By itself (it is also in the tempo's menu)
+*Where:* By itself
 
 Everything that plays with no hand on the desk is on this one page: the
 **Autopilot**, the **Songs** and **By the clock**. The top says what runs now,
@@ -1036,10 +1036,10 @@ paste.
 For a guest operator or the house running your show tonight. The padlock
 has three settings: **Design** (edit anything), **Operate** (play and busk
 with the programmer; the show can't be edited) and **Locked** (playing only:
-GO, faders, buttons, blackout). Its state stands beside the padlock in words;
+GO, faders, buttons, blackout); each shows what works in it. Its state stands beside the padlock in words;
 while the show can't be edited, the keys that would edit it are dimmed and a line
 over the page says what still works, with **Unlock…**. **Hand over to a guest…** does it in one go:
-choose **Play only** or **Play and make looks**, give it a password if you like
+it is the way to lock with a password too. Choose **Play only** or **Play and make looks**, give it a password if you like
 (needed to unlock), and leave **Print a sheet for them** ticked. The sheet
 is one page for someone who has never seen the desk: what to do when
 something goes wrong (blackout, the master, Release all, the output must say
@@ -1373,20 +1373,26 @@ stays a line.
 
 ### On the beat
 
-The tempo pill in the top bar is the desk's beat clock: tap it, type a BPM,
-or follow MIDI clock, the CDJs (Pro DJ Link), the room's sound, or
-**Ableton Link** (tempo menu -> *Follow Ableton Link*: Live, Traktor,
+The tempo pill in the top bar is the desk's beat clock: tap it on the beat.
+Its **▾** has the rest: type over the BPM, **−0.5** and **+0.5**, **Half** and
+**Double**, **This is the 1**, the phrase and the speed of every effect.
+**Where the tempo comes from…** (Connect → Tempo and DJ decks) lets it follow MIDI clock, the CDJs (Pro DJ Link), the room's sound, or
+**Ableton Link** (Live, Traktor,
 rekordbox, djay and the rest on the same network; the desk listens to the
 session's tempo and its place in the bar, and joins no session of its own).
 
-* **The CDJs** (tempo menu -> *Listen to the CDJs*): with two decks playing,
+* **The CDJs** (Connect → Tempo and DJ decks → **The DJ's decks**): with two decks playing,
   the desk follows the one the players say is **master**, and the tempo's
   hover text names it (*from CDJ-B (master)*). With no master it stays on the
   deck it is following until that one goes quiet for 2 seconds, so it never
   jumps between two tempos mid-mix.
-* **The speed of everything** (tempo menu -> *Speed of every effect*): half,
-  as set, twice as fast or a percentage, for all that runs at once.
-* **The phrase** (tempo menu -> *Phrase starts here* on the drop or the
+* **The speed of everything** (the tempo's **▾** → *Speed of every effect*): half,
+  as set, twice as fast or a percentage, for all that runs at once. *Faster and
+  slower with the tempo* lets the BPM set it: 120 is as they were made.
+* **One button's speed**: right-click it while playing, or tap the speed on it:
+  a quarter to four times. *Keeps its own speed* leaves it alone when the speed
+  of every effect changes.
+* **The phrase** (the tempo's **▾** → **Phrase starts here** on the drop or the
   first beat of a section): the desk counts 8 bars from it (*bar 3 of 8*).
 * **Buttons on the beat** (the Buttons dock -> *On the beat* in Play; in Program, its **⋯** -> *On the beat…*: off, half beat,
   beat, 2 beats, bar, 2 bars, 4 bars or the phrase). A press waits for the next one, and the tile blinks
@@ -1394,7 +1400,7 @@ session's tempo and its place in the bar, and joins no session of its own).
   between beats still gives a hit on the beat. Each button can say
   otherwise (**How it plays** → **When it starts**: like the page, straight away, on the next beat,
   bar or phrase). Stop, ARM, tempo, faders and XY pads always act at once.
-* **The sound** (tempo menu -> *Sound*): press **Listen** and pick the input (a line in from the
+* **The sound** (Connect → Tempo and DJ decks → **Sound…**): press **Listen** and pick the input (a line in from the
   mixer is steadier than a microphone). The window shows the sound as it goes by,
   low, mid and high in their own colours, with the tempo it hears and each drop marked. A link can move the effects' **size**
   as well as their speed and the brightness: loud is the effect as made,
@@ -1402,7 +1408,7 @@ session's tempo and its place in the bar, and joins no session of its own).
 
 ### Practise at home
 
-*Where:* Sound: listen to the room… (the tempo's menu) → Practise with a recorded set…
+*Where:* Connect → Tempo and DJ decks → Sound… → Practise with a recorded set…
 
 No club, no DJ? Pick a recorded set or a mix (an MP3, WAV or other audio
 file). It plays out of this computer and the desk listens to it exactly as
@@ -1454,7 +1460,7 @@ the list by name (tap it for another list), its cues as pictures, **Record a cue
 Back, Stop and **GO**. Faders, times and loops are on the Cues page. Drag the side panel's inner edge
 and the top edge of what is under the programmer to size them (double-click:
 back to the normal size). The 3D view is a window of its own - close it to
-hide the 3D; **Settings → Screen & 3D → Also show the 3D in this window** puts
+hide the 3D; **Settings → Screen & 3D → In this window too** puts
 it beside the programmer. These belong to this computer (each operator's own),
 not to the show.
 
@@ -2050,25 +2056,23 @@ one Undo, and that brings back the show that was open.
 
 ## Look and help
 
-*Where:* HAZE → Settings → Screen & 3D
+*Where:* HAZE → Settings → Look
 
-**Settings → Screen & 3D → Look**, per computer:
+**Settings → Look**, per computer:
 - **Density:** *Compact* fits more on screen, *Roomy* gives every button
-  and row more room; *Standard* sits between. (**Gig mode** above makes
-  everything big for touch screens.)
-- **Size: Auto** (the standard) fits the desk to the screen. A 1080p
-  laptop, or a 4K laptop with Windows scaling at 250%, shows it at 100%. A
-  1440p monitor goes to about 133% and a 4K monitor at 100% scaling to 200%,
-  so text and buttons stay the same size to the eye, and the 3D stays sharp.
-  A small window (under 1280 x 720) shrinks it, down to 80%.
-- **Or pick a size:** 90-140%. A bigger size needs a wider screen (the
-  desk is laid out for 1280 px); sizes that don't fit are greyed.
+  and row more room; *Standard* sits between.
+- **Gig mode:** big buttons and text everywhere, for a touch screen or a dark
+  booth.
+- **Text size:** *Standard*, *Large* or *Extra large*; buttons and rows grow
+  with it. A big monitor gets bigger text and buttons by itself.
 - **Accent:** eight colours or your own.
 - **Panel brightness**, and **Show dark:** the panels in dim red for a dark
   venue. Eyes stay used to the dark, and the 3D view keeps its true colours.
 - **Reduce motion:** nothing slides, fades or pulses.
-- **Hover help:** rest the pointer on any control for what it does (on by
-  default). **Put the look back** undoes all of it.
+- **Put the look back** undoes all of it.
+
+**Hover help** (Settings → Screen & 3D): rest the pointer on any control for
+what it does (on by default).
 
 **Placing several lights at once:** select them, then press **Arrange** on
 the light card in the 3D view: in a row across the stage or front to back,

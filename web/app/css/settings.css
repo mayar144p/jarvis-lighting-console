@@ -1,7 +1,7 @@
 /* Haze - the desk's look: Settings. */
 
 .settings > .set-nav { overflow-y: auto; }
-.settings > .set-pane { overflow-y: auto; min-height: 0; padding-right: 6px; scrollbar-gutter: stable; }
+.settings > .set-pane { overflow-y: auto; min-height: 0; padding: 3px 6px 3px 3px; scrollbar-gutter: stable; }
 .set-nav { display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); padding-right: 12px; }
 .set-nav button { text-align: left; height: calc(36px * var(--ctl)); padding: 0 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); font-weight: 500; }
 .set-nav button:hover { background: var(--raised); color: var(--text); }
@@ -40,9 +40,6 @@
 .out-routes input { width: 9em; }
 .out-more summary { cursor: pointer; color: var(--text-2); margin: 6px 0; }
 
-.look-rows { display: grid; gap: 12px; margin: 8px 0 12px; }
-.look-row { display: grid; grid-template-columns: calc(190px * var(--ctl)) minmax(0, 1fr); align-items: center; gap: 16px; }
-.look-row > span > small { display: block; color: var(--text-2); font-size: var(--t-s); }
 .look-ex { display: grid; align-content: center; justify-self: stretch; height: calc(44px * var(--ctl)); padding: 6px 10px; border-radius: 3px; background: var(--well); }
 .look-ex.letters { justify-content: center; font-size: var(--t-m); font-weight: 600; }
 .look-ex.letters[data-k="large"] { font-size: var(--t-xl); }
@@ -50,28 +47,53 @@
 .look-ex.rows { align-content: space-evenly; }
 .look-ex.rows i { height: 3px; border-radius: 2px; background: var(--text-3); }
 .look-ex.rows[data-k="roomy"] i { height: 5px; }
-.look-row input[type=range] { width: 220px; }
-.look-row .qe-swatches { display: flex; flex-wrap: wrap; }
-.look-row .qe-swatches > * { flex: none; width: calc(28px * var(--ctl)); }
-.look-checks { display: grid; gap: 6px; margin-bottom: 8px; }
+.set-pane label.check > span > small { display: block; color: var(--text-2); font-size: var(--t-s); }
 
-.modal:has(> .modal-body > .settings), .modal:has(.modal-body > .settings) { width: min(980px, 94vw); height: min(760px, 88vh); display: flex; flex-direction: column; }
+.modal:has(> .modal-body > .settings), .modal:has(.modal-body > .settings) { width: min(calc(980px * var(--ctl)), 94vw); height: min(calc(690px * var(--ctl)), 88vh); display: flex; flex-direction: column; }
 .modal-body:has(> .settings) { flex: 1; min-height: 0; overflow: hidden; }
 .modal-body > .settings { height: 100%; min-height: 0; }
 .settings { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; min-height: min(520px, 64vh); }
+/* two sections side by side, each a card of the same page */
+.out-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; align-items: start; }
+.out-two .osc-words { grid-template-columns: auto minmax(0, 1fr); }
+.out-two .ow-set .field { flex: 1; min-width: 0; }
+.out-two .ow-set input:not([type=number]) { width: 100%; min-width: 0; }
+.out-two > .wide { grid-column: 1 / -1; }
+.out-two .ow-ways.cards { grid-template-columns: 1fr; }
+@container (max-width: 560px) { .out-two { grid-template-columns: minmax(0, 1fr); } }
+.settings > .set-pane > .out-box { gap: 20px; }
+.settings .out-two section > .seg { display: flex; align-self: stretch; width: auto; }
+.settings .out-two .seg button { flex: 1; padding: 0 4px; white-space: nowrap; }
+.settings .out-two > section { display: flex; flex-direction: column; align-items: stretch; }
+.settings .out-two > section > .btn, .ai-back { align-self: flex-start; justify-self: start; }
+.ow-ways.look-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ow-ways.look-pick.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 520px; }
+.look-page .qe-swatches { display: flex; flex-wrap: wrap; }
+.look-page .qe-swatches > * { flex: none; width: calc(28px * var(--ctl)); }
+.look-page input[type=range] { width: 100%; }
+/* a screen with the desk in it, and the 3D in front or beside */
+.scr-ex { position: relative; display: grid; justify-self: stretch; height: calc(76px * var(--ctl)); padding: 8px; border-radius: 3px; background: var(--well); }
+.scr-ex i { border-radius: 2px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.scr-ex i:last-child { background:
+  conic-gradient(from 168deg at 30% 0, color-mix(in srgb, var(--lit) 60%, transparent) 24deg, transparent 0), conic-gradient(from 168deg at 70% 0, color-mix(in srgb, var(--lit) 34%, transparent) 24deg, transparent 0), var(--black); }
+.scr-ex[data-k="own"] i:first-child { margin-right: 26%; }
+.scr-ex[data-k="own"] i:last-child { position: absolute; inset: 18px 12px 14px auto; width: 40%; }
+.scr-ex[data-k="in"] { grid-template-columns: 1.4fr 1fr; gap: 3px; }
+.ai-rest { display: grid; gap: 20px; }
+.settings .safe-second, .settings .safe-ramp { height: calc(44px * var(--ctl)); }
+.look-pick .look-ex { height: calc(60px * var(--ctl)); }
 
 /* on / off: a switch at the end of its row, each row ruled off from the next */
-.set-pane input[type=checkbox], :is(.oth-top, .scr-row) input[type=checkbox] {
+.set-pane input[type=checkbox], :is(.oth-top, .scr-row, .sw-row) input[type=checkbox] {
   appearance: none; -webkit-appearance: none; width: calc(34px * var(--ctl)); height: calc(20px * var(--ctl)); border-radius: 999px;
   background: radial-gradient(circle at calc(10px * var(--ctl)) 50%, var(--text-2) calc(6px * var(--ctl)), transparent calc(6.5px * var(--ctl))) var(--well);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
-.set-pane input[type=checkbox]:checked, :is(.oth-top, .scr-row) input[type=checkbox]:checked {
+.set-pane input[type=checkbox]:checked, :is(.oth-top, .scr-row, .sw-row) input[type=checkbox]:checked {
   background: radial-gradient(circle at calc(100% - 10px * var(--ctl)) 50%, var(--lit-ink) calc(6px * var(--ctl)), transparent calc(6.5px * var(--ctl))) var(--lit);
   box-shadow: none;
 }
-.set-pane input[type=checkbox]:focus-visible, :is(.oth-top, .scr-row) input[type=checkbox]:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
+.set-pane input[type=checkbox]:focus-visible, :is(.oth-top, .scr-row, .sw-row) input[type=checkbox]:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
 .set-pane label.check:not(.row-btns *, .out-row *, td *) { display: flex; align-items: center; gap: 8px 16px; min-height: calc(40px * var(--ctl)); padding: 4px 0; border-bottom: 1px solid var(--line); }
 .set-pane label.check:not(.row-btns *, .out-row *, td *) > input[type=checkbox] { order: 9; margin-left: auto; }
-.set-pane .look-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
-.look-checks { gap: 0; }
+.look-checks { display: grid; gap: 0; }

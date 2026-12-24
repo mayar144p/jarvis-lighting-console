@@ -94,12 +94,12 @@ await p.evaluate(({ x, y }) => {
   el.dispatchEvent(new PointerEvent("contextmenu", { bubbles: true, cancelable: true, pointerType: "touch", clientX: x, clientY: y }));
 }, s);
 await sleep(300);
-check("a finger held on an effect button opens no menu mid-show", !(await p.locator(".menu").count()), "");
+check("a finger held on an effect button opens no menu mid-show", !(await p.locator(":is(.menu, .pop)").count()), "");
 await touch("touchEnd", [{ x: s.x, y: s.y, id: 5 }]);
 await sleep(1700);
 await p.mouse.click(s.x, s.y, { button: "right" });
 await sleep(300);
-check("the mouse's right-click still opens its speed menu", (await p.locator(".menu").count()) === 1, "");
+check("the mouse's right-click still opens its speed menu", (await p.locator(".pop").count()) === 1, "");
 await p.keyboard.press("Escape");
 await sleep(200);
 
