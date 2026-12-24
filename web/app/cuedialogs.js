@@ -37,8 +37,14 @@ export function openCueDialog(playback) {
 
   // where it goes
   const strip = h("ol.cs-cues.rec-strip"), way = h("div.rec-way"), pick = h("button.rec-list", { type: "button", "aria-haspopup": "menu" });
-  pick.addEventListener("click", () => menu(pick, pbs.map((p) => ({ label: `${p.n === n ? "✓ " : ""}${listName(p)}`, hint: (p.stack || []).length ? `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}` : "empty",
-    run: () => { n = p.n; over = null; draw(); } }))));
+  // the lists that hold something, then a new one (the first free; any other
+  // empty number a step further)
+  pick.addEventListener("click", () => {
+    const item = (p, label = listName(p)) => ({ label: `${p.n === n ? "✓ " : ""}${label}`, hint: (p.stack || []).length ? `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}` : "empty", run: () => { n = p.n; over = null; draw(); } });
+    const bare = (p) => !(p.stack || []).length && !p.name, free = pbs.filter(bare);
+    menu(pick, [...pbs.filter((p) => !bare(p)).map((p) => item(p)), ...(free.length ? ["-", { ...item(free[0], "A new cue list"), hint: `number ${free[0].n}` }] : []),
+      ...(free.length > 1 ? [{ label: "Another number", sub: free.slice(1).map((p) => item(p)) }] : [])]);
+  });
   const WAYS = [["replace", "Replace it", "The cue becomes exactly this look"], ["merge", "Add to it", "This look goes into the cue; the rest of the cue stays"],
     ["insert", "Put it before", "A new cue here; the later ones move down"]];
   function draw() {

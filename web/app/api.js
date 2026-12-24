@@ -103,7 +103,7 @@ export async function request(path, body, opts = {}) {
       throw new ApiError(`The desk didn't answer in ${Math.round(ms / 1000)} seconds (it may still finish). Try again - if it keeps happening, Report a bug.`);
     }
     // the browser's own words for this are "Failed to fetch"
-    throw new ApiError("The desk isn't answering - nothing was sent. Reconnecting…");
+    throw new ApiError("No contact with Haze: nothing was sent.");
   } finally {
     clearTimeout(timer);
   }

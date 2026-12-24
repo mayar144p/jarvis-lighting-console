@@ -4,7 +4,7 @@ import { state, emit, setSnapshot, applySnapDiff, setLite, setLooks } from "./st
 import { $, toast } from "./ui.js";
 import { initTopbar } from "./topbar.js";
 import { initFixtures } from "./fixtures.js";
-import { HAS_3D, stagePanel } from "./view3d.js";
+import { HAS_3D, showNo3d, stagePanel } from "./view3d.js";
 import { initProgrammer } from "./programmer.js";
 import { initRigView } from "./rigview.js";
 import { initPeek } from "./peek.js";
@@ -42,11 +42,11 @@ function wireGig() {
   else if (gig === null && matchMedia("(pointer: coarse) and (hover: none)").matches) {
     document.body.classList.add("gig");
     try { localStorage.setItem("haze.gig", "1"); } catch (e) { /* ignore */ }
-    setTimeout(() => toast("Touch screen: Gig mode is on - big buttons and faders. Settings → Screen & 3D to change."), 2500);
+    setTimeout(() => toast("Big buttons are on for this touch screen", "", 6000, { label: "Change…", run: () => import("./settings.js").then((m) => m.openSettings("screen")) }), 2500);
   }
 }
 
-// Show mode: the 3D, the programmer and the cue lists are separate windows.
+// One window on each screen: the 3D, the lights and the cue lists apart.
 // A setting changed in one (Settings is in the programmer's) reaches the
 // others at once - the look, Gig mode, calm flashing.
 window.addEventListener("storage", (e) => {
@@ -89,9 +89,7 @@ async function boot() {
     // a computer whose graphics can't do 3D (no WebGL) still runs the desk
     try { (await stagePanel()).initStage(); } catch (e) {
       console.error(e);
-      const box = $("#stage-wrap");
-      if (box) box.append(Object.assign(document.createElement("p"), { className: "stage-no3d muted",
-        textContent: "This computer's graphics can't draw the 3D view. Everything else works - the lights, the programmer and the cue lists." }));
+      showNo3d();
     }
   }
   if (WINDOW !== "stage") initRigView();
@@ -121,7 +119,7 @@ async function boot() {
   initHelp();
   if (!WINDOW || WINDOW === "desk") import("./helpmode.js").then((m) => m.initHints());
   openStream({
-    snapshot: setSnapshot,
+    snapshot: (snap) => { setSnapshot(snap); const o = document.getElementById("opening"); if (o) o.remove(); },
     snapdiff: applySnapDiff,
     lite: setLite,
     look: setLooks,

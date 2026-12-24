@@ -16,6 +16,7 @@ import { count, $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInFie
 import { sheet, showTab, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { openPlotCheck, openSetup, openVenueSettings } from "./plotcheck.js";
+import { num, field, amount, pair, three, fromWalls, ends, oneOf, pics, fold, howItHangs, whichWay, stepper, drawn as icon } from "./itemform.js";
 
 let stage = null;
 let editor = null;
@@ -44,17 +45,9 @@ const OBJECT_ADD = [
   ["projector", "Projector (throws a video or picture)"],
 ];
 const CURVED = new Set(["bar_curve", "vip_booth", "half_table"]);
-// a pro desk's hang types: [value, name, what it means]
-const HANG_TYPES = [
-  ["hung", "Hung", "Upside down under a bar (normal for a light on a truss)."],
-  ["standing", "Standing", "On the floor or on top of a truss, its base down."],
-  ["bottom_front", "Bottom front", "On its back on an upright, its head towards the audience, the display at the bottom."],
-  ["top_front", "Top front", "On its back on an upright, its head towards the audience, the display at the top."],
-  ["bottom_rear", "Bottom rear", "On its back, its head towards the back of the stage, the display at the bottom."],
-  ["top_rear", "Top rear", "On its back, its head towards the back of the stage, the display at the top."],
-  ["boom_left", "Boom left", "On its side on a boom, its head to the left as the audience sees it: at rest it points sideways."],
-  ["boom_right", "Boom right", "On its side on a boom, its head to the right as the audience sees it: at rest it points sideways."],
-];
+// a kind in the words of the library: "dj_booth" is a DJ booth
+const kindName = (k) => ([...RIG_ADD, ...OBJECT_ADD, ["door", "Door"]].find((x) => x[0] === k) || [0, String(k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())])[1].replace(/ [-(].*/, "");
+const inWords = (k) => kindName(k).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
 export const ZONE_KINDS = [
   ["dancefloor", "Dance floor"], ["standing", "Standing"], ["seating", "Seating"], ["bar", "Bar"],
   ["vip", "VIP"], ["dj", "DJ / stage area"], ["foh", "FOH / tech"], ["backstage", "Backstage"],
@@ -288,35 +281,43 @@ async function fitShell(how) {
   await run("venue_shell", { x: +(sh.x + cx - mx).toFixed(3), y: +(sh.y - y0).toFixed(3), z: +(sh.z + cz - mz).toFixed(3) }, {});
 }
 
-/** The room model's settings: where, turned, scale, see-through, fit. */
+// what a model's numbers were drawn in: metres to one of them
+const DRAWN_IN = [[1, "Metres"], [0.01, "Centimetres"], [0.001, "Millimetres"], [0.0254, "Inches"]];
+
+/** The room model's settings: where, turned, its size, see-through, fit. */
 function openShell() {
   const sh = venue().shell;
   if (!sh) { pickShellFile(); return; }
   const set = (changes) => run("venue_shell", changes, {});
-  const n = (val, key, o = {}) => num(val, (v) => set({ [key]: v }), o);
+  const again = async (what) => { await what; close(); openShell(); };
   const info = stage.shellInfo();
-  const size = h("p.muted.small", info && info.ready ? `As placed: ${info.size.map((v) => v.toFixed(2)).join(" × ")} m (wide × high × deep).`
-    : info && info.error ? `It could not be shown: ${info.error}` : "Loading…");
-  const op = h("input", { type: "range", min: 0.1, max: 1, step: 0.05, value: sh.opacity });
-  op.addEventListener("change", () => set({ opacity: +op.value }));
-  const up = h("input", { type: "checkbox", checked: sh.upright });
-  up.addEventListener("change", () => set({ upright: up.checked }));
-  const shown = h("input", { type: "checkbox", checked: sh.show });
-  shown.addEventListener("change", () => set({ show: shown.checked }));
+  const size = h("div.arr-room", h("b", sh.name), h("span", info && info.ready ? `${info.size[0].toFixed(1)} m wide, ${info.size[2].toFixed(1)} m deep, ${info.size[1].toFixed(1)} m high`
+    : info && info.error ? `It could not be shown: ${info.error}` : "Loading…"));
+  const tick = (label, key) => {
+    const el = h("input", { type: "checkbox", checked: sh[key] });
+    el.addEventListener("change", () => set({ [key]: el.checked }));
+    return h("label.check.vi-check", el, label);
+  };
   const close = sheet({
-    title: `Room model: ${sh.name}`,
+    title: "3D model of the room",
     body: h("div.vi-form",
       size,
-      h("div.vi-row", field("X", n(sh.x, "x")), field("Up", n(sh.y, "y")), field("Z", n(sh.z, "z"))),
-      h("div.vi-row", field("Rotate°", n(sh.rot, "rot", { step: 15 })), field("Scale", n(sh.scale, "scale", { step: 0.01, min: 0.00001 }))),
-      h("p.muted.small", "Scale: 1 if it was drawn in metres, 0.001 in millimetres, 0.01 in centimetres, 0.0254 in inches."),
-      field("Stand it up", up), h("p.muted.small", "Tick it if the model lies on its back (drawn with Z as up)."),
-      field("See-through", op), field("Show it", shown),
+      h("div.vi-field", h("span", "Drawn in"), oneOf("Drawn in", DRAWN_IN.map(([k, l]) => [k, l]), (DRAWN_IN.find(([k]) => Math.abs(k / sh.scale - 1) < 0.001) || [0])[0],
+        (k) => again(set({ scale: k }).then(() => shellReady())))),
+      h("div.vi-checks", tick("It lies on its back: stand it up", "upright"), tick("Show it", "show")),
       h("div.row-btns",
-        h("button.btn.small", { onclick: async () => { await fitShell("centre"); close(); openShell(); } }, "Centre it on the floor"),
-        h("button.btn.small", { title: "The room's width, depth and height become the model's", onclick: async () => { await fitShell("room"); close(); openShell(); } }, "Make the room its size"),
+        h("button.btn.small", { onclick: () => again(fitShell("centre")) }, "Middle of the floor"),
+        h("button.btn.small", { title: "The room's width, depth and height become the model's", onclick: () => again(fitShell("room")) }, "Make the room its size")),
+      h("div.vi-field", h("span", "Moved"), three(
+        amount("To the right", sh.x, (v) => set({ x: v }), { tip: "As the audience sees it; minus is to the left" }),
+        amount("To the audience", sh.z, (v) => set({ z: v }), { tip: "Minus is to the stage" }),
+        amount("Up", sh.y, (v) => set({ y: v })))),
+      pair(amount("Turned", sh.rot, (v) => set({ rot: v }), { unit: "°", step: 15 }),
+        amount("Exact scale", sh.scale, (v) => set({ scale: v }), { unit: "×", step: 0.01, min: 0.00001, tip: "Drawn to another scale: 1 is metres, as drawn" })),
+      field("See-through", ends("Faint", "Solid", sh.opacity, (v) => set({ opacity: v }), { min: 0.1 })),
+      h("div.row-btns",
         h("button.btn.small", { onclick: () => { close(); pickShellFile(); } }, "Another file…"),
-        h("button.btn.small.danger", { onclick: async () => { await run("venue_shell", { remove: true }, { toast: true }); close(); } }, "Remove"))),
+        h("button.btn.small.danger", { onclick: async () => { await run("venue_shell", { remove: true }, { toast: true }); close(); } }, "Take it away"))),
     foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
 }
@@ -365,8 +366,7 @@ async function uploadPlan(file) {
 
 function startMeasure() {
   if (!venue().underlay) { toast("Upload a floor plan first", "bad"); return; }
-  hint("Set the scale: click the first point on the plan, then the second (Esc cancels).");
-  editor.startDraw("measure");
+  draw("measure", {}, "Click two points on the plan whose real distance you know", "", [["Shift", "straight"]]);
 }
 
 async function onMeasure(len, pts) {
@@ -417,7 +417,7 @@ async function onDrawn(kind, pts, opts) {
     const label = { door: "Door", balcony: "Balcony", pillar: "Pillar" }[kind];
     const r = await run("venue_add", { item: { kind, name: `${label} ${n}`, ...made } }, { toast: kind !== "pillar" });
     if (kind === "pillar") {
-      hint(`Pillars: click where each one stands (${n} so far); Enter or Esc when done.`);
+      hint(`Click where each pillar stands: ${count(n, "pillar")} so far`, "pillar", [], "Done");
       return;
     }
     if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
@@ -438,22 +438,34 @@ function toPlan() {
   if (stage.proj !== "top") stage.setProjection("top");
 }
 
-// What to do next, over the foot of the plan; `tool` is lit in the panel.
+// What to do next, over the foot of the plan, with the keys that help and a
+// way out; `tool` is lit in the panel.
 let drawing = "";
-function hint(text, tool = "") {
+function hint(text, tool = "", keys = [], end = "Cancel") {
   const box = $("#draw-hint");
   drawing = text ? tool : "";
   document.querySelectorAll("#arr-tab .arr-tool").forEach((b) => b.classList.toggle("on", !!drawing && b.dataset.tool === drawing));
   box.hidden = !text;
-  delete box.dataset.base;              // the live length is added to THIS text
-  if (text) box.textContent = text;
+  if (!text) { box.replaceChildren(); return; }
+  box.replaceChildren(h("div.dh-say", h("b", text), h("output")),
+    ...keys.map(([k, what]) => h("span.dh-key", h("kbd", k), what)),
+    h("button.btn.small", { type: "button", onclick: () => {
+      if (editor.drawing) editor.cancelDraw();
+      else window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));    // (a point being picked)
+      hint(null);
+    } }, end));
 }
+/** A drawing tool and what it asks for (a tool in hand is put down first). */
+function draw(kind, opts, text, tool, keys, end) {
+  editor.startDraw(kind, opts);
+  hint(text, tool, keys, end);
+}
+const EXACT = ["8.5 ↵", "exact length"], ANY = ["Shift", "any angle"], UNDO = ["⌫", "one back"];
 
 function drawRoom(radius = 0) {
   toPlan();
-  const how = radius > 0 ? "round" : "walls";
-  hint("Draw the walls: click each corner; click the first corner (or Enter) to close. Square and 45° walls on a 10 cm grid (Shift: any angle); type a length + Enter for an exact wall; R rounds the corners from here on (type a radius); Backspace undoes a corner.", how);
-  editor.startDraw("outline", radius > 0 ? { radius } : {});
+  draw("outline", radius > 0 ? { radius } : {}, "Click each corner, then the first one again to close the room", radius > 0 ? "round" : "walls",
+    [EXACT, ANY, ["R", radius > 0 ? "sharp corners" : "round corners"], UNDO]);
 }
 
 /** From the room dialog: draw the walls / upload a plan, in Arrange. */
@@ -462,21 +474,20 @@ export function startDrawRoom() {
   drawRoom();
 }
 
-export function startPlanUpload() {
+export function startPlanUpload(file) {
   if (!arranging) setArranging(true);
-  $("#plan-file").click();
+  if (file) uploadPlan(file); else $("#plan-file").click();
 }
 
 const DRAFT_HINT = {
-  door: "Draw a door: click where it starts on a wall, then where it ends (it goes in the nearest wall). Esc cancels.",
-  balcony: "Draw a balcony: click one corner, then the opposite corner. Its deck goes high enough to walk under. Esc cancels.",
-  pillar: "Pillars: click where each one stands; Enter or Esc when done.",
+  door: "Click where the door starts on a wall, then where it ends",
+  balcony: "Click one corner of the balcony, then the opposite one",
+  pillar: "Click where each pillar stands",
 };
 
 function drawDraft(kind) {
   toPlan();
-  hint(DRAFT_HINT[kind], kind);
-  editor.startDraw(kind);
+  draw(kind, {}, DRAFT_HINT[kind], kind, [], kind === "pillar" ? "Done" : "Cancel");
 }
 
 // the height a truss or pipe is drawn at: typed in the Draw tab, else the usual
@@ -489,20 +500,17 @@ function drawRig(kind) {
   const H = (venue().room || {}).height || stage.room.h || 5;
   const y = Math.max(0, Math.min(drawAt[kind] ?? usualHeight(kind), H));
   toPlan();
-  hint(`Draw the ${kind} (${y} m up): click where it starts, then where it ends (square unless Shift; type a length + Enter). Esc cancels.`, kind);
-  editor.startDraw(kind, { y });
+  draw(kind, { y }, `Click where the ${kind} starts, then where it ends: it hangs ${y} m up`, kind, [EXACT, ANY]);
 }
 
 function drawMeasure() {
   toPlan();
-  hint("Measure: click one end, then the other (Shift: square). Esc cancels.", "dim");
-  editor.startDraw("dim");
+  draw("dim", {}, "Click one end, then the other", "dim", [["Shift", "straight"]]);
 }
 
 function drawCeiling() {
   toPlan();
-  hint("Draw the part of the room with a ceiling of its own (under a mezzanine, over the dance floor): click its corners, then the first one again (or Enter).", "ceiling");
-  editor.startDraw("zone", { kind: "ceiling", label: "Ceiling area" });
+  draw("zone", { kind: "ceiling", label: "Ceiling area" }, "Click the corners of the part with its own ceiling, then the first one again", "ceiling", [UNDO]);
 }
 
 function editArea(ar) {
@@ -524,26 +532,15 @@ function editArea(ar) {
 function drawZone(kind, label) {
   toPlan();
   stage.setOptions({ zones: true });
-  hint(`Draw the ${label.toLowerCase()}: click its corners, then click the first one again (or press Enter).`, `zone-${kind}`);
-  editor.startDraw("zone", { kind, label });
+  draw("zone", { kind, label }, `${label}: click its corners, then the first one again`, `zone-${kind}`, [EXACT, ["Shift", "straight"], UNDO]);
 }
 
 // ------------------------------------------------------------ inspector
-function num(value, onchange, opts = {}) {
-  const el = h("input.num", { type: "number", step: opts.step || 0.05, value: value ?? "", min: opts.min, max: opts.max });
-  el.addEventListener("change", () => { if (el.value !== "") onchange(+el.value); });
-  return el;
-}
-
-function field(label, ...ctl) {
-  return h("label.vi-field", h("span", label), ...ctl);
-}
-
 function rigOptions(current) {
   const s = h("select.select.small");
-  s.append(h("option", { value: "" }, "Free-standing"));
+  s.append(h("option", { value: "" }, "Nothing"));
   for (const r of venue().rigging || []) {
-    s.append(h("option", { value: r.id }, (r.name || r.kind) + " · " + r.kind));
+    s.append(h("option", { value: r.id }, r.name || kindName(r.kind)));
   }
   s.value = current || "";
   return s;
@@ -564,7 +561,7 @@ function renderMulti(ids) {
   const v = venue();
   const names = ids.map((id) => {
     const it = [...(v.rigging || []), ...(v.objects || [])].find((x) => x.id === id);
-    return it ? it.name || it.kind : id;
+    return it ? it.name || kindName(it.kind) : id;
   });
   box.replaceChildren(
     h("div.vi-title", `${ids.length} picked`),
@@ -582,56 +579,40 @@ function renderInspector(sel) {
   const box = $("#venue-inspector");
   if (!arranging || !sel) { shown = ""; itemPicked(false); return; }
   const body = [];
-  const del = (id, what) => h("button.btn.small.danger", {
+  const del = (id) => h("button.btn.small.danger", {
     onclick: async () => { await run("venue_remove", { id }, { toast: true }); editor.select(null); },
-  }, "Delete " + what);
+  }, "Delete");
   const s = sel.type === "vertex" ? sel.parent : sel;
   if (s.type === "light") {
     const hd = headOf(s.head);
     if (!hd) { gone(); return; }
     const moving = hd.body && hd.body.moving;
     const mount = hd.mount || {};
+    const put = (changes) => run("set_place", { head: s.head, ...changes });
+    const on = mount.rig ? { rig: mount.rig, t: mount.t } : {};
     const rigSel = rigOptions(mount.rig);
-    rigSel.addEventListener("change", () => run("set_place", rigSel.value
-      ? { head: s.head, rig: rigSel.value } : { head: s.head, rig: "", y: hd.y }, { silentError: false }));
-    const along = h("input", { type: "range", min: 0, max: 1, step: 0.01, value: mount.t ?? 0.5, disabled: !mount.rig });
-    along.addEventListener("change", () => run("set_place", { head: s.head, rig: mount.rig, t: +along.value }));
-    const stance = h("div.seg.small",
-      ...["hang", "stand"].map((k) => h("button" + ((hd.stance || (hd.kind === "truss" ? "hang" : "stand")) === k ? ".on" : ""), {
-        onclick: () => run("set_place", { head: s.head, stance: k, ...(mount.rig ? { rig: mount.rig, t: mount.t } : {}) }),
-      }, k === "hang" ? "Hang" : "Stand")));
-    // how it is mounted, as on a pro desk (the aim and the 3D turn it so)
-    const cur = hd.hang || ((hd.stance || (hd.kind === "truss" ? "hang" : "stand")) === "hang" ? "hung" : "standing");
-    const hangSel = h("select.select", { title: "How the light is mounted: which way its base faces" },
-      ...HANG_TYPES.map(([k, l]) => h("option", { value: k, selected: k === cur }, l)));
-    hangSel.addEventListener("change", () => run("set_place", { head: s.head, hang: hangSel.value, ...(mount.rig ? { rig: mount.rig, t: mount.t } : {}) }));
-    const hangHint = h("p.muted.small", (HANG_TYPES.find((x) => x[0] === cur) || [])[2] || "");
-    body.push(h("div.vi-title", `#${hd.head_no} ${hd.name || hd.model}`),
-      h("div.vi-sub", (hd.body && hd.body.label) || hd.model),
-      h("div.vi-row", field("X", num(hd.x, (v) => run("set_place", { head: s.head, x: v }))),
-        field("Y", num(hd.y, (v) => run("set_place", { head: s.head, y: v }), { min: 0 })),
-        field("Z", num(hd.z, (v) => run("set_place", { head: s.head, z: v })))),
-      field("On", rigSel),
-      field("Along", along),
-      field("Mount", stance),
-      field("Hang", hangSel), hangHint);
-    if (!moving) {
-      const rot = hd.rot || null;
-      body.push(h("div.vi-row",
-        field("Aim yaw°", num(rot ? rot[0] : "", (v) => run("set_place", { head: s.head, rot: [v, rot ? rot[1] : -45] }), { step: 5 })),
-        field("Tilt°", num(rot ? rot[1] : "", (v) => run("set_place", { head: s.head, rot: [rot ? rot[0] : 180, v] }), { step: 5 })),
-        h("button.btn.small.ghost", { title: "Let the visualiser aim it at the stage", onclick: () => run("set_place", { head: s.head, rot: "auto" }) }, "Auto")));
-      body.push(h("p.muted.small", "Rotate to aim it with the gizmo."));
-    }
+    rigSel.addEventListener("change", () => put(rigSel.value ? { rig: rigSel.value } : { rig: "", y: hd.y }));
+    const now = hd.hang || ((hd.stance || (hd.kind === "truss" ? "hang" : "stand")) === "hang" ? "hung" : "standing");
+    const rot = hd.rot || null;
     const sel = (state.snap && state.snap.selected) || [];
-    body.push(h("div.row-btns",
-      h("button.btn.small", { onclick: () => run("set_place", { head: s.head, x: hd.x, y: hd.y, z: hd.z, snap: true }, { toast: true }) }, "Snap to nearest rig"),
-      mount.rig && sel.length > 1 ? h("button.btn.small", {
-        onclick: () => run("attach_heads", { heads: sel, rig: mount.rig }, { toast: true }),
-      }, `Spread ${sel.length} selected here`) : null),
+    const what = (hd.body && hd.body.label) || hd.model;
+    body.push(h("div.vi-title", `Light ${hd.head_no}`), h("div.vi-sub", [...new Set([(hd.name || hd.model || "").replace(new RegExp(`\\s*#?${hd.head_no}$`), ""), what])].filter(Boolean).join(" · ")),
+      field("Hangs on", rigSel),
+      mount.rig ? field("Along it", ends("One end", "The other", mount.t ?? 0.5, (t) => put({ rig: mount.rig, t }), { step: 0.01 })) : null,
       h("div.row-btns",
+        h("button.btn.small", { onclick: () => run("set_place", { head: s.head, x: hd.x, y: hd.y, z: hd.z, snap: true }, { toast: true }) }, "To the nearest truss"),
+        mount.rig && sel.length > 1 ? h("button.btn.small", {
+          onclick: () => run("attach_heads", { heads: sel, rig: mount.rig }, { toast: true }),
+        }, `Spread ${sel.length} lights along it`) : null),
+      ...howItHangs(now, (hang) => put({ hang, ...on })),
+      pair(...fromWalls(stage.room, hd, put, "the light"), amount("Off the floor", hd.y, (y) => put({ y }), { min: 0 })),
+      moving ? null : pair(
+        amount("Turned", rot ? rot[0] : "", (v) => put({ rot: [v, rot ? rot[1] : -45] }), { unit: "°", step: 5, placeholder: "by itself", tip: "Which way it points, seen from above: 0 is to the audience. Or press Rotate and turn it in the room" }),
+        amount("Up / down", rot ? rot[1] : "", (v) => put({ rot: [rot ? rot[0] : 180, v] }), { unit: "°", step: 5, placeholder: "by itself", tip: "How far it is tipped: minus is down" })),
+      h("div.row-btns.vi-acts",
+        moving ? null : h("button.btn.small", { title: "Let the 3D aim it at the stage", onclick: () => put({ rot: "auto" }) }, "Point it at the stage"),
         h("button.btn.small", { title: "A copy 50 cm along (a new light at the next free address)", onclick: () => run("duplicate_heads", { heads: [s.head], select: true }, { toast: true }) }, "Duplicate"),
-        h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => stage.frame([s.head]) }, "Frame")));
+        h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => stage.frame([s.head]) }, "Show it")));
   } else if (s.type === "rig") {
     const found = (venue().rigging || []).find((r) => r.id === s.id);
     if (!found) { gone(); return; }
@@ -647,47 +628,43 @@ function renderInspector(sel) {
     const midY = (found.a[1] + found.b[1]) / 2;
     const sel = (state.snap && state.snap.selected) || [];
     const bent = !!found.bend;                // a piece of a curve: the whole shape turns and grows
-    body.push(h("div.vi-title", found.name || found.kind), h("div.vi-sub", `${found.kind} · ${len.toFixed(2)} m · ${riders} light${riders === 1 ? "" : "s"}`),
+    const [dx, dy, dz] = [0, 1, 2].map((i) => found.b[i] - found.a[i]);
+    const stands = Math.abs(dy) > Math.max(Math.abs(dx), Math.abs(dz));
+    const shift = (d) => upd({ a: found.a.map((v, i) => r2(v + (d[i] || 0))), b: found.b.map((v, i) => r2(v + (d[i] || 0))) });
+    const mid = { x: (found.a[0] + found.b[0]) / 2, z: (found.a[2] + found.b[2]) / 2 };
+    // seen from above; a truss has no front, so half a turn is the same again
+    const turned = Math.round(((Math.atan2(dz, dx) * 180 / Math.PI + 270) % 180 - 90) * 10) / 10;
+    const turn = (deg) => run("venue_rig", { id: s.id, turn: deg }, { toast: true });
+    const end = (label, key) => [h("span", label), ...[0, 2, 1].map((i) => h("span.vi-unit", num(r2(found[key][i] - [stage.room.x0, 0, stage.room.z0][i]), (v) => {
+      const p = [...found[key]]; p[i] = r2(v + [stage.room.x0, 0, stage.room.z0][i]); upd({ [key]: p });
+    })))];
+    body.push(h("div.vi-title", found.name || kindName(found.kind)), h("div.vi-sub", `${kindName(found.kind)} · ${count(riders, "light")} on it`),
       field("Name", name),
-      bent ? h("p.muted.small", "A piece of a curve: Turn, Length and Trim change the whole shape, so the curve stays a curve.") : null,
-      bent ? null : h("div.vi-row", h("span.vi-k", "End A"), ...[0, 1, 2].map((i) => num(found.a[i], (v) => { const a = [...found.a]; a[i] = v; upd({ a }); }))),
-      bent ? null : h("div.vi-row", h("span.vi-k", "End B"), ...[0, 1, 2].map((i) => num(found.b[i], (v) => { const b = [...found.b]; b[i] = v; upd({ b }); }))),
-      field("Height", num(r2(midY), (v) => {
-        const d = v - midY;
-        upd({ a: [found.a[0], r2(found.a[1] + d), found.a[2]], b: [found.b[0], r2(found.b[1] + d), found.b[2]] });
-      }, { min: 0 })),
-      h("div.vi-row",
-        field("Length m", num(r2(len), (v) => run("venue_rig", { id: s.id, length: v }, { toast: true }), { min: 0.2, step: 0.5 })),
-        field("Centre X", num(r2((found.a[0] + found.b[0]) / 2), (v) => {
-          const d = v - (found.a[0] + found.b[0]) / 2;
-          upd({ a: [r2(found.a[0] + d), found.a[1], found.a[2]], b: [r2(found.b[0] + d), found.b[1], found.b[2]] });
-        })),
-        field("Centre Z", num(r2((found.a[2] + found.b[2]) / 2), (v) => {
-          const d = v - (found.a[2] + found.b[2]) / 2;
-          upd({ a: [found.a[0], found.a[1], r2(found.a[2] + d)], b: [found.b[0], found.b[1], r2(found.b[2] + d)] });
-        }))),
+      bent ? h("p.muted.small", "A piece of a curve: its length, height and turn change the whole shape.") : null,
+      pair(amount("Length", r2(len), (v) => run("venue_rig", { id: s.id, length: v }, { toast: true }), { min: 0.2, step: 0.5 }),
+        amount("Off the floor", r2(midY), (v) => shift([0, v - midY, 0]), { min: 0, tip: "To its middle" }),
+        ...fromWalls(stage.room, mid, (to) => shift([to.x === undefined ? 0 : to.x - mid.x, 0, to.z === undefined ? 0 : to.z - mid.z]))),
+      stands ? null : h("div.vi-turn", amount("Turned", turned, (v) => { if (v !== turned) turn(v - turned); }, { unit: "°", step: 15 }),
+        h("button.btn.small", { title: "An eighth of a turn about its middle", onclick: () => turn(45) }, "+ 45°"),
+        h("button.btn.small", { title: "A quarter turn about its middle", onclick: () => turn(90) }, "+ 90°")),
+      bent ? null : oneOf("Lying or standing", [["horizontal", "Lies flat"], ["vertical", "Stands upright", "As a pole or a tower, on the floor"]], stands ? "vertical" : Math.abs(dy) < 0.01 ? "horizontal" : "",
+        (orient) => run("venue_rig", { id: s.id, orient }, { toast: true })),
       h("div.row-btns",
-        h("button.btn.small", { title: "Turn it a quarter turn about its middle", onclick: () => run("venue_rig", { id: s.id, turn: 90 }, { toast: true }) }, "Turn 90°"),
-        h("button.btn.small", { title: "Turn it 45° about its middle", onclick: () => run("venue_rig", { id: s.id, turn: 45 }, { toast: true }) }, "Turn 45°"),
-        bent ? null : Math.abs(found.a[1] - found.b[1]) > Math.max(Math.abs(found.a[0] - found.b[0]), Math.abs(found.a[2] - found.b[2]))
-          ? h("button.btn.small", { onclick: () => run("venue_rig", { id: s.id, orient: "horizontal" }, { toast: true }) }, "Lay it flat")
-          : h("button.btn.small", { title: "Stand it up as a pole / tower on the floor", onclick: () => run("venue_rig", { id: s.id, orient: "vertical" }, { toast: true }) }, "Stand it up"),
-        h("button.btn.small", { title: "Hang it just under the ceiling", onclick: () => run("venue_rig", { id: s.id, ceiling: true }, { toast: true }) }, "Hang from ceiling"),
-        h("button.btn.small", { title: "Hang it (and the rest of its shape) with its underside at this height", onclick: async () => {
-          const v = await promptBox("Trim height", "Height of its underside (m)", String(r2(Math.min(found.a[1], found.b[1]) - (found.size || 0.3) / 2)), { ok: "Trim" });
+        h("button.btn.small", { title: "Hang it just under the ceiling", onclick: () => run("venue_rig", { id: s.id, ceiling: true }, { toast: true }) }, "To the ceiling"),
+        h("button.btn.small", { title: "Hang it (and the rest of its shape) with its underside at a height you type", onclick: async () => {
+          const v = await promptBox("How high it hangs", "Underside, in metres", String(r2(Math.min(found.a[1], found.b[1]) - (found.size || 0.3) / 2)), { ok: "Set" });
           if (v !== null && v !== "") run("rig_trim", { id: s.id, trim: +v }, { toast: true });
-        } }, "Trim…"),
-        h("button.btn.small.ghost", { title: "Loads and pick-up points for every piece", onclick: () => import("./rigdialog.js").then((m) => m.openRigReport()) }, "Report"),
-        h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => editor && editor.frameRigById(s.id) }, "Frame")),
-      h("p.muted.small", found.bend
-        ? "Drag the arrows to move the whole curve, or press Rotate and drag the ring to turn it. Shift+click other rigging to line them up."
-        : "Drag the arrows to move it (it stays inside the room and snaps up to the ceiling), the yellow ends to change its length and angle, or press Rotate and drag the ring to turn it. Shift+click other rigging to line them up."),
-      h("div.row-btns",
-        sel.length ? h("button.btn.small", { onclick: () => run("attach_heads", { heads: sel, rig: s.id }, { toast: true }) }, `Put ${sel.length} selected light${sel.length === 1 ? "" : "s"} on it`) : null,
-        copiesBtn(s.id, found.kind, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
-        dupBtn(s.id, Math.abs(found.a[0] - found.b[0]) >= Math.abs(found.a[2] - found.b[2]) ? "z" : "x"),
+        } }, "Underside at…"),
+        h("button.btn.small", { title: "Loads and pick-up points for every piece", onclick: () => import("./rigdialog.js").then((m) => m.openRigReport()) }, "What it carries…")),
+      bent ? null : fold("Exact ends", h("div.vi-ends-grid", h("span"), h("span", "Left wall"), h("span", "Back wall"), h("span", "Floor"), ...end("One end", "a"), ...end("Other end", "b"))),
+      h("div.row-btns.vi-acts",
+        sel.length ? h("button.btn.small", { onclick: () => run("attach_heads", { heads: sel, rig: s.id }, { toast: true }) }, `Put ${sel.length === 1 ? "the light" : `the ${sel.length} lights`} you picked on it`) : null,
+        copiesBtn(s.id, found.kind, Math.abs(dx) >= Math.abs(dz) ? "z" : "x", mid),
+        dupBtn(s.id, Math.abs(dx) >= Math.abs(dz) ? "z" : "x"),
         podBtn(s.id, found),
-        del(s.id, found.kind)));
+        h("button.btn.small.ghost", { title: "Bring it into view", onclick: () => editor && editor.frameRigById(s.id) }, "Show it"),
+        del(s.id)),
+      h("p.muted.small", `Drag the arrows in the room to move it${bent ? "" : ", the yellow ends to make it longer"}; Rotate turns it. Shift+click more to line them up.`));
   } else if (s.type === "object") {
     const o = (venue().objects || []).find((x) => x.id === s.id);
     if (!o) { gone(); return; }
@@ -696,72 +673,66 @@ function renderInspector(sel) {
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
     const name = h("input", { type: "text", value: o.name || "", placeholder: o.kind });
     name.addEventListener("change", () => upd({ name: name.value }));
-    body.push(h("div.vi-title", o.name || o.kind.replace("_", " ")),
-      h("div.vi-sub", `${o.kind.replace("_", " ")} · ${o.w} × ${o.d} m, ${o.h} m high`),
+    const kind = kindName(o.kind), shows = o.kind === "screen" || o.kind === "projector";
+    body.push(h("div.vi-title", o.name || kind), (o.name || kind) === kind ? null : h("div.vi-sub", kind),
+      o.kind === "screen" || o.kind === "projector" ? screenContent(o, upd) : null,
+      o.kind === "projector" ? projectorFields(o, upd) : null,
       field("Name", name),
-      h("div.vi-row", field("X", num(o.x, (v) => upd({ x: v }))), field("Z", num(o.z, (v) => upd({ z: v }))), field("Up", num(o.y, (v) => upd({ y: v }), { min: 0 }))),
-      h("div.vi-row", field("W", num(o.w, (v) => upd({ w: v }), { min: 0.05 })), field("D", num(o.d, (v) => upd({ d: v }), { min: 0.05 })), field("H", num(o.h, (v) => upd({ h: v }), { min: 0.01 }))),
-      field("Rotate°", num(o.rot, (v) => upd({ rot: v }), { step: 15 })),
+      three(amount("Wide", o.w, (v) => upd({ w: v }), { min: 0.05, tip: CURVED.has(o.kind) ? "Across its straight side" : "" }),
+        amount("Deep", o.d, (v) => upd({ d: v }), { min: 0.05, tip: CURVED.has(o.kind) ? "How deep the counter or the seat is" : "" }),
+        amount("High", o.h, (v) => upd({ h: v }), { min: 0.01 })),
+      pair(...fromWalls(stage.room, o, upd), amount("Off the floor", o.y || 0, (v) => upd({ y: v }), { min: 0, tip: "To its underside" }),
+        amount("Turned", o.rot || 0, (v) => upd({ rot: v }), { unit: "°", step: 15 })),
       CURVED.has(o.kind) ? field("Curve°", num(o.arc || 180, (v) => upd({ arc: v }), { min: 60, max: 300, step: 15 })) : null,
-      o.kind === "haze" ? field("Thicker", (() => {
-        const r = h("input", { type: "range", min: 0.05, max: 1, step: 0.05, value: o.density ?? 0.6,
-          title: "How much thicker the haze is in here than in the rest of the room (the beams show it)" });
-        r.addEventListener("change", () => upd({ density: +r.value }));
-        return r;
-      })()) : null,
+      o.kind === "haze" ? field("Thicker", ends("A little", "A lot", o.density ?? 0.6, (v) => upd({ density: v }),
+        { min: 0.05, tip: "How much thicker the haze is in here than in the rest of the room (the beams show it)" })) : null,
       o.kind === "haze" ? h("p.muted.small", "Nothing solid: the beams show the thicker haze in here. Its box shows only while arranging.") : null,
-      o.kind === "screen" || o.kind === "panels" || o.kind === "mark" || o.kind === "haze" ? null : field("Colour", (() => {
+      shows || o.kind === "panels" || o.kind === "mark" || o.kind === "haze" ? null : field("Colour", (() => {
         const c = h("input", { type: "color", value: o.colour || "#4a2a55", title: "Its colour (a couch's fabric, a bar's wood)" });
         c.addEventListener("change", () => upd({ colour: c.value }));
         return c;
       })()),
-      CURVED.has(o.kind) ? h("p.muted.small", "W is across its straight side; D how deep the counter or seat is.") : null,
-      o.kind === "screen" || o.kind === "projector" ? screenContent(o, upd) : null,
-      o.kind === "projector" ? projectorFields(o, upd) : null,
-      h("p.muted.small", "Shift+click other objects or rigging to line them up."),
-      h("div.row-btns", copiesBtn(s.id, o.kind.replace("_", " "), "x"),
+      h("div.row-btns.vi-acts", copiesBtn(s.id, o.kind, "x", o),
         h("button.btn.small", { title: "A copy 1 m across", onclick: async () => {
           const r = await run("venue_duplicate", { id: s.id, dx: 1, dz: 0 }, { toast: true });
           if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
         } }, "Duplicate"),
-        del(s.id, o.kind === "mark" ? "mark" : "object")));
+        del(s.id)),
+      h("p.muted.small", "Shift+click more things to line them up."));
   } else if (s.type === "zone") {
     const z = (venue().zones || []).find((x) => x.id === s.id);
     if (!z) { gone(); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
+    const zoneName = (k) => (ZONE_KINDS.find((x) => x[0] === k) || [0, k])[1];
     const kind = h("select.select.small", ...ZONE_KINDS.map(([k, l]) => h("option", { value: k }, l)));
     kind.value = z.kind;
     kind.addEventListener("change", () => upd({ kind: kind.value }));
     const name = h("input", { type: "text", value: z.name || "", placeholder: "name" });
     name.addEventListener("change", () => upd({ name: name.value }));
-    const dens = h("input", { type: "range", min: 0, max: 1, step: 0.05, value: z.density >= 0 ? z.density : 0.5 });
-    dens.addEventListener("change", () => upd({ density: +dens.value }));
     const area = Math.abs(z.points.reduce((a, p, i) => { const q = z.points[(i + 1) % z.points.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-    body.push(h("div.vi-title", z.name || z.kind), h("div.vi-sub", `${z.kind} zone · ${area.toFixed(1)} m²`), field("Name", name), field("Kind", kind), field("Crowd", dens),
-      h("p.muted.small", "Drag the yellow corners to reshape it."),
-      h("div.row-btns", del(s.id, "zone")));
+    body.push(h("div.vi-title", z.name || zoneName(z.kind)), h("div.vi-sub", `${zoneName(z.kind)} · ${Math.round(area)} m²`), field("Name", name), field("What it is", kind),
+      field("How full of people", ends("Empty", "Packed", z.density >= 0 ? z.density : 0.5, (v) => upd({ density: v }))),
+      h("div.row-btns.vi-acts", del(s.id)),
+      h("p.muted.small", "Drag the yellow corners to change its shape."));
   } else if (s.type === "stage") {
     const st = venue().stage;
     if (!st) { gone(); return; }
     const upd = (changes) => run("venue_stage", changes);
-    body.push(h("div.vi-title", "Stage"), h("div.vi-sub", `${st.width} × ${st.depth} m, ${st.height} m high`),
-      h("div.vi-row", field("X", num(st.x, (v) => upd({ x: v }))), field("Back Z", num(st.z, (v) => upd({ z: v })))),
-      h("div.vi-row", field("W", num(st.width, (v) => upd({ width: v }), { min: 0.5 })), field("D", num(st.depth, (v) => upd({ depth: v }), { min: 0.5 })), field("H", num(st.height, (v) => upd({ height: v }), { min: 0 }))),
-      h("div.row-btns", h("button.btn.small.danger", { onclick: () => { run("venue_stage", { remove: true }, { toast: true }); editor.select(null); } }, "Remove stage")));
+    body.push(h("div.vi-title", "Stage"),
+      three(amount("Wide", st.width, (v) => upd({ width: v }), { min: 0.5 }), amount("Deep", st.depth, (v) => upd({ depth: v }), { min: 0.5 }), amount("High", st.height, (v) => upd({ height: v }), { min: 0 })),
+      pair(...fromWalls(stage.room, st, upd, st.x === undefined ? "it" : "the middle of its back edge")),
+      h("div.row-btns.vi-acts", h("button.btn.small.danger", { onclick: () => { run("venue_stage", { remove: true }, { toast: true }); editor.select(null); } }, "Take the stage away")));
   } else if (s.type === "underlay") {
     const u = venue().underlay;
     if (!u) { gone(); return; }
-    const op = h("input", { type: "range", min: 0.1, max: 1, step: 0.05, value: u.opacity });
-    op.addEventListener("change", () => run("venue_underlay", { opacity: +op.value }));
     body.push(h("div.vi-title", "Floor plan"),
-      h("div.vi-sub", `${u.width} m wide`),
-      field("Opacity", op),
-      h("div.vi-row", field("Width m", num(u.width, (v) => run("venue_underlay", { width: v }), { min: 0.5, step: 0.5 })),
-        field("Rotate°", num(u.rot, (v) => run("venue_underlay", { rot: v }), { step: 1 }))),
+      pair(amount("Wide", u.width, (v) => run("venue_underlay", { width: v }), { min: 0.5, step: 0.5 }),
+        amount("Turned", u.rot, (v) => run("venue_underlay", { rot: v }), { unit: "°", step: 1 })),
+      field("See-through", ends("Faint", "Solid", u.opacity, (v) => run("venue_underlay", { opacity: v }), { min: 0.1 })),
       h("div.row-btns",
         h("button.btn.small", { onclick: startMeasure }, "Set scale…"),
-        h("button.btn.small", { onclick: () => drawRoom() }, "Trace room"),
-        h("button.btn.small.danger", { onclick: () => { run("venue_underlay", { remove: true }); editor.select(null); } }, "Remove")));
+        h("button.btn.small", { onclick: () => drawRoom() }, "Trace the walls"),
+        h("button.btn.small.danger", { onclick: () => { run("venue_underlay", { remove: true }); editor.select(null); } }, "Take it away")));
   }
   box.replaceChildren(...body.filter(Boolean));
   const id = `${s.type}/${s.id || s.head || ""}`;
@@ -779,9 +750,9 @@ function gone() {
   setTimeout(() => { if (missing && editor.sel === sel) editor.select(null); }, 900);
 }
 
-// A projector: how bright, how wide it throws (the distance over the
-// picture's width), the picture's shape, and how far it tips up or down.
-// It points the way Rotate turns it; what it shows is chosen above.
+// A projector: how wide its picture is, the picture's shape, how bright, and
+// how far it tips up or down.  It points the way it is turned (its picture
+// lands on whatever is in front of it); what it shows is chosen above.
 const ASPECTS = [[16 / 9, "16:9 (HD video)"], [16 / 10, "16:10"], [4 / 3, "4:3"], [21 / 9, "21:9 (wide)"], [1, "Square"]];
 function projectorFields(o, upd) {
   const shape = h("select.select.small", { "aria-label": "Picture shape" },
@@ -789,16 +760,18 @@ function projectorFields(o, upd) {
   const near = ASPECTS.reduce((b, x) => (Math.abs(x[0] - (o.aspect || 16 / 9)) < Math.abs(b[0] - (o.aspect || 16 / 9)) ? x : b), ASPECTS[0]);
   shape.value = String(near[0]);
   shape.addEventListener("change", () => upd({ aspect: +shape.value }));
-  const dist = 6, wide = r2(dist / (o.throw || 1.6));
-  return h("div",
-    h("div.vi-row",
-      field("Lumens", num(o.lm || 10000, (v) => upd({ lm: v }), { min: 300, max: 60000, step: 500 })),
-      field("Throw", num(o.throw || 1.6, (v) => upd({ throw: v }), { min: 0.3, max: 8, step: 0.1 })),
-      field("Tilt°", num(o.tilt || 0, (v) => upd({ tilt: v }), { min: -89, max: 89, step: 5 }))),
-    field("Picture", shape),
-    h("p.muted.small", `Throw: the distance over the picture's width (${o.throw || 1.6}: ${wide} m wide from ${dist} m). `
-      + "It throws the way Rotate points it, Tilt tips it up (+) or down (-). Its picture lands on whatever is in front of it, "
-      + "with the shadows of what stands in the way, and shows in haze."));
+  // the picture's width from 6 m away says more than the lens's ratio (which
+  // stands beside it); the slider goes by the same step anywhere along it
+  const dist = 6, throwNow = o.throw || 1.6;
+  const says = h("output.vi-says"), say = (t) => { says.textContent = `Picture ${(dist / t).toFixed(1)} m wide from ${dist} m`; };
+  say(throwNow);
+  return h("div.vi-form",
+    h("div.vi-field", says, ends("Small", "Big", -Math.log(throwNow), (v) => upd({ throw: r2(Math.exp(-v)) }),
+      { min: -Math.log(8), max: -Math.log(0.3), step: 0.01, oninput: (v) => say(r2(Math.exp(-v))) })),
+    pair(amount("Lens (throw)", throwNow, (v) => upd({ throw: v }), { unit: ": 1", min: 0.3, max: 8, step: 0.1, tip: "The distance over the picture's width, as its lens says" }),
+      field("Picture shape", shape),
+      amount("Brightness", o.lm || 10000, (v) => upd({ lm: v }), { unit: "lm", min: 300, max: 60000, step: 500, tip: "In lumens, as on its data sheet" }),
+      amount("Up / down", o.tilt || 0, (v) => upd({ tilt: v }), { unit: "°", min: -89, max: 89, step: 5, tip: "How far it is tipped: minus is down" })));
 }
 
 // What an LED screen shows: the lights (a live mirror of the rig's colours),
@@ -818,49 +791,41 @@ async function uploadScreenFile(file) {
 
 function screenContent(o, upd) {
   const c = o.content || "rig";
-  const sel = h("select.select.small",
-    h("option", { value: "rig" }, "The lights (live mirror)"),
-    h("option", { value: "file" }, "A clip or picture from this computer…"),
-    h("option", { value: "clip" }, "A video clip by link…"),
-    h("option", { value: "image" }, "A picture by link…"),
-    hasExtra("video") ? h("option", { value: "ndi" }, "Live video from the network (NDI)…") : null, h("option", { value: "off" }, "Nothing (off)"));
   const uploaded = /^(clip|image):upload:/.test(c);
-  const back = () => uploaded ? "file" : c.split(":")[0];
-  sel.value = uploaded ? "file" : c.startsWith("clip:") ? "clip" : c.startsWith("image:") ? "image" : c.startsWith("ndi:") ? "ndi" : c;
+  const now = uploaded ? "file" : c.split(":")[0];
   const file = h("input", { type: "file", accept: "video/mp4,video/webm,video/quicktime,image/png,image/jpeg,image/webp", hidden: true });
   file.addEventListener("change", async () => {
     const f = file.files[0];
     file.value = "";
-    if (!f) { sel.value = c.split(":")[0]; return; }
+    if (!f) return;
     try {
       const d = await uploadScreenFile(f);
       upd({ content: `${d.kind}:upload:${d.id}` });
     } catch (e) {
       toast(e.message || String(e), "bad");
-      sel.value = uploaded ? "file" : c.split(":")[0];
     }
   });
-  sel.addEventListener("change", async () => {
-    if (sel.value === "file") { file.click(); return; }
-    if (sel.value === "ndi") {
+  const pick = async (k) => {
+    if (k === "file") file.click();
+    else if (k === "ndi") {
       const name = await pickNdiSource(c.startsWith("ndi:") ? c.slice(4) : "");
-      if (name) upd({ content: `ndi:${name}` }); else sel.value = back();
-      return;
-    }
-    if (sel.value === "clip" || sel.value === "image") {
-      const cur = c.startsWith(sel.value + ":") && !uploaded ? c.slice(sel.value.length + 1) : "";
-      const url = await promptBox(sel.value === "clip" ? "Video clip" : "Picture", "A link to it (mp4 / webm, or png / jpg)", cur, { ok: "Show it" });
-      if (url) upd({ content: `${sel.value}:${url.trim()}` }); else sel.value = uploaded ? "file" : c.split(":")[0];
-    } else upd({ content: sel.value });
-  });
-  return h("div", field("Shows", sel), file,
-    c.startsWith("ndi:") ? h("p.muted.small", `NDI: ${c.slice(4)} `, h("a", { href: "#", onclick: async (e) => {
-      e.preventDefault();
-      const name = await pickNdiSource(c.slice(4));
       if (name) upd({ content: `ndi:${name}` });
-    } }, "Change…"), h("br"), "Shown in the desktop app's 3D, live.") : null,
-    uploaded ? h("p.muted.small", (c.startsWith("clip:") ? "A clip" : "A picture") + " kept on the desk. ",
-      h("a", { href: "#", onclick: (e) => { e.preventDefault(); file.click(); } }, "Change…")) : null);
+    } else if (k === "clip" || k === "image") {
+      const clip = k === "clip";
+      const url = await promptBox(clip ? "Show a video" : "Show a picture", clip ? "Link to the video (it ends in .mp4 or .webm)" : "Link to the picture (it ends in .png or .jpg)", now === k ? c.slice(k.length + 1) : "", { ok: "Show it" });
+      if (url) upd({ content: `${k}:${url.trim()}` });
+    } else upd({ content: k });
+  };
+  const from = now === "ndi" ? `“${c.slice(4)}”, live in the desktop app's 3D. Press it to change it.`
+    : now === "file" ? `${c.startsWith("clip:") ? "A video" : "A picture"} kept on the desk. Press it to change it.`
+      : now === "clip" || now === "image" ? c.slice(now.length + 1) : "";
+  return h("div.vi-field", h("span", "Shows"), pics("Shows", [
+    ["rig", "bulb", "The lights", "Your lights' colours, live"],
+    ["file", "computer", "Video or picture", "A clip or picture from this computer"],
+    hasExtra("video") ? ["ndi", "cable", "Live video", "Live video from the network (NDI)"] : null,
+    ["clip", "play", "Video link", "A video on the web"], ["image", "camera", "Picture link", "A picture on the web"],
+    ["off", "none", "Nothing", "Switched off"]], now, pick),
+    from ? h("p.muted.small", from) : null, file);
 }
 
 // Copies of one truss / object in a row: "4 trusses 2 m apart".
@@ -880,19 +845,24 @@ function dupBtn(id, axis) {
 function podBtn(id, found) {
   if (found.bend) return null;
   return h("button.btn.small", {
-    title: "Keep this truss and the lights on it, to drop into any venue (Add → Pods)",
+    title: "Keep this truss and the lights on it, to drop into any venue (Add → Your saved trusses)",
     onclick: async () => {
-      const name = await promptBox("Save as a pod", "Name of the pod", found.name || "Front truss pod", { ok: "Save" });
+      const name = await promptBox("Save this truss with its lights", "Name", found.name || "Front truss", { ok: "Save" });
       if (name) run("pod_save", { id, name }, { toast: true });
     },
-  }, "Save as pod…");
+  }, "Save for later…");
 }
 
 /** Put a saved pod in: click on the plan where its middle goes. */
 async function insertPod(p) {
   toPlan();
-  hint(`${p.name}: click where its middle goes. Esc cancels.`);
-  const at = await new Promise((res) => stage.pickPoint(res));
+  hint(`${p.name}: click where its middle goes`);
+  const at = await new Promise((res) => {
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); off(); res(null); } };
+    const off = () => window.removeEventListener("keydown", esc, true);
+    window.addEventListener("keydown", esc, true);
+    stage.pickPoint((p) => { off(); res(p); });
+  });
   hint(null);
   if (!at) return;
   const r = await run("pod_insert", { key: p.key, x: at.x, z: at.z }, { toast: true });
@@ -902,7 +872,7 @@ async function insertPod(p) {
 /** A picked set: moved, turned, copied and taken away as one; each piece can
  *  still be picked by itself to change it. */
 function setBody(s, mates) {
-  const names = mates.map((o) => o.name || o.kind.replace("_", " "));
+  const names = mates.map((o) => o.name || kindName(o.kind));
   const has = (k) => mates.some((o) => o.kind === k), kind = has("dj_booth") ? "dj" : has("rope") ? "vip" : has("couch") ? "couch" : has("bar") ? "bar" : "";
   const turn = (deg) => run("venue_set_move", { id: s.id, turn: deg });
   const act = async (name, params) => { await run(name, { id: s.id, ...params }, { toast: true }); };
@@ -924,22 +894,29 @@ function setBody(s, mates) {
   ];
 }
 
-function copiesBtn(id, what, axis) {
+/** Copies in a row: how many, how far apart, which way (`axis` to start
+ *  with, on the side of `at` that has more room). */
+function copiesBtn(id, kind, axis, at) {
   return h("button.btn.small", {
-    title: `Make copies of this ${what} in a row`,
+    title: `Copies of this ${inWords(kind)} in a row`,
     onclick: () => {
-      const n = h("input", { type: "number", min: 2, max: 24, value: 4 });
-      const gap = h("input", { type: "number", step: 0.25, value: 2 });
-      const dir = h("select.select", h("option", { value: "z" }, "towards the audience (Z)"), h("option", { value: "x" }, "across (X)"));
-      dir.value = axis;
+      const R = stage.room;
+      let n = 4, apart = 2;
+      let way = axis === "x" ? (at.x > (R.x0 + R.x1) / 2 ? "left" : "right") : (at.z > (R.z0 + R.z1) / 2 ? "up" : "down");
+      const make = h("button.btn.primary", { onclick: async () => {
+        const back = way === "left" || way === "up";
+        const r = await run("venue_array", { id, count: n, step: back ? -apart : apart, axis: way === "left" || way === "right" ? "x" : "z" }, { toast: true });
+        if (r.ok) close();
+      } });
+      const say = () => { make.textContent = n === 2 ? "Make 1 copy" : `Make ${n - 1} copies`; };
+      say();
       const close = sheet({
-        title: `Copies of this ${what}`,
-        body: h("div.form-grid", field("How many in all", n), field("Apart (m, − for the other way)", gap), field("Direction", dir)),
-        foot: [h("button.btn", { onclick: () => close() }, "Cancel"),
-          h("button.btn.primary", { onclick: async () => {
-            const r = await run("venue_array", { id, count: +n.value || 2, step: +gap.value || 2, axis: dir.value }, { toast: true });
-            if (r.ok) close();
-          } }, "Make copies")],
+        title: `Copies of this ${inWords(kind)}`,
+        body: h("div.vi-form",
+          pair(field("How many in all", stepper(n, (v) => { n = v; say(); }, { min: 2, max: 24, label: "How many in all" })),
+            amount("Apart", apart, (v) => { apart = Math.abs(v) || 2; }, { step: 0.25, min: 0.05 })),
+          h("div.vi-field", h("span", "Which way"), whichWay(way, (k) => { way = k; }))),
+        foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"), make],
       });
     },
   }, "Copies…");
@@ -948,24 +925,6 @@ function copiesBtn(id, what, axis) {
 // ------------------------------------------------------------ Add
 // One library, searched by typing, each thing with its picture; the shapes
 // of truss (the rigging library) under Shapes of truss
-const ICON = {
-  truss: "M2 6h20M2 12h20M2 6l4 6 4-6 4 6 4-6 4 6", pipe: "M2 9h20v2H2z", pole: "M11 2h2v20h-2z",
-  tower: "M8 2v20M16 2v20M8 6l8 4-8 4 8 4", ladder: "M8 2v20M16 2v20M8 6h8M8 11h8M8 16h8", stand: "M12 4v12M6 4h12M12 16l-6 6M12 16l6 6M12 16v6",
-  base: "M4 18h16v2H4z", stage: "M2 10h20v6H2zM2 10l3-3h14l3 3", dj_booth: "M3 9h18v9H3zM6 6h4v3H6zM14 6h4v3h-4z",
-  bar: "M2 10h20v3H2zM4 13v7M20 13v7", bar_curve: "M3 18a9 9 0 0 1 18 0", speaker: "M7 3h10v18H7zM12 8a2 2 0 1 0 .01 0M12 15a3 3 0 1 0 .01 0",
-  sub: "M5 8h14v12H5zM12 14a3 3 0 1 0 .01 0", pillar: "M9 2h6v20H9z", screen: "M2 4h20v12H2zM10 16h4v4h-4z", riser: "M3 14h18v6H3z",
-  table: "M4 10h16M6 10v8M18 10v8", high_table: "M7 6h10M12 6v14M8 20h8", half_table: "M4 14a8 8 0 0 1 16 0z", couch: "M3 10h18v8H3zM3 10V7h18v3",
-  vip_booth: "M4 18a8 8 0 0 1 16 0M9 16h6", armchair: "M6 10h12v8H6zM4 10v8M20 10v8", stool: "M8 6h8M12 6v14M9 20h6", rope: "M4 8v12M20 8v12M4 10q8 6 16 0",
-  plant: "M12 22v-8M12 14c-4 0-6-4-6-8 4 0 6 4 6 8zM12 14c4 0 6-4 6-8-4 0-6 4-6 8z", balcony: "M2 8h20v3H2zM4 11v9M20 11v9", wall: "M2 6h20v12H2z",
-  mark: "M12 4l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z", drape: "M3 3v18M7 3v18M11 3v18M15 3v18M19 3v18", panels: "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",
-  haze: "M3 12q3-3 6 0t6 0 6 0M3 17q3-3 6 0t6 0 6 0", projector: "M3 9h10v6H3zM13 12l8-5v10z", arc: "M3 18a9 9 0 0 1 18 0", library: "M4 4h6v16H4zM14 4h6v16h-6z",
-  ring: "M12 4a8 8 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0", spiral: "M12 12a2 2 0 0 1 4 0 4.5 4.5 0 0 1-9 0 6.5 6.5 0 0 1 13 0 8.5 8.5 0 0 1-14 6",
-  scurve: "M4 19c10 0 4-14 16-14", point: "M12 2l3 9H9zM12 11v11",
-};
-function icon(kind) {
-  return h("span.lib-ic", { "aria-hidden": "true", html: `<svg viewBox="0 0 24 24"><path d="${ICON[kind] || ICON.wall}"/></svg>` });
-}
-
 /** A tile of the library that can also be dragged into the room: its size
  *  shows on the floor under the pointer, and it is put where it is let go.
  *  (Pointer events, so a finger or a pen drags too.) */
@@ -1033,7 +992,7 @@ async function paintAdd(box) {
   const draw = () => {
     findText = find.value;
     const q = findText.trim().toLowerCase();
-    const groups = [["Rigging", rig], ["Shapes of truss", shapes], ["Pods (saved trusses with their lights)", pods], ["The room", [st, ...split[0]]], ["Club furniture", split[1] || []], ["Special", special]];
+    const groups = [["Rigging", rig], ["Shapes of truss", shapes], ["Your saved trusses, with their lights", pods], ["The room", [st, ...split[0]]], ["Club furniture", split[1] || []], ["Special", special]];
     const sets = SETS.filter(([, l, d]) => !q || `${l} ${d} set`.toLowerCase().includes(q));
     const cards = !sets.length ? [] : [h("div.lib-head", "Ready-made corners"), h("div.lib-sets", ...sets.map(([k, l, d, w, dp]) => dragIn(h("button.lib-set", { type: "button", dataset: { set: k }, onclick: () => addSet(k) },
       h("img", { src: `/img/rooms/set-${k}.webp`, alt: "", loading: "lazy", draggable: false }), h("span", h("b", l), h("em", d))), { size: [w, dp], run: (at) => addSet(k, at) })))];
@@ -1053,7 +1012,7 @@ async function paintAdd(box) {
   draw();
   box.replaceChildren(h("p.muted.small", "Drag a thing to where it goes, or tap it: it is put in the room, picked, ready to move."), find, list);
   const got = await run("pod_list", {}, { silentError: true });
-  pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `pod · ${p.lights} light${p.lights === 1 ? "" : "s"}`, run: () => insertPod(p) }));
+  pods = ((got && got.pods) || []).map((p) => ({ k: p.kind === "pipe" ? "pipe" : "truss", l: p.name, hint: `With ${count(p.lights, "light")}`, run: () => insertPod(p) }));
   if (pods.length && list.isConnected) draw();
 }
 
@@ -1062,47 +1021,52 @@ async function paintAdd(box) {
 let cornerRadius = 1;
 function paintDraw(box) {
   const u = venue().underlay;
-  const tool = (id, label, hintText, fn, extra) => h("div.arr-row", h("button.arr-tool" + (drawing === id ? ".on" : ""), { type: "button", dataset: { tool: id }, onclick: fn },
-    h("b", label), hintText ? h("span", hintText) : null), extra || null);
-  const small = (value, unit, set, label) => {
-    const el = h("input.num", { type: "number", step: 0.1, min: 0, value, "aria-label": label, title: label });
+  // a tile with its drawing: pressed, the tool is in hand
+  const tool = (id, pic, label, tip, fn, extra) => h("div.arr-cell", h("button.lib-tile.arr-tool" + (drawing === id ? ".on" : ""), { type: "button", title: tip, dataset: { tool: id }, onclick: fn },
+    icon(pic), h("span", label)), extra || null);
+  const small = (value, before, set, label) => {
+    const el = h("input.num", { type: "number", step: 0.1, min: 0, value, "aria-label": label });
     el.addEventListener("change", () => { if (el.value !== "" && +el.value >= 0) set(+el.value); });
-    return h("label.arr-num", el, h("span", unit));
+    return h("label.arr-num", { title: label }, h("span", before), el, h("span", "m"));
   };
   const line = (label, hintText, fn, o = {}) => h("button.arr-link" + (o.danger ? ".danger" : ""), { type: "button", disabled: o.disabled, onclick: fn }, h("b", label), hintText ? h("span", hintText) : null);
   const areas = (venue().room || {}).areas || [];
-  box.replaceChildren(
+  box.replaceChildren(...[
     h("h3", "Walls"),
-    tool("walls", "Walls", "click the corners; type a length for an exact wall", () => drawRoom()),
-    tool("round", "Walls with rounded corners", "the same, every corner rounded", () => drawRoom(cornerRadius || 1), small(cornerRadius, "m", (v) => { cornerRadius = v; }, "How round: the corner's radius in metres")),
+    h("div.arr-grid",
+      tool("walls", "walls", "Walls", "Click the corners; type a length for an exact wall", () => drawRoom()),
+      tool("round", "roundwalls", "Rounded walls", "The same, every corner rounded", () => drawRoom(cornerRadius || 1), small(cornerRadius, "Radius", (v) => { cornerRadius = v; }, "How round: the corner's radius in metres"))),
     line("Round the room's corners…", "every corner, or just the ones you pick", () => roundCorners()),
     h("h3", "Truss and pipes"),
-    tool("truss", "Truss", "two clicks, this high", () => drawRig("truss"), small(drawAt.truss ?? usualHeight("truss"), "m", (v) => { drawAt.truss = v; }, "How high the truss hangs, in metres")),
-    tool("pipe", "Pipe / bar", "two clicks, this high", () => drawRig("pipe"), small(drawAt.pipe ?? usualHeight("pipe"), "m", (v) => { drawAt.pipe = v; }, "How high the pipe hangs, in metres")),
+    h("div.arr-grid",
+      tool("truss", "truss", "Truss", "Two clicks: where it starts and where it ends", () => drawRig("truss"), small(drawAt.truss ?? usualHeight("truss"), "Height", (v) => { drawAt.truss = v; }, "How high the truss hangs, in metres")),
+      tool("pipe", "pipe", "Pipe", "Two clicks: where it starts and where it ends", () => drawRig("pipe"), small(drawAt.pipe ?? usualHeight("pipe"), "Height", (v) => { drawAt.pipe = v; }, "How high the pipe hangs, in metres"))),
     h("h3", "Zones"),
     h("div.arr-chips", ...ZONE_KINDS.map(([k, l]) => h("button.chip.arr-tool" + (drawing === `zone-${k}` ? ".on" : ""), { type: "button", dataset: { tool: `zone-${k}` }, onclick: () => drawZone(k, l) }, l))),
     h("h3", "Parts of the room"),
-    tool("door", "Door", "two clicks along a wall", () => drawDraft("door")),
-    tool("pillar", "Pillars", "click where each one stands", () => drawDraft("pillar")),
-    tool("balcony", "Balcony", "two corners", () => drawDraft("balcony")),
-    tool("ceiling", "Ceiling area", "a lower or higher ceiling over part of the room", () => drawCeiling()),
+    h("div.arr-grid",
+      tool("door", "door", "Door", "Two clicks along a wall", () => drawDraft("door")),
+      tool("pillar", "pillar", "Pillars", "Click where each one stands", () => drawDraft("pillar")),
+      tool("balcony", "balcony", "Balcony", "Two corners", () => drawDraft("balcony")),
+      tool("ceiling", "ceiling", "Other ceiling", "A lower or higher ceiling over part of the room", () => drawCeiling())),
     ...areas.map((ar) => line(`${ar.name} · ${ar.height} m…`, "change its height, or take it away", () => editArea(ar))),
     h("h3", "Measure"),
-    tool("dim", "Measure", "two clicks: the distance stays on the plan", () => drawMeasure()),
-    (stage.measures || []).length ? line("Clear measurements", "", () => {
-      stage.setMeasures([]);
-      try { localStorage.removeItem("haze.measures"); } catch (e) { /* private */ }
-      repaint();
-    }) : null,
+    h("div.arr-grid", tool("dim", "dim", "Measure", "Two clicks: the distance stays on the plan", () => drawMeasure()),
+      (stage.measures || []).length ? h("div.arr-cell", h("button.lib-tile", { type: "button", onclick: () => {
+        stage.setMeasures([]);
+        try { localStorage.removeItem("haze.measures"); } catch (e) { /* private */ }
+        repaint();
+      } }, icon("nodim"), h("span", "Clear measurements"))) : null),
     h("h3", "From a drawing or a picture"),
-    line(u ? "Another floor plan…" : "A floor plan to trace…", "image, PDF or CAD (DXF)", () => $("#plan-file").click()),
+    line(u ? "Another floor plan…" : "A floor plan to trace…", "a picture, a PDF or a CAD drawing (DXF)", () => $("#plan-file").click()),
     u ? h("div.arr-sub",
       h("button.btn.small", { type: "button", title: "Two points whose real distance you know", onclick: startMeasure }, "Set scale…"),
       h("button.btn.small", { type: "button", onclick: () => drawRoom() }, "Trace the walls"),
       h("button.btn.small", { type: "button", onclick: () => editor.select({ type: "underlay" }) }, "Move or turn it"),
       h("button.btn.small", { type: "button", onclick: () => run("venue_underlay", { show: u.show === false }).then(repaint) }, u.show === false ? "Show it" : "Hide it")) : null,
     line("Room from a photo or sketch…", "the Copilot reads it and builds the walls, stage, bar…", roomFromPhoto),
-    line(venue().shell ? "Room model…" : "3D model of the room…", "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", () => (venue().shell ? openShell() : pickShellFile())));
+    line(venue().shell ? "Room model…" : "3D model of the room…", "SketchUp (.dae), .glb, .obj or .stl: shown around the rig", () => (venue().shell ? openShell() : pickShellFile())),
+  ].filter(Boolean));
 }
 
 /** Rounded corners for the room there is: a radius, then every corner or
@@ -1110,7 +1074,7 @@ function paintDraw(box) {
 async function roundCorners() {
   const pts = outlineOf(venue());
   if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Shape and size…)", "bad"); return; }
-  const got = await promptBox("Round the corners", "How round, as the corner's radius in metres? (Drawing new walls, press R to round as you go.)", "1", { ok: "Next" });
+  const got = await promptBox("Round the corners", "How round (metres)", "1", { ok: "Next" });
   const r = parseFloat(String(got || "").replace(",", "."));
   if (!(r > 0)) return;
   const i = await choiceBox("Which corners?", { message: `Round them at ${r} m:`,
@@ -1125,7 +1089,8 @@ async function roundCorners() {
   if (which === "all") { apply(corners); return; }
   toPlan();
   const picked = [];
-  hint(`Click each corner to round (${corners.length} in the room), then Enter. Esc cancels.`);
+  const ask = () => hint(picked.length ? `${count(picked.length, "corner")} picked: click more, or round them` : "Click each corner to round", "", [["↵", "round them"]]);
+  ask();
   const nearCorner = (p) => {
     let best = -1, bd = 1.2;
     for (const i of corners) {
@@ -1137,11 +1102,12 @@ async function roundCorners() {
   stage.pickPoint(function again(p) {
     const i = nearCorner(p);
     if (i >= 0 && !picked.includes(i)) picked.push(i);
-    hint(`${picked.length} corner${picked.length === 1 ? "" : "s"} picked: click more, then Enter. Esc cancels.`);
+    ask();
     stage.pickPoint(again);
   });
   const key = (e) => {
     if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.stopPropagation();
     window.removeEventListener("keydown", key, true);
     stage.pickOnce = null;
     stage.renderer.domElement.classList.remove("picking");
@@ -1168,7 +1134,7 @@ function venueTools(btn) {
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
     truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => showTab("add"),
     rigging: () => import("./rigdialog.js").then((m) => m.openRigShapes()),
-    lights: () => { toPlan(); hint("Drag lights from the list of lights onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
+    lights: () => { toPlan(); hint("Drag lights from the list onto a truss in the plan, or drag them in the plan to move them", "", [["← →", "a little"]], "Done"); },
     check: () => openPlotCheck(stage, editor), save: saveVenue,
   };
 }
@@ -1190,7 +1156,7 @@ function paintRoom(box) {
     line("Choose a room…", "ten ready-made rooms, picked by picture", () => openRoomDialog()),
     line("Shape and size…", "type its sizes, describe it in words, draw it or trace a plan", () => openRoomDialog("shape")),
     line("Name, floor, walls and sky…", "how it looks", (e) => openVenueSettings(tools(e))),
-    line("Which way round…", "where the DJ is: the floor's DJ / back / left / right follow it", () => openWhichWay()),
+    line("Which way round…", "where the DJ is: the names on the floor follow it", () => openWhichWay()),
     h("h3", "Set up and check"),
     line("Set up step by step…", "room, stage, rigging, lights, check", (e) => openSetup(tools(e))),
     line("Check the plot…", "lights outside the room or not hung, low trusses, lights into walls", () => openPlotCheck(stage, editor)),
@@ -1206,20 +1172,25 @@ function paintRoom(box) {
       } }, "×"))),
     h("div.row-btns", h("button.btn.small", { type: "button", title: "The room, rigging, zones and, if you want, the lights", onclick: saveVenue }, "Save this venue…")),
     h("h3", "Start again"),
-    line("Clear the venue to start again…", "the stage, trusses, objects and zones go; the lights stay", resetVenue, { danger: true }));
+    line("Empty the room…", "the stage, trusses, objects and zones go; the lights stay", resetVenue, { danger: true }));
 }
 
 // Clear the venue to design it again (an old show's room, say): the
 // walls can stay or go; the lights stay where they hang.  One Ctrl+Z.
 export async function resetVenue() {
   const v = venue();
-  const n = (v.rigging || []).length + (v.objects || []).length + (v.zones || []).length + (v.stage ? 1 : 0);
-  const i = await choiceBox("Clear the venue", {
-    message: `Take everything out of the room to design it again: ${n} thing${n === 1 ? "" : "s"} - the stage, trusses, poles, furniture and zones.`,
-    detail: "Your lights stay where they are (unhooked from the trusses that go), and the show, cues and buttons are not touched. Undo brings it all back.",
-    buttons: ["Cancel", "Clear the room too", "Clear, keep the walls"], primary: 2, cancel: 0, danger: 1, focus: 0,
+  const some = [[v.stage ? 1 : 0, "the stage"], [(v.rigging || []).length, "truss and pipes"], [(v.objects || []).length, "furniture"], [(v.zones || []).length, "zones"]].filter((x) => x[0]);
+  const n = some.reduce((a, x) => a + x[0], 0);
+  let keep = "keep";
+  const close = modal({
+    title: "Empty the room?",
+    body: h("div.small-win",
+      h("p", n ? `${count(n, "thing")} go${n === 1 ? "es" : ""}: ${some.map((x) => x[1]).join(", ")}.` : "There is nothing in it but its walls."),
+      cards("The walls", [["keep", "plot", "Keep the walls", "Everything in the room goes, the room stays"], ["all", "clear", "The walls too", "Start again from nothing"]], keep, (k) => { keep = k; }),
+      h("p.muted.small", "Your lights stay where they are. Undo brings it all back.")),
+    foot: [h("button.btn", { dataset: { first: "1" }, onclick: () => close() }, "Cancel"),
+      h("button.btn.danger", { onclick: () => { close(); run("venue_reset", { keep_room: keep === "keep" }, { toast: true }); } }, "Empty it")],
   });
-  if (i === 1 || i === 2) run("venue_reset", { keep_room: i === 2 }, { toast: true });
 }
 
 // Which way round: after the room is modelled, say where the DJ is - a
@@ -1287,15 +1258,24 @@ export function openWhichWay() {
   });
 }
 
-async function saveVenue() {
-  const cur = venue().name || "";
-  const name = await promptBox("Save venue", "Venue name", cur, { ok: "Save", placeholder: "e.g. Club Nova" });
-  if (!name) return;
+function saveVenue() {
   const lights = (state.snap && state.snap.patch || []).length;
-  const withLights = lights ? await confirmBox("Save the lights too?",
-    `Keep the ${count(lights, "light")} hung in ${name} - their addresses and positions - with the venue? (Choose Cancel to save just the room and rigging.)`,
-    { ok: "Save with lights" }) : false;
-  run("venue_save", { name, lights: withLights }, { toast: true });
+  let what = lights ? "both" : "room";
+  const name = h("input", { type: "text", value: venue().name || "", placeholder: "e.g. Club Nova", maxlength: 60, autocomplete: "off", spellcheck: "false" });
+  const save = () => {
+    if (!name.value.trim()) { name.focus(); return; }
+    close();
+    run("venue_save", { name: name.value.trim(), lights: what === "both" }, { toast: true });
+  };
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  const close = modal({
+    title: "Save this venue",
+    body: h("div.small-win", h("label.field", h("span", "Name"), name),
+      lights ? cards("What to save", [["both", "bulb", "Room and lights", `${count(lights, "light")} with ${lights === 1 ? "its address and place" : "their addresses and places"}`],
+        ["room", "plot", "Room only", "The room, its trusses and zones"]], what, (k) => { what = k; }) : null),
+    foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: save }, "Save")],
+  });
+  setTimeout(() => name.select(), 40);
 }
 
 const venueSays = (v) => [v.size && v.size[0] ? `${Math.round(v.size[0] * 10) / 10} × ${Math.round(v.size[1] * 10) / 10} m` : "", v.lights ? `${v.lights} light${v.lights === 1 ? "" : "s"}` : "no lights saved"].filter(Boolean).join(" · ");
@@ -1380,11 +1360,8 @@ export function initVenuePanel(theStage) {
     onDrawn,
     onDrawProgress: (kind, n, len, typed, extra) => {
       if (!kind) { hint(null); return; }
-      const box = $("#draw-hint");
-      const base = box.dataset.base || box.textContent;
-      box.dataset.base = base;
-      box.textContent = base + (typed ? `  ·  length: ${typed}▏ (Enter)` : len ? `  ·  ${len.toFixed(2)} m` : "")
-        + (extra ? `  ·  ${extra}` : "");
+      const live = $("#draw-hint output");
+      if (live) live.textContent = [typed ? `${typed}▏m ↵` : len ? `${len.toFixed(2)} m` : "", extra].filter(Boolean).join(" · ");
     },
   });
   window.hazeEditor = editor;

@@ -8,6 +8,7 @@
 // for a finger; past that it flows like a phone.
 
 import { groupColour } from "../app/groupcolour.js";
+import { icon } from "../app/icons.js";
 import { matchView } from "./match.js";
 import { picturesFrom, rigThumb } from "../app/rigthumb.js";
 import { solidColour, solidTile } from "../app/solid.js";
@@ -157,14 +158,14 @@ function setLink(on) {
   $("#rm-dot").classList.toggle("on", on);
   $("#rm-dot").title = on ? "Connected to the desk" : "Not connected";
   document.body.classList.toggle("offline", !on);
-  banner(on ? "" : "Not connected to the desk - trying again… (same Wi-Fi as the desk?)");
+  banner(on ? "" : "No contact with the desk. Same Wi-Fi? Trying again…");
 }
-function banner(text) { const b = $("#rm-banner"); b.classList.remove("tip"); b.textContent = text; b.hidden = !text; }
+function banner(text) { const b = $("#rm-banner"); b.textContent = text; b.hidden = !text; }
 let noteTimer = 0;
-function note(text) {
+function note(text, ms = 3500) {
   banner(text);
   clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => banner(connected ? "" : "Not connected to the desk - trying again…"), 3500);
+  noteTimer = setTimeout(() => banner(connected ? "" : "No contact with the desk. Trying again…"), ms);
 }
 
 // ------------------------------------------------------------------- views
@@ -220,6 +221,8 @@ function renderViews() {
   const key = JSON.stringify([there, view]);
   if (nav.dataset.key === key) return;
   nav.dataset.key = key;
+  $("#rm").style.setProperty("--views", there.length > 3 ? Math.ceil(there.length / 2) : there.length);
+  nav.classList.toggle("many", there.length > 3);
   nav.replaceChildren(...(there.length > 1 ? there.map(([k, label]) => h("button.rm-view" + (k === view ? ".on" : ""), { type: "button", onclick: () => setView(k) }, label))
     : [h("span.rm-title", "Buttons")]));
 }
@@ -457,7 +460,9 @@ function render(force = false) {
   const key = JSON.stringify([page, w, bs, (quick().layout || {})["0"], (quick().layout || {})[page], quick().names, arranging, pageLayout(page)]);
   if (!force && key === grid.dataset.key) { live(); return; }
   grid.dataset.key = key;
-  const fits = !arranging && !pageLayout(page) && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w - 20 && innerHeight >= 600;
+  // (upright its cells would be tall strips: then as many across as makes good tiles)
+  const strips = innerHeight > innerWidth && (grid.clientHeight - 20) / lay.rows > 1.5 * (w - 20) / lay.cols;
+  const fits = !arranging && !pageLayout(page) && !strips && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w - 20 && innerHeight >= 600;
   grid.classList.toggle("asdesk", fits);
   grid.replaceChildren(...(fits ? deskGrid(lay, bs) : flowGrid(bs, w, lay.cols)));
   if (!bs.length) grid.replaceChildren(h("p.rm-empty", `${pageName(page)} has no buttons`));
@@ -571,7 +576,7 @@ function phonePlan(plan, lo) {
 }
 // a tile's size on the phone: normal, wide (2 across), big (2 x 2), the whole row
 const SIZES = ["1", "w", "b", "f"];
-const SIZE_NAME = { 1: "normal", w: "wide", b: "big", f: "full row" };
+const SIZE_NAME = { 1: "normal", w: "wide", b: "big", f: "full row", t: "tall" };
 function sizeOf(item) {
   if (item.size) return item.size;
   const b = item.b, [ww, hh] = spanOf(b);
@@ -590,11 +595,10 @@ function place(el, size, cols) {
 // phone: one grid, each heading a title across it, the tiles under it big
 // (three across upright, more on its side)
 function flowGrid(bs, w, gridCols) {
-  // (arranging on a phone on its side: wider tiles, so their size / hide chips read whole)
-  const side = arranging && innerWidth > innerHeight && innerHeight <= 520;
-  const cols = Math.max(side ? 2 : 3, Math.min(6, Math.floor((w - 16) / (side ? 150 : 108))));
+  const big = Math.min(innerWidth, innerHeight) >= 600;          // (a tablet)
+  const cols = Math.max(3, Math.min(6, Math.floor((w - 16) / (big ? 165 : 108))));
   const plan = phonePlan(defaultPlan(bs, gridCols), pageLayout(page));
-  const box = h("div.rm-flow" + (arranging ? ".arranging" : ""));
+  const box = h("div.rm-flow" + (big ? ".big" : "") + (arranging ? ".arranging" : ""));
   box.style.setProperty("--cols", cols);
   for (const item of plan) {
     if (item.hidden && !arranging) continue;
@@ -614,21 +618,23 @@ function flowGrid(bs, w, gridCols) {
 }
 
 // ------------------------------------------------------ arranging the page
+/** A line drawing of its own, like the desk's icons. */
+const draw = (path) => { const el = icon("full"); el.innerHTML = path; return el; };
 function arrangeChips(el, item) {
   const chips = h("span.rm-chips");
   if (!item.head) {
-    chips.append(h("button.rm-chip", { type: "button", "aria-label": "Size on this phone",
+    chips.append(h("button.rm-chip.size", { type: "button", "aria-label": `Size: ${SIZE_NAME[sizeOf(item)]}. Tap for the next`,
       onclick: () => {
         const cur = sizeOf(item), i = SIZES.indexOf(cur);
         changePage((lo) => { lo.size = { ...(lo.size || {}), [item.aid]: SIZES[(i + 1) % SIZES.length] }; });
-      } }, "⤢ " + (SIZE_NAME[sizeOf(item)] || "tall")));
+      } }, draw('<path d="M9.500 3H13v3.500M13 3L8.800 7.200M6.500 13H3V9.500M3 13l4.200-4.200"/>')));
   }
-  chips.append(h("button.rm-chip", { type: "button", "aria-label": item.hidden ? "Show on this phone" : "Hide on this phone",
+  chips.prepend(h("button.rm-chip.eye" + (item.hidden ? ".off" : ""), { type: "button", "aria-label": item.hidden ? "Show on this phone" : "Hide on this phone",
     onclick: () => changePage((lo) => {
       const hide = new Set(lo.hide || []);
       if (hide.has(item.aid)) hide.delete(item.aid); else hide.add(item.aid);
       lo.hide = [...hide];
-    }) }, item.hidden ? "👁 show" : "hide"));
+    }) }, icon("eye")));
   el.append(chips);
 }
 // a change to this page's layout, starting from what is on screen now
@@ -1015,7 +1021,7 @@ function toggleFull() {
   else {
     const el = d.documentElement;
     const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" });
-    if (p && p.catch) p.catch(() => note("This browser won't go full screen - add the remote to the home screen instead"));
+    if (p && p.catch) p.catch(() => note("No full screen here: put it on the home screen instead"));
   }
 }
 // Full screen by itself: a browser only allows it after a touch, so the
@@ -1037,10 +1043,15 @@ window.addEventListener("pointerup", () => {
     if (p && p.catch) p.catch(() => {});
   } catch (e) { /* not here */ }
 }, { capture: true, passive: true });
-const iPhone = /iPhone|iPod/.test(navigator.userAgent);
-function installTip() {
-  if (iPhone) return "On iPhone: tap Share (the square with the arrow) → Add to Home Screen. It's named after the venue - type another name there if you like. The icon opens the remote full screen.";
-  return "In Chrome: ⋮ → Add to Home screen. It's named after the venue - type another name there if you like. It opens full screen at your first touch.";
+// (an iPad says it is a Mac, one you can touch)
+const apple = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function showTip() {
+  const t = $("#rm-tip");
+  const plus = () => draw('<rect x="2.500" y="2.500" width="11" height="11" rx="2.500"/><path d="M8 5.500v5M5.500 8h5"/>');
+  t.replaceChildren(icon("phone"), h("p", h("b", "Put Haze on this phone"), h("span", "Tap ",
+    ...(apple ? [icon("upload"), "Share, then ", plus(), "Add to Home Screen."] : [draw('<path class="fill" d="M8 2a1.300 1.300 0 1 0 0 2.600A1.300 1.300 0 0 0 8 2zM8 6.700a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM8 11.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/>'), "at the top, then ", plus(), "Add to Home screen."]))),
+    h("button", { type: "button", "aria-label": "Close", onclick: () => { t.hidden = true; } }, icon("clear")));
+  t.hidden = false;
 }
 
 $("#rm-more").addEventListener("click", () => {
@@ -1054,39 +1065,30 @@ $("#rm-more").addEventListener("click", () => {
     close();
   };
   const close = () => { m.remove(); document.removeEventListener("pointerdown", outside, true); };
+  // a switch says for itself whether it is on
+  const toggle = (label, ic, isOn, set) => h("button.rm-tabtoggle" + (isOn() ? ".on" : ""), { type: "button", role: "switch", "aria-checked": String(isOn()),
+    onclick: (e) => { const b = e.currentTarget; set(!isOn()); b.classList.toggle("on", isOn()); b.setAttribute("aria-checked", String(isOn())); } }, icon(ic), h("b", label), h("i.rm-switch"));
+  const item = (label, ic, run) => h("button", { type: "button", onclick: () => { close(); run(); } }, icon(ic), label);
+  const TAB_ICON = { faders: "sliders", cues: "cues", timeline: "wave" };
   const m = h("div.rm-menu", {},
-    canFull() ? h("button", { type: "button", onclick: () => { close(); toggleFull(); } }, isFull() ? "⛶ Leave full screen" : "⛶ Full screen") : null,
-    canFull() ? h("button.rm-tabtoggle" + (autoFull() ? ".on" : ""), { type: "button", "aria-pressed": String(autoFull()),
-      onclick: (e) => {
-        const on = !autoFull();
-        try { localStorage.setItem(AUTOFULL, on ? "1" : "0"); } catch (err) { /* this visit only */ }
-        e.currentTarget.classList.toggle("on", on);
-        e.currentTarget.setAttribute("aria-pressed", String(on));
-        e.currentTarget.querySelector("span").textContent = on ? "on" : "off";
-      } }, "Full screen on the first touch", h("span", autoFull() ? "on" : "off")) : null,
-    standalone() ? null : h("button", { type: "button", onclick: () => { close(); note(installTip()); } }, "📱 Put it on the home screen"),
-    // the show's other tabs, each shown or hidden on this phone
-    ...viewsInShow().filter(([k]) => k !== "buttons").map(([k, label]) => h("button.rm-tabtoggle" + (hidden.includes(k) ? "" : ".on"), {
-      type: "button", "aria-pressed": String(!hidden.includes(k)),
-      onclick: (e) => {
-        setHidden(k, !hidden.includes(k));
-        const on = !hidden.includes(k);
-        e.currentTarget.classList.toggle("on", on);
-        e.currentTarget.setAttribute("aria-pressed", String(on));
-        e.currentTarget.querySelector("span").textContent = on ? "shown" : "hidden";
-      } }, `${label} tab`, h("span", hidden.includes(k) ? "hidden" : "shown"))),
-    view === "buttons" ? h("button", { type: "button", onclick: () => { close(); setArranging(true); } }, "✥ Arrange buttons on this phone") : null,
-    h("button", { type: "button", onclick: () => { close(); render(true); } }, "↻ Redraw"),
     ...fxMenuItems(close),
+    view === "buttons" ? item("Arrange the buttons", "all", () => setArranging(true)) : null,
+    canFull() ? item(isFull() ? "Leave full screen" : "Full screen", "full", toggleFull) : null,
+    standalone() ? null : item("Put it on the home screen", "phone", showTip),
     // a big tablet can run the whole desk (patch, programmer, the 3D)
-    Math.min(screen.width, screen.height) >= 600 ? h("button", { type: "button", onclick: () => { location.href = "/?desk=1" + (code ? "&code=" + encodeURIComponent(code) : ""); } }, "🖥 Full desk") : null,
-    h("button", { type: "button", onclick: () => { close(); forget(); } }, "Sign out of this desk"));
+    Math.min(screen.width, screen.height) >= 600 ? item("Full desk", "computer", () => { location.href = "/?desk=1" + (code ? "&code=" + encodeURIComponent(code) : ""); }) : null,
+    h("div.rm-menu-head", "On this phone"),
+    // the show's other tabs, each shown or hidden on this phone
+    ...viewsInShow().filter(([k]) => k !== "buttons").map(([k, label]) => toggle(`${label} tab`, TAB_ICON[k] || "pages", () => !hidden.includes(k), (on) => setHidden(k, !on))),
+    canFull() ? toggle("Full screen at the first touch", "full", autoFull, (on) => { try { localStorage.setItem(AUTOFULL, on ? "1" : "0"); } catch (err) { /* this visit only */ } }) : null,
+    item("Load again", "update", () => render(true)),
+    h("button.rm-out", { type: "button", onclick: () => { close(); forget(); } }, icon("back"), "Sign out of this desk"));
   m.close = close;
   document.body.append(m);
   setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
 });
 
-// ARM FX and KILL FX, kept in the ⋯ menu (not on the page, where a stray
+// Arm FX and Kill FX, kept in the ⋯ menu (not on the page, where a stray
 // touch could stop the show).  ARM works as the desk's does (its box, then
 // armed until you disarm); KILL FX stops every effect and laser at once and
 // disarms - a second tap within 3 s.  Only when the show has them.
@@ -1095,41 +1097,38 @@ function fxMenuItems(close) {
   if (!Object.keys(sfx.heads || {}).length) return [];
   const confirmBtn = (cls, label, again, run) => {
     let armedAt = -Infinity;                     // (not 0: the page's clock starts at 0 - a first tap is never the second)
-    const el = h("button.rm-fxbtn" + cls, { type: "button" }, label);
+    const el = h("button.rm-fxbtn" + cls, { type: "button" }, icon("stop"), h("b", label));
+    const say = el.lastChild;
     el.addEventListener("click", () => {
       if (performance.now() - armedAt < 3000) { close(); run(); return; }
       armedAt = performance.now();
-      el.textContent = again;
+      say.textContent = again;
       el.classList.add("confirm");
-      setTimeout(() => { if (el.isConnected && performance.now() - armedAt >= 2900) { el.textContent = label; el.classList.remove("confirm"); } }, 3000);
+      setTimeout(() => { if (el.isConnected && performance.now() - armedAt >= 2900) { say.textContent = label; el.classList.remove("confirm"); } }, 3000);
     });
     return el;
   };
   const armed = !!sfx.armed;
-  return [
-    h("div.rm-menu-head", "Special effects"),
-    // ARM as on the desk: the same box, the same words, armed until you
-    // disarm; disarming is one tap
+  return [h("div.rm-fxbox",
+    // armed until you disarm, as on the desk; disarming is one tap
     armed
-      ? h("button.rm-fxbtn.arm.on", { type: "button", onclick: () => { close(); act("fx_arm", { state: false }).then(() => note("Effects disarmed")); } }, "ARMED - tap to disarm")
-      : h("button.rm-fxbtn.arm", { type: "button", onclick: () => { close(); armBox(); } }, "ARM FX"),
-    confirmBtn(".kill", "KILL FX - stop every effect", "Tap again to KILL FX", () => act("fx_kill", {}).then(() => note("Every effect stopped, disarmed"))),
-  ];
+      ? h("button.rm-fxbtn.arm.on", { type: "button", onclick: () => { close(); act("fx_arm", { state: false }).then(() => note("Effects disarmed")); } }, icon("bolt"), "Armed: tap to disarm")
+      : h("button.rm-fxbtn.arm", { type: "button", onclick: () => { close(); armBox(); } }, icon("bolt"), "Arm FX…"),
+    confirmBtn(".kill", "Kill FX: stop every effect", "Tap again to stop them all", () => act("fx_kill", {}).then(() => note("Every effect stopped, disarmed"))))];
 }
 
-// the desk's ARM box (web/app/fxpanel.js toggleArm), word for word
+// the desk's question before it arms (web/app/fxpanel.js toggleArm), as short
+// as a phone needs it
 function armBox() {
   const done = () => box.remove();
   const box = h("div.rm-sheet-scrim", { onclick: (e) => { if (e.target === box) done(); } },
-    h("div.rm-sheet", { role: "dialog", "aria-label": "Arm lasers and special effects" },
-      h("h2", "Arm lasers and special effects"),
-      h("p", "Fire, CO2, confetti, sparks and laser output can now be triggered from their FX buttons. "
-        + "Check that the area in front of every effect is clear, and never aim lasers into the audience "
-        + "unless the show is licensed for it."),
-      h("p.rm-sheet-small", "They stay armed until you disarm. A laser you switch on stays on while effects are armed; Disarm or KILL FX stops everything at once."),
+    h("div.rm-sheet", { role: "dialog", "aria-label": "Arm fire, CO2, confetti and lasers" },
+      h("h2", "Arm fire, CO2, confetti and lasers?"),
+      h("p", "Look first: nobody in front of them, no laser into the crowd."),
       h("div.rm-sheet-btns",
         h("button", { type: "button", onclick: done }, "Cancel"),
-        h("button.rm-sheet-arm", { type: "button", onclick: () => { done(); act("fx_arm", { state: true, minutes: "until" }).then((r) => note(r.summary || "Effects armed")); } }, "ARM"))));
+        h("button.rm-sheet-arm", { type: "button", onclick: () => { done(); act("fx_arm", { state: true, minutes: "until" }).then((r) => note(r.summary || "Effects armed")); } }, "Arm")),
+      h("p.rm-sheet-small", "Armed until you disarm.")));
   document.body.append(box);
 }
 
@@ -1138,7 +1137,7 @@ function firstTip() {
   if (standalone()) return;
   let seen = false;
   try { seen = localStorage.getItem("haze.remote.tip") === "1"; localStorage.setItem("haze.remote.tip", "1"); } catch (e) { /* ignore */ }
-  if (!seen) setTimeout(() => { note(installTip()); $("#rm-banner").classList.add("tip"); }, 1500);
+  if (!seen) setTimeout(showTip, 1500);
 }
 
 // ----------------------------------------------- one icon for every venue
@@ -1167,7 +1166,7 @@ async function moveToName() {
   if (!hello || hello.id !== info.id) {
     let told = false;
     try { told = localStorage.getItem("haze.remote.noname") === "1"; localStorage.setItem("haze.remote.noname", "1"); } catch (e) { /* ignore */ }
-    if (!told) note(`This phone can't find the desk by its name (${name}), only by this address - at another venue, scan the desk's QR code again.`);
+    if (!told) note("At another venue, scan the desk's QR code again.", 8000);
     return;
   }
   // this phone's own settings come along (they're kept per address)
@@ -1186,7 +1185,7 @@ async function moveToName() {
   const url = `${base}/remote.html?code=${encodeURIComponent(code)}${hash}`;
   if (standalone()) {
     // (an icon made at the address: it can't change where it points - make it once more from the name)
-    banner(`This icon only works on this Wi-Fi. Open ${name} once and put Haze on the home screen again - that icon finds the desk at any venue.`);
+    banner("This icon works on this Wi-Fi only. Tap here for one that works at any venue.");
     $("#rm-banner").onclick = () => { location.href = url; };
     return;
   }
@@ -1235,7 +1234,7 @@ for (const type of ["pointerdown", "pointerup", "click", "touchstart"]) {
     if (!locked || (e.target.closest && e.target.closest(LIVE_WHEN_LOCKED))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (type === "pointerdown") note("Locked - hold the padlock to unlock");
+    if (type === "pointerdown") note("Locked. Hold the padlock to unlock");
   }, { capture: true, passive: false });
 }
 (() => {

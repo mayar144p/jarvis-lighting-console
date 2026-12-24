@@ -1,6 +1,6 @@
 // DJ / host requests (web/requests.html) on the desk: each one a card -
-// Do it (the copilot does it now, live, within the room's rules) or No
-// thanks.  The phone sees the answer.  And the link to hand the DJ.
+// Do it (the copilot does it now, live, within the room's rules) or Not
+// now.  The phone sees the answer.  And the link to hand the DJ.
 import { get, post } from "./api.js";
 import { state, on } from "./store.js";
 import { $, h, modal, toast } from "./ui.js";
@@ -21,12 +21,10 @@ function draw() {
   if (key === shown) return;
   shown = key;
   box.replaceChildren(...list.map((r) => {
-    const card = h("div.djreq-card",
-      h("div.djreq-who", `${r.who} asks`),
-      h("div.djreq-text", r.text),
-      h("div.djreq-btns",
-        h("button.btn.small.primary", { onclick: () => doIt(r, card) }, "Do it"),
-        h("button.btn.small.ghost", { onclick: () => answer(r.id, false, "") }, "No thanks")));
+    const card = h("div.djreq-card", { role: "group", "aria-label": `${r.who} asks` },
+      h("p", h("b", `${r.who}: `), r.text, r.at ? h("small", new Date(r.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) : null),
+      h("button.btn.small.primary", { onclick: () => doIt(r, card) }, "Do it"),
+      h("button.btn.small", { onclick: () => answer(r.id, false, "") }, "Not now"));
     return card;
   }));
 }
@@ -75,7 +73,7 @@ export async function requestsPane() {
     h("p.lw-q", "The DJ or the host scans this, or opens the link, and asks for what they'd like."),
     h("ol.rq-steps", h("li", h("b", "They tap a wish"), "more energy, a speech, a blackout for the intro…"),
       h("li", h("b", "It shows here"), "on the desk, whatever page you are on"),
-      h("li", h("b", "You decide"), "Do it, and the Copilot does it live within the room's rules. Or No thanks.")),
+      h("li", h("b", "You decide"), "Do it, and the Copilot does it live within the room's rules. Or Not now.")),
     h("div.rq-link", link, h("button.btn.primary", { onclick: async () => { try { await navigator.clipboard.writeText(link.value); toast("Link copied", "ok"); } catch { link.select(); } } }, "Copy the link")),
     net.network ? h("p.muted.small", "Their phone must be on the same Wi-Fi. It can only ask, never run the desk.")
       : h("p.warn-text.small", "Phones aren't let in yet, so this only opens on this computer. In the Haze app: HAZE → Phones and other computers."),

@@ -25,7 +25,7 @@ function currentCue() {
 async function updateCue(replace = false) {
   const { pb, cue } = currentCue();
   if (cue == null) return toast("No cue to update - press GO or R first");
-  if (replace && !await confirmBox("Replace the cue", `Cue ${cue} in cue list ${pb} becomes exactly what is in the programmer - everything else in it goes. Undo brings it back.`, { ok: "Replace", danger: true })) return;
+  if (replace && !await confirmBox("Replace the cue", `Cue ${cue} becomes what you have set on the lights now, and nothing else. Undo brings it back.`, { ok: "Replace", danger: true })) return;
   run("record_cue", { playback: pb, cue, mode: replace ? "replace" : "merge" }, { toast: true });
 }
 

@@ -172,7 +172,7 @@ await stopServer();
 ms = await until(A, () => /reconnecting/i.test(document.querySelector("#st-feed").textContent), 6000);
 check(ms >= 0, "the screen says it lost the desk", ms >= 0 ? `${ms} ms` : "no sign within 6 s");
 const banner = await A.evaluate(() => { const b = document.querySelector("#banner"); return b && !b.classList.contains("hidden") ? b.textContent : ""; });
-check(/Lost contact/.test(banner), "a banner says nothing reaches the rig", banner.slice(0, 80));
+check(/No contact with Haze/.test(banner) && /Nothing you press here reaches the lights/.test(banner), "a banner says nothing reaches the rig", banner.slice(0, 80));
 await B.click('#pb-mode [data-mode="faders"]').catch(() => {});
 const errsBefore = errors.A.length + errors.B.length;
 // press things while the desk is gone: nothing must break
@@ -196,7 +196,7 @@ check(ms >= 0, "screen B reconnects by itself", ms >= 0 ? `${ms} ms` : "not with
 await sleep(800);
 check(await count(A) === lightsBefore, "the rig is back as it was (autosave)", `${await count(A)} of ${lightsBefore}`);
 const bannerAfter = await A.evaluate(() => { const b = document.querySelector("#banner"); return b && !b.classList.contains("hidden") ? b.textContent : ""; });
-check(!/Lost contact/.test(bannerAfter), "the lost-contact banner goes away", bannerAfter.slice(0, 80));
+check(!/No contact/.test(bannerAfter), "the lost-contact banner goes away", bannerAfter.slice(0, 80));
 const lvl = await A.evaluate(() => { const el = document.querySelector("#level"); return !!el && !el.hidden; });
 check(lvl, "after reconnecting the programmer still has its level bar", String(lvl));
 if (lvl) await atLevel(A, 50);

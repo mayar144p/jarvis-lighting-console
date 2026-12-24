@@ -1,8 +1,9 @@
 // The 3D view in the desk's own window: off unless Settings -> Screen & 3D
 // turns it on for this computer; a window of its own (HAZE -> Windows and touch -> 3D view,
-// Show mode: ?window=stage) or ?3d=1 always has it.  Off, three.js is
+// its own window: ?window=stage) or ?3d=1 always has it.  Off, three.js is
 // never loaded and the panels share the whole screen.
-import { toast } from "./ui.js";
+import { $, h, toast } from "./ui.js";
+import { icon } from "./icons.js";
 
 const q = new URLSearchParams(location.search);
 
@@ -21,6 +22,20 @@ export function set3d(on) {
 /** The 3D, when this window has it (null when it has not). */
 export async function stagePanel() {
   return HAS_3D ? import("./stagepanel.js") : null;
+}
+
+/** A computer whose graphics can't draw the 3D (no WebGPU or WebGL, or it
+ *  failed to start): the room's plan takes its place - lights are picked and
+ *  moved on it - and the 3D's own tools go. */
+export async function showNo3d() {
+  const wrap = $("#stage-wrap");
+  if (!wrap || wrap.classList.contains("no-gl")) return;
+  wrap.classList.add("no-gl");
+  const { plotView } = await import("./plot.js");
+  wrap.append(h("div.stage-no3d",
+    h("div.no3d-says", icon("cube"), h("div", h("b", "This computer can't draw the 3D"),
+      h("span", "Everything else works. Here is the room as a plan: pick lights on it, move them, look at it from the front or the side."))),
+    plotView({ whole: true }).el));
 }
 
 /** For the tools that work in the 3D view: true when it is on; off, it

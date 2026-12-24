@@ -66,7 +66,10 @@ class Rig:
         for c, hs in by.items():
             able = [h for h in hs if self._makes_colour(h)]
             if self._on(able):
-                self.s._a_set_colour(hex=c)
+                try:
+                    self.s._a_set_colour(hex=c)
+                except ValueError:
+                    pass        # (a colour wheel nobody named yet: these stay as they are, the look goes on)
 
     def aim(self, where):
         """Every moving light at its own spot: where(u, light), u -1 (left) to 1."""

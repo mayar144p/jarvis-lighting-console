@@ -128,7 +128,7 @@ console.log("Arranging this phone's buttons");
   const o0 = await order();
   await pa.locator("#rm-more").click(); await sleep(300);
   await pa.locator(".rm-menu button", { hasText: "Arrange" }).click(); await sleep(500);
-  check("⋯ → Arrange shows the bar: drag, size, hide - the desk doesn't change", await pa.locator("#rm-arrange-bar").isVisible());
+  check("⋯ → Arrange shows the bar: drag to move, this phone only", await pa.locator("#rm-arrange-bar").isVisible());
   const active0 = ((await lite()).quick_active || []).length;
   // drag the long-named colour button up in front of FLASH
   const from = await pa.locator('[data-aid="q1-14"]').boundingBox(), to = await pa.locator('[data-aid="q1-13"]').boundingBox();
@@ -145,9 +145,9 @@ console.log("Arranging this phone's buttons");
   check("a tile dragged in front of another moves there", o1.indexOf("q1-14") < o1.indexOf("q1-13") && o0.indexOf("q1-14") > o0.indexOf("q1-13"), `${o0} -> ${o1}`);
   check("...and arranging pressed nothing", ((await lite()).quick_active || []).length === active0);
   // size and hide
-  await pa.locator('[data-aid="q1-13"] .rm-chip', { hasText: "⤢" }).click(); await sleep(400);
-  check("⤢ makes a tile bigger on this phone", /wide/.test(await pa.locator('[data-aid="q1-13"] .rm-chip').first().innerText()));
-  await pa.locator('[data-aid="q1-15"] .rm-chip', { hasText: "hide" }).click(); await sleep(400);
+  await pa.locator('[data-aid="q1-13"] .rm-chip.size').click(); await sleep(400);
+  check("the corner grip makes a tile bigger on this phone", /wide/.test(await pa.locator('[data-aid="q1-13"] .rm-chip.size').getAttribute("aria-label")));
+  await pa.locator('[data-aid="q1-15"] .rm-chip.eye').click(); await sleep(400);
   await pa.locator("#rm-arrange-done").click(); await sleep(500);
   check("a hidden tile is gone once arranged", await pa.locator('[data-aid="q1-15"]').count() === 0);
   await pa.reload(); await sleep(1800);
@@ -159,7 +159,7 @@ console.log("Arranging this phone's buttons");
   await pa.locator(".rm-menu button", { hasText: "Arrange" }).click(); await sleep(400);
   await pa.locator("#rm-arrange-reset").click(); await sleep(400);
   await pa.locator("#rm-arrange-done").click(); await sleep(400);
-  check("Desk's layout puts the page back as the desk has it", JSON.stringify(await order()) === JSON.stringify(o0), (await order()).join(","));
+  check("Reset puts the page back as the desk has it", JSON.stringify(await order()) === JSON.stringify(o0), (await order()).join(","));
   await ctx3.close();
 }
 
@@ -310,7 +310,7 @@ console.log("Fail-safes");
   await fp.locator(".rm-sheet-arm").click(); await sleep(600);
   const st2 = (await lite()).sfx || {};
   check("...ARM FX as on the desk: its box with the safety words, Cancel arms nothing, ARM arms until disarmed",
-    /area in front of every effect is clear/.test(box) && !armed1 && !armed2 && st2.armed && st2.armed_forever, JSON.stringify([armed1, armed2, st2.armed, st2.armed_forever]));
+    /nobody in front of them, no laser into the crowd/.test(box) && !armed1 && !armed2 && st2.armed && st2.armed_forever, JSON.stringify([armed1, armed2, st2.armed, st2.armed_forever]));
   await fp.locator("#rm-more").click(); await sleep(300);
   const kill = fp.locator(".rm-menu .rm-fxbtn.kill");
   await kill.click(); await sleep(400);
@@ -535,10 +535,10 @@ console.log("One icon for every venue (the desk's name, haze.local)");
     let st = {};
     for (let i = 0; i < 40; i++) {
       st = await pp.evaluate(() => ({ host: location.hostname, text: document.body.innerText }));
-      if (/can't find the desk by its name/.test(st.text)) break;
+      if (/At another venue, scan the desk.s QR code again/.test(st.text)) break;
       await sleep(200);
     }
-    check("...a phone that can't find the name stays at the address and says so", st.host === "127.0.0.1" && /can't find the desk by its name/.test(st.text), st.host + " " + st.text.slice(0, 200));
+    check("...a phone that can't find the name stays at the address and says so", st.host === "127.0.0.1" && /At another venue, scan the desk.s QR code again/.test(st.text), st.host + " " + st.text.slice(0, 200));
     await plain.close();
   } finally { try { srv2.kill(); } catch {} }
 }

@@ -6,10 +6,24 @@ import { outputState, on } from "./store.js";
 import { h } from "./ui.js";
 import { icon } from "./icons.js";
 import { lightPic } from "./lightpics.js";
+import { get } from "./api.js";
 
 export const addressOf = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 /** What a light is called: its own name, else its model. */
 export const nameOf = (hd) => hd.name || hd.model || `Light ${hd.head_no}`;
+
+/** What a channel does, in words (its code name in: pan_fine, aux1, wheel). */
+const ROLES = { dimmer: "Level", intensity: "Level", wheel: "Colour wheel", colour: "Colour wheel", speed: "Movement speed", uv: "UV", ww: "Warm white", cw: "Cool white",
+  fx_fire: "Fire", fx_arm: "Safety", gobo_rot: "Gobo, turning", prism_rot: "Prism, turning", unused: "Nothing yet", raw: "Nothing yet" };
+export function roleWord(role) {
+  const r = String(role || "");
+  if (!r) return "Nothing yet";
+  if (ROLES[r]) return ROLES[r];
+  const fine = r.match(/^(.+)_fine$/), aux = r.match(/^aux(\d+)$/);
+  if (fine) return `${roleWord(fine[1])}, fine`;
+  if (aux) return `Extra ${aux[1]}`;
+  return r.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
 
 /** The light: its picture, name, number and address (`more`: a line of its own). */
 export function lightFace(hd, more = "", cls = "") {
@@ -33,7 +47,10 @@ export function notLive(text = "Nothing is being sent yet, so the real light won
 /** One light found (or not) when the lights are asked: `mark` ok, different,
  *  new or silent; `hd` its patch entry, for the picture. */
 export function foundRow(mark, hd, name, lines, ...buttons) {
-  return h("li.fr." + mark, lightPic(hd || { body: { type: "" } }, "fr-pic"),
+  const pic = hd ? lightPic(hd, "fr-pic") : h("span.lp.fr-pic", icon("bulb"));
+  // (not in the show: the library's own picture of that model, when it has it)
+  if (!hd && name) get("/api/fixtures?q=" + encodeURIComponent(name)).then((d) => { const x = (d.results || [])[0]; if (x && x.body) pic.replaceWith(lightPic(x, "fr-pic")); }).catch(() => {});
+  return h("li.fr." + mark, pic,
     h("div", h("b", name), ...[lines].flat().filter(Boolean).map((x) => h("small", x))),
     h("div.row-btns", ...buttons.filter(Boolean)));
 }

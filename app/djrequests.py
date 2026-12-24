@@ -2,7 +2,7 @@
 
 They ask ("more energy", "speech in 2 minutes", "blackout for the intro");
 the operator sees it on the desk and taps Do it (the copilot does it, live,
-within the room's rules) or No thanks.  The phone sees the answer.
+within the room's rules) or Not now.  The phone sees the answer.
 
 The page has its own code, which can only send requests - never run the
 desk - so it can be handed to a DJ without handing over the lights.

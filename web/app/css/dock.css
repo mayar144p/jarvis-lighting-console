@@ -93,8 +93,12 @@
 .pb.active .pb-lvl { color: var(--text); }
 .pb-mid .pb-keys { display: inline-block; font: 600 var(--t-xs) var(--font); color: var(--text-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-mid .pb-keys[hidden] { display: none; }
-.bind-box { display: grid; gap: 10px; min-width: min(420px, 80vw); }
-.bind-row { display: grid; grid-template-columns: calc(90px * var(--ctl)) auto 1fr; align-items: center; gap: 10px; }
+/* a cue list on a controller: what each pad does, which one, Learn */
+.bind-box { display: grid; gap: 8px; }
+.bind-row { display: grid; grid-template-columns: calc(22px * var(--ctl)) minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 14px; border-radius: var(--r); background: var(--raised); }
+.bind-row > .ic { width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); color: var(--text-2); }
+.bind-row b { display: block; font-weight: 600; }
+.bind-row small { color: var(--text-2); font-size: var(--t-s); }
 .pb-top .name { font-weight: 600; font-size: var(--t); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; cursor: pointer; }
 .pb-top .name:hover { color: var(--lit); }
 .pb-mid { position: relative; min-height: 0; overflow: hidden; }

@@ -387,7 +387,7 @@ function strobeSafetyRow() {
     h("h3", "Strobe safety"),
     h("div.safe-pic", pic, h("small", "one second of a strobe")),
     h("label.check", box, h("span", "Strobes at most 3 flashes a second")),
-    h("p.ow-word", "Safer for people with photosensitive epilepsy, and many venues ask for it. Buttons, the desk's strobe and a light's own strobe are all slowed to it, even in a cue that asks for more."));
+    h("p.ow-word", "Slows every strobe, also in cues. Safer for people with epilepsy, and many venues ask for it."));
 }
 
 // Safe start: going live (or opening a show while live) fades the lights up
@@ -410,7 +410,7 @@ function safeStartRow() {
     h("h3", "Safe start"),
     h("div.safe-pic", h("div.safe-ramp", ramp), h("small", "the lights when you go live, over 12 seconds")),
     h("p.safe-line", "Going live, the lights fade up from black over"), seg,
-    h("p.ow-word", "So the whole rig doesn't slam on in front of a waiting room. The same when you open a show while live."));
+    h("p.ow-word", "So the rig doesn't slam on at full. The same when you open a show while live."));
 }
 
 // Backup: every saved show copied off this computer (a dead laptop at a
@@ -425,13 +425,13 @@ function backupPanel() {
   const now = h("button.btn", { type: "button", onclick: async () => { const r = await run("backup_now", {}, { toast: true }); if (r.ok) load(); } }, "Back up all shows now");
   const off = h("button.btn.ghost", { type: "button", onclick: () => set("") }, "Turn off");
   const paint = (r) => {
-    const n = ((state.snap && state.snap.shows) || []).length, bad = r.on && r.last_error;
+    const n = ((state.snap && state.snap.shows) || []).length, bad = r.on && r.last_error, list = r.places || [];
     if (document.activeElement !== folder) folder.value = r.folder || "";
     path.replaceChildren(wire(["computer", "This computer", count(n, "saved show")], [r.on ? "every save" : "", "", bad ? "bad" : r.on ? "on" : "bad"],
       [r.on ? "folder" : "none", r.on ? "Haze shows" : "No copy yet", r.on ? `in ${inFolder(r.folder)}` : "a dead laptop takes them with it"]));
     note.className = "ow-word" + (bad ? " bad" : "");
-    note.replaceChildren(...(bad ? [icon("warn")] : []), bad ? `The last copy failed: ${r.last_error}` : r.on ? `Last copy ${r.age}. Earlier versions of a show are kept too.` : "Choose where the copies go. From then on, every time you save a show it is copied there, with its earlier versions.");
-    const list = r.places || [];
+    note.replaceChildren(...(bad ? [icon("warn")] : []), bad ? `The last copy failed: ${r.last_error}` : r.on ? `Last copy ${r.age}. Earlier versions of a show are kept too.` : list.length ? "Choose where the copies go. From then on, every time you save a show it is copied there, with its earlier versions."
+      : "No OneDrive, Dropbox or USB stick found here. Plug a stick in and open this page again, or give any other folder.");
     places.hidden = !list.length;
     places.replaceChildren(...list.map((p) => h("button.ow-tool" + (r.on && r.folder === p.path ? ".on" : ""), { type: "button", title: p.path, onclick: () => set(p.path) },
       icon(/drive|dropbox|cloud/i.test(p.label) ? "upload" : "usb"), h("b", p.label), h("small", r.on && r.folder === p.path ? "copies go here" : /drive|dropbox|cloud/i.test(p.label) ? "goes online by itself" : "a stick or disk that goes home with you"))));
@@ -439,14 +439,22 @@ function backupPanel() {
     off.hidden = !r.on;
     now.disabled = !r.on;
   };
-  const load = async () => { const r = await run("backup", {}, { silentError: true }); if (r.ok) paint(r); };
+  // locked for tonight: only that is said, with nothing to press that can't work
+  const load = async () => {
+    const r = await run("backup", {}, { silentError: true });
+    if (r.ok) { paint(r); return; }
+    note.className = "ow-word";
+    note.replaceChildren(icon("lock"), (r.error || "Haze didn't answer. Open this page again.").replace("top right -> Design", "top right, then Design"));
+    for (const s of box.children) s.hidden = !s.contains(note);
+  };
   const set = async (value) => { const r = await run("backup", { folder: value }, { toast: true }); if (r.ok) paint(r); };
-  load();
-  return h("div.out-box.backup-box",
+  const box = h("div.out-box.backup-box",
     h("section", path, note),
     h("section", h("h3", "Where the copies go"), places, own),
     h("section", h("h3", "Now"), h("div.row-btns", now,
       h("button.btn", { type: "button", onclick: () => import("./dialogs.js").then((m) => m.openBackupRestore()) }, "Restore from backup…"), h("span.grow"), off)));
+  load();
+  return box;
 }
 
 // A room from words ("a 12 x 8 m club, bar on the left, DJ booth on a
@@ -513,9 +521,11 @@ function themeRow() {
   const box = h("section");
   const paint = () => {
     const t = themeNow();
-    const seg = (items, now, pick, fits = () => true) => h("div.seg", ...items.map(([k, label]) =>
-      h("button" + (k === now ? ".on" : ""), { type: "button", "aria-pressed": String(k === now), disabled: !fits(k),
-        title: fits(k) ? null : "Needs a wider screen", onclick: () => { pick(k); paint(); } }, label)));
+    // three small screens to choose from: the same rows, larger or closer
+    const seg = (label, items, now, draw, pick) => h("div.ow-ways.look-pick", { role: "group", "aria-label": label }, ...items.map(([k, name]) =>
+      h("button" + (k === now ? ".on" : ""), { type: "button", "aria-pressed": String(k === now), onclick: () => { pick(k); paint(); } }, draw(k), h("b", name))));
+    const letters = (k) => h("span.look-pic.letters", { dataset: { k }, "aria-hidden": "true" }, "Aa");
+    const rows = (k) => h("span.look-pic.rows", { dataset: { k }, "aria-hidden": "true" }, ...Array.from({ length: { compact: 5, standard: 4, roomy: 3 }[k] }, () => h("i")));
     const dark = h("input", { type: "checkbox", checked: t.mode === "showdark" });
     dark.addEventListener("change", () => setTheme({ mode: dark.checked ? "showdark" : "normal" }));
     const bright = h("input", { type: "range", min: 30, max: 100, step: 5, value: Math.round(t.bright * 100), "aria-label": "Panel brightness" });
@@ -534,17 +544,15 @@ function themeRow() {
       h("h3", "Look"),
       h("p.ow-word", "For this computer only. The side panel's width and the tray's height: drag their edges, and each page keeps them."),
       h("div.look-rows",
-        h("div.look-row", h("span", "Text size"), seg(Object.entries(TEXT_SCALE), t.text, (k) => setTheme({ text: k })),
-          h("span.muted.small", "buttons and rows grow with it")),
-        h("div.look-row", h("span", "Density"), seg(Object.entries(DENSITIES), t.density, (k) => setTheme({ density: k })),
-          h("span.muted.small", "more on screen, or more room around it")),
+        h("div.look-row", h("span", "Text size", h("small", "buttons and rows grow with it")), seg("Text size", Object.entries(TEXT_SCALE), t.text, letters, (k) => setTheme({ text: k }))),
+        h("div.look-row", h("span", "Density", h("small", "more on screen, or more room around it")), seg("Density", Object.entries(DENSITIES), t.density, rows, (k) => setTheme({ density: k }))),
         h("div.look-row", h("span", "Accent"), sw),
         h("div.look-row", h("span", "Panel brightness"), bright)),
       h("div.look-checks",
         h("label.check", dark, h("span", "Show dark: the panels in dim red for a dark venue (the 3D view keeps its colours)")),
         h("label.check", motion, h("span", "Reduce motion: no sliding, fading or pulsing")),
         h("label.check", tips, h("span", "Hover help: hold the pointer on any control for what it does"))),
-      h("div.row-btns", h("button.btn.ghost", { onclick: () => { resetTheme(); paint(); } }, "Look back to how it came")));
+      h("div.row-btns", h("button.btn.ghost", { onclick: () => { resetTheme(); paint(); } }, "Put the look back")));
   };
   paint();
   return box;

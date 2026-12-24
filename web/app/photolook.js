@@ -95,7 +95,7 @@ export function openPhotoLook() {
       const m = await import("./copilot.js");
       const went = await m.askWithPhoto(f, LOOK_ASK);
       if (went === "blind") toast("The AI answering now can't see pictures: choose one that does in Settings → AI.", "bad");
-      else if (!went) toast("Copying the whole look needs an AI that sees (Settings → AI). The colours above work without one.", "bad");
+      else if (!went) toast("Copying the whole look needs an AI that can see", "bad", 6000, { label: "Set up the AI…", run: () => import("./settings.js").then((m) => m.openSettings("ai")) });
     } }, "Copy the whole look");
     const close = modal({
       title: "Make it look like this", wide: true,

@@ -154,8 +154,8 @@ export function openMidiMonitor() {
   here.replaceChildren(waiting());
   const body = h("div.mm",
     h("section", h("div.mm-head", deskLamp, h("b", "The desk computer"), deskState), desk),
-    h("section", h("div.mm-head", h("i.nm-lamp" + (hereOn ? ".on" : "")), h("b", "This browser"), h("small", hereOn ? "listening" : "off: switch it on in Connect, MIDI controllers")), here),
-    h("p.muted.small", "To put a pad on a button or a fader on a cue list, use Learn on the button or the list itself. The note or CC number here is what a midi_map.json takes."));
+    h("section", h("div.mm-head", h("i.nm-lamp" + (hereOn ? ".on" : "")), h("b", window.hazeDesk ? "This window" : "This browser"), h("small", hereOn ? "listening" : "off: switch it on in Connect, MIDI controllers")), here),
+    h("p.muted.small", "To put a pad on a button or a fader on a cue list, use Learn on the button or the list itself."));
   const close = modal({ title: "MIDI monitor", body, wide: true, onClose: () => { clearInterval(timer); off(); } });
   timer = setInterval(() => { if (!document.body.contains(body)) { clearInterval(timer); off(); return; } tick(); }, 300);
   tick();

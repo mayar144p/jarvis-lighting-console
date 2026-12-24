@@ -217,7 +217,7 @@ console.log("Problems");
 await p.evaluate(() => import("/app/api.js").then((m) => m.noteError("/api/console/autoshow: Designing a whole show needs the AI: Settings -> AI (a key, or the offline AI)")));
 await sleep(300);
 await p.locator("#err-btn").click(); await sleep(300);
-await p.locator(".menu button, .menu .menu-item").filter({ hasText: "Designing a whole show" }).first().click(); await sleep(500);
+await p.locator(".menu button, .menu .menu-item").filter({ hasText: "The AI isn't set up" }).first().click(); await sleep(500);
 const m = await p.locator(".modal").last().innerText();
 check("a problem opens in full, in words, with the fix", /What happened/.test(m) && /AI isn't set up/.test(m) && /Set up the AI/.test(m), m.slice(0, 200));
 await closeModals();

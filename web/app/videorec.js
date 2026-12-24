@@ -127,7 +127,7 @@ async function startVideo(stage, { mode, secs, size, fmt: picked }) {
 async function startFilm(stage, { mode, secs, size, fps }) {
   const sz = FILM_SIZES.find((s) => s.id === size) || FILM_SIZES[0];
   const codec = await pickCodec(sz.w, sz.h, fps, sz.bits);
-  if (!codec) { toast("This browser can't make a film frame by frame at this size - try a smaller one, or As it plays", "bad", 8000); return; }
+  if (!codec) { toast("Too big for this browser: pick a smaller size, or As it plays", "bad", 8000); return; }
   const tl = timelineInfo();
   const total = Math.min(MAX_SECONDS, plannedSeconds(mode, secs, tl.length));
   if (mode === "timeline") {
@@ -214,7 +214,7 @@ export function stopVideo() {
 
 function save(chunks, fmt) {
   if (!chunks.length) {
-    toast("Nothing was recorded - the 3D view was too slow to film at this size. Try Small, or Quality: Best.", "bad", 9000);
+    toast("The 3D was too slow to film. Try Small, or Quality: Best.", "bad", 9000);
     return;
   }
   const blob = new Blob(chunks, { type: fmt.mime.split(";")[0] });

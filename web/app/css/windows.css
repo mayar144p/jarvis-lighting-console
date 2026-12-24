@@ -62,6 +62,8 @@
 .lt-chs { display: grid; gap: 2px; align-self: stretch; max-height: 46vh; overflow: auto; padding-right: 4px; }
 .lt-ch { display: grid; grid-template-columns: 24px minmax(calc(90px * var(--ctl)), 160px) 1fr 34px auto; align-items: center; gap: 10px; min-height: calc(32px * var(--ctl)); }
 .lt-n { color: var(--text-3); text-align: right; }
+.lt > .more { align-self: stretch; }
+.lt > .more > p { margin: 8px 0; }
 .lt-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lt-v { text-align: right; font-variant-numeric: tabular-nums; }
 .lt-q2 { display: flex; gap: 3px; }
@@ -219,13 +221,14 @@
 .vers small { color: var(--text-2); font-size: var(--t-s); }
 
 /* --------------------------------------------------------- step effects */
-.stepfx { display: grid; gap: 20px; }
+/* (minmax(0, …): a long row of steps scrolls by itself, the window stays as wide as it is) */
+.stepfx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .stepfx > .field input { max-width: 360px; }
 .stf-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .stf-head small { color: var(--text-2); font-size: var(--t-s); }
 .stf-head small:last-child { margin-left: auto; white-space: nowrap; }
 .stf { display: flex; gap: 8px; margin: 0; padding: 0 0 6px; overflow-x: auto; list-style: none; }
-.stf li { display: grid; flex: none; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; width: calc(190px * var(--ctl)); padding: 0 0 8px; border-radius: var(--r); background: var(--raised); }
+.stf li { display: grid; flex: none; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; width: calc(181px * var(--ctl)); padding: 0 0 8px; border-radius: var(--r); background: var(--raised); }
 .stf-pic { position: relative; overflow: hidden; border-radius: var(--r) var(--r) 0 0; background: var(--well); }
 .stf-pic .rig-thumb { display: block; width: 100%; aspect-ratio: 16 / 10; }
 .stf-pic > span { position: absolute; inset: auto 0 0; padding: 16px 8px 5px; overflow: hidden; background: linear-gradient(transparent, color-mix(in srgb, var(--black) 85%, transparent) 65%); text-overflow: ellipsis; white-space: nowrap; }
@@ -278,6 +281,22 @@
 .man section > h3 i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--text-2); font-size: var(--t-s); font-style: normal; }
 .man-in { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; margin-bottom: 10px; }
 .man-in textarea { width: 100%; }
+/* a fixture built by hand: what it is on the left, its channels beside it */
+.build { display: grid; grid-template-columns: calc(270px * var(--ctl)) minmax(0, 1fr); gap: 28px; align-items: start; }
+.build-what, .build-chans { display: grid; gap: 14px; min-width: 0; }
+.kind-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.kind-tiles button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px 7px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text-2); font-size: var(--t-xs); }
+.kind-tiles button:hover { background: var(--hover); color: var(--text); }
+.kind-tiles button.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
+.kind-tiles .lp { display: grid; place-items: center; width: calc(52px * var(--ctl)); height: calc(44px * var(--ctl)); }
+.kind-tiles .lp img { width: 100%; height: 100%; object-fit: contain; }
+.kind-tiles .lp svg { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); }
+.build-chans .chan-table :is(input, select, textarea) { width: 100%; }
+.build-chans .chan-table td { padding: 4px 6px 4px 0; vertical-align: top; }
+.build-chans .chan-table td.mono { padding-top: 11px; color: var(--text-3); }
+.build-chans .man-mode { display: grid; gap: 10px; margin: 0; }
+.build-chans .chan-table textarea { min-height: 0; padding: 6px 10px; line-height: 1.35; field-sizing: content; }
+.man-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 
 /* -------------------------------------------- virtual node, MIDI monitor */
 .nm, .mm { display: grid; gap: 16px; }
@@ -336,6 +355,7 @@
 .recap-hours .most i { background: var(--lit); }
 .recap-hours small { color: var(--text-3); font-size: var(--t-xs); }
 .recap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 32px; }
+.recap-cols > section { margin: 0; }
 .recap h3 { margin: 0 0 6px; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
 .recap-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: calc(32px * var(--ctl)); }
 .recap-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -387,6 +407,7 @@
 .fr.different small:last-child { color: var(--blind); }
 .fr.silent .lp { opacity: .45; }
 .fr-pic, .ct-item .lp { display: grid; flex: none; place-items: center; width: calc(52px * var(--ctl)); height: calc(46px * var(--ctl)); color: var(--text-3); }
+.fr-pic .ic { width: calc(26px * var(--ctl)); height: calc(26px * var(--ctl)); }
 .fr-pic img, .ct-item .lp img { width: 100%; height: 100%; object-fit: contain; }
 .fr-ask { display: grid; place-content: center; justify-items: center; gap: 6px; min-height: calc(180px * var(--ctl)); text-align: center; }
 .fr-ask b { font-weight: 600; }
@@ -647,6 +668,7 @@
 .quiet { color: var(--text-3); font-size: var(--t-s); }
 .small-win section { display: grid; gap: 8px; }
 .modal-body .small-win h3, .modal-body .photo-look h3, .modal-body .wire-win h3 { margin: 0; color: var(--text); font-size: var(--t-m); font-weight: 600; }
+.err-raw { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--well); color: var(--text-2); font-size: var(--t-s); overflow-wrap: anywhere; }
 .small-win .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .small-win .two > [hidden], .small-win p:empty { display: none; }
 .came-in ul { display: grid; gap: 4px; max-height: 240px; margin: 0; padding: 0; overflow: auto; color: var(--text-2); list-style: none; }
@@ -675,6 +697,28 @@
 .now-pic .rig-thumb { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* a row of colour buttons before it is made */
 .crow { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; width: 100%; height: calc(64px * var(--ctl)); }
+/* one pad (or fader) of a controller, and Learn */
+.pad-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.pad-now { display: grid; justify-items: end; gap: 1px; margin-right: 4px; line-height: 1.25; }
+.pad-now b { color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pad-now.on b { color: var(--text); }
+.pad-now .link { padding: 0; font-size: var(--t-xs); }
+.pad-now .num { width: calc(76px * var(--ctl)); }
+.pad-field > .btn.primary { min-width: calc(74px * var(--ctl)); font-variant-numeric: tabular-nums; }
+.pad-field > .btn.on { background: var(--well); color: var(--lit); box-shadow: inset 0 0 0 1px var(--lit); }
+.pad-field > small { flex: 0 0 100%; color: var(--text-2); font-size: var(--t-s); text-align: right; }
+.pad-field > small:empty { display: none; }
+.pad-field > small.warn { color: var(--blind); }
+.qe .pad-field { justify-content: flex-start; }
+.qe .pad-now { flex: 1; justify-items: start; }
+.qe .pad-field > small { text-align: left; }
+/* pick one of the buttons there are */
+.pick-box { display: grid; gap: 14px; }
+.pick-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(118px * var(--ctl)), 1fr)); grid-auto-rows: calc(78px * var(--ctl)); gap: 8px; }
+.pick-btn { position: relative; display: grid; min-width: 0; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: pointer; }
+.pick-btn > * { width: 100%; height: 100%; min-width: 0; min-height: 0; pointer-events: none; }
+.pick-btn:hover, .pick-btn:focus-visible { box-shadow: 0 0 0 2px var(--line-strong); }
+.pick-btn.on { box-shadow: 0 0 0 2px var(--lit); }
 /* a page of buttons in small: the buttons themselves */
 .page-map { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: 2px; width: calc(176px * var(--ctl)); height: clamp(calc(56px * var(--ctl)), calc(20px * var(--ctl) * var(--rows)), calc(96px * var(--ctl))); }
 .page-map > i { min-width: 0; border-radius: 1px; background: var(--well); }

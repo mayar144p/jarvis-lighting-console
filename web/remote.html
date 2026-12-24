@@ -31,9 +31,11 @@
   </header>
   <nav class="rm-pages" id="rm-pages" aria-label="Pages"></nav>
   <div class="rm-banner" id="rm-banner" hidden></div>
+  <!-- how to put it on the home screen: stays until it is closed -->
+  <div class="rm-tip" id="rm-tip" hidden></div>
   <div class="rm-arrange" id="rm-arrange-bar" hidden>
-    <span><b>Arranging this phone</b> · drag to move, ⤢ size, hide · the desk doesn't change</span>
-    <button type="button" id="rm-arrange-reset">Desk's layout</button>
+    <span><b>Drag to move.</b> This phone only.</span>
+    <button type="button" id="rm-arrange-reset" title="Back to how the desk has it">Reset</button>
     <button type="button" class="rm-go" id="rm-arrange-done">Done</button>
   </div>
   <main class="rm-grid" id="rm-grid" aria-live="off"></main>
@@ -48,7 +50,7 @@
 <section class="rm-connect" id="rm-connect" hidden>
   <img src="icons/icon.svg" alt="" width="64" height="64">
   <h1>Haze remote</h1>
-  <p>Type the pairing code shown on the desk:<br><b>HAZE → Phones and other computers</b></p>
+  <p>Type the code. On the desk it is under<br><b>HAZE → Phones and other computers</b></p>
   <input id="rm-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345" inputmode="text">
   <label class="rm-check"><input type="checkbox" id="rm-keep" checked> Remember it on this device</label>
   <button class="rm-go" id="rm-join" type="button">Connect</button>

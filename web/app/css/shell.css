@@ -78,7 +78,15 @@ body.stage-full .workspace { grid-column: 1 / -1; }
 body.stage-full:not(#_) .workspace { --cols: minmax(0, 1fr); --areas: "stage"; }
 body.stage-full:not(#_) .workspace > .stage-wrap { display: block; }
 body.stage-full .workspace > :not(.stage-wrap) { display: none; }
-.stage-no3d { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
+.stage-no3d { position: absolute; inset: var(--vis-h, 38px) 0 0; z-index: 7; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; background: var(--base); }
+.no3d-says { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--r-float); background: var(--raised); }
+.no3d-says .ic { flex: none; width: 26px; height: 26px; color: var(--text-2); }
+.no3d-says > div { display: grid; gap: 2px; }
+.no3d-says b { font-weight: 600; }
+.no3d-says span { color: var(--text-2); font-size: var(--t-s); }
+.stage-no3d .pl { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.stage-no3d .pl-wrap { flex: 1; height: auto; min-height: 0; background: var(--well); }
+.no-gl > :is(#stage, #stage-look, #stage-hint, .draw-hint, .light-card, .aim-rings, .arr), .no-gl .vis-bar > :not(.vis-grow, #fullscreen-btn, .vis-keys, .win-ctl) { display: none; }
 
 /* a panel's inner edge: drag to make it wider (double-click: as it came) */
 .ws-grip { position: absolute; top: 0; bottom: 0; width: 9px; z-index: 6; cursor: ew-resize; touch-action: none; }
@@ -532,6 +540,6 @@ body[data-lock="locked"] :is(#programmer, #fixtures-panel) { cursor: not-allowed
 body[data-lock="locked"] :is(#programmer, #fixtures-panel) > :not(.ws-grip) { opacity: .45; pointer-events: none; }
 body:is([data-lock="locked"], [data-lock="operate"]) :is(#prog-record, #prog-update, #group-btn, #add-btn, #add-btn-2, #sel-group,
   .pb-rec, .cl-head :is(.btn.primary, .cl-name, .cl-modes button), .cue-name, .cue-secs input, .cue-then select,
-  .qb-newpage, #qb-suggest, #qb-pages-btn, #qb-layout, #qb-colrow, #tl-length, #tl-audio, #tl-add, .tl-way .btn,
+  .qb-newpage, #qb-add, #qb-snap, #qb-edit, #qb-suggest, #qb-pages-btn, #qb-layout, #qb-colrow, #tl-length, #tl-audio, #tl-add, .tl-way .btn,
   .su-head > .btn:nth-of-type(-n+3), .rm-side button) { opacity: .45; cursor: not-allowed; }
 .cmd-group { position: relative; }

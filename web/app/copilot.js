@@ -619,7 +619,7 @@ function showPlan(r, ask = "") {
     h("div.row-btns",
       h("button.btn.primary", { onclick: async () => {
         const pb = ask ? (autoDesign.playback || +$("#auto-pb").value || 1) : (+$("#auto-pb").value || 1);
-        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues in cue list ${pb} and the timeline's Auto tracks (your own tracks stay). Undo takes all of it back.`, { ok: "Build" }))) return;
+        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues in cue list ${pb} and the tracks an earlier build made. Your own tracks stay. Undo takes it back.`, { ok: "Build" }))) return;
         // a change to the show rebuilds its cues and timeline; its buttons stay
         // (it used to make a new button profile - "Halloween 2" - every time)
         const res = await post("/api/console/autoshow", { apply: true, design: autoDesign, playback: pb, buttons: !ask }).catch((e) => ({ error: e.message }));

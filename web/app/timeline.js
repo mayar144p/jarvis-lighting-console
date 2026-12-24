@@ -587,8 +587,8 @@ function addClip(tr, t, ev, existing = null) {
   } else if (tr.kind === "button") {
     const buttons = (((state.snap && state.snap.quick) || {}).buttons || []);
     if (!buttons.length) { toast("There are no buttons yet: make some on the Buttons page first"); return; }
-    menu(anchor, buttons.map((b) => ({ label: b.label, hint: `page ${b.page}`,
-      run: () => save({ button: b.id, dur: existing ? existing.dur : +(beat()).toFixed(3) }) })));
+    import("./quickbuttons.js").then((m) => m.pickButton(existing ? "Another button here" : "Which button plays here?", existing ? existing.button : "",
+      (b) => save({ button: b.id, dur: existing ? existing.dur : +(beat()).toFixed(3) })));
   } else if (tr.kind === "fx") {
     // the effects, and the show's own saved effects with their settings
     const moves = (state.snap && state.snap.moves) || [];

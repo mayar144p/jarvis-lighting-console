@@ -21,7 +21,7 @@ import { VRWalk } from "./vr.js";
 import { ndiOffer, ndiOut, ndiSender, ndiSendFrame, ndiOnOut } from "../ndi.js";
 
 /** The room's four sides written on the floor (Arrange, Zones): the DJ /
- *  stage end, the back of the room, left and right as you look at the DJ
+ *  stage end, the audience end, left and right as you look at the DJ
  *  from the dance floor - so building a venue, it is plain which end is
  *  which.  They follow where the desk knows the DJ is and which way the DJ
  *  faces (the DJ booth, a DJ zone or the stage, or as set - Room ▸ Which
@@ -94,7 +94,7 @@ function sideLabels(R, orient, outline) {
     const k = Math.min(2.5, Math.hypot(cx - o.booth[0], cz - o.booth[2]) * 0.45);
     label("▲ DJ / STAGE END", s, o.booth[0] + d[0] * k, o.booth[2] + d[1] * k, f);
   } else at([-d[0], -d[1]], s, "▲ DJ / STAGE END", 0);
-  at([d[0], d[1]], s, "BACK OF THE ROOM", 0);
+  at([d[0], d[1]], s, "AUDIENCE END", 0);
   at([-d[1], d[0]], s * 0.9, "LEFT", Math.PI / 2);
   at([d[1], -d[0]], s * 0.9, "RIGHT", -Math.PI / 2);
   g.visible = false;
@@ -175,7 +175,8 @@ export class Stage {
       renderer = new THREE.WebGPURenderer(rendererOpts({ antialias: true, powerPreference: "high-performance" }));
     } catch (e) {
       this.failed = true;
-      container.innerHTML = '<div class="stage-fallback">3D view needs WebGPU or WebGL, which this browser has turned off.</div>';
+      if (opts.onFail) opts.onFail();
+      else container.innerHTML = '<div class="stage-fallback">This computer can\'t draw the 3D.</div>';
       return;
     }
     this.ready = false;
@@ -252,7 +253,8 @@ export class Stage {
     }).catch((e) => {
       console.error(e);
       this.failed = true;
-      container.insertAdjacentHTML("beforeend", '<div class="stage-fallback">3D view: this computer\'s graphics could not start.</div>');
+      if (opts.onFail) opts.onFail();
+      else container.insertAdjacentHTML("beforeend", '<div class="stage-fallback">This computer can\'t draw the 3D.</div>');
     });
 
     this.venueGroup = new THREE.Group();

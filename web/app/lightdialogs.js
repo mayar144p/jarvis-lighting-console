@@ -7,7 +7,9 @@ import { run } from "./actions.js";
 import { h, modal, toast, confirmBox } from "./ui.js";
 import { openChannels } from "./dialogs.js";
 import { dropZone } from "./dropzone.js";
-import { lightFace, notLive } from "./lightwin.js";
+import { lightFace, notLive, roleWord } from "./lightwin.js";
+import { fold } from "./itemform.js";
+import { lightPic } from "./lightpics.js";
 
 // ===================================================== movement speed
 // Time the REAL light, so the visualiser moves it at the same pace: the
@@ -218,9 +220,12 @@ function parseRanges(text) {
     .map((x) => [+x[1], +x[2], x[3].trim()]);
 }
 const FN_LABEL = (f) => ({ "fx fire": "fire / shoot (effect)", "fx arm": "arm / safety (effect)", "fog output": "fog output",
-  "setting": "a setting (own values)", "unused": "unused" }[f] || f);
+  "setting": "a setting (own values)", "unused": "nothing", "dimmer": "level (dimmer)" }[f] || f);
+const fnWord = (f) => { const w = FN_LABEL(f); return w === "uv" ? "UV" : w.replace(/^./, (x) => x.toUpperCase()); };
+const QUICK = [["Level", "dimmer"], ["Red", "red"], ["Green", "green"], ["Blue", "blue"], ["White", "white"], ["Pan", "pan"], ["Tilt", "tilt"], ["Strobe", "strobe"]];
 
-export function modesEditor(draft) {
+/** `kinds`: the kind is asked here too; `changed`: after a channel or a mode came or went. */
+export function modesEditor(draft, { kinds = true, changed = null } = {}) {
   const box = h("div.man-editor");
   const paint = () => {
     const type = h("select.select", { "aria-label": "Kind of fixture" }, ...FIXTURE_TYPES.map(([k, l]) => h("option", { value: k }, l)));
@@ -232,10 +237,10 @@ export function modesEditor(draft) {
       const rows = m.channels.map((c, i) => {
         const nm = h("input", { type: "text", value: c.name, placeholder: "e.g. Dimmer", "aria-label": `Channel ${i + 1} name` });
         nm.addEventListener("input", () => { c.name = nm.value; });
-        const fn = h("select.select", { "aria-label": `Channel ${i + 1} does` }, ...FIXTURE_FUNCTIONS.map((f) => h("option", { value: f }, FN_LABEL(f))));
+        const fn = h("select.select", { "aria-label": `Channel ${i + 1} does` }, ...FIXTURE_FUNCTIONS.map((f) => h("option", { value: f }, fnWord(f))));
         fn.value = c.function;
         fn.addEventListener("change", () => { c.function = fn.value; if (!nm.value.trim()) { nm.value = c.name = fn.value.replace(/\b\w/g, (x) => x.toUpperCase()); } });
-        const rg = h("textarea", { rows: Math.min(4, Math.max(1, (c.ranges || []).length)), placeholder: "optional - e.g. 0-9 Off (one range a line)",
+        const rg = h("textarea", { rows: Math.min(4, Math.max(1, (c.ranges || []).length)), placeholder: "0-9 Off", title: "Only where the numbers matter: one range a line, e.g. 0-9 Off",
           "aria-label": `Channel ${i + 1} values` });
         rg.value = (c.ranges || []).map(([lo, hi, l]) => `${lo}-${hi} ${l}`).join("\n");
         rg.addEventListener("change", () => { c.ranges = parseRanges(rg.value); });
@@ -250,15 +255,17 @@ export function modesEditor(draft) {
         h("div.man-mode-head", h("label.field.inline", h("span", "Mode"), name),
           h("span.muted.small", `${m.channels.length} channel${m.channels.length === 1 ? "" : "s"}`),
           draft.modes.length > 1 ? h("button.btn.small.ghost", { type: "button", onclick: () => { draft.modes.splice(mi, 1); paint(); } }, "Remove this mode") : null),
-        m.channels.length ? h("table.chan-table", h("thead", h("tr", h("th", "Ch"), h("th", "Name"), h("th", "Does"), h("th", "Values (optional)"), h("th", ""))),
-          h("tbody", ...rows)) : h("p.muted.small", "No channels yet - add the first one below, in the order the light's manual or menu lists them."),
-        h("div.row-btns", h("button.btn.small", { type: "button", onclick: () => { m.channels.push({ name: "", function: "dimmer", ranges: [] }); paint(); } }, "+ Add a channel")));
+        m.channels.length ? h("table.chan-table", h("thead", h("tr", h("th", ""), h("th", "Name"), h("th", "What it does"), h("th", "Values, if they matter"), h("th", ""))),
+          h("tbody", ...rows)) : h("div.empty-note", h("b", "Add the first channel"), h("p", "In the order of the light's manual, its menu or the sticker on it.")),
+        h("div.man-add", h("button.btn.small", { type: "button", onclick: () => { m.channels.push({ name: "", function: "dimmer", ranges: [] }); paint(); } }, "+ Add a channel"),
+          ...QUICK.map(([l, f]) => h("button.chip", { type: "button", title: `Add a channel: ${l}`, onclick: () => { m.channels.push({ name: l, function: f, ranges: [] }); paint(); } }, l))));
     });
     box.replaceChildren(
-      h("div.form-grid", h("label.field", h("span", "Kind of fixture"), type)),
+      kinds ? h("div.form-grid", h("label.field", h("span", "Kind of fixture"), type)) : "",
       ...modes,
       h("div.row-btns", h("button.btn.small.ghost", { type: "button", title: "Another DMX mode of the same light (set on the light's own menu)",
         onclick: () => { draft.modes.push({ name: `Mode ${draft.modes.length + 1}`, channels: [] }); paint(); } }, "+ Add another mode")));
+    if (changed) changed();
   };
   paint();
   return box;
@@ -269,7 +276,7 @@ const R = (...rows) => rows;
 const pixels = (n) => Array.from({ length: n }, (_, i) => [["Red", "red"], ["Green", "green"], ["Blue", "blue"]]
   .map(([c, f]) => [`Zone ${i + 1} ${c}`, `zone ${i + 1} ${f}`])).flat();
 const STARTS = [
-  ["empty", "Empty - I'll add every channel", "light", []],
+  ["empty", "Nothing: I'll add every channel", "light", []],
   ["dim", "Dimmer only (1 ch)", "light", [["Dimmer", "dimmer"]]],
   ["rgb", "RGB PAR (3 ch)", "light", [["Red", "red"], ["Green", "green"], ["Blue", "blue"]]],
   ["rgbw", "RGBW PAR (4 ch)", "light", [["Red", "red"], ["Green", "green"], ["Blue", "blue"], ["White", "white"]]],
@@ -304,11 +311,28 @@ const STARTS = [
  *  adjusted).  Saved through the same checks as one read from a manual. */
 export function openFixtureBuilder(onSaved, from = null) {
   const draft = from ? JSON.parse(JSON.stringify(from)) : { manufacturer: "", model: "", type: "light", modes: [{ name: "Mode 1", channels: [] }] };
-  const maker = h("input", { type: "text", placeholder: "e.g. Generic, or the brand", value: draft.manufacturer || "" });
+  const maker = h("input", { type: "text", placeholder: "e.g. Generic", value: draft.manufacturer || "" });
   const model = h("input", { type: "text", placeholder: "e.g. 7x10W RGBW PAR", value: draft.model || "" });
   const start = h("select.select", ...STARTS.map(([k, l]) => h("option", { value: k }, l)));
+  const save = h("button.btn.primary", { type: "button", onclick: async () => {
+    if (!maker.value.trim() || !model.value.trim()) { toast("Give the maker and the name, so you can find it later", "bad"); (maker.value.trim() ? model : maker).focus(); return; }
+    const empty = draft.modes.findIndex((m) => !m.channels.length);
+    if (empty >= 0) { toast(`${draft.modes[empty].name || "A mode"} has no channels: add one, or remove the mode`, "bad"); return; }
+    draft.manufacturer = maker.value.trim();
+    draft.model = model.value.trim();
+    const d = await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
+    if (d.error) { toast(d.error, "bad"); return; }
+    toast(d.summary, "ok");
+    close();
+    if (onSaved) onSaved(d.fixture);
+  } }, "Save to library");
   const editorBox = h("div");
-  const paintEditor = () => editorBox.replaceChildren(modesEditor(draft));
+  const paintEditor = () => editorBox.replaceChildren(modesEditor(draft, { kinds: false, changed: () => { save.disabled = !draft.modes.some((m) => m.channels.length); } }));
+  // what it is, by its picture
+  const kinds = h("div.kind-tiles", { role: "group", "aria-label": "Kind of fixture" });
+  const paintKinds = () => { for (const b of kinds.children) { const on = b.dataset.k === draft.type; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } };
+  kinds.append(...FIXTURE_TYPES.map(([k, l]) => h("button", { type: "button", dataset: { k }, onclick: () => { draft.type = k; paintKinds(); } },
+    lightPic({ body: { type: { light: "par", fog: "atmos", haze: "atmos", bubble: "atmos", snow: "atmos", other: "sfx" }[k] || k } }), h("span", l))));
   start.addEventListener("change", async () => {
     const [, label, type, chans] = STARTS.find((s) => s[0] === start.value);
     const m = draft.modes[0];
@@ -316,32 +340,20 @@ export function openFixtureBuilder(onSaved, from = null) {
     draft.type = type;
     m.channels = chans.map(([name, fn, ranges]) => ({ name, function: fn, ranges: (ranges || []).map((r) => [...r]) }));
     if (/^Mode \d+$/.test(m.name) || !m.name) m.name = chans.length ? `${chans.length}-channel` : "Mode 1";
+    paintKinds();
     paintEditor();
   });
+  paintKinds();
   paintEditor();
   const close = modal({
     title: "Build a fixture yourself", wide: true,
-    body: h("div.man",
-      h("section", h("h3", h("i", "1"), "Which light"), h("div.form-grid", h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Model"), model))),
-      h("section", h("h3", h("i", "2"), "Start from the nearest layout"), h("label.field", start)),
-      h("section", h("h3", h("i", "3"), "Its channels, in the order the light uses them"),
-        h("p.muted.small", "Its menu, or the sticker on it, often lists them. The values are only needed where the numbers matter: a strobe, a shutter, a wheel, an effect."), editorBox)),
+    body: h("div.build",
+      h("div.build-what",
+        h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Name"), model),
+        h("div.field", h("span", "Kind"), kinds)),
+      h("div.build-chans", h("label.field", h("span", "Start from the nearest layout"), start), editorBox)),
     foot: [h("span.muted.small.grow", "Saved to your library like any other fixture; then add it to the rig."),
-      h("button.btn", { onclick: () => close() }, "Cancel"),
-      h("button.btn.primary", {
-        onclick: async () => {
-          if (!maker.value.trim() || !model.value.trim()) { toast("Give the manufacturer and the model, so you can find it later", "bad"); return; }
-          const empty = draft.modes.findIndex((m) => !m.channels.length);
-          if (empty >= 0) { toast(`${draft.modes[empty].name || "A mode"} has no channels - add one, or remove the mode`, "bad"); return; }
-          draft.manufacturer = maker.value.trim();
-          draft.model = model.value.trim();
-          const d = await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
-          if (d.error) { toast(d.error, "bad"); return; }
-          toast(d.summary, "ok");
-          close();
-          if (onSaved) onSaved(d.fixture);
-        },
-      }, "Save to library")],
+      h("button.btn", { onclick: () => close() }, "Cancel"), save],
   });
   setTimeout(() => maker.focus(), 50);
 }
@@ -367,8 +379,22 @@ export function openManualFixture(onSaved) {
       status.textContent = (draft.via === "ai" ? "Read by the AI." : "Read by the offline reader.")
         + " Check every channel against the manual before saving." + ((draft.warnings || []).length ? " " + draft.warnings.join(" ") : "");
       renderReview();
+      readBtn.classList.remove("primary");
+      save.disabled = false;
     },
   }, "Read the chart");
+
+  const save = h("button.btn.primary", { type: "button", disabled: true, onclick: async () => {
+    if (!draft) { toast("Read the chart first", "bad"); return; }
+    if (!maker.value.trim() || !model.value.trim()) { toast("Give the maker and the model, so you can find it later", "bad"); return; }
+    draft.manufacturer = maker.value.trim();
+    draft.model = model.value.trim();
+    const d = await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
+    if (d.error) { toast(d.error, "bad"); return; }
+    toast(d.summary, "ok");
+    close();
+    if (onSaved) onSaved(d.fixture);
+  } }, "Save to library");
 
   function renderReview() {
     if (!draft || !(draft.modes || []).length) { review.replaceChildren(); return; }
@@ -385,19 +411,7 @@ export function openManualFixture(onSaved) {
       h("section", h("h3", h("i", "3"), "Check it against the manual"), review)),
     foot: [h("span.muted.small.grow", "It is kept exactly as the table shows. Effects still fire only while armed."),
       h("button.btn", { onclick: () => close() }, "Cancel"),
-      h("button.btn.primary", {
-        onclick: async () => {
-          if (!draft) { toast("Read the chart first", "bad"); return; }
-          if (!maker.value.trim() || !model.value.trim()) { toast("Give the manufacturer and the model, so you can find it later", "bad"); return; }
-          draft.manufacturer = maker.value.trim();
-          draft.model = model.value.trim();
-          const d = await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
-          if (d.error) { toast(d.error, "bad"); return; }
-          toast(d.summary, "ok");
-          close();
-          if (onSaved) onSaved(d.fixture);
-        },
-      }, "Save to library")],
+      save],
   });
 }
 
@@ -465,7 +479,8 @@ export async function openLightTest(hd) {
   // mode it describes) is wrong.  "It's on" keeps what was found.
   function faders() {
     return new Promise((resolve) => {
-      const rows = (st.slots || []).map((c) => {
+      const row = (c) => {
+        const name = /^[a-z0-9_]+$/.test(c.label || "") ? roleWord(c.role || c.label) : c.label;
         const input = h("input", { type: "range", min: 0, max: 255, value: c.value });
         const out = h("span.mono.small.lt-v", String(c.value));
         let t = 0;
@@ -477,15 +492,16 @@ export async function openLightTest(hd) {
         const quick = (v) => h("button.chip", { onclick: () => { input.value = v; input.dispatchEvent(new Event("input")); } }, String(v));
         return h("div.lt-ch",
           h("span.lt-n", { title: `DMX address ${c.abs}` }, `${c.n}`),
-          h("span.lt-l", { title: `${c.label} (${c.role}) - DMX ${c.abs}` }, c.label),
+          h("span.lt-l", { title: `${name}: DMX address ${c.abs}` }, name),
           input, out, h("span.lt-q2", quick(0), quick(128), quick(255)));
-      });
+      };
+      // the ones that light most lights first, the rest folded under them
+      const likely = (st.slots || []).filter((c) => /^(dimmer|intensity|shutter|strobe)$/.test(c.role)), rest = (st.slots || []).filter((c) => !likely.includes(c));
       area.replaceChildren(
         h("small.lw-step", "By hand"),
-        h("p.small", "Each fader drives one DMX channel of this light directly (the number is its channel, hover for the address). "
-          + "Move them until the real light comes on - usually a dimmer to 255 and a shutter somewhere between 0 and 255. "
-          + "If the channel that lights it is not the one called Dimmer or Shutter, the light is in a different DMX mode from the one added."),
-        h("div.lt-chs", ...rows),
+        h("p.lw-q", likely.length ? `Move them until the light comes on. Start with ${[...new Set(likely.map((c) => roleWord(c.role)))].join(" and ")}.` : "Move them until the light comes on."),
+        h("div.lt-chs", ...likely.map(row)),
+        rest.length ? likely.length ? fold("Its other channels", h("p.muted.small", "If one of these lights it, the light is set to another mode than the one added."), h("div.lt-chs", ...rest.map(row))) : h("div.lt-chs", ...rest.map(row)) : null,
         h("div.lt-answers",
           h("button.btn.primary", { onclick: async () => {
             const r = await run("light_test", { head, step: "keep" }, { silentError: true });

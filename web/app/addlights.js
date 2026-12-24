@@ -6,6 +6,7 @@ import { patch, state } from "./store.js";
 import { run } from "./actions.js";
 import { h, menu, modal, toast, confirmBox } from "./ui.js";
 import { lightPic } from "./lightpics.js";
+import { gdtfSignIn } from "./gdtfsignin.js";
 import { requestFixture, openManualFixture, openFixtureBuilder, offerLightTest } from "./lightdialogs.js";
 
 const MAX = 64;
@@ -142,7 +143,7 @@ export function openAddDialog(query = "") {
     }
     if (!seen.length) results.append(h("p.al-none", `No library has "${q}". Try fewer words, or press Can't find it.`));
     if (!st.signed_in) {
-      results.append(h("button.al-more", { type: "button", onclick: async () => { if (await signIn()) find(); } },
+      results.append(h("button.al-more", { type: "button", onclick: async () => { if (await gdtfSignIn()) find(); } },
         h("b", "Also search GDTF Share"), h("small", "the makers' own files, free account")));
     }
   }
@@ -356,7 +357,7 @@ export function openAddDialog(query = "") {
     if (it._origin === "share") {
       let d = await post("/api/gdtf/download", { rid: it.rid });
       if (d.error && ["no_session", "unauthorized", "no_credentials"].includes(d.code)) {
-        if (!(await signIn())) throw new Error(`${who(it)} needs a GDTF Share sign-in`);
+        if (!(await gdtfSignIn(`${who(it)} is on GDTF Share.`))) throw new Error(`${who(it)} needs a GDTF Share sign-in`);
         d = await post("/api/gdtf/download", { rid: it.rid });
       }
       if (d.error) throw new Error(d.error);
@@ -399,31 +400,6 @@ export function openAddDialog(query = "") {
       busy = false;
       if (!shut) { replan(); foot(); }
     }
-  }
-
-  // GDTF Share's sign-in, on top; true once signed in
-  function signIn() {
-    return new Promise((resolve) => {
-      let done = false;
-      const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
-      const user = h("input", { type: "text", placeholder: "gdtf-share.com user", autocomplete: "username" });
-      const pass = h("input", { type: "password", placeholder: "password", autocomplete: "current-password" });
-      const msg = h("p.muted.small", "The makers' own files, with a free gdtf-share.com account. The password stays in this app's memory only.");
-      const go = async () => {
-        const d = await post("/api/gdtf/login", { user: user.value, password: pass.value }).catch((e) => ({ error: e.message }));
-        if (d.error) { msg.textContent = d.error; return; }
-        toast("Signed in to GDTF Share", "ok");
-        finish(true);
-        closeBox();
-      };
-      pass.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-      const closeBox = modal({
-        title: "Sign in to GDTF Share",
-        body: h("div.form-grid", h("label.field", h("span", "User"), user), h("label.field", h("span", "Password"), pass), msg),
-        foot: [h("button.btn", { type: "button", onclick: () => closeBox() }, "Cancel"), h("button.btn.primary", { type: "button", onclick: go }, "Sign in")],
-        onClose: () => finish(false),
-      });
-    });
   }
 
   show(null);

@@ -20,12 +20,12 @@ const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs = {}, ...kids) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); el.append(...kids); return el; };
 
 // a room plan's four sides, named the desk's way: the DJ / stage end at the
-// top, the back of the room at the bottom, left and right as you look at the
+// top, the audience end at the bottom, left and right as you look at the
 // DJ from the dance floor (the audience's view - the 3D's Front view)
 function roomSides(x0, z0, W, D, M) {
   const f = Math.max(0.5, Math.max(W, D) * 0.034);
   const t = (x, y, s, rot = 0) => `<text x="${x}" y="${y}" class="side-txt" font-size="${f}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${s}</text>`;
-  return t(x0 + W / 2, z0 - M * 0.35, "DJ / stage end") + t(x0 + W / 2, z0 + D + M * 0.7, "back of the room")
+  return t(x0 + W / 2, z0 - M * 0.35, "DJ / stage end") + t(x0 + W / 2, z0 + D + M * 0.7, "audience end")
     + t(x0 - M * 0.4, z0 + D / 2, "left", -90) + t(x0 + W + M * 0.4, z0 + D / 2, "right", 90);
 }
 
@@ -70,7 +70,7 @@ export function openRoomTeach(tab = "zone") {
   };
   const nudge = (axis, dir) => run("nudge", { axis, step: dir * (fine ? 0.002 : 0.02) }).then(where);
   const arrow = (label, axis, dir, cls) => h("button.btn.lineup-arrow" + cls, { "aria-label": label, title: label, onclick: () => nudge(axis, dir) },
-    { up: "▲", down: "▼", left: "◀", right: "▶" }[cls.slice(1)]);
+    s("svg", { viewBox: "0 0 16 16", class: "ic", "aria-hidden": "true" }, s("path", { d: { up: "M3 10.5l5-5 5 5", down: "M3 5.5l5 5 5-5", left: "M10.5 3l-5 5 5 5", right: "M5.5 3l5 5-5 5" }[cls.slice(1)] })));
   const fineBtn = h("button.btn.small.lineup-fine", { onclick: () => { fine = !fine; fineBtn.classList.toggle("on", fine); fineBtn.textContent = fine ? "Fine ✓" : "Fine"; } }, "Fine");
   const pad = h("div.lineup-pad", arrow("Tilt one way", "tilt", 1, ".up"), arrow("Pan one way", "pan", -1, ".left"), fineBtn,
     arrow("Pan the other way", "pan", 1, ".right"), arrow("Tilt the other way", "tilt", -1, ".down"));
@@ -113,7 +113,7 @@ export function openRoomTeach(tab = "zone") {
       const kindSel = h("select.select", ...ZONE_KINDS.filter(([k]) => k !== "keepout").map(([k, l]) => h("option", { value: k }, l)));
       kindSel.value = kind;
       kindSel.addEventListener("change", () => { kind = kindSel.value; });
-      const name = h("input", { type: "text", placeholder: "its name (optional)" });
+      const name = h("input", { type: "text", placeholder: "Its name, if you like" });
       const fit = outside().length ? h("p.small.warn-text", `${count(outside().length, "corner")} are outside the room drawn - the room is bigger than the desk thinks. `,
         h("button.btn.small", { onclick: async () => { await run("room_fit", { points: corners.map((c) => [c.x, c.z]) }, { toast: true }); corners = corners.map((c) => ({ ...c, in_room: true })); show("zone"); } }, "Make the room fit")) : null;
       return [h("p.small", "Point the light at each corner of the area and add it: three or more, in order round the edge."),

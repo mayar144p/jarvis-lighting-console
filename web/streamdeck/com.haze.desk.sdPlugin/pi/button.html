@@ -10,11 +10,11 @@
 </style></head><body>
 <label>Page <input data-key="page" type="number" min="1" max="99" placeholder="1"></label>
 <label>Button <input data-key="slot" type="number" min="1" max="999" placeholder="e.g. 3"></label>
-<p class="hint">The desk's buttons pane: page 1, button 3 is the third button on page 1, counted left to right, top to bottom. Held while the key is held.</p>
+<p class="hint">Counted from the top left, row by row. It stays on while you hold the key.</p>
 <label>Label <input data-key="label" placeholder="shown on the key"></label>
 <hr>
 <label>Desk computer <input data-global="host" placeholder="127.0.0.1"></label>
 <label>OSC port <input data-global="port" type="number" min="1" max="65535" placeholder="8000"></label>
-<p class="hint">Turn on Connect → Stream Deck and OSC → Listen for OSC on the desk. These two are shared by every Haze key.</p>
+<p class="hint">On the desk: Connect → Stream Deck and OSC, switch on “Listen for OSC”. These two count for every Haze key.</p>
 <script src="pi.js"></script>
 </body></html>

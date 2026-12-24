@@ -80,8 +80,8 @@ function entryForm(done) {
   const dayBox = h("div.chip-row");
   const drawDays = () => dayBox.replaceChildren(...DAYS.map((d, i) => h("button.chip" + (days.has(i) ? ".on" : ""), { type: "button",
     onclick: () => { if (days.has(i)) days.delete(i); else days.add(i); drawDays(); } }, d)),
-  h("button.linkish.small", { type: "button", onclick: () => { days.clear(); [0, 1, 2, 3, 4, 5, 6].forEach((d) => days.add(d)); drawDays(); } }, "every day"),
-  h("button.linkish.small", { type: "button", onclick: () => { days.clear(); [4, 5].forEach((d) => days.add(d)); drawDays(); } }, "Fri, Sat"));
+  h("button.btn.small.sched-all", { type: "button", onclick: () => { days.clear(); [0, 1, 2, 3, 4, 5, 6].forEach((d) => days.add(d)); drawDays(); } }, "Every day"),
+  h("button.btn.small", { type: "button", onclick: () => { days.clear(); [4, 5].forEach((d) => days.add(d)); drawDays(); } }, "Fri + Sat"));
   drawDays();
   const does = s.does && Object.keys(s.does).length ? s.does : { cue: "GO a cue", button: "Press a button", autopilot_on: "Autopilot on", autopilot_off: "Autopilot off",
     master: "Master to a level", blackout: "Blackout", blackout_off: "Blackout off", release: "Release everything" };
@@ -120,14 +120,14 @@ function entryForm(done) {
   };
   what.addEventListener("change", drawExtra);
   drawExtra();
-  const name = h("input", { type: "text", maxlength: 40, placeholder: "Name it, e.g. Doors open", "aria-label": "Its name (optional)" });
+  const name = h("input", { type: "text", maxlength: 40, placeholder: "e.g. Doors", "aria-label": "Its name (optional)" });
   const add = h("button.btn.primary", { type: "button", onclick: async () => {
     if (!time.value) { toast("Pick a time", "bad"); return; }
     const r = await run("schedule", { add: { time: time.value, days: [...days].sort(), do: what.value, name: name.value.trim(), ...pick } }, { toast: true });
     if (r && r.ok !== false) done();
   } }, "Add");
   setTimeout(() => time.focus(), 0);
-  return h("div.sched-form", h("div.row-btns", time, what, extra), dayBox, h("div.row-btns", h("div.sched-name", name), add, h("button.btn.ghost", { type: "button", onclick: done }, "Cancel")));
+  return h("div.sched-form", h("div.row-btns", time, what, extra), dayBox, h("label.field", h("span", "Name (you can leave it empty)"), name), h("div.row-btns", add, h("button.btn.ghost", { type: "button", onclick: done }, "Cancel")));
 }
 
 function when(iso) {

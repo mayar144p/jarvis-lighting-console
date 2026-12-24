@@ -7,6 +7,7 @@ import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, modal, toast } from "./ui.js";
 import { deleteSaved } from "./whereused.js";
+import { fold } from "./itemform.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const SIZE = 240;
@@ -161,7 +162,7 @@ export function openShapeEditor(shape) {
     const over = overshoot(s.points, s.smooth);
     status.className = "shape-status " + (over > 0.01 ? "warn" : "ok");
     status.replaceChildren(over > 0.01
-      ? h("span", `The smooth curve swings ${Math.round(over * deg)}° past the box near the corners - the light is held at the edge there, so the path goes flat. `, fitBtn)
+      ? h("span", `The smooth curve swings ${Math.round(over * deg)}° past the box near the corners - the light stops at the edge there. `, fitBtn)
       : h("span", "✓ The whole path stays inside the box."));
   };
   // shrink the points round the middle until the curve stays inside
@@ -221,20 +222,17 @@ export function openShapeEditor(shape) {
     h("button.chip", { onclick: () => { s.points = PRESETS[key].map((p) => [...p]); if (!s.name) { s.name = key; name.value = key; } draw(); } }, key)));
   draw();
   spin();
-  const how = zone
-    ? `The box is the ${zone} on the floor, seen from above: every beam draws this shape on it, wherever the light hangs.`
-    : `The box is ${deg}° each way from where the light is aimed, seen from behind it. The red dot is the beam. Pan and Tilt below show one time round (${loopS} s).`;
   const body = h("div.shape-ed",
-    h("div.shape-left", svg, now,
-      h("div.shape-tracks", panT.box, tiltT.box),
-      h("p.muted.small", "Press and drag in the box to draw it. Drag a point to move it, double-click one to take it away. The beam goes round from 1 up.")),
+    h("div.shape-left", svg,
+      h("p.muted.small", "Drag to draw. Drag a point to move it, double-click to remove it.")),
     h("div.shape-right",
       h("label.field", h("span", "Name"), name),
       h("div.field", h("span", "Path"), smooth),
       h("div.field", h("span", "Start from"), presets),
-      h("p.small.shape-how", how),
+      zone ? h("p.small.shape-how", `The box is the ${zone} on the floor, seen from above.`) : null,
       status,
-      h("p.muted.small", "Its size, its speed and how it spreads over the lights are set on Effects while it runs.")));
+      fold("Motors", h("div.shape-tracks", panT.box, tiltT.box, now)),
+      h("p.muted.small", "Its size, speed and spread are set on Effects while it runs.")));
   const save = async (andRun) => {
     const r = await run("shape_save", { id: shape ? shape.id : undefined, shape: { name: s.name || "Shape", points: s.points, smooth: s.smooth } }, { toast: true });
     if (r.ok) { close(); if (andRun) runShape(r.id); }

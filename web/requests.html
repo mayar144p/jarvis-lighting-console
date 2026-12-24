@@ -33,10 +33,18 @@
   .waiting { color: var(--blind); } .done { color: var(--ok); } .declined { color: var(--muted); }
   .err { color: var(--bad); font-size: 15px; }
   .err:empty { display: none; }
+  [hidden] { display: none !important; }
+  #nolink { min-height: 80vh; max-width: 340px; align-content: center; justify-items: center; text-align: center; }
+  #nolink svg { width: 44px; height: 44px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
-<main>
+<main id="nolink" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.700 1.700M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.700-1.700"/></svg>
+  <h1 id="nolink-says">Ask the person at the lights for their link</h1>
+  <p>With it you can wish for more energy, a speech or a blackout from here.</p>
+</main>
+<main id="ask">
   <h1>Ask the lights</h1>
   <p>Tap a wish or write your own. The person at the lights sees it and decides.</p>
   <div class="mine" id="mine"></div>
@@ -79,10 +87,11 @@ async function call(text) {
     const r = await fetch("/api/request", { method: "POST", headers: { "Content-Type": "application/json", "X-Haze-Request": code },
       body: JSON.stringify({ text, who: $("who").value.trim(), client }) });
     const d = await r.json();
-    if (!d.ok) { $("err").textContent = d.error || "it didn't go through"; return; }
+    if (r.status === 403) { noLink(!!code); return; }          // (no code: asked from the desk itself it still works)
+    if (!d.ok) { $("err").textContent = d.error || "It didn't go through. Try it again."; return; }
     draw(d.mine);
     if (text) $("text").value = "";
-  } catch (e) { $("err").textContent = "the desk can't be reached - same Wi-Fi as the desk?"; }
+  } catch (e) { $("err").textContent = "No contact with the desk. Same Wi-Fi?"; }
 }
 $("asks").replaceChildren(...ASKS.map(([ask, name, colour, d]) => {
   const b = document.createElement("button"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path"), t = document.createElement("span");
@@ -93,9 +102,15 @@ $("asks").replaceChildren(...ASKS.map(([ask, name, colour, d]) => {
 }));
 $("send").onclick = () => { const t = $("text").value.trim(); if (t) call(t); };
 $("who").onchange = () => { try { localStorage.setItem("haze.reqWho", $("who").value.trim()); } catch (e) { /* fine */ } };
-if (!code) $("err").textContent = "This page needs the link from the operator (with its code).";
+// without the link's code nothing here works: only that is said
+function noLink(old) {
+  clearInterval(poll);
+  $("ask").hidden = true;
+  $("nolink").hidden = false;
+  if (old) $("nolink-says").textContent = "This link is old. Ask the person at the lights for the new one";
+}
+const poll = setInterval(() => call(""), 4000);
 call("");
-setInterval(() => call(""), 4000);
 </script>
 </body>
 </html>

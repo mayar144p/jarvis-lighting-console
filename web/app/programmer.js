@@ -369,7 +369,7 @@ function renderModeHint() {
     h("div.row-btns", h("button.btn.small.primary", {
       title: "Re-patch these lights in that mode (they keep their place, groups and cues). Set the real lights to the same mode in their own menu.",
       onclick: async () => {
-        const ok = await confirmBox("Change mode", `Patch ${heads.length === 1 ? "this light" : `these ${heads.length} lights`} in the “${x.better_mode}” mode? Set the real light${heads.length === 1 ? "" : "s"} to that mode too (in ${heads.length === 1 ? "its" : "their"} own menu) - the DMX address may move.`, { ok: "Change mode" });
+        const ok = await confirmBox(`Use “${x.better_mode}”?`, heads.length === 1 ? "Then set the same mode in the menu on the light itself. Its address may move." : `For these ${heads.length} lights. Then set the same mode in the menu on the lights themselves. Their addresses may move.`, { ok: "Use it" });
         if (ok) run("change_type", { heads: heads.map((y) => y.head_no), query: `${x.manufacturer} ${x.model}`, mode: x.better_mode }, { toast: true });
       } }, `Use the “${x.better_mode}” mode`)));
 }

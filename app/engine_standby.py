@@ -282,8 +282,6 @@ class StandbyMixin:
         except ValueError as exc:
             st["error"] = f"couldn't start the output: {exc}"[:200]
         self.boot_notice = {
-            "id": "standby_took_over", "title": "This desk has taken over the lights",
-            "text": f"The backup desk took over ({why}). It carries on from the main desk's last cue, faders, "
-                    "timeline and buttons. If the main desk comes back, only one of them should send: "
-                    "stop the other one's output."}
+            "id": "standby_took_over", "title": "This desk drives the lights now", "at": st["took_over"]["at"],
+            "text": "It carries on from the main desk's last cue, faders, timeline and buttons."}
         self.act_rev += 1

@@ -86,7 +86,7 @@ const addr = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 
 // a light whose 3D is a standard model (none came with its profile)
 // - its type icon gets a dashed amber frame, so the narrow list keeps its width
-const DRAWN_TIP = "A standard model: the 3D draws this kind of light, not this exact one (none came with its file). Show ▾ → Standard models, in the 3D view, fetches the maker's own.";
+const DRAWN_TIP = "A standard model: the 3D draws this kind of light, not this exact one (none came with its file). Show ▾ → More… → Standard models, in the 3D view, fetches the maker's own.";
 export function typeIcon(body, n) {
   const ic = iconFor(body);
   if (!isDrawn(n)) return ic;
@@ -521,7 +521,7 @@ export function rowMenu(btn, head) {
     ] } : limits,
     { label: "Address, type and channels", hint: `DMX ${addr(hd)}, ${count(hd.channels || (hd.map || []).length, "channel")}`, sub: [
       { label: "Change DMX address…", hint: addr(hd), run: async () => {
-        const v = await promptBox("DMX address", "Universe.address (e.g. 1.101)", `${hd.universe}.${hd.address}`);
+        const v = await promptBox("DMX address", "Universe and address", `${hd.universe}.${String(hd.address).padStart(3, "0")}`, { ok: "Set" });
         if (!v) return;
         const m = /^(\d+)[.:/ ](\d+)$/.exec(v.trim());
         if (!m) { toast("Use universe.address, e.g. 2.1", "bad"); return; }
@@ -541,7 +541,7 @@ export function rowMenu(btn, head) {
     } },
     { label: "Report a problem with this light…", hint: "its file, DMX and 3D go with it", run: () => openBugReport(head) },
     { label: "Remove from the patch…", danger: true, run: async () => {
-      if (await confirmBox("Remove this light", `Remove #${head} ${hd.name || hd.model} from the patch?\nUndo brings it back.`, { ok: "Remove", danger: true })) {
+      if (await confirmBox(`Remove light ${head}, ${shortName(hd)}?`, "Undo brings it back.", { ok: "Remove", danger: true })) {
         run("remove_heads", { heads: [head] });
       }
     } },
@@ -710,7 +710,7 @@ export const patchCleanup = () => [
   // again on the button that does it
   { label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
     const n = patch().length;
-    if (await confirmBox("Clear the whole patch", `Remove all ${lights(n)} from the patch? Every cue and palette loses them. Undo brings them back.`, { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
+    if (await confirmBox("Remove every light?", "Every cue and palette loses them. Undo brings them back.", { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
   } },
 ];
 

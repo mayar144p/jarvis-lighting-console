@@ -37,7 +37,7 @@ export function openRekordboxImport(done) {
   let found = [];
   const zone = h("button.dropz", { type: "button", onclick: () => pick.click() }, icon("folder"), h("span", h("b", "Choose the DJ's USB stick"), h("small", "or its PIONEER folder")));
   const body = h("div.csv", zone, status, list,
-    h("p.muted.small", "Each track rekordbox has analysed with phrases becomes a song with its parts (intro, build, drop, breakdown, outro) and its tempo, with no music file needed. Then play it on the master deck and press Tie to deck."), pick);
+    h("p.muted.small", "Every track the DJ prepared in rekordbox becomes a song with its parts and its tempo. No music file needed."), pick);
   const close = modal({ title: "Songs from a rekordbox USB", wide: true, body, foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"), add] });
   pick.addEventListener("change", async () => {
     found = tracksIn([...pick.files]);

@@ -51,7 +51,7 @@ async function askLive() {
       body: h("div.gl", nowPic(heads.map((x) => x.head_no)),
         h("h3", here ? "No light will react yet" : n && s.blackout ? `Blackout is on: ${count(n, "light")} ${n === 1 ? "stays" : "stay"} dark` : n ? `${count(n, "light")} ${n === 1 ? "starts" : "start"} doing what you see here` : "There are no lights in this show yet"),
         h("p", says), way, warn),
-      foot: [key("Cancel", "", () => finish(false)), h("span.grow"), where,
+      foot: [key("Not yet", "", () => finish(false)), h("span.grow"), where,
         ...(here ? [key("Go live anyway", "", () => finish(true)),
           key("Choose where it goes…", ".primary", () => { finish(false); import("./settings.js").then((m) => m.openSettingsAt("output")); })]
           : [key("Go live", ".danger.gl-go", () => finish(true))])],
@@ -193,6 +193,8 @@ function lockedPress(e) {
 function lockMenu(anchor) {
   const cur = (state.snap && state.snap.lock) || "design";
   const setTo = setLock;
+  let asks = true;
+  try { asks = localStorage.getItem("haze.noLockAsk") !== "1"; } catch (e) { /* private window */ }
   menu(anchor, [
     { label: (cur === "design" ? "✓ " : "") + "Design", hint: "edit anything", run: () => setTo("design") },
     { label: (cur === "operate" ? "✓ " : "") + "Operate", hint: "play and busk with the programmer - the show can't be edited", run: () => setTo("operate") },
@@ -203,6 +205,8 @@ function lockMenu(anchor) {
       if (pw) run("set_lock", { state: "operate", password: pw }, { quiet: true });
     } },
     { label: "Hand over to a guest…", hint: "lock it and print a one-page sheet for tonight's operator", run: handOver },
+    "-",
+    { label: (asks ? "✓ " : "") + "Offer to lock when I go live", run: () => { try { localStorage.setItem("haze.noLockAsk", asks ? "1" : "0"); } catch (e) { /* private window */ } } },
   ]);
 }
 
@@ -331,12 +335,8 @@ function renderLink() {
   item(el, state.connected ? "ok" : "bad", state.connected ? "Connected" : "Reconnecting…");
   const banner = $("#banner");
   if (!state.connected && state.linkError && state.everConnected) {
-    banner.className = "banner";
-    banner.textContent = "Lost contact with the desk's server - reconnecting. Nothing you do here reaches the rig until it is back.";
-  } else if (banner.textContent.startsWith("Lost contact")) {
-    banner.className = "banner hidden";
-    banner.textContent = "";
-  }
+    banner.classList.remove("hidden");
+  } else banner.classList.add("hidden");
 }
 
 function syncBlind() {
@@ -359,6 +359,9 @@ function fitTopbar() {
     const stage = (n) => { if (tb.dataset.fit !== String(n)) tb.dataset.fit = String(n); };
     stage(0);
     for (let n = 1; n <= 5 && tb.scrollWidth > tb.clientWidth + 1; n++) stage(n);
+    // (what stands over the box to ask in - no contact, a DJ's wish - lies exactly on it)
+    const box = $(".cmd-group"), r = box && box.getBoundingClientRect(), root = document.documentElement.style;
+    if (r && r.width) { root.setProperty("--ask-x", `${Math.round(r.left + r.width / 2)}px`); root.setProperty("--ask-w", `${Math.round(r.width)}px`); }
   });
 }
 
@@ -395,8 +398,8 @@ export function initTopbar() {
   $("#blind-pill").addEventListener("click", (e) => {
     const b = (state.snap && state.snap.blind) || {};
     menu(e.currentTarget, [
-      b.cue ? { label: `Record into cue ${b.cue}, cue list ${b.playback}`, hint: "replace it with the programmer", run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
-      { label: "Leave preview", hint: "drops what wasn't recorded", run: () => run("blind", { state: false }, { toast: true }) },
+      b.cue ? { label: `Save into cue ${b.cue}`, hint: `cue list ${b.playback}`, run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
+      { label: b.cue ? "Leave without saving" : "Leave preview", run: () => run("blind", { state: false }, { toast: true }) },
     ].filter(Boolean));
   });
   // Live, the same button stops sending - so it takes a 0.6 s hold (it

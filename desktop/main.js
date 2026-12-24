@@ -45,11 +45,12 @@ const STATE_FILE = () => path.join(app.getPath("userData"), "windows.json");
 const PARTS = {
   main: { q: "", title: "Haze" },
   stage: { q: "stage", title: "Haze - 3D view" },
-  desk: { q: "desk", title: "Haze - Programmer" },
-  playbacks: { q: "playbacks", title: "Haze - Playbacks" },
+  desk: { q: "desk", title: "Haze - Lights and Program" },
+  playbacks: { q: "playbacks", title: "Haze - Cue lists and buttons" },
 };
 
 let engine = null, base = "", quitting = false, restarting = false, saved = {};
+let engineUp = false;                         // it has answered since it was started
 let key = TOKEN;                              // what the engine's requests must carry
 const open = new Map();                       // part -> BrowserWindow
 const reopen = new Set();                     // the windows to open next time
@@ -197,6 +198,119 @@ function firewallAllow(port) {
   return firewallHasRule(port);
 }
 
+// ---------------------------------------------------- a window of its own
+// What Haze has to say while the desk's page can't say it (the engine isn't
+// running yet, or not any more): a small dark window in the desk's look,
+// never the system's grey box.  say(words): a turning ring; ask(q): resolves
+// with the pressed button's name.  q: { title, text, tick, buttons: [[name, label, "lit" | "small" | ""]] }
+function hazeBox() {
+  const win = [BrowserWindow.getFocusedWindow(), ...open.values()].find((w) => w && !w.isDestroyed());
+  const at = (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
+  const box = new BrowserWindow({ x: Math.round(at.x + at.width / 2 - 240), y: Math.round(at.y + at.height / 2 - 130), width: 480, height: 260, title: "Haze", icon: path.join(__dirname, "res", "icon.png"),
+    frame: false, resizable: false, minimizable: false, maximizable: false, closable: false, fullscreenable: false, alwaysOnTop: true, show: false, backgroundColor: "#1b1c1e",
+    webPreferences: { sandbox: true, contextIsolation: true } });
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let faces = "", mark = "";
+  try {
+    faces = [400, 600].map((n) => `@font-face{font-family:Haze;font-weight:${n};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, "web/vendor/fonts", `barlow-semi-condensed-latin-${n}-normal.woff2`)).toString("base64")})}`).join("");
+    mark = fs.readFileSync(path.join(ROOT, "web/icons/icon.svg"), "utf8");
+  } catch { /* the system's letters, no mark */ }
+  const show = async (inside) => {
+    if (box.isDestroyed()) return;
+    // charset: without it Windows reads the "…" as "â€¦"
+    await box.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html><meta charset='utf-8'><title>Haze</title><style>${faces}
+      *{box-sizing:border-box} body{margin:0;padding:24px;overflow:hidden;background:#1b1c1e;box-shadow:inset 0 0 0 1px #3a3d41;color:#eceae4;font:15px/1.45 Haze,'Segoe UI',system-ui,sans-serif;user-select:none;-webkit-app-region:drag}
+      main{display:grid;grid-template-columns:48px 1fr;gap:0 18px;align-items:start} svg{width:48px;height:48px;display:block}
+      h1{margin:0;font-size:20px;font-weight:600;line-height:1.3} p{margin:6px 0 0;color:#a9a7a1}
+      .wait{align-items:center} .wait p{display:flex;align-items:center;gap:10px;margin:0;color:#eceae4;font-size:17px}
+      i{width:16px;height:16px;border:2px solid #3a3d41;border-top-color:#f1ede2;border-radius:50%;animation:t 1s linear infinite} @keyframes t{to{transform:rotate(1turn)}}
+      .tick{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:5px;background:#101112;color:#eceae4}
+      .tick b{display:grid;place-items:center;width:18px;height:18px;border-radius:3px;background:#f1ede2;color:#141516;font-size:14px;line-height:1}
+      footer{display:flex;align-items:center;gap:8px;margin-top:24px} footer span{flex:1}
+      button{min-height:38px;padding:0 16px;border:0;border-radius:5px;background:#2b2d30;color:#eceae4;font:600 15px Haze,'Segoe UI',system-ui,sans-serif;-webkit-app-region:no-drag}
+      button:hover{background:#36393d} .lit{background:#f1ede2;color:#141516} .lit:hover{background:#fff} .small{padding:0 8px;background:none;color:#a9a7a1;font-weight:400}
+      button:focus-visible{outline:2px solid #f1ede2;outline-offset:2px}</style>${inside.replace("<main", `<main data-box`).replace("{mark}", mark)}
+      <script>let n=0;for(const b of document.querySelectorAll("button"))b.onclick=()=>{document.title="pick:"+b.name+":"+(++n)};const l=document.querySelector(".lit");if(l)l.focus()</script>`)).catch(() => {});
+    if (box.isDestroyed()) return;
+    const high = await box.webContents.executeJavaScript("Math.ceil(document.querySelector('main').getBoundingClientRect().height + (document.querySelector('footer') ? document.querySelector('footer').getBoundingClientRect().height + 24 : 0) + 48)").catch(() => 260);
+    if (box.isDestroyed()) return;
+    box.setBounds({ x: Math.round(at.x + at.width / 2 - 240), y: Math.round(at.y + at.height / 2 - high / 2), width: 480, height: high });
+    box.show();
+  };
+  return {
+    say: (words) => show(`<main class="wait">{mark}<p><i></i>${esc(words)}</p></main>`),
+    ask: (q) => new Promise((resolve) => {
+      const picked = (_e, title) => {
+        const m = /^pick:(\w+):/.exec(title);
+        if (!m) return;
+        box.webContents.off("page-title-updated", picked);
+        resolve(m[1]);
+      };
+      box.webContents.on("page-title-updated", picked);
+      show(`<main>{mark}<div><h1>${esc(q.title)}</h1><p>${esc(q.text)}</p>${q.tick ? `<div class="tick"><b>✓</b>${esc(q.tick)}</div>` : ""}</div></main><footer>${
+        q.buttons.map(([name, label, how], i) => `${i === 1 ? "<span></span>" : ""}<button name="${name}" class="${how || ""}">${esc(label)}</button>`).join("")}</footer>`);
+    }),
+    close: () => { if (!box.isDestroyed()) box.destroy(); },
+  };
+}
+
+// The engine can't make its report when it is the one that stopped: the
+// browser opens a new one with the version in it, and the log is shown in
+// its folder, to drag in or not.
+const REPO = "mayar144p/haze-lighting-console";              // (as app/bugreport.py)
+function reportEngine(what, log) {
+  const body = `${what}\n\nHaze ${app.getVersion()}, ${process.platform} ${os.release()}\n\nWhat was going on when it happened:\n\n\n(Drag ${path.basename(log)} in here: its folder is open.)`;
+  shell.openExternal(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(what)}&body=${encodeURIComponent(body)}`).catch(() => {});
+  if (fs.existsSync(log)) shell.showItemInFolder(log);
+}
+const LOG = () => path.join(app.getPath("userData"), "engine.log"), OLD_LOG = () => path.join(app.getPath("userData"), "engine-stopped.log");
+
+// The engine started, and when it doesn't start: what to do about it, asked
+// until it runs (true) or the operator closes Haze (false).
+async function startAsking(box = null) {
+  for (;;) {
+    try {
+      await startEngine();
+      if (box) box.close();
+      return true;
+    } catch (e) {
+      await stopEngine();
+      box = box || hazeBox();
+      for (let pick = ""; pick !== "again";) {
+        pick = await box.ask(e.python ? {
+          title: "Haze needs Python once", text: process.platform === "win32" ? "It is free. In its installer, tick this first:" : "It is free. Install it, then try again.",
+          tick: process.platform === "win32" ? "Add python.exe to PATH" : "", buttons: [["close", "Close Haze"], ["python", "Get Python", "lit"], ["again", "Try again"]],
+        } : { title: "Haze didn't start", text: "Your shows are safe. Try it again; if it stays like this, report it.",
+          buttons: [["report", "Report it", "small"], ["close", "Close Haze"], ["again", "Try again", "lit"]] });
+        if (pick === "python") shell.openExternal("https://www.python.org/downloads/").catch(() => {});
+        if (pick === "report") reportEngine("Haze didn't start", LOG());
+        if (pick === "close") { box.close(); return false; }
+      }
+      box.say("Starting Haze…");
+    }
+  }
+}
+
+// The engine ended by itself, perhaps in the middle of a show: said in
+// Haze's own window over the desk.  It never starts again by itself - the
+// operator presses it.
+let stoppedBox = null;
+async function engineStopped() {
+  if (stoppedBox) return;
+  try { fs.copyFileSync(LOG(), OLD_LOG()); } catch { /* no log */ }    // (starting again writes a new one)
+  stoppedBox = hazeBox();
+  for (let pick = ""; pick !== "again";) {
+    pick = await stoppedBox.ask({ title: "Haze stopped. The lights hold their last look.", text: "Your show is saved. Start it again, then press Go live.",
+      buttons: [["report", "Report it", "small"], ["close", "Close Haze"], ["again", "Start it again", "lit"]] });
+    if (pick === "report") reportEngine("Haze stopped by itself", OLD_LOG());
+    if (pick === "close") { stoppedBox.close(); stoppedBox = null; quitting = true; app.quit(); return; }
+  }
+  stoppedBox.say("Starting Haze…");
+  const box = stoppedBox;
+  await restartEngine(box);
+  stoppedBox = null;
+}
+
 // Haze from the repo brings itself up to date every time it opens, like
 // tools/update.py fast-forwards to the latest version (never with
 // local edits; your data is never touched).  If the update changed the app
@@ -208,14 +322,8 @@ async function selfUpdate() {
   if (/^(false|0|no|off)$/i.test(String(process.env.AUTO_UPDATE || "").trim())) return;
   const found = findPython();
   if (!found) return;
-  const splash = new BrowserWindow({ width: 360, height: 120, frame: false, resizable: false, backgroundColor: "#070b10", show: false });
-  // charset: without it Windows reads the "…" as "â€¦"
-  splash.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
-    "<!doctype html><meta charset='utf-8'><body style='margin:0;display:grid;place-items:center;height:100vh;background:#070b10;"
-    + "color:#c9cad3;font:14px system-ui;border:1px solid #303037;box-sizing:border-box'>"
-    + "<div style='text-align:center'><b style='color:#ececf0;letter-spacing:.08em'>HAZE</b>"
-    + "<div style='margin-top:6px;color:#8e8e9a'>Checking for updates…</div></div></body>"));
-  splash.once("ready-to-show", () => splash.show());
+  const splash = hazeBox();
+  splash.say("Looking for a new version…");
   const run = (cmd, args, opts = {}) => new Promise((resolve) => {
     const p = spawn(cmd, args, { cwd: ROOT, windowsHide: true, ...opts });
     let out = "";
@@ -235,14 +343,14 @@ async function selfUpdate() {
       else await run("npm", ["install", "--no-audit", "--no-fund"], { cwd: __dirname });
     }
     if (changed.trim()) {                     // the app itself changed: open the new one
-      splash.destroy();
+      splash.close();
       app.releaseSingleInstanceLock();      // or the new one would find this one still open
       app.relaunch();
       app.exit(0);
       return new Promise(() => {});
     }
   }
-  splash.destroy();
+  splash.close();
 }
 
 // set by the installer build from the repo's REPORT_RELAY variable
@@ -258,9 +366,10 @@ async function startEngine() {
   const port = remote ? await portOr(desk().port) : await localPort();
   key = remote ? desk().code : TOKEN;
   const found = findPython();
-  if (!found) throw new Error("Python 3 wasn't found. Install it from python.org (tick \"Add python.exe to PATH\"), then open Haze again");
+  if (!found) throw Object.assign(new Error("Python 3 wasn't found"), { python: !PACKED });
+  engineUp = false;
   const [py, pre] = found;
-  const log = fs.createWriteStream(path.join(app.getPath("userData"), "engine.log"), { flags: "w" });
+  const log = fs.createWriteStream(LOG(), { flags: "w" });
   engine = spawn(py, [...pre, "app/main.py"], {
     cwd: ROOT, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
     // HOST: this computer only (or the network, for phones).  CONSOLE_TOKEN:
@@ -278,26 +387,21 @@ async function startEngine() {
   engine.stderr.pipe(log);
   let died = null;
   engine.once("exit", (code) => {
-    died = code;
-    if (!quitting && !restarting) {
-      dialog.showErrorBox("Haze stopped", `The desk's engine stopped (code ${code}). Its log is in:\n${app.getPath("userData")}\\engine.log`);
-      app.exit(1);
-    }
+    died = code ?? -1;
+    if (engineUp && !quitting && !restarting) engineStopped();
   });
-  engine.once("error", (e) => {
-    dialog.showErrorBox("Haze can't start", `Python didn't start (${e.message}). Install Python 3 from python.org, then open Haze again.`);
-    app.exit(1);
-  });
+  engine.once("error", () => { died = -1; });       // (Python didn't start)
   base = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 240 && died === null; i++) {          // up to a minute
-    try { if ((await fetch(base + "api/status")).ok) return; } catch { /* not yet */ }
+    try { if ((await fetch(base + "api/status")).ok) { engineUp = true; return; } } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error("the engine didn't answer");
 }
 
+const engineGone = () => !engine || engine.pid === undefined || engine.exitCode !== null || engine.signalCode !== null;
 function stopEngine() {
-  if (!engine || engine.exitCode !== null) return Promise.resolve();
+  if (engineGone()) return Promise.resolve();
   return new Promise((resolve) => {
     const hard = setTimeout(() => { try { engine.kill(); } catch { /* gone */ } resolve(); }, 8000);
     engine.once("exit", () => { clearTimeout(hard); resolve(); });
@@ -489,8 +593,8 @@ function guard(wc) {
 // On a touch screen a swipe in from an edge leaves the show: Task View (left),
 // the notifications (right), the taskbar (bottom).  The sure way to stop it
 // on Windows 10 and 11 is the "Allow Edge swipe" policy off, as kiosks do:
-// HAZE -> Windows and touch -> Lock touch swipes on this computer (asks for admin once,
-// starts after signing back in; Unlock puts it back).  (Windows' per-window
+// Settings -> Screen & 3D -> Windows' touch swipes, "Always off" (asks for admin once,
+// starts after signing back in; the other choices put it back).  (Windows' per-window
 // "no edge gestures while full screen" switch only works set from inside
 // the app's own process, and Microsoft lists it for Windows 8 / 10 only.)
 function powershell(script, opts = {}) {
@@ -677,18 +781,15 @@ function machineSwipesOff() {
 async function machineSwipes(lock) {
   const win = BrowserWindow.getFocusedWindow();
   const yes = await ask(win, lock ? {
-    title: "Lock touch swipes on this computer",
-    message: "Turn off Windows' touch gestures on this computer?",
-    detail: "No more Task View, notifications or taskbar from a swipe in from an edge, and no app switching or "
-      + "desktop from three or four fingers - for every app, until you change it back here. "
-      + "Windows asks for an administrator's OK once (for the edge swipes), and it starts after you sign out "
-      + "and back in (or restart).",
-    buttons: ["Cancel", "Lock swipes"], primary: 1, cancel: 0,
+    title: "Stop Windows swipes?",
+    message: "No swipe can bring Windows over the show, in any app.",
+    detail: "Windows asks for an OK, and you sign out and in once.",
+    buttons: ["Cancel", "Stop them"], primary: 1, cancel: 0,
   } : {
-    title: "Unlock touch swipes on this computer",
-    message: "Turn Windows' touch gestures back on (edge swipes, three and four fingers)?",
-    detail: "Windows asks for an administrator's OK, and it starts after you sign out and back in.",
-    buttons: ["Cancel", "Unlock swipes"], primary: 1, cancel: 0,
+    title: "Let Windows swipes back?",
+    message: "Swipes from the edge and with three or four fingers work again.",
+    detail: "Windows asks for an OK, and you sign out and in once.",
+    buttons: ["Cancel", "Let them back"], primary: 1, cancel: 0,
   });
   if (yes !== 1) return;
   const fingers = setFingers(!lock);              // per user: no administrator needed
@@ -701,20 +802,16 @@ async function machineSwipes(lock) {
   const args = lock ? ["add", EDGE_KEY, "/v", "AllowEdgeSwipe", "/t", "REG_DWORD", "/d", "0", "/f"]
     : ["delete", EDGE_KEY, "/v", "AllowEdgeSwipe", "/f"];
   const list = args.map((a) => `'${a.replace(/'/g, "''")}'`).join(",");
-  await new Promise((resolve) => {
-    powershell(`Start-Process reg.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList ${list}`)
-      .on("exit", resolve).on("error", resolve);
-  });
-  const done = machineSwipesOff() === lock;
-  await ask(win, {
-    title: "Touch swipes",
-    message: done ? (lock ? "Touch gestures are locked on this computer." : "Touch gestures are back on.")
-      : fingers ? (lock ? "Three- and four-finger gestures are off; the edge swipes weren't changed (the administrator's OK wasn't given)."
-        : "Three- and four-finger gestures are back on; the edge swipes weren't changed (the administrator's OK wasn't given).")
-        : "Nothing changed (the administrator's OK wasn't given).",
-    detail: done || fingers ? "Sign out and back in (or restart) for it to start." : "",
-    buttons: ["OK"], cancel: 0,
-  });
+  for (let again = true; again;) {
+    await new Promise((resolve) => {
+      powershell(`Start-Process reg.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList ${list}`)
+        .on("exit", resolve).on("error", resolve);
+    });
+    again = false;
+    if (machineSwipesOff() === lock) await ask(win, { title: lock ? "Windows swipes are off" : "Windows swipes are back", message: "Sign out and in once for it to start.", buttons: ["OK"], cancel: 0 });
+    else again = await ask(win, { title: fingers ? "Half done" : "Nothing changed", message: fingers ? "Windows didn't get the OK for swipes from the edge." : "Windows didn't get the OK.",
+      buttons: ["Leave it", "Try again"], primary: 1, cancel: 0 }) === 1;
+  }
   menu();
 }
 
@@ -845,10 +942,9 @@ function menu() {
     ...(mac ? [{ role: "appMenu" }] : []),
     { label: "Desk", submenu: deskItems().map(({ id, ...x }) => x) },
     { label: "View", submenu: [
-      { role: "togglefullscreen", accelerator: "F11" },
-      { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" },
-      { type: "separator" },
-      { role: "toggleDevTools", accelerator: "CmdOrCtrl+Shift+I" },
+      { role: "togglefullscreen", label: "Full screen", accelerator: "F11" },
+      { role: "zoomIn", label: "Bigger" }, { role: "zoomOut", label: "Smaller" }, { role: "resetZoom", label: "Normal size" },
+      ...(PACKED ? [] : [{ type: "separator" }, { role: "toggleDevTools", accelerator: "CmdOrCtrl+Shift+I" }]),
     ] },
   ]));
 }
@@ -880,10 +976,12 @@ function quietDownloads() {
 }
 
 // the engine started again with new settings; the windows follow it
-async function restartEngine() {
+async function restartEngine(box = null) {
   restarting = true;
   await stopEngine();
-  try { await startEngine(); } finally { restarting = false; }
+  let up = false;
+  try { up = await startAsking(box); } finally { restarting = false; }
+  if (!up) { quitting = true; app.quit(); return; }
   trustEngine();
   for (const [part, w] of open) { pageUp.delete(w.webContents); w.loadURL(base + (PARTS[part].q ? `?window=${PARTS[part].q}` : "")); }
 }
@@ -995,14 +1093,7 @@ app.whenReady().then(async () => {
   // stopped while full screen last time: the operator's own touch setting back
   if (process.platform === "win32" && "_fingersWere" in saved) putTouchBack();
   await selfUpdate();
-  try {
-    await startEngine();
-  } catch (e) {
-    dialog.showErrorBox("Haze can't start", `${e.message}. Its log is in:\n${app.getPath("userData")}`);
-    await stopEngine();
-    app.exit(1);
-    return;
-  }
+  if (!await startAsking()) { app.exit(1); return; }
   trustEngine();
   quietDownloads();
   // the desk's screens may use MIDI controllers (Web MIDI), full screen and
@@ -1033,7 +1124,7 @@ app.on("before-quit", () => {
 });
 app.on("will-quit", (e) => {
   try { ndi.shutdown(); } catch { /* not fatal */ }
-  if (!engine || engine.exitCode !== null) return;
+  if (engineGone()) return;
   e.preventDefault();
   stopEngine().then(() => app.exit(0));
 });

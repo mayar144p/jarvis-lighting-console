@@ -27,15 +27,14 @@
 .autoshow h4 { margin: 0 0 4px; }
 .autoshow textarea { width: 100%; }
 .auto-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* a DJ's request: under the title bar, beside the master rail (never over
-   the master or Blackout) */
-.djreq { position: fixed; top: calc(var(--bar) + 12px); right: calc(104px * var(--ctl) + 16px); z-index: 60; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); pointer-events: none; }
-body.rail-left .djreq { right: 16px; }
-.djreq-card { pointer-events: auto; background: var(--raised); border: 1px solid var(--lit); border-radius: var(--r); padding: 10px 12px; box-shadow: var(--shadow); display: grid; gap: 6px; animation: djreq-in .2s var(--ease); }
+/* a DJ's request: a bar where the hint bars stand, over the title bar's
+   middle (the lights' picture, the master and Blackout stay free); a long
+   wish takes a second line, a second one stands under it */
+.djreq { position: fixed; z-index: 60; top: calc((var(--bar) - var(--h)) / 2); left: var(--ask-x, 50%); transform: translateX(-50%); display: grid; gap: 4px; width: min(max(var(--ask-w, 0px), calc(480px * var(--ctl))), calc(100vw - 32px)); pointer-events: none; }
+.djreq-card { display: flex; align-items: center; gap: 6px; min-height: var(--h); padding: 3px 4px 3px 12px; border-left: 2px solid var(--lit); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); pointer-events: auto; animation: djreq-in .2s var(--ease); -webkit-app-region: no-drag; }
+.djreq-card p { flex: 1; min-width: 0; margin: 0 6px 0 0; line-height: 1.35; overflow-wrap: anywhere; }
+.djreq-card small { margin-left: 8px; color: var(--text-2); font-size: inherit; white-space: nowrap; }
 .djreq-card.busy { opacity: .6; pointer-events: none; }
-.djreq-who { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--lit); font-weight: 700; }
-.djreq-text { font-size: var(--t); font-weight: 600; }
-.djreq-btns { display: flex; gap: 6px; }
 .ai-mic.on { background: var(--live); border-color: var(--live); color: var(--text); animation: mic-pulse 1s ease-in-out infinite; }
 .ai-mic.busy { opacity: .6; }
 .ai-steps { margin-top: 6px; font-size: var(--t-s); }

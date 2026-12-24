@@ -436,6 +436,21 @@ def test_starter_looks() -> None:
         r = e.act("starter_keep", keys=["duo"])
         check("made anew for another room: the same look, the same name, no second button",
               r["ok"] and len(e.presets) == 3 and e.presets[0]["name"] == "Pink night" and len(e.quick) == n, str(r))
+        # a light whose file doesn't name the colours of its wheel (a Wave 360):
+        # it sits out the colour, and every look still works
+        lone = next(h for h in e.patch if h["head_no"] == movers[0])
+        was_lone = dict(lone)
+        lone["map"] = ["dimmer", "pan", "tilt", "wheel"] + ["unused"] * 12
+        lone.pop("slots", None)
+        e.patch_rev += 1
+        e.act("select_heads", heads=[lone["head_no"]])
+        check("a colour wheel nobody named: alone it says what to do", "Name them" in str(e.act("set_colour", hex="#ff0000").get("error")), str(e._wheel_slots(lone))[:200])
+        pics = e.look_pics({k: {"starter": k} for k in keys})["pics"]
+        check("...and every starter look still has its picture and can be kept",
+              all(pics[k] for k in keys) and e.act("starter_keep")["ok"], str([k for k in keys if not pics[k]]))
+        lone.clear()
+        lone.update(was_lone)
+        e.patch_rev += 1
         # a look saved by hand keeps each light too
         e.act("clear_programmer")
         for h, c in zip(movers, ("#ff0000", "#00ff00", "#0000ff")):

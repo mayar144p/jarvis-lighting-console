@@ -224,7 +224,8 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
 * Windows and Connect pages share drawn parts: `lightwin.js` (one light's face,
   the lights found when asked), `winparts.js` (cards to choose by, a page of
   buttons in small, a saved room from above, a panel's wiring), `dropzone.js`
-  (drop a file here), `connectpanes.js` (each Connect page) and `outmeter.js`
+  (drop a file here), `itemform.js` (the fields, picture tiles and small
+  drawings of Arrange's settings), `connectpanes.js` (each Connect page) and `outmeter.js`
   (the output column). Their look is in `windows.css`.
 * Matching the real room: a pan / tilt in a cue or the programmer means the
   light *as drawn*. `app/match.py` (pure) works out from two to four marks how

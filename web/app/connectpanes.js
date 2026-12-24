@@ -299,7 +299,7 @@ export function standbyPane() {
   const after = h("input", { type: "number", min: 1, max: 30, step: 1, value: st.after || 3, "aria-label": "Seconds" }), auto = h("input", { type: "checkbox", checked: st.auto !== false });
   const path = h("div"), stop = h("button.btn.ghost", { type: "button", onclick: () => act("standby_stop", {}) }, "Stop following");
   const take = h("button.btn.danger", { type: "button", onclick: async () => {
-    if (await confirmBox("Take over the lights", "This desk's output goes on and it carries on from the main desk's last state. Stop the main desk's output if it is still running.", { ok: "Take over", danger: true })) act("standby_take", {});
+    if (await confirmBox("Take over the lights", "This desk drives the lights from now on, from the same cue. If the main desk is still sending, stop it.", { ok: "Take over", danger: true })) act("standby_take", {});
   } }, "Take over now");
   const paint = () => {
     const mine = !!st.took_over, ok = st.following && !st.error;

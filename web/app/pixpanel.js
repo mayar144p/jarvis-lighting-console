@@ -247,9 +247,8 @@ async function makeWall() {
   const ps = selectedPanels().sort((a, b) => a.head_no - b.head_no);
   if (ps.length < 2) { toast("Select two or more LED panels"); return; }
   const guess = Math.max(1, Math.round(Math.sqrt(ps.length)));
-  const across = await promptBox("Make a wall",
-    `${ps.length} panels, by number: ${ps[0].name} stays where it is, top left, and the rest fill each row from there. How many across?`,
-    String(guess), { ok: "Line them up" });
+  const across = await promptBox(`Make a wall of ${ps.length} panels`, "How many across?", String(guess),
+    { ok: "Line them up", note: `${ps[0].name} stays top left. The rest follow by number, row by row.` });
   if (across == null || across === "") return;
   run("panel_wall", { heads: ps.map((p) => p.head_no), across: +across }, { toast: true });
 }

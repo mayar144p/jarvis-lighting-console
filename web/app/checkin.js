@@ -10,10 +10,12 @@ import { state } from "./store.js";
 import { pairUp } from "./rigmatch.js";
 import { icon } from "./icons.js";
 import { askingLights, foundRow } from "./lightwin.js";
+import { shortName } from "./fixtures.js";
 
 export async function openCheckin() {
   const body = h("div.rdm", askingLights("Asking the lights here what they are"));
-  const close = modal({ title: "Venue check-in", wide: true, body });
+  const done = h("button.btn.primary", { type: "button", hidden: true, onclick: () => close() }, "Done");
+  const close = modal({ title: "Venue check-in", wide: true, body, foot: [h("span.grow"), done] });
   const d = await post("/api/console/rdm", {}).catch((e) => ({ error: e.message }));
   const r = d.result || {};
   const patch = (state.snap && state.snap.patch) || [];
@@ -38,6 +40,8 @@ export async function openCheckin() {
   const paired = new Set(pairs.map((p) => p.dev.uid));
   const loose = found.filter((x) => !paired.has(x.uid));
   const alone = silent.filter((s) => !pairs.some((p) => p.head.head === s.head));
+  // (many lights are called after their number: it isn't said twice)
+  const called = (no, x) => { const hd = byNo.get(no) || x || {}, nm = shortName({ ...hd, head_no: no }); return nm && nm !== `Light ${no}` ? `Light ${no} · ${nm}` : `Light ${no}`; };
   const addr = (x) => `${x.universe}.${String(x.address).padStart(3, "0")}`;
   const use = (s, dev) => run("stand_in", { head: s.head, query: dev.name, universe: dev.universe, address: dev.address }, { toast: true });
   const choose = (s) => {
@@ -47,13 +51,14 @@ export async function openCheckin() {
     return pick;
   };
   const part = (title, rows) => (rows.length ? [h("h3", title, h("small", rows.length)), h("ul", ...rows)] : []);
+  done.hidden = false;
   body.replaceChildren(
     h("div.recap-nums", ...[[`${ok.length} of ${patch.length}`, "of the show's lights are here"], [found.length, "other lights here"], [silent.length, "of the show's not heard"]].map(([n, l]) => h("div", h("b", String(n)), h("small", l)))),
-    ...part("Lights to swap in", pairs.map(({ head: s, dev }) => foundRow("different", byNo.get(s.head), `${s.head}  ${s.name || s.model || ""}`,
+    ...part("Lights to swap in", pairs.map(({ head: s, dev }) => foundRow("different", byNo.get(s.head), called(s.head, s),
       `Isn't here. ${dev.name} at ${addr(dev)} is the same kind of light.`, h("button.btn.small.primary", { onclick: () => use(s, dev) }, "Use it"), choose(s)))),
-    ...part("Here, but a different light", differ.map((x) => foundRow("different", byNo.get(x.head), x.name, x.note,
+    ...part("Here, but a different light", differ.map((x) => foundRow("different", byNo.get(x.head), byNo.has(x.head) ? called(x.head) : x.name, [`${x.name} is at ${addr(x)}.`, x.note],
       h("button.btn.small.primary", { onclick: () => use({ head: x.head }, x) }, "Change it to this light")))),
-    ...part("The show's lights not heard here", alone.map((s) => foundRow("silent", byNo.get(s.head), `${s.head}  ${s.name || ""}`,
+    ...part("The show's lights not heard here", alone.map((s) => foundRow("silent", byNo.get(s.head), called(s.head, s),
       "No answer, and none of its kind found. It may have no RDM, be off, or be at another address.", found.length ? choose(s) : null,
       h("button.btn.small.ghost", { onclick: () => run("park", { heads: [s.head], mode: "dark" }, { toast: true }) }, "Park it dark")))),
     ...part("Other lights here", loose.map((x) => foundRow("new", null, x.name, `${addr(x)}${x.footprint ? ` · ${x.footprint} channels` : ""}`,

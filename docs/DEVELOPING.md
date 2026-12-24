@@ -103,6 +103,8 @@ is the 15-minute check with real lights.
 ├── tools/
 │   ├── roompics.mjs       photographs the rooms, walls and sets for the app
 │   ├── selftest.py        the test suite (runs tools/selftests/)
+│   ├── touchcheck.mjs     real fingers on the desk; surfacecheck.mjs: on the show surface
+│   │                      (arranging, and many fingers at once), both in a browser
 │   ├── featurecheck.py    feature coverage report
 │   ├── artnet_loopback.py prove the UDP path locally
 │   ├── import_gdtf.py     bulk fixture import

@@ -253,6 +253,7 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 .toasts { position: fixed; z-index: 80; bottom: 2px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 4px 6px; width: max-content; max-width: calc(100vw - 2 * var(--rail-w) - 32px); pointer-events: none; }
 .toast { display: flex; align-items: center; min-height: calc(28px * var(--ctl)); padding: 4px 14px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--hover); box-shadow: var(--shadow); font-size: var(--t-s); line-height: 1.3; animation: toast-in .16s ease-out; }
 .toast:is(.ok, .bad)::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--go); }
+.toast .btn { margin: 0 -8px 0 14px; background: var(--pressed); }
 .toast.bad { border-color: var(--live-line); background: var(--live-face); color: var(--live-ink); }
 .toast.bad::before { background: var(--live); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
@@ -267,11 +268,21 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 .hintbar .hb-text > * { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .hintbar .hb-btns { display: flex; align-items: center; gap: 6px; flex: none; }
 
+/* --------------------------------------------------------------- opening */
+/* (gone with the first data; and by itself, should a page never get any) */
+.opening { position: fixed; z-index: 60; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--base); color: var(--text-2); font-size: var(--t-m); animation: opened 0s 12s forwards; }
+.opening > * { animation: toast-in .25s .2s both; }
+@keyframes opened { to { visibility: hidden; } }
+
 /* ------------------------------------------------------------------ note */
-/* something to know, across the top of the desk */
-.banner { display: flex; align-items: center; gap: 10px; padding: 8px var(--pad); border-bottom: 1px solid var(--live-line); background: var(--live-face); color: var(--live-ink); }
-.banner.warn { border-color: var(--blind-line); background: var(--blind-face); color: var(--blind); }
-.banner button { margin-left: auto; }
+/* no contact with the engine: one line where the hint bars stand, over the
+   title bar's middle - it takes no room, so nothing on the page moves */
+.banner { position: fixed; z-index: 70; top: calc((var(--bar) - var(--h)) / 2); left: var(--ask-x, 50%); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: var(--h); min-width: var(--ask-w, 0); max-width: calc(100vw - 32px); padding: 0 16px 0 12px; border-radius: var(--r); background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line), var(--shadow); color: var(--live-ink); white-space: nowrap; pointer-events: none; }
+/* (the 3D's own window: its keys sit where the bar would) */
+[data-window="stage"] .banner { top: calc(var(--bar) + 8px); }
+.banner > span { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; }
+.banner > i { flex: none; width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); margin-right: 2px; border: 2px solid var(--live-line); border-top-color: var(--live-ink); border-radius: 50%; animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
 
 /* --------------------------------------------------------------- tooltip */
 /* hover help (Settings -> Screen & 3D -> Hover help) */
@@ -306,3 +317,16 @@ body.gig .seg button { min-height: calc(40px * var(--ctl)); }
 body.gig { font-size: var(--t-l); }
 body.gig small { font-size: var(--t-s); }
 body.gig input[type=range] { height: calc(32px * var(--ctl)); }
+/* a switch in a menu (it stays open), with its own choices beside it */
+.menu .mi-switch > i { position: relative; flex: none; width: calc(30px * var(--ctl)); height: calc(16px * var(--ctl)); margin-left: auto; border-radius: 99px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.menu .mi-switch > i::after { content: ""; position: absolute; top: calc(3px * var(--ctl)); left: calc(3px * var(--ctl)); width: calc(10px * var(--ctl)); height: calc(10px * var(--ctl)); border-radius: 50%; background: var(--text-3); transition: left .12s; }
+.menu .mi-switch[aria-checked="true"] > i { background: var(--lit); box-shadow: none; }
+.menu .mi-switch[aria-checked="true"] > i::after { left: calc(17px * var(--ctl)); background: var(--lit-ink); }
+.menu .mi-two { display: flex; gap: 2px; }
+.menu .mi-two { position: relative; }
+.menu .mi-two .mi-more { position: absolute; top: 0; right: calc(46px * var(--ctl)); width: var(--h); padding: 0; justify-content: center; }
+.menu .mi-views { padding: 4px 4px 8px; }
+.menu .vi-pics button { display: grid; width: calc(76px * var(--ctl)); min-height: calc(66px * var(--ctl)); padding: 7px 3px; background: var(--base); text-align: center; }
+.menu .vi-pics button:hover { background: var(--hover); }
+.menu .mi-views .vi-pics { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+.menu .mi-views .vi-pics svg { width: calc(32px * var(--ctl)); height: calc(32px * var(--ctl)); }

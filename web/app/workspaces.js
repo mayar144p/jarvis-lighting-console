@@ -151,7 +151,7 @@ export function setDockFold(folded) {
 
 // Into Live with the show still open for editing: offer the lock, once a
 // session (a stray drag on a busy night can't move a cue or a light).
-// "Don't ask again" is kept on this computer.
+// The padlock's own menu has the switch that ends the offer (kept on this computer).
 let lockAsked = false;
 async function offerLock() {
   const s = state.snap || {};
@@ -163,8 +163,7 @@ async function offerLock() {
   hintBar("lock", "Lock the show for tonight?", [
     { label: "Lock", primary: true, run: () => lock("operate") },
     { label: "Playing only", run: () => lock("locked") },
-    { label: "Don't ask again", run: () => { try { localStorage.setItem("haze.noLockAsk", "1"); } catch (e) { /* private window */ } } },
-  ], { detail: "A stray tap can't change anything. The lock at the top undoes it." });
+  ], { detail: "Stray taps can't change it." });
 }
 
 // Drag a panel's inner edge to make it wider or narrower; double-click

@@ -56,7 +56,7 @@ CONFIRM = {
     "restore_version": "Open an earlier version of a show",
     "venue_open": "Open a saved venue (this room is replaced)",
     "venue_save": "Save this venue",
-    "pod_save": "Save the truss and its lights as a pod",
+    "pod_save": "Save the truss with its lights",
     "set_venue": "Replace the whole room",
     "venue_build": "Build a new room",
     "venue_describe": "Make the room from the description",
@@ -402,7 +402,29 @@ _waiting: dict[str, dict] = {}
 WAIT_S = 600.0
 
 
-def prepare(action: str, params: dict) -> dict:
+FIRES = frozenset({"arm", "sfx", "fog", "laser"})
+
+
+def fires(eng, params: dict, deep: int = 0) -> str:
+    """The name of the button a quick_press would press when it arms or fires
+    something (a machine, a laser), itself or as one of its steps; else ""."""
+    if str(params.get("down", True)).lower() in ("false", "0", "no", "off"):
+        return ""
+    pid, page, slot = params.get("id"), params.get("page"), params.get("slot")
+    with eng.lock:
+        b = next((b for b in eng.quick
+                  if (str(b.get("id")) == str(pid) if pid else str(b.get("page")) == str(page) and str(b.get("slot")) == str(slot))), None)
+    if not b:
+        return ""
+    if b.get("kind") in FIRES:
+        return str(b.get("label") or b["kind"])
+    steps = [s for s in b.get("steps") or [] if isinstance(s, dict)]
+    if deep < 5 and any(s.get("action") == "quick_press" and fires(eng, s.get("args") or {}, deep + 1) for s in steps):
+        return str(b.get("label") or "this button")
+    return ""
+
+
+def prepare(action: str, params: dict, label: str = "") -> dict:
     """Hold an action for the operator's tap; returns what to show."""
     import os
     now = time.monotonic()
@@ -410,7 +432,7 @@ def prepare(action: str, params: dict) -> dict:
         _waiting.pop(k, None)
     cid = os.urandom(6).hex()
     detail = ", ".join(f"{k} {v}" for k, v in params.items() if v not in (None, "", [], {}))[:120]
-    label = CONFIRM[action] + (f" ({detail})" if detail else "")
+    label = label or CONFIRM[action] + (f" ({detail})" if detail else "")
     _waiting[cid] = {"action": action, "params": params, "label": label, "at": now}
     return {"id": cid, "label": label, "action": action}
 

@@ -90,7 +90,8 @@
 .sched-time { min-width: calc(48px * var(--ctl)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sched-add { padding: 12px; border-radius: var(--r); background: var(--raised); }
 .sched-add .chip.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
-.sched-name { flex: 1; min-width: calc(180px * var(--ctl)); max-width: calc(300px * var(--ctl)); }
-.sched-name input { width: 100%; }
+.sched-all { margin-left: 8px; }
+.sched-form .btn.small { background: var(--hover); }
+.sched-form input[type=text] { width: 100%; }
 .sched-form { display: grid; gap: 10px; }
 .sched-extra { display: inline-flex; align-items: center; gap: 4px; }

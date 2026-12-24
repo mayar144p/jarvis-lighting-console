@@ -550,6 +550,12 @@ def _do(eng, action: str, params: dict, waiting: list | None = None) -> dict:
         waiting.append(item)
         return {"ok": True, "prepared": item["label"],
                 "summary": f"prepared for the operator to confirm: {item['label']}"}
+    if action == "quick_press" and (name := aitools.fires(eng, params)):    # (arming and firing are the operator's tap, by a button too)
+        if waiting is None:
+            return {"ok": False, "error": f"“{name}” arms or fires something - the operator presses it"}
+        item = aitools.prepare(action, {k: v for k, v in params.items() if k in ALLOWED[action]}, f"Press “{name}”")
+        waiting.append(item)
+        return {"ok": True, "prepared": item["label"], "summary": f"prepared for the operator to confirm: {item['label']}"}
     if action in aitools.NEVER or action not in ALLOWED or \
             (action in console_ai.DENY_ACTIONS and action not in aitools.MORE):
         return {"ok": False, "error": f"'{action}' is not something the assistant may do - ask the operator"}
@@ -910,7 +916,7 @@ STROBY = ("strobe", "flash", "blind", "blinder", "lightning", "sparkle")
 
 def _request_refuses(eng, action: str, params: dict) -> str:
     """Why a DJ request may not do this ("" when it may)."""
-    if action in CONFIRMABLE or action in aitools.NEVER:
+    if action in CONFIRMABLE or action in aitools.NEVER or (action == "quick_press" and aitools.fires(eng, params)):
         return "the operator does that themselves - not from a request"
     if _area(action) != "look" and action not in REQUEST_LIVE:
         return "a request only changes how the lights look now - not the show, the buttons, the patch or the room"

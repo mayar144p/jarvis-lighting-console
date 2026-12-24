@@ -14,6 +14,8 @@ import { openVideoDialog, stopVideo, recording } from "./videorec.js";
 import { toggleLightMap, lightMapOn } from "./lightmap.js";
 import { aimPoints, initLightCard } from "./lightcard.js";
 import { vrSupported } from "/js/stage/vr.js";
+import { showNo3d } from "./view3d.js";
+import { pics } from "./itemform.js";
 
 // a VR headset this browser can use (asked once, and again when one is plugged in)
 let vrOK = false;
@@ -31,9 +33,9 @@ async function startVR() {
     toast("In VR: the left stick walks the way you look, the right one turns you. The headset's menu button leaves.", "", 7000);
   } catch (e) {
     if (e && e.webgl) {
-      const ok = await confirmBox("VR needs WebGL 2",
-        "This browser's VR works with the 3D drawn by WebGL 2. Draw the 3D with WebGL 2 from now on and reload it? Then choose Walk round in VR again.",
-        { ok: "Switch and reload" });
+      const ok = await confirmBox("VR needs a different way of drawing",
+        "Haze reloads the 3D once for it. Then choose Walk round in VR again.",
+        { ok: "Reload the 3D" });
       if (ok) { try { localStorage.setItem("haze.renderer", "webgl"); } catch (err) { /* private */ } location.reload(); }
     } else toast("VR couldn't start: " + ((e && e.message) || e), "bad", 7000);
   }
@@ -189,8 +191,9 @@ function plotMenu(anchor, head) {
   }
   const insts = sel.map((h) => stage.fixtures.get(h)).filter(Boolean);
   const [u, v] = stage._plotAxes();
+  // (the light card's Arrange says the same things in the same words)
   const say = { x: "left to right", y: "in height", z: "front to back" };
-  const same = { x: "the same left-right place", y: "the same height", z: "the same distance from the front" };
+  const same = { x: ["In a row front to back", "same left-right place"], y: ["All at the same height", ""], z: ["In a row across the stage", "same distance from the front"] };
   const r2 = (n) => Math.round(n * 100) / 100;
   const at = (i) => i.holder.position;
   const mean = (k) => insts.reduce((a, i) => a + at(i)[k], 0) / insts.length;
@@ -214,10 +217,11 @@ function plotMenu(anchor, head) {
   };
   const cx = stage.room.cx || 0;
   const items = [
-    { label: `In a line: ${same[v]}`, run: () => line(v) },
-    { label: `In a line: ${same[u]}`, run: () => line(u) },
-    { label: `Space evenly ${say[u]}`, hint: "the two ends stay", disabled: insts.length < 3, run: () => spread(u) },
-    { label: `Space evenly ${say[v]}`, hint: "the two ends stay", disabled: insts.length < 3, run: () => spread(v) },
+    { label: same[v][0], hint: same[v][1], run: () => line(v) },
+    { label: same[u][0], hint: same[u][1], run: () => line(u) },
+    "-",
+    { label: `Space evenly ${say[u]}`, hint: "between the outermost two", disabled: insts.length < 3, run: () => spread(u) },
+    { label: `Space evenly ${say[v]}`, disabled: insts.length < 3, run: () => spread(v) },
   ];
   if (u === "x") {
     items.push("-",
@@ -301,6 +305,7 @@ export function initStage() {
     onPlotEdit: (what, at) => plotEdit(what, at),
     onPlanMenu: (at, ev) => planMenu(atPointer(ev), at),
     onProjection: (kind) => showProjection(kind),
+    onFail: showNo3d,                                    // its graphics didn't start: the plan stands there instead
     loadUnderlay,
     loadShell,
     loadGobo,
@@ -380,34 +385,44 @@ export function initStage() {
   // Show ▾: what the 3D draws, ticked
   $("#vis-show").addEventListener("click", (e) => {
     const btn = e.currentTarget;
-    const tick = (on) => (on ? "✓ " : "   ");
-    const flat = stage.proj !== "per";
     const O = stage.options;
-    menu(btn, [
-      { label: tick(O.people) + "The crowd…", hint: O.people ? "how many, dancing, simple or varied" : "off", run: () => crowdMenu(btn, keep) },
-      { label: tick(O.shadows) + "Shadows", hint: "the crowd, the stage and objects block the beams", run: () => turn("shadows", !O.shadows) },
-      { label: tick(O.zones) + "Zones", hint: "dance floor, bar, VIP...", run: () => turn("zones", !O.zones) },
-      { label: tick(O.lightsOnly) + "Lights only", hint: "no room, truss, stage or crowd", run: () => turn("lightsOnly", !O.lightsOnly) },
-      { label: tick(lightMapOn(stage)) + "Light map (lux)", hint: "how much light lands where", run: () => toggleLightMap(stage) },
-      "-",
-      { label: tick(O.labels !== false) + "Light numbers", hint: flat ? "" : "every light's on the plans; the selected ones in 3D", run: () => {
+    // a switch: it stays open, so several can be turned at once; `more` opens its own choices
+    const sw = (label, tip, now, flip, more) => {
+      const paint = (b) => b.setAttribute("aria-checked", String(!!now()));
+      const key = h("button.mi-switch", { type: "button", role: "menuitemcheckbox", title: tip, onclick: () => { flip(); paint(key); } }, h("span.mi-label", label), h("i"));
+      paint(key);
+      return { el: more ? h("div.mi-two", key, h("button.mi-more", { type: "button", title: more[0], "aria-label": more[0], onclick: more[1] }, icon("sliders"))) : key };
+    };
+    const own = (label, tip, name, usual = true) => sw(label, tip, () => (usual ? O[name] !== false : !!O[name]), () => turn(name, usual ? O[name] === false : !O[name]));
+    const drawn = standardCount(), fps = $("#vis-fps");
+    const close = menu(btn, [
+      { head: "In the room" },
+      sw("The crowd", "People on the dance floor, lit by the rig", () => O.people, () => turn("people", !O.people), ["The crowd: how many, dancing, simple or varied", () => { close(); crowdMenu(btn, keep); }]),
+      own("Shadows", "The crowd, the stage and objects block the beams", "shadows"),
+      own("Zones", "Dance floor, bar, VIP: each area on the floor", "zones", false),
+      own("Lights only", "No room, truss, stage or crowd: just the lights and their beams", "lightsOnly", false),
+      { head: "Written on it" },
+      sw("Light numbers", "Every light's on the plans; the selected ones in 3D", () => O.labels !== false, () => {
         const now = O.labels === false;
         stage.setOptions({ labels: now });
         keep("plotLabels", now ? "1" : "0");
-      } },
-      { label: tick(!!O.roomSizes) + "Room sizes", hint: "on the plans", run: () => turn("roomSizes", !O.roomSizes) },
-      { label: tick(O.beamInfo !== false) + "Throw and beam size", hint: "one light selected: how far it throws, how wide it lands", run: () => turn("beamInfo", O.beamInfo === false) },
-      { label: tick(O.aimRings !== false) + "Rings to aim by", hint: "where a selected light points: drag it", run: () => turn("aimRings", O.aimRings === false) },
-      { label: "Colour the lights on the plans…", hint: { type: "by type", universe: "by universe" }[O.plotColour] || "one colour", run: () => colourMenu(btn, keep) },
-      { label: "Layers…", hint: "show, hide or lock the room, rigging, objects, zones, lights, grid", run: () => openLayers() },
+      }),
+      own("Room sizes", "How wide, deep and high, on the plans", "roomSizes", false),
+      own("Throw and beam size", "One light selected: how far it throws, how wide it lands", "beamInfo"),
+      own("Rings to aim by", "Where a selected light points: drag its ring to aim it", "aimRings"),
+      sw("Light map (lux)", "How much light lands where, in colours", () => lightMapOn(stage), () => toggleLightMap(stage)),
       "-",
-      { label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
-        const other = stage.proj === "top" ? "per" : "top";
-        window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
-      } },
-      standardCount() ? { label: `Standard models (${standardCount()})…`, hint: `${standardCount() === 1 ? "1 light is" : `${standardCount()} lights are`} drawn by kind: get the makers' own 3D and gobos`, run: () => realBodies() }
-        : { label: "The makers' 3D and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
-      { label: tick(!$("#vis-fps").hidden) + "Frames per second", run: () => { const b = $("#vis-fps"); b.hidden = !b.hidden; keep("fps", b.hidden ? "0" : "1"); } },
+      { label: "More…", sub: [
+        { label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
+          const other = stage.proj === "top" ? "per" : "top";
+          window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
+        } },
+        { label: "Layers…", hint: "hide or lock a part of the room", run: () => openLayers() },
+        { label: "Colour the lights on the plans…", hint: { type: "by type", universe: "by universe" }[O.plotColour] || "one colour", run: () => colourMenu(btn, keep) },
+        drawn ? { label: `Standard models (${drawn})…`, hint: `${drawn === 1 ? "1 light is" : `${drawn} lights are`} drawn by kind: get the makers' own 3D and gobos`, run: () => realBodies() }
+          : { label: "The makers' 3D and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
+        sw("Frames per second", "How many pictures a second the 3D draws", () => !fps.hidden, () => { fps.hidden = !fps.hidden; keep("fps", fps.hidden ? "0" : "1"); }),
+      ] },
     ]);
   });
   $("#vis-capture").addEventListener("click", (e) => menu(e.currentTarget, captureItems()));
@@ -626,30 +641,33 @@ function captureItems() {
   ];
 }
 
+// the places to look from, each drawn from above: the stage at the top, the
+// arrow the way you look
+const ROOM = "M4 4h16v16H4z M7 4v3h10V4";
+const VIEWS = [["front", `${ROOM} M12 23v-10 M9 16l3-3 3 3`, "Front", "From the front"], ["left", `${ROOM} M1 13h11 M9 10l3 3-3 3`, "House left", "From the left, as the audience sees it"],
+  ["right", `${ROOM} M23 13H12 M15 10l-3 3 3 3`, "House right", "From the right, as the audience sees it"], ["back", `${ROOM} M12 1v13 M9 11l3 3 3-3`, "Back", "From behind the stage"],
+  ["top", `${ROOM} M12 13.5m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 13.4v.2`, "Above", "Straight down, from above"], ["overview", `${ROOM} M22 22l-9-9 M13 17.5v-4.5h4.5`, "Corner", "The whole room, from a corner"],
+  ["crowd", `${ROOM} M12 18.5a1.5 1.5 0 1 0 .01 0 M12 16v-5 M9.5 13l2.5-2.5 2.5 2.5`, "The crowd", "Eye level on the dance floor"], ["dj", `${ROOM} M12 8.5a1.5 1.5 0 1 0 .01 0 M12 12.5v5 M9.5 15.5l2.5 2.5 2.5-2.5`, "DJ booth", "From the DJ booth"]];
+
 /** Camera ▾: every place to look from. */
 function cameraMenu(btn) {
   const v = (state.snap && state.snap.venue) || {};
   const sel = (state.snap && state.snap.selected) || [];
   const cams = v.cameras || [];
-  menu(btn, [
+  const vr = vrOK || stage.xrOn;
+  const close = menu(btn, [
+    { el: h("div.mi-views", pics("Look from", VIEWS, "", (k) => { close(); if (k === "crowd") stage.viewCrowd(); else if (k === "dj") stage.viewStage(); else stage.view(k); })) },
     { label: "Fit the whole room", run: () => stage.fitRoom() },
     { label: "Frame the selection", hint: sel.length ? "" : "the whole rig", run: () => stage.frame(sel.length ? sel : null) },
     "-",
-    ...[["front", "Front"], ["left", "House left"], ["right", "House right"], ["back", "Back"],
-      ["top", "From above"], ["overview", "Whole room, from a corner"]].map(([k, l]) => ({ label: l, run: () => stage.view(k) })),
-    "-",
-    { label: "From the crowd", hint: "eye level on the dance floor", run: () => stage.viewCrowd() },
-    { label: "From the DJ booth", hint: "looking the way the DJ faces", run: () => stage.viewStage() },
-    { label: "Through the selected light", hint: sel.length ? `down #${sel[0]}'s beam` : "select a light first",
+    { label: "Through the selected light", hint: sel.length ? `light ${sel[0]}` : "pick one first",
       disabled: !sel.length, run: () => stage.lookThrough(sel[0]) },
-    { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D to move, drag to look, Esc stops", run: () => {
+    { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D", run: () => {
       if (stage.walking) { stage.walk(false); return; }
       stage.walk(true, () => toast("Stopped walking"));
       toast("Walking: W A S D (or arrows) to move, Shift to run, drag to look round, Esc to stop", "", 5000);
     } },
-    { label: stage.xrOn ? "Leave VR" : "Walk round in VR", disabled: !vrOK && !stage.xrOn,
-      hint: vrOK || stage.xrOn ? "a headset: the room, the rig and the lights, live" : "needs a VR headset and a browser with VR (Chrome / Edge with a PC headset, a headset's own browser)",
-      run: startVR },
+    { label: stage.xrOn ? "Leave VR" : "Walk round in VR", disabled: !vr, hint: vr ? "" : "no headset", run: startVR },
     "-",
     ...cams.map((c) => ({ label: "★ " + c.name, run: () => stage.setCamera({ pos: c.pos, target: c.target }) })),
     { label: "Save this view…", run: async () => {

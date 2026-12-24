@@ -13,7 +13,7 @@ import { state, on, emit, patch } from "./store.js";
 import { run } from "./actions.js";
 import { post } from "./api.js";
 import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } from "./webmidi.js";
-import { count, $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
+import { count, $, $$, h, modal, toast, promptBox, confirmBox, choiceBox, menu, throttle, byTouch, grab } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { lookThumb, playThumb, rigThumb, showThumbs } from "./rigthumb.js";
 import { solidColour, solidTile } from "./solid.js";
@@ -69,7 +69,7 @@ const FX_TYPES = [["confetti", "Confetti"], ["co2", "CO2"], ["flame", "Flames"],
 const SWATCH = ["#ffffff", "#ff0000", "#ff5a00", "#ffb000", "#ffe600", "#00ff40", "#00ffcc", "#00c8ff",
   "#0033ff", "#7a00ff", "#ff00cc", "#ff3c8c"];
 const TINTS = ["#ef4444", "#f97316", "#f59e0b", "#facc15", "#84cc16", "#22c55e", "#14b8a6", "#22d3ee", "#38bdf8", "#3b82f6", "#6366f1", "#a78bfa", "#d946ef", "#ec4899", "#f8fafc", "#64748b"];
-const SPLITS = [["", "All of them"], ["odd", "Odd"], ["even", "Even"], ["left", "Left half"], ["right", "Right half"]];
+const SPLITS = [["", "All of them"], ["odd", "Odd"], ["even", "Even"], ["left", "Left"], ["right", "Right"]];
 const FX_KINDS = new Set(["sfx", "fog", "laser", "arm", "fxkill"]);
 // a button that can be the show's base look (Going off: its lights' colour buttons too)
 const BASE_KINDS = new Set(["custom", "fx", "move", "colour", "flash", "strobe"]);
@@ -162,11 +162,13 @@ let page = 1;
 // other: `setup` says which it is, `trying` that the page being set up is
 // played for a moment to try it
 let setup = false, trying = false;
+// the whole desk locked (the padlock, top right): the page plays, as in Try it
+const deskLocked = () => ((state.snap && state.snap.lock) || "design") !== "design";
 let editing = false;
 function setSetup(on, tryNow = false) {
   setup = on;
   trying = on && tryNow;
-  const now = on && !tryNow && !locked;
+  const now = on && !tryNow && !locked && !deskLocked();
   if (editing && !now) leavePanel();
   editing = now;
   document.body.classList.toggle("qb-setup", on);
@@ -383,7 +385,7 @@ function moreItems(anchor, onPage = true) {
   const opts = [...$("#qb-quant").options].map((o) => [+o.value, o.textContent]);
   const playing = document.body.dataset.mode === "live";
   return [
-    onPage && !setup && !locked && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
+    onPage && !setup && !locked && !deskLocked() && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
     onPage && setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
     { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
     "-", { head: "The buttons show" },
@@ -775,7 +777,7 @@ function render(force = false) {
   te.classList.toggle("on", trying);
   te.setAttribute("aria-pressed", String(trying));
   te.textContent = trying ? "Back to editing" : "Try it";
-  te.hidden = locked;
+  te.hidden = locked || deskLocked();
   for (const id of ["#qb-add", "#qb-snap", "#qb-layout", "#qb-pages-btn", "#qb-colrow"]) $(id).hidden = !editing;
   $("#qb-lock").classList.toggle("on", locked);
   $("#qb-lock").setAttribute("aria-pressed", String(locked));
@@ -1267,6 +1269,21 @@ function arrow(dir) {
   return svg;
 }
 
+// Pick one of the buttons there are: a page at a time, drawn as on the desk.
+export function pickButton(title, now, set) {
+  const all = quick().buttons.filter((b) => b.kind !== "label"), used = [...new Set(all.map((b) => b.page))].sort((a, b) => a - b);
+  let p = (all.find((b) => b.id === now) || {}).page || (used.includes(page) ? page : used[0]);
+  const tabs = h("div.chip-row"), list = h("div.pick-btns");
+  const draw = () => {
+    tabs.replaceChildren(...(used.length > 1 ? used.map((n) => h("button.chip" + (n === p ? ".on" : ""), { type: "button", "aria-pressed": String(n === p), onclick: () => { p = n; draw(); } }, pageName(n))) : []));
+    list.replaceChildren(...all.filter((b) => b.page === p).sort((a, b) => a.slot - b.slot).map((b) => h("button.pick-btn" + (b.id === now ? ".on" : ""), { type: "button", title: b.label, "aria-label": b.label,
+      onclick: () => { close(); set(b); } }, tileOf(b))));
+    showThumbs(list);
+  };
+  const close = modal({ title, wide: true, body: h("div.pick-box", tabs, list) });
+  draw();
+}
+
 // Buttons -> Pages…: every page in one list - name it, open it, move it up or
 // down (its buttons, grid and name go with it; go-to-page buttons, timeline
 // clips and sound triggers follow), empty it, add the next one
@@ -1395,11 +1412,11 @@ function editLayout() {
 // and its corner dragged to size it.  Works with a finger as with a mouse.
 let panel = null;                      // the settings open beside the page: {close, dirty, title}
 let selSlot = 0;                       // the place they are for (lit on the grid)
-function dockPanel({ title, body, foot, dirty = () => false, onClose = null, cls = "", stays = false }) {
+function dockPanel({ title, body, foot, dirty = () => false, save = null, onClose = null, cls = "", stays = false }) {
   const box = $("#qb-inspector");
   if (!box) return modal({ title, body, foot, wide: true });
   if (panel) panel.close();
-  const me = { title, dirty, stays, close: () => {
+  const me = { title, dirty, save, stays, close: () => {
     if (panel !== me) return;
     panel = null;
     selSlot = 0;
@@ -1435,9 +1452,15 @@ function leavePanel(all = true) {
   if (p.dirty()) toast(`${p.title}: closed without saving`);
   p.close();
 }
+// changes in the open settings: save them, drop them, or stay
+async function maySwap() {
+  if (!panel || !panel.dirty()) return true;
+  const n = await choiceBox("Save the changes?", { message: `${panel.title} has changes that aren't saved.`, buttons: panel.save ? ["Cancel", "Don't save", "Save"] : ["Cancel", "Don't save"], cancel: 0, primary: panel.save ? 2 : 1 });
+  return n === 2 ? panel.save() : n === 1;
+}
 async function openEditor(slot, b, does = "") {
   if (b && b.kind === "label") { openText(b); return true; }
-  if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return false;
+  if (!(await maySwap())) return false;
   if (panel) panel.close();
   selSlot = slot;
   $$("#qb-grid [data-slot]").forEach((x) => x.classList.toggle("qsel", +x.dataset.slot === slot));
@@ -1467,7 +1490,7 @@ async function resize(b, w, hgt) {
 /** The page of buttons, for what else sets it up: carrying (qbdrag.js), Add
  *  (qbadd.js), the show surface (surface.js). */
 export const desk = {
-  quick, editing: () => editing, locked: () => locked, page: () => page, setPage, pageName, renamePage, spanOf, tileOf, pagePic, openEditor, dockPanel, bare, resize, duplicate,
+  quick, editing: () => editing, locked: () => locked || deskLocked(), deskLocked, page: () => page, setPage, pageName, renamePage, spanOf, tileOf, pagePic, openEditor, dockPanel, bare, resize, duplicate,
   layout: () => layoutOf(page), slots: () => pageSlots(page), span: (b) => (b.at ? b.at.slice(2) : spanOf(b)), places: () => places, openText, pickColour, setFace, face: () => pageFace(page), snap: snapOn, setSnap,
   // the page as it is once the desk has answered (or after a moment, when nothing changed on it)
   next: () => new Promise((ok) => { const t = setTimeout(ok, 700); waiting.push(() => { clearTimeout(t); ok(); }); }),
@@ -1616,7 +1639,7 @@ function editButton(slot, btn, does = "") {
         h("span.qe-note", (COVERS[type].find(([k]) => k === (s.does === "fxkill" ? "estop" : s.does)) || [])[2])) : null,
       row("Name", h("input.qe-name", { type: "text", value: s.label, maxlength: 24, placeholder: autoName(s),
         oninput: (e) => { s.label = e.target.value; body.querySelectorAll(".qe-preview .qline b").forEach((x) => { x.textContent = s.label || autoName(s); }); } })),
-      row("Description", h("input.qe-name", { type: "text", value: s.note, maxlength: 40, placeholder: "optional - shown under the name",
+      row("Second line", h("input.qe-name", { type: "text", value: s.note, maxlength: 40, placeholder: "small, under the name",
         oninput: (e) => { s.note = e.target.value; } })),
     ];
     if (isLook) {
@@ -1731,15 +1754,10 @@ function editButton(slot, btn, does = "") {
     const keyNote = h("span.qe-note", "A letter or digit on the keyboard that plays this button.");
     const playFrom = kids.length;                    // from here: how it plays
     if (shortcutsOn()) kids.push(row("Keyboard key", h("div.chip-row", keyIn, keyNote)));     // (off for now - shortcuts.js)
-    const midiIn = h("input.qe-num.qe-key", { type: "number", min: 0, max: 127, value: s.midi, placeholder: "—",
-      oninput: (e) => { const v = e.target.value; s.midi = v === "" ? "" : Math.max(0, Math.min(127, Math.round(+v))); } });
-    const midiNote = h("span.qe-note", "A pad or key on a MIDI controller. Press Learn, then hit the pad.");
-    const learn = h("button.chip", { onclick: () => learnMidi(learn, midiIn, midiNote, (n) => { s.midi = n; }) }, "Learn");
-    kids.push(row("MIDI note", h("div.chip-row", midiIn, learn, midiNote)));
+    kids.push(row("Pad on a controller", padField({ value: s.midi, set: (n) => { s.midi = n; } })));
     if (!NO_QUANT.has(d)) {
-      kids.push(row("Timing", pickList([[null, [["", "Like the page (On the beat)"], [0, "Straight away"], [1, "On the next beat"], [4, "On the next bar"], [32, "On the next phrase"]]]],
-        s.quant, (v) => { s.quant = v; draw(); }, "Timing"),
-      h("span.qe-note", "When a press takes effect: straight away, or held until the next beat, bar or phrase of the tempo so a strobe hit or a GO lands in time. Like the page: the buttons page's On the beat setting.")));
+      kids.push(row("When it starts", pickList([[null, [["", `${{ 1: "On the next beat", 4: "On the next bar", 32: "On the next phrase" }[quick().quant] || "Straight away"}, like the page`], [0, "Straight away"], [1, "On the next beat"], [4, "On the next bar"], [32, "On the next phrase"]]]],
+        s.quant, (v) => { s.quant = v; draw(); }, "Timing")));
     }
     // behaviour
     if (!ONE_SHOT.has(d)) {
@@ -1792,7 +1810,7 @@ function editButton(slot, btn, does = "") {
     title: btn ? `${btn.label || "Button"} (${(quick().names || {})[page] || page}.${slot})` : `New button (${(quick().names || {})[page] || page}.${slot})`,
     wide: true,
     body,
-    dirty: () => JSON.stringify(toButton(s)) !== was,
+    dirty: () => JSON.stringify(toButton(s)) !== was, save,
     foot: [
       btn ? h("button.btn.icon", { "aria-label": "More for this button", "aria-haspopup": "menu", title: "Duplicate, clear", onclick: (e) => menu(e.currentTarget, [
         { label: "Duplicate", hint: "a copy in the next empty place", run: andThen(async () => (await duplicate(btn)).ok, close) },
@@ -1837,28 +1855,50 @@ function speedMenu(el, b) {
 
 // MIDI learn: wait up to 10 s for a note, from the desk's MIDI input or
 // from a controller on this device (browser MIDI).
+// One pad (or fader) of a controller: which one it is now, Learn to set it by
+// pressing it, × for none; the number itself for who knows it.
+export function padField({ value, set, kind = "note" }) {
+  const fader = kind === "cc", says = fader ? "Fader" : "Pad", box = h("div.pad-field"), note = h("small", { role: "status" });
+  let typing = false;
+  const put = (v) => { value = v; set(v); draw(); };
+  const learn = h("button.btn.small.primary", { type: "button", onclick: () => learnMidi(learn, note, put, kind) }, "Learn");
+  function draw() {
+    const has = value !== "" && value !== null && value !== undefined;
+    const num = h("input.num", { type: "number", min: 0, max: 127, value: has ? value : "", placeholder: "0-127", "aria-label": `${says} number`,
+      oninput: (e) => { const v = e.target.value; value = v === "" ? "" : Math.max(0, Math.min(127, Math.round(+v))); set(value); } });
+    box.replaceChildren(h("div.pad-now" + (has ? ".on" : ""), typing ? num : h("b", has ? `${says} ${value}` : "None"),
+      h("button.link", { type: "button", onclick: () => { typing = !typing; draw(); } }, typing ? "Done" : "Type a number")),
+    has && !typing ? h("button.btn.small.icon.ghost", { type: "button", title: `No ${says.toLowerCase()}`, "aria-label": `No ${says.toLowerCase()}`, onclick: () => { note.textContent = ""; put(""); } }, "×") : null, learn, note);
+  }
+  draw();
+  return box;
+}
+
 async function midiStatus() {
   const d = await post("/api/console/midi", {});
   return (d.result && d.result.midi) || d.midi || {};
 }
-export async function learnMidi(btn, input, note, set, kind = "note") {
+export async function learnMidi(btn, note, set, kind = "note") {
+  if (btn.classList.contains("on")) return;
   const last = kind === "cc" ? "last_cc" : "last_note";
   const st = await midiStatus().catch(() => ({}));
   const desk = st.enabled && st.open;
   if (!desk && !webMidiOn() && webMidiSupported()) await setWebMidi(true);   // a controller on this device
   if (!desk && !webMidiOn()) {
     note.textContent = st.enabled ? `${st.error || "No MIDI device found"} - plug one in, then pick it in Connect → MIDI controllers.`
-      : "MIDI is off on this desk (MIDI_ENABLED in .env), and this browser has no MIDI.";
+      : "No controller yet: switch MIDI on in Connect → MIDI controllers.";
     note.classList.add("warn");
     return;
   }
   const since = (st[last] && st[last].at) || 0;
   let heard = null;
   const off = kind === "cc" ? onCC((ev) => { heard = ev; }) : onNote((ev) => { if (ev.on) heard = ev; });
-  btn.textContent = kind === "cc" ? "Move a fader…" : "Hit a pad…";
   btn.classList.add("on");
-  const end = Date.now() + 10000;
+  note.classList.remove("warn");
+  note.textContent = "";
+  const end = Date.now() + 10000, ask = kind === "cc" ? "Move the fader" : "Hit the pad";
   while (Date.now() < end && btn.isConnected && !heard) {
+    btn.textContent = `${ask}… ${Math.ceil((end - Date.now()) / 1000)}`;
     await new Promise((r) => setTimeout(r, 250));
     if (desk && !heard) {
       const cur = await midiStatus().catch(() => ({}));
@@ -1867,14 +1907,12 @@ export async function learnMidi(btn, input, note, set, kind = "note") {
   }
   off();
   if (heard) {
+    note.textContent = "Got it.";
     set(heard.number);
-    input.value = heard.number;
-    note.textContent = `${kind === "cc" ? "CC" : "Note"} ${heard.number} (channel ${heard.channel})`;
-    note.classList.remove("warn");
   } else if (!desk && !webMidiInputs().length) {
-    note.textContent = "No MIDI controller found on this device.";
+    note.textContent = "No controller found: plug one in, then try again.";
     note.classList.add("warn");
-  }
+  } else note.textContent = "Nothing heard. Try again.";
   btn.textContent = "Learn";
   btn.classList.remove("on");
 }
@@ -1960,11 +1998,13 @@ export function initQuickButtons() {
   }, true);
   // Try it: play the page being set up, then back
   $("#qb-edit").addEventListener("click", async () => {
-    if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return;
+    if (!(await maySwap())) return;
     if (panel) panel.close();
     setSetup(true, !trying);
   });
   on("page", (f) => { if (f.edit !== setup || trying) setSetup(f.edit); });
+  let shut = deskLocked();
+  on("any", () => { if (shut !== deskLocked()) { shut = !shut; setSetup(setup, trying); } });
   $("#qb-add").addEventListener("click", () => openAdd());
   $("#qb-layout").addEventListener("click", editLayout);
   $("#qb-pages-btn").addEventListener("click", editPages);

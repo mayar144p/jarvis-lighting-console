@@ -212,8 +212,8 @@ class CueModesMixin:
                 self._prog_fade = None
                 self._blind_cue = (pb["n"], num)
                 return {"blind": self.blind_public(),
-                        "summary": f"preview: editing cue {num} in cue list {pb['n']} in 3D only - the rig doesn't see it; Record to keep"}
-            return {"blind": self.blind_public(), "summary": "preview: the programmer shows in 3D only"}
+                        "summary": f"Editing cue {num}. The lights don't see it."}
+            return {"blind": self.blind_public(), "summary": "Preview: the lights don't see what you do"}
         if on and _truthy(keep):
             self._blind_live = self._blind_prog = self._blind_cue = None
             return {"blind": self.blind_public(), "summary": "preview applied: the rig has it now"}

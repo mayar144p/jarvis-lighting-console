@@ -241,6 +241,24 @@ await win2.click(".oth-top input");
 await win2.locator(".modal button", { hasText: "Stop letting them in" }).click();
 await win2.waitForFunction(() => { const e = document.querySelector(".modal .oth-top input"); return e && !e.checked; }, null, { timeout: 45000 }).catch(() => {});
 check("switched off: the desk no longer answers the network", (await othersOpen()) && !(await win2.isChecked(".oth-top input")) && (await st("")) !== 401, String(await st("")));
+// the engine stops by itself (a crash in a show): Haze's own window says so and
+// nothing starts by itself; "Start it again" brings the desk back
+if (process.platform !== "win32") {
+  const mine = () => spawnSync("pgrep", ["-P", String(app2.process().pid), "-f", "app/main.py"], { encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean);
+  const seen = app2.waitForEvent("window", { timeout: 15000 }).catch(() => null);
+  for (const pid of mine()) process.kill(+pid, "SIGKILL");
+  const box = await seen;
+  const said = box ? await box.waitForSelector("button.lit", { timeout: 10000 }).then(() => box.evaluate(() => document.body.innerText)).catch((e) => String(e)) : "";
+  check("the engine stopped: Haze's own window says so, with Start it again", /Haze stopped\. The lights hold their last look\./.test(said) && /Start it again/.test(said) && /Close Haze/.test(said), said);
+  if (process.env.SHOTS && box) await box.screenshot({ path: join(process.env.SHOTS, "dk-stopped.png") });
+  await sleep(2500);
+  check("...and it doesn't start by itself", !mine().length, mine().join());
+  if (box) await box.evaluate(() => document.querySelector("button.lit").click()).catch(() => {});
+  let back = false;
+  for (let i = 0; i < 80 && !back; i++) { back = mine().length === 1 && await win2.evaluate(() => /connected/i.test((document.querySelector("#st-feed") || {}).textContent || "")).catch(() => false); if (!back) await sleep(500); }
+  check("...pressed, the desk is back", back);
+  check("...and the window is gone", await app2.evaluate(({ BrowserWindow: W }) => W.getAllWindows().every((w) => !/^data:/.test(w.webContents.getURL()))));
+}
 await app2.evaluate(({ app: a }) => a.quit());
 await sleep(4000);
 try { await app2.close(); } catch { /* already closed */ }

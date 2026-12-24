@@ -68,7 +68,7 @@ function welcome() {
 
 function offerTour() {
   try { if (localStorage.getItem("haze.toured") === "1") return; } catch { return; }
-  toast("New here? HAZE (top left) → Take the tour shows you round in a minute.", "", 6000);
+  toast("New here? A minute shows you round.", "", 9000, { label: "Take the tour", run: () => startTour() });
 }
 
 // ---------------------------------------------------------------- the tours
@@ -154,7 +154,7 @@ export function offerModeTour(mode) {
   } catch { return; }
   if (navigator.webdriver) return;
   const name = { setup: "Set up", program: "Build", live: "Play" }[mode] || mode;
-  toast(`First time in ${name}? HAZE (top left) → Take the tour shows it in a minute.`, "", 6000);
+  toast(`First time in ${name}? A minute shows you round.`, "", 9000, { label: "Take the tour", run: () => startTour() });
 }
 
 /** Called once at boot: the welcome on a desk that's new and empty. */

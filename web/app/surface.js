@@ -7,7 +7,7 @@
 // has ready-made ones; the keys of the one picked are along the foot.
 // Playing never moves anything: Edit is a key of its own, held when the
 // layout is locked.
-import { $, $$, h, menu, pressNow, promptBox, confirmBox, count } from "./ui.js";
+import { $, $$, h, menu, pressNow, promptBox, confirmBox, count, toast } from "./ui.js";
 import { run } from "./actions.js";
 import { on } from "./store.js";
 import { icon } from "./icons.js";
@@ -104,6 +104,7 @@ function playFoot(pages) {
 }
 // Edit: a tap - or, with the layout locked, held for a second
 function editKey() {
+  if (desk.deskLocked()) return keyBtn(".sf-edit.locked", "lock", "Locked", () => toast("The desk is locked: leave full screen, then the padlock, top right"));
   if (!desk.locked()) return keyBtn(".sf-edit", "pen", "Edit", () => desk.setup(true));
   const b = keyBtn(".sf-edit.locked", "lock", "Hold: edit", () => {}, { title: "The layout is locked on this device: hold for a second to unlock it" });
   let t = 0;

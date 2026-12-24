@@ -185,6 +185,8 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .rm-rules :is(h3, p) { margin: 0; }
 .rm-rules h3 { font-size: var(--t); font-weight: 500; }
 .rm-rules .row-btns, .rm-rules .chip-row { flex-wrap: wrap; }
+.rm-rules .chip-row + .chip-row { margin-top: 8px; }
+.rm-rules .chip-row > .k { min-width: calc(28px * var(--ctl)); }
 .mv-aimit { display: grid; gap: 10px; }
 #room-sky { padding-top: 14px; }
 

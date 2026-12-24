@@ -13,6 +13,10 @@ export function offerRecap(rec) {
     { detail: errs ? `${count(errs, "thing")} didn't work` : "nothing failed", kind: errs ? "warn" : "" });
 }
 
+// a thing that didn't work, called by what was pressed
+const DID = [[/^quick/, "A button"], [/^cue|_cue$|^playback|^release/, "A cue"], [/^timeline/, "The timeline"], [/^song/, "A song"], [/^sound/, "Sound"], [/^tempo/, "The tempo"], [/^(prog|set_|select|apply|color|beam|position)/, "A change by hand"],
+  [/show|backup/, "A show file"], [/^(fx|sfx|special|laser|fog)/, "An effect"], [/^media|^pix|^video/, "A picture or film"]];
+const didWhat = (a) => (DID.find(([re]) => re.test(a)) || [0, a.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase())])[1];
 const lasted = (s) => { const m = Math.floor(s / 60); return m < 1 ? `${Math.floor(s)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const nightOf = (k) => { const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/.exec(k);
   return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : k; };
@@ -45,10 +49,10 @@ export async function openRecap(name) {
       hours,
       Object.values(rec.top || {}).some((x) => x && x.length) ? h("div.recap-cols", top("Most used buttons", rec.top && rec.top.buttons), top("Most played cues", rec.top && rec.top.cues), top("Songs", rec.top && rec.top.songs)) : null,
       errs.length ? h("section.recap-bad", h("h3", `${errs.length} thing${errs.length === 1 ? "" : "s"} didn't work`),
-        ...errs.map((e) => h("div", h("small", e.at), h("span", `${e.action.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase())}: ${e.error}`))))
+        ...errs.map((e) => h("div", h("small", e.at), h("span", `${didWhat(e.action)}: ${e.error}`))))
         : h("p.out-ok", "Everything worked."));
   const copy = rec ? h("button.btn", { onclick: () => {
-    const text = [...(rec.lines || []), ...errs.map((e) => `${e.at} ${e.action}: ${e.error}`)].join("\n");
+    const text = [...(rec.lines || []), ...errs.map((e) => `${e.at} ${didWhat(e.action)}: ${e.error}`)].join("\n");
     navigator.clipboard && navigator.clipboard.writeText(text).then(() => toast("Copied", "ok"));
   } }, "Copy as text") : null;
   const close = modal({ title: "The night's recap", body, wide: true,

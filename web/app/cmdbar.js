@@ -70,7 +70,7 @@ const ACTIONS = [
   { t: "Starter looks…", k: "starter looks ready-made ideas looks for my lights", run: () => lazy("./starters.js", "openStarters") },
   { t: "Choose a room…", k: "ready-made room template club warehouse theatre outdoor walls brick make room", run: () => lazy("./roomdialog.js", "openRoomDialog") },
   { t: "Shape and size of the room…", k: "room shape make room size walls draw floor plan", run: () => lazy("./roomdialog.js", "openRoomDialog", "shape") },
-  { t: "Clear the venue to start again…", danger: true, k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
+  { t: "Empty the room…", danger: true, k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
   { t: "Add truss…", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => lazy("./rigdialog.js", "openRigShapes") },
   { t: "Rigging report…", k: "rigging report weight load points kg parts list truss", run: () => lazy("./rigdialog.js", "openRigReport") },
   { t: "Find nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
@@ -203,15 +203,26 @@ function span(list) {
   return n.join(", ");
 }
 
+// the name nearest to a colour ("red", never "#ff3b30")
+function colourName(hex) {
+  const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), want = rgb(hex);
+  if (want.some(Number.isNaN)) return hex;
+  const far = (k) => rgb(TINT[k]).reduce((sum, v, i) => sum + (v - want[i]) ** 2, 0);
+  return Object.keys(TINT).reduce((a, k) => (far(k) < far(a) ? k : a));
+}
+
 function describe(step) {
   const p = step.params || {};
   switch (step.action) {
-    case "select_heads": return `select ${p.heads ? span(p.heads) : p.head + (p.head_end ? "–" + p.head_end : "")}`;
-    case "select_all": return "select all";
-    case "select_group": return `select group ${p.group ?? p.n}`;
-    case "set_colour": return `colour ${Object.keys(TINT).find((k) => TINT[k] === String(p.hex).toLowerCase()) || p.hex}`;
-    case "set_intensity": return `intensity ${p.level}%`;
-    case "set_attr_range": return p.clear ? `release ${p.attribute}` : `${p.attribute} ${p.value}${p.unit === "degree" ? "°" : ""}`;
+    case "select_heads": {
+      const all = p.heads ? span(p.heads) : p.head + (p.head_end ? "–" + p.head_end : "");
+      return `${/\D/.test(all) ? "lights" : "light"} ${all}`;
+    }
+    case "select_all": return "all lights";
+    case "select_group": return `group ${p.group ?? p.n}`;
+    case "set_colour": return colourName(String(p.hex));
+    case "set_intensity": return `${p.level}%`;
+    case "set_attr_range": if (p.attribute === "dimmer" && !p.clear) return `${p.value}%`; return p.clear ? `release ${p.attribute}` : `${p.attribute} ${p.value}${p.unit === "degree" ? "°" : ""}`;
     case "set_position": return `aim ${p.pan ?? "–"} / ${p.tilt ?? "–"}`;
     case "cue_go": return `GO${p.cue ? " cue " + p.cue : ""}`;
     default: return step.action.replace(/_/g, " ");
@@ -302,7 +313,10 @@ function refresh() {
         const d = await post("/api/console", { action: "run_command", params: { text, dry: true } });
         const r = d.result || {};
         if ($("#cmd-input").value !== text) return;
-        const steps = (r.steps || []).map((s) => describe(s)).join("  →  ");
+        // "Lights 1–4 to 50%", "All lights to red, 70%"
+        const said = (r.steps || []).map((s) => describe(s)), who = /^select_/.test(((r.steps || [])[0] || {}).action || "");
+        const line = who && said.length > 1 ? `${said[0]} to ${said.slice(1).join(", ")}` : said.join(", ") + (who ? " picked" : "");
+        const steps = line && line[0].toUpperCase() + line.slice(1);
         lastPreview = h("div.cmd-out" + (r.ok ? "" : ".bad"), r.ok ? (steps || r.summary || "ok") : (r.error || "").split("\n")[0]);
         render(text);
       } catch (e) { /* preview only */ }

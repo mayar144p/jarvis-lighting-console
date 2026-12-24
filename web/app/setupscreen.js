@@ -295,7 +295,7 @@ function paintInspector(box) {
     mode.onchange = async () => {
       const want = mode.value;
       if (want === hd.mode) return;
-      const ok = await confirmBox("Change mode", `Patch light ${n} in the “${want}” mode? Set the real light to the same mode in its own menu - the address may move.`, { ok: "Change mode" });
+      const ok = await confirmBox(`Use “${want}”?`, "Then set the same mode in the menu on the light itself. Its address may move.", { ok: "Use it" });
       if (ok) run("change_type", { heads: [n], fixture_id: found.id, mode: want }, { toast: true });
       else mode.value = hd.mode;
     };

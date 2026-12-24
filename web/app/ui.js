@@ -57,13 +57,15 @@ export const plain = (text) => String(text).replace(/(\d+) ([a-z]+)\(s\)/gi, (_,
 /** "1 light", "4 lights". */
 export const count = (n, word) => `${n} ${word}${+n === 1 ? "" : "s"}`;
 
-export function toast(text, kind = "", ms = 2600) {
+/** `action`: {label, run} - the one thing to do about it, on the message. */
+export function toast(text, kind = "", ms = 2600, action = null) {
   text = plain(text);
   const box = $("#toasts");
   // the same words already showing: one toast, kept a little longer
-  const same = [...box.children].find((x) => x.textContent === String(text));
+  const same = [...box.children].find((x) => x.dataset.says === String(text));
   if (same) { clearTimeout(same._t); same._t = setTimeout(() => same.remove(), kind === "bad" ? Math.max(ms, 5000) : ms); return; }
-  const t = h("div.toast" + (kind ? "." + kind : ""), text);
+  const t = h("div.toast" + (kind ? "." + kind : ""), { dataset: { says: String(text) } }, text,
+    action ? h("button.btn.small", { type: "button", onclick: () => { t.remove(); action.run(); } }, action.label) : null);
   box.append(t);
   while (box.children.length > 3) box.firstChild.remove();
   t._t = setTimeout(() => t.remove(), kind === "bad" ? Math.max(ms, 5000) : ms);
@@ -181,7 +183,7 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
   });
 }
 
-export function promptBox(title, label, value = "", { ok = "OK", placeholder = "", big = false } = {}) {
+export function promptBox(title, label, value = "", { ok = "OK", placeholder = "", big = false, note = "" } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const input = h("input" + (big ? ".big-code" : ""), { type: "text", value, placeholder, autocomplete: "off", spellcheck: "false", style: { width: "100%" } });
@@ -189,7 +191,7 @@ export function promptBox(title, label, value = "", { ok = "OK", placeholder = "
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(input.value.trim()); });
     const close = modal({
       title,
-      body: h("label.field", h("span", label), input),
+      body: note ? h("div.small-win", h("label.field", h("span", label), input), h("p.muted.small", note)) : h("label.field", h("span", label), input),
       foot: [
         h("button.btn", { onclick: () => finish(null) }, "Cancel"),
         h("button.btn.primary", { onclick: () => finish(input.value.trim()) }, ok),
@@ -213,6 +215,7 @@ export function menu(anchor, items) {
     if (it === "-") { box.append(h("hr")); return; }
     if (!it) return;
     if (it.head) { box.append(h("h3", it.head)); return; }
+    if (it.el) { box.append(it.el); return; }                 // something drawn: a switch, pictures to choose by
     // a menu inside the menu takes its place, with a way back at the top
     const go = it.sub ? () => {
       fill([{ label: it.label.replace(/…$/, ""), back: true, keep: true, run: () => { fill(items); place(); } }, "-", ...it.sub]);

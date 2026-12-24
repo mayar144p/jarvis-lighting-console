@@ -308,14 +308,12 @@ class ShowMixin:
                 self.autosave_path.replace(self.autosave_path.with_suffix(".broken.json"))
             except OSError:
                 pass
-            self._log("restore_autosave", False, f"the autosave could not be read and was kept aside: {exc}"[:200])
+            self._log("restore_autosave", False, f"the autosave could not be read and was kept as {self.autosave_path.with_suffix('.broken.json').name}: {exc}"[:200])
             # said on screen once, not only in the log
             self.boot_notice = {
-                "id": "autosave_broken", "title": "The last session couldn't be restored",
-                "text": "The desk's autosave couldn't be read (a power cut while it was saving, say), so the desk "
-                        "started empty. Nothing was deleted: the file was kept as "
-                        f"{self.autosave_path.with_suffix('.broken.json').name} in the data folder. "
-                        "Open a saved show (the show's name, top left) to carry on."}
+                "id": "autosave_broken", "title": "The last session didn't open",
+                "text": "Haze starts empty. Your saved shows are all here.",
+                "file": self.autosave_path.with_suffix(".broken.json").name}
             return False
         return True
 

@@ -5,8 +5,10 @@ import { finishPicker } from "./finishes.js";
 import { outlineOf } from "/js/stage/venue.js";
 import { state } from "./store.js";
 import { run, select } from "./actions.js";
-import { h } from "./ui.js";
+import { count, h } from "./ui.js";
+import { icon } from "./icons.js";
 import { sheet } from "./arrangepanel.js";
+import { drawn } from "./itemform.js";
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -29,7 +31,8 @@ function nearOnRig(r, p) {
   return { q, d: Math.hypot(q.x - p.x, q.z - p.z), t };
 }
 
-/** Everything the check finds: [{kind, text, head|id, fix?}]. */
+/** Everything the check finds: [{kind, what, text, head|id, fix?}] - `what`
+ *  is the light or the truss, `text` what is wrong with it. */
 export function checkPlot(stage) {
   const v = (state.snap && state.snap.venue) || (stage.built && stage.built.venue) || {};
   const room = v.room || {};
@@ -37,7 +40,8 @@ export function checkPlot(stage) {
   const pts = outlineOf(v.room ? v : null) || [];
   const rigs = (v.rigging || []).filter((r) => !r.bend);
   const st = v.stage;
-  const name = (inst) => `${inst.head}${inst.data.name ? ` (${inst.data.name})` : ""}`;
+  // "Light 11 · MAC Aura": a name that ends in the light's number says it once
+  const name = (inst) => [`Light ${inst.head}`, (inst.data.name || "").replace(new RegExp(`\\s*#?${inst.head}$`), "")].filter(Boolean).join(" · ");
   const lights = [...stage.fixtures.values()];
   let dark = 0;
   for (const inst of lights) {
@@ -47,11 +51,11 @@ export function checkPlot(stage) {
       const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
       const x = Math.max(Math.min(...xs) + 0.4, Math.min(Math.max(...xs) - 0.4, p.x));
       const z = Math.max(Math.min(...zs) + 0.4, Math.min(Math.max(...zs) - 0.4, p.z));
-      out.push({ kind: "outside", head: inst.head, text: `Light ${name(inst)} is outside the room`,
+      out.push({ kind: "outside", head: inst.head, what: name(inst), text: "It is outside the room",
         fix: ["Bring it in", () => run("place_many", { moves: [{ head: inst.head, x: r2(x), y: r2(p.y), z: r2(z) }] }, { toast: true })] });
     }
     if (room.height && room.ceiling !== "none" && p.y > room.height + 0.05) {
-      out.push({ kind: "ceiling", head: inst.head, text: `Light ${name(inst)} is above the ceiling (${r2(p.y)} m, the room is ${room.height} m)`,
+      out.push({ kind: "ceiling", head: inst.head, what: name(inst), text: `It is ${r2(p.y - room.height)} m above the ceiling`,
         fix: ["Bring it down", () => run("place_many", { moves: [{ head: inst.head, x: r2(p.x), y: r2(room.height - 0.4), z: r2(p.z) }] }, { toast: true })] });
     }
     // (standing on the floor, the stage or a riser is fine: not hung is
@@ -67,19 +71,19 @@ export function checkPlot(stage) {
       const fix = best && best.d < 2
         ? [`Hang it on ${best.r.name || best.r.id}`, () => run("place_many", { moves: [{ head: inst.head, x: r2(best.q.x), y: r2(best.q.y - 0.3), z: r2(best.q.z) }], rig: best.r.id }, { toast: true })]
         : null;
-      out.push({ kind: "floating", head: inst.head, text: `Light ${name(inst)} is ${r2(p.y)} m up but not on any truss or pipe`, fix });
+      out.push({ kind: "floating", head: inst.head, what: name(inst), text: `It is ${r2(p.y)} m up, but not on a truss or a pipe`, fix });
     }
     const b = inst.beams && inst.beams.find((x) => x.reach && x.hitN);
     if (!b) dark++;
     else if (b.reach < 1.2 && Math.abs(b.hitN.y) < 0.5) {
-      out.push({ kind: "wall", head: inst.head, text: `Light ${name(inst)} points into a wall ${r2(b.reach)} m away` });
+      out.push({ kind: "wall", head: inst.head, what: name(inst), text: `It points into a wall ${r2(b.reach)} m away` });
     }
   }
   // two lights in the same place
   for (let i = 0; i < lights.length; i++) {
     for (let j = i + 1; j < lights.length; j++) {
       if (lights[i].holder.position.distanceTo(lights[j].holder.position) < 0.15) {
-        out.push({ kind: "overlap", head: lights[j].head, text: `Lights ${lights[i].head} and ${lights[j].head} are in the same place` });
+        out.push({ kind: "overlap", head: lights[j].head, what: name(lights[j]), text: `It is in the same place as light ${lights[i].head}` });
       }
     }
   }
@@ -91,55 +95,70 @@ export function checkPlot(stage) {
         .some(([x, , z]) => x > x0 && x < x1 && z > z0 && z < z1);
       const need = st.height + 2;
       if (over && low < need - 0.01) {
-        out.push({ kind: "headroom", id: r.id, text: `${r.name || r.id} is ${r2(low)} m up over the stage: under ${r2(need)} m (stage + 2 m) people hit it`,
+        out.push({ kind: "headroom", id: r.id, what: r.name || "A truss", text: `It is ${r2(low)} m up over the stage: under ${r2(need)} m people walk into it`,
           fix: [`Raise to ${r2(need)} m`, () => run("rig_trim", { id: r.id, trim: r2(need) }, { toast: true })] });
       }
     }
     if (room.height && room.ceiling !== "none" && Math.max(r.a[1], r.b[1]) > room.height + 0.05) {
-      out.push({ kind: "ceiling", id: r.id, text: `${r.name || r.id} goes through the ceiling`,
-        fix: ["Hang it under the ceiling", () => run("venue_rig", { id: r.id, ceiling: true }, { toast: true })] });
+      out.push({ kind: "ceiling", id: r.id, what: r.name || "A truss", text: "It goes through the ceiling",
+        fix: ["To the ceiling", () => run("venue_rig", { id: r.id, ceiling: true }, { toast: true })] });
     }
   }
   return { problems: out, dark, lights: lights.length };
 }
 
-const KIND = { outside: "Outside", ceiling: "Ceiling", floating: "Not hung", wall: "Into a wall", overlap: "Same place", headroom: "Headroom" };
-
-/** Plot check: the list, each with Show and Fix; checks again after a fix. */
+/** Plot check: a card for each light or truss with everything wrong with it,
+ *  a fix where there is one, and Show; it checks again after a fix. */
 export function openPlotCheck(stage, editor) {
-  const list = h("div.pc-list");
-  const sum = h("p.small");
+  const box = h("div.pc");
   const draw = () => {
     const { problems, dark, lights } = checkPlot(stage);
-    sum.textContent = !lights ? "There are no lights to check yet."
-      : problems.length ? `${problems.length} thing${problems.length === 1 ? "" : "s"} to look at.`
-        : "Nothing wrong: every light is in the room, hung, and clear of the walls.";
-    if (dark) sum.textContent += ` (${dark} light${dark === 1 ? " is" : "s are"} dark, so where ${dark === 1 ? "it points" : "they point"} isn't checked.)`;
-    list.replaceChildren(...problems.map((p) => h("div.pc-row",
-      h("span.pc-kind", KIND[p.kind] || p.kind),
-      h("span.pc-text", p.text),
-      h("span.pc-btns",
-        h("button.btn.small.ghost", { onclick: () => {
-          if (p.head) { select([p.head]); stage.frame([p.head]); } else if (editor) { editor.select({ type: "item", id: p.id }); editor.frameRigById(p.id); }
-        } }, "Show"),
-        p.fix ? h("button.btn.small", { onclick: async () => { await p.fix[1](); setTimeout(draw, 500); } }, p.fix[0]) : null))));
+    const of = new Map();                      // one card a thing, whatever is wrong with it
+    for (const p of problems) {
+      const k = p.head ? `l${p.head}` : `r${p.id}`;
+      of.set(k, [...(of.get(k) || []), p]);
+    }
+    const unseen = dark ? h("p.muted.small", `${dark === 1 ? "One light is" : `${dark} lights are`} dark, so where ${dark === 1 ? "it points" : "they point"} isn't checked.`) : null;
+    if (!problems.length) {
+      box.replaceChildren(h("div.pc-well" + (lights ? "" : ".none"), icon(lights ? "thumbup" : "bulb"), h("div", h("b", lights ? "All well" : "No lights yet"),
+        h("p", lights ? "Every light is in the room, hung, and clear of the walls." : "Put your lights in the room, then check it."), unseen)));
+      return;
+    }
+    box.replaceChildren(h("b.pc-sum", `${count(of.size, "thing")} to look at`), ...[...of.values()].map((list) => {
+      const p = list[0], fixes = list.filter((x) => x.fix);
+      return h("div.pc-row", h("b", p.what), ...list.map((x) => h("span.pc-text", x.text)),
+        h("div.pc-btns", ...fixes.map((x) => h("button.btn.small", { onclick: async () => { await x.fix[1](); setTimeout(draw, 500); } }, x.fix[0])),
+          h("button.btn.small.ghost", { onclick: () => {
+            if (p.head) { select([p.head]); stage.frame([p.head]); } else if (editor) { editor.select({ type: "item", id: p.id }); editor.frameRigById(p.id); }
+          } }, "Show")));
+    }), ...(unseen ? [unseen] : []));
   };
   draw();
   const close = sheet({
     title: "Check the plot",
-    body: h("div.pc", sum, list),
+    body: box,
     foot: [h("button.btn", { onclick: draw }, "Check again"), h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
     wide: true,
   });
 }
 
 // ------------------------------------------------------------ set-up
+// each step: its name, one line, and the ways to do it [drawing, name, tool, what it means]
 const STEPS = [
-  { t: "The room", d: "Choose a ready-made room by its picture, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), trace a floor plan (a picture, PDF or DXF), or bring in a 3D model of the room (SketchUp's .dae, .glb, .obj, .stl)." },
-  { t: "Stage and DJ", d: "Put in the stage deck and the DJ booth, then say which way round the room is: where the DJ stands and which way the crowd is." },
-  { t: "Rigging", d: "Draw the trusses and pipes (two clicks, at their height), use the rigging library for frames and circles, or drop in a pod you saved." },
-  { t: "Lights", d: "Drag lights from the list of lights onto a truss in the plan: they hang along it 50 cm apart. Drag them in the plan to move them; arrow keys nudge." },
-  { t: "Check", d: "Look for lights outside the room or not hung, trusses too low over the stage, and lights pointing into walls." },
+  ["The room", "Pick a room like yours, or draw it.", [
+    ["library", "Choose a room", "templates", "Ready-made rooms, picked by picture"], ["walls", "Draw the walls", "walls", "Click the corners on the plan; type a length for an exact wall"],
+    ["dim", "Type its size", "room", "How wide, deep and high"], ["plan", "Trace a floor plan", "plan", "A picture, a PDF or a CAD drawing (DXF)"],
+    ["photo", "Photo or sketch", "photo", "The Copilot reads it and builds the room"], ["model", "3D model", "model", "SketchUp (.dae), .glb, .obj or .stl"]]],
+  ["Stage and DJ", "Put them in, then say which way round the room is.", [
+    ["stage", "Add the stage", "stage", "8 × 4 m, 60 cm high: change it after"], ["dj_booth", "Add the DJ booth", "booth", "Then drag it to where it stands"],
+    ["round", "Which way round", "whichWay", "Where the DJ stands, and which way the crowd is"]]],
+  ["Truss and pipes", "Draw them where they hang, or take a ready shape.", [
+    ["truss", "Draw a truss", "truss", "Two clicks: where it starts and where it ends"], ["pipe", "Draw a pipe", "pipe", "Two clicks: where it starts and where it ends"],
+    ["ring", "Corner, circle, frame", "rigging", "Truss in a shape, each as a picture"], ["more", "Everything else", "add", "Stands, towers, ladders, and the trusses you saved"]]],
+  ["Lights", "Drag them from the list onto a truss in the plan: they hang along it, 50 cm apart.", [
+    ["point", "Show me on the plan", "lights", "Opens the plan; drag lights in it to move them"]]],
+  ["Check", "Find what is outside the room, not hung, too low, or pointing into a wall.", [
+    ["check", "Check the plot", "check", "Each thing found has a fix"]]],
 ];
 
 /** Set the room up step by step: each step opens the tools for it; the
@@ -147,33 +166,21 @@ const STEPS = [
 export function openSetup(tools) {
   let step = 0;
   try { step = Math.min(STEPS.length - 1, +localStorage.getItem("haze.setupStep") || 0); } catch (e) { /* first time */ }
-  const nav = h("ol.su-steps");
-  const body = h("div.su-body");
-  let close = null;
-  const go = (fn) => () => { close(); fn(); };
-  const acts = [
-    [["Choose a room…", tools.templates], ["Draw the walls…", tools.walls], ["Room size…", tools.room], ["Trace a floor plan…", tools.plan],
-      ["From a photo or sketch…", tools.photo], ["3D model of the room…", tools.model]],
-    [["Add the stage", tools.stage], ["Add the DJ booth", tools.booth], ["Which way round…", tools.whichWay]],
-    [["Draw a truss…", tools.truss], ["Draw a pipe…", tools.pipe], ["Rigging library…", tools.rigging], ["Add…", tools.add]],
-    [["Show me", tools.lights]],
-    [["Check the plot…", tools.check]],
-  ];
+  const nav = h("ol.su-steps"), body = h("div.su-body");
+  const back = h("button.btn", { onclick: () => { step = Math.max(0, step - 1); draw(); } }, "Back");
+  const next = h("button.btn.primary", { onclick: () => { if (step < STEPS.length - 1) { step++; draw(); } else close(); } });
   const draw = () => {
     try { localStorage.setItem("haze.setupStep", String(step)); } catch (e) { /* private */ }
-    nav.replaceChildren(...STEPS.map((s, i) => h("li" + (i === step ? ".on" : i < step ? ".done" : ""), { onclick: () => { step = i; draw(); } }, s.t)));
-    body.replaceChildren(h("h3", `${step + 1}. ${STEPS[step].t}`), h("p", STEPS[step].d),
-      h("div.row-btns", ...acts[step].map(([l, fn], i) => h(i ? "button.btn" : "button.btn.primary", { onclick: go(fn) }, l))));
+    const [title, says, ways] = STEPS[step];
+    nav.replaceChildren(...STEPS.map(([t], i) => h("li" + (i === step ? ".on" : i < step ? ".done" : ""),
+      h("button", { type: "button", title: t, "aria-label": `Step ${i + 1}: ${t}`, "aria-current": i === step ? "step" : null, onclick: () => { step = i; draw(); } }, i < step ? "✓" : String(i + 1)))));
+    body.replaceChildren(h("h3", title), h("p", says),
+      h("div.arr-grid", ...ways.map(([pic, name, tool, tip]) => h("button.lib-tile", { type: "button", title: tip, onclick: () => { close(); tools[tool](); } }, drawn(pic), h("span", name)))));
+    back.disabled = step === 0;
+    next.textContent = step < STEPS.length - 1 ? `Next: ${STEPS[step + 1][0]}` : "Done";
   };
+  const close = sheet({ title: "Set up the room", body: h("div.su", nav, body), foot: [back, h("span.grow"), next] });
   draw();
-  close = sheet({
-    title: "Set up the room",
-    body: h("div.su", nav, body),
-    foot: [h("button.btn", { onclick: () => { step = Math.max(0, step - 1); draw(); } }, "Step before"), h("span.grow"),
-      h("button.btn", { onclick: () => { if (step < STEPS.length - 1) { step++; draw(); } else close(); } }, "Next step"),
-      h("button.btn.primary", { onclick: () => close() }, "Close")],
-    wide: true,
-  });
 }
 
 // ------------------------------------------------------------ settings

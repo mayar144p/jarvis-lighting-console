@@ -366,7 +366,7 @@ const STEPS = [
   ["21b-show-menu-in-out", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.locator(".menu .mi-sub").first().click(); await p.waitForTimeout(300); }],
   ["23-views-menu", async (p) => { await closeAll(p); await p.click("#vis-camera"); await p.waitForTimeout(300); }],
   // (zones, lights only and the crowd are under the 3D's Show ▾)
-  ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("The crowd…")'); await p.waitForTimeout(300); }],
+  ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu .mi-more'); await p.waitForTimeout(300); }],
   ["25-zones", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("Zones")'); await p.waitForTimeout(500); }],
   ["26-arrange-add", arrTab("add"), { click: "#arr-tab", again: arrTab("add") }],
   // (Arrange's own pages open in its panel, beside the room)

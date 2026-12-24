@@ -1515,7 +1515,8 @@ const keptShapes = new Map();
 
 /** Build the 3D model for one head from its physical description. */
 export function buildFixture(body, family = "") {
-  const b = body || { type: "generic", style: { body: "#26282c", accent: "#9aa4b2", finish: "matte" }, cells: 1 };
+  const plain = { body: "#26282c", accent: "#9aa4b2", finish: "matte" };
+  const b = body ? { ...body, style: body.style || plain } : { type: "generic", style: plain, cells: 1 };
   const fam = family.toLowerCase();
   const make = b.heads > 1 && b.moving ? (bb) => multiHead(bb, b.heads) : (BUILDERS[b.type] || BUILDERS.generic);
   const sk = make({ ...b, v: variantOf(family), family: family.replace(/^\s*generic\s+/i, "") }, fam);

@@ -241,10 +241,10 @@ const bindText = (b) => [b.key && shortcutsOn() ? `${b.key.toUpperCase()}` : "",
 // one for Flash, a MIDI fader (CC) for its level.  Learn listens for the
 // next pad or fader moved.
 export async function openBind(n) {
-  const { learnMidi, RESERVED } = await import("./quickbuttons.js");
+  const { padField, RESERVED } = await import("./quickbuttons.js");
   const pb = allPbs().find((p) => p.n === n) || {};
   const s = { key: "", go: "", flash: "", fader: "", swop: false, ...(pb.bind || {}) };
-  const note = h("p.muted.small", "Learn listens for 10 seconds: hit the pad or move the fader.");
+  const note = h("small", "a key on the keyboard");
   const keyIn = h("input.qe-num.qe-key", { type: "text", maxlength: 1, value: s.key, placeholder: "none",
     oninput: (e) => {
       const k = e.target.value.toLowerCase();
@@ -252,23 +252,18 @@ export async function openBind(n) {
       e.target.value = s.key;
       note.textContent = k && !s.key ? `“${k}” is one of the desk's own keys - pick another` : "Press the key: GO on this cue list.";
     } });
-  const num = (field, kind) => {
-    const inp = h("input.qe-num.qe-key", { type: "number", min: 0, max: 127, value: s[field] ?? "", placeholder: "—",
-      oninput: (e) => { const v = e.target.value; s[field] = v === "" ? "" : Math.max(0, Math.min(127, Math.round(+v))); } });
-    const learn = h("button.chip", { onclick: () => learnMidi(learn, inp, note, (v) => { s[field] = v; }, kind) }, "Learn");
-    return h("div.chip-row", inp, learn);
-  };
-  const row = (label, el, help) => h("div.bind-row", h("label", label), el, h("small.muted", help));
+  const row = (pic, label, help, el) => h("div.bind-row", icon(pic), h("div", h("b", label), typeof help === "string" ? h("small", help) : help), el);
+  const pad = (field, kind) => padField({ value: s[field] ?? "", set: (v) => { s[field] = v; }, kind });
   const close = modal({
-    title: `${listName(pb)}: ${shortcutsOn() ? "keys and MIDI" : "MIDI"}`,
+    title: `${listName(pb)} on a controller`,
     body: h("div.bind-box",
-      shortcutsOn() ? row("GO key", keyIn, "a key on the keyboard") : null,
-      row("GO pad", num("go", "note"), "a MIDI note"),
-      row("Flash pad", num("flash", "note"), s.swop ? "held: this one alone (Swop)" : "held: full"),
-      row("Fader", num("fader", "cc"), "a MIDI fader or knob (CC)"),
-      note),
+      shortcutsOn() ? row("button", "GO key", note, keyIn) : null,
+      row("go", "GO", "The next cue", pad("go", "note")),
+      row("flash", "Flash", s.swop ? "Hold the pad: this list alone" : "Hold the pad: this list at full", pad("flash", "note")),
+      row("sliders", "Its fader", "A fader or knob for how bright", pad("fader", "cc"))),
     foot: [
-      h("button.btn", { onclick: () => { run("playback_bind", { playback: n, swop: s.swop }, { toast: true }); close(); } }, "Clear all"),
+      h("button.btn", { onclick: () => { run("playback_bind", { playback: n, swop: s.swop }, { toast: true }); close(); } }, "Clear all"), h("span.grow"),
+      h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: () => { run("playback_bind", { playback: n, ...s }, { toast: true }); close(); } }, "Save"),
     ],
   });

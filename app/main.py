@@ -439,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
         """Serve a static file; `no-cache` + ETag so clients revalidate.
         `fill`: placeholders replaced in the text (the desk's name)."""
         if not path.is_file():
-            self._json({"error": "not found"}, 404)
+            self._lost(404, "not found")
             return
         data = path.read_bytes()
         if fill:
@@ -466,6 +466,19 @@ class Handler(BaseHTTPRequestHandler):
         self._security_headers()
         self.end_headers()
         self.wfile.write(data)
+
+    _LOST = {404: ("This page isn't here", "The address is old, or has a typing mistake in it."),
+             401: ("This desk asks for its code", "Open the remote and type the code the desk shows."),
+             403: ("This page isn't here", "The desk doesn't show this address.")}
+
+    def _lost(self, status: int, error: str) -> None:
+        """No such page, or not without the code: a page for a person at a browser, JSON for a program."""
+        page = config.WEB / "lost.html"
+        if self.command != "GET" or "text/html" not in (self.headers.get("Accept") or "") or not page.is_file():
+            self._json({"error": error}, status)
+            return
+        title, says = self._LOST[status]
+        self._file(page, status=status, fill={"{{TITLE}}": title, "{{SAYS}}": says})
 
     def _security_headers(self) -> None:
         """Headers on every response (200 and 304 alike)."""
@@ -544,8 +557,7 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def _deny(self) -> None:
-        self._json({"error": "unauthorised - set CONSOLE_TOKEN in .env, "
-                            "or bind to 127.0.0.1"}, 401)
+        self._lost(401, "unauthorised - set CONSOLE_TOKEN in .env, or bind to 127.0.0.1")
 
     # -- routing ---------------------------------------------------------
     def do_GET(self) -> None:
@@ -607,7 +619,7 @@ class Handler(BaseHTTPRequestHandler):
         candidate = (config.WEB / route.lstrip("/")).resolve()
         if config.WEB.resolve() in candidate.parents or candidate == config.WEB.resolve():
             return self._file(candidate)
-        self._json({"error": "forbidden"}, 403)
+        self._lost(403, "forbidden")
 
     def do_POST(self) -> None:
         url = urlparse(self.path)

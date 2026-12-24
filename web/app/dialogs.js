@@ -11,7 +11,7 @@ import { dropZone } from "./dropzone.js";
 import { icon } from "./icons.js";
 import { openAddDialog } from "./addlights.js";
 import { shortcutsOn } from "./shortcuts.js";
-import { lightFace } from "./lightwin.js";
+import { lightFace, roleWord } from "./lightwin.js";
 
 export { openAddDialog };
 export { openCueDialog, openCueList } from "./cuedialogs.js";
@@ -61,23 +61,27 @@ export async function openProfileEditor(hd) {
   if (prof.error) { toast(prof.error, "bad"); return; }
   const m = (prof.modes || []).find((x) => x.name === hd.mode) || (prof.modes || [])[0];
   if (!m) return;
+  // (a light with several heads has a Pan and a Tilt for each: which one)
+  const heads = {}, many = {};
+  for (const r of m.roles) if (r && /^(pan|tilt)/.test(r.role || "")) many[r.role] = (many[r.role] || 0) + 1;
   const rows = m.channels.map((label, i) => {
     const role = m.roles[i] || {};
+    const nth = many[role.role] > 1 ? `, head ${(heads[role.role] = (heads[role.role] || 0) + 1)}` : "";
     const input = h("input", { type: "text", value: label, style: { width: "100%" } });
     input.addEventListener("change", async () => {
       const d = await post("/api/fixtures/channel", { mode_id: m.id, channel: i + 1, label: input.value }).catch((e) => ({ error: e.message }));
       if (d.error) toast(d.error, "bad"); else toast(`Channel ${i + 1} is now ${d.role || input.value}`, "ok");
     });
     return h("tr", h("td.mono", i + 1), h("td", input),
-      h("td" + (role.controllable ? "" : ".raw"), role.role || ""),
+      h("td" + (role.controllable ? "" : ".raw"), roleWord(role.role) + nth),
       h("td.mono", role.min ?? ""), h("td.mono", role.max ?? ""));
   });
   modal({
     title: `What each channel does: ${prof.model}`, wide: true,
-    body: h("div.lw", h("aside", lightFace(hd, m.name)),
+    body: h("div.lw", h("aside", lightFace(hd, m.name === hd.mode ? "" : m.name)),
       h("div.lw-main", h("p.lw-q", "Call a channel what it does, and it gets its control: “Zoom”, “Shutter”, “Colour wheel”."),
-        h("p.muted.small", "Amber: no control for it yet. This is for every light of this model."),
-        h("table.chan-table", h("thead", h("tr", h("th", "Channel"), h("th", "Name"), h("th", "Control"), h("th", "From"), h("th", "To"))), h("tbody", ...rows)))),
+        h("p.muted.small", "Where it says “Nothing yet”, Haze has no control for the channel: give it a clearer name. This is for every light of this model."),
+        h("table.chan-table", h("thead", h("tr", h("th", "Channel"), h("th", "What it is"), h("th", "What Haze uses it for"), h("th", "From"), h("th", "To"))), h("tbody", ...rows)))),
   });
 }
 
@@ -175,7 +179,7 @@ export async function openBackupRestore() {
   const r = await run("backup_shows", {}, { silentError: true });
   if (!r.ok) return;
   if (!r.on) {
-    if (await confirmBox("No backup folder yet", "Choose where every saved show is copied - a OneDrive or Dropbox folder, or a USB stick - in Settings → Show backups.", { ok: "Open Settings" })) {
+    if (await confirmBox("No backup folder yet", "Pick a folder first: OneDrive, Dropbox or a USB stick. Every show you save is copied there.", { ok: "Choose a folder…" })) {
       import("./settings.js").then((m) => m.openSettingsAt("backup"));
     }
     return;
@@ -195,7 +199,7 @@ export async function openBackupRestore() {
 }
 
 async function openShowFile(name) {
-  if (!(await confirmBox("Open show", `Open “${name}”? The current patch, cues and palettes are replaced (the autosave keeps what you had until the next change).`, { ok: "Open" }))) return false;
+  if (!(await confirmBox("Open show", `Open “${name}”? It takes the place of the show on the desk now${(state.snap && state.snap.show_file) ? `, “${state.snap.show_file}”. Save that first if you want your last changes.` : ", which has no name yet: save it first if you want to keep it."}`, { ok: "Open" }))) return false;
   const d = await post("/api/console/load", { name }).catch((e) => ({ error: e.message }));
   const r = d.result || {};
   if (d.error || !r.ok) { toast(d.error || r.error, "bad"); return false; }
@@ -223,17 +227,17 @@ export async function openShowFiles() {
       h("small.sf-when", x.open ? h("span.sf-now", "Open now") : null, `Saved ${whenSaid(x.saved * 1000)}`),
       h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, title: "Rename, copy, earlier versions, delete", onclick: (e) => menu(e.currentTarget, [
         { label: "Rename…", run: async () => {
-          const nn = await promptBox("Rename show", "New name", x.name, { ok: "Rename" });
+          const nn = showName(await promptBox("Rename show", "New name", x.name, { ok: "Rename" }));
           if (nn && nn !== x.name) { const r = await run("show_rename", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
         } },
         { label: "Copy…", hint: "the same show under a new name", run: async () => {
-          const nn = await promptBox("Copy show", "Name of the copy", `${x.name} copy`.slice(0, 40), { ok: "Copy" });
+          const nn = showName(await promptBox("Copy show", "Name of the copy", `${x.name} copy`.slice(0, 40), { ok: "Copy" }));
           if (nn) { const r = await run("show_copy", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
         } },
         x.versions ? { label: "Earlier versions…", run: () => openVersions(x.name) } : null,
         "-",
-        { label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "it goes to the shows folder's .bin", run: async () => {
-          if (await confirmBox("Delete show", `Delete “${x.name}”? It goes to the shows folder's .bin, where it can still be found.`, { ok: "Delete", danger: true })) {
+        { label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "a copy stays in the bin folder", run: async () => {
+          if (await confirmBox("Delete show", `Delete “${x.name}”? A copy stays in the bin folder beside your shows.`, { ok: "Delete", danger: true })) {
             const r = await run("show_delete", { name: x.name }, { toast: true }); if (r.ok) load();
           }
         } },
@@ -377,9 +381,17 @@ async function exportShow(name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** A name as typed, as a file can carry it: "Friday / Café!" is "Friday - Cafe". */
+const showName = (typed) => (typed || "").replace(/ß/g, "ss").normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").replace(/&/g, " and ").replace(/[^A-Za-z0-9 _-]+/g, " - ").replace(/( - )+/g, " - ").replace(/ +/g, " ").replace(/^[ -]+|[ -]+$/g, "").slice(0, 40).trim();
+
 export async function saveShow(name) {
   let n = name;
-  if (!n) n = await promptBox("Save show", "Show name (letters, digits, dash, underscore)", "", { ok: "Save" });
+  if (!n) {
+    const typed = await promptBox("Save show", "Name", "", { ok: "Save", placeholder: "e.g. Friday at the Club" });
+    if (typed === null) return null;
+    n = showName(typed);
+    if (!n) { toast("The show needs a name", "bad"); return null; }
+  }
   if (!n) return null;
   const d = await post("/api/console/save", { name: n }).catch((e) => ({ error: e.message }));
   const r = d.result || {};
@@ -443,8 +455,7 @@ async function openEverything() {
     pick.remove();
     if (!file) return;
     const ok = await confirmBox("Open everything from a file",
-      `Open ${file.name}? Its show replaces the one on the desk now (save that first if you want to keep it). `
-      + "Its fixtures and per-light settings are added to this computer.", { ok: "Open it" });
+      `Open ${file.name}? The show in this file takes the place of the one on the desk. Save that first if you want it.`, { ok: "Open it" });
     if (!ok) return;
     toast(`Reading ${file.name}…`, "", 2000);
     const t = token();
@@ -462,8 +473,8 @@ async function openEverything() {
 // ================================================================== help
 // Help: three tabs - getting started, the keys (grouped), the command line
 const KEY_GROUPS = [
-  ["Playing the show", [["Space", "GO on the focused playback"], ["B", "back one cue"], ["X", "blackout"], ["Shift+X", "lights back after a blackout"],
-    ["T", "tap the tempo"], ["Shift+T", "this is beat 1"], ["Your keys", "a playback's own GO key (⋯ → Keys and MIDI)"]]],
+  ["Playing the show", [["Space", "GO on the picked cue list"], ["B", "back one cue"], ["X", "blackout"], ["Shift+X", "lights back after a blackout"],
+    ["T", "tap the tempo"], ["Shift+T", "this is beat 1"], ["Your keys", "a cue list's own GO key (⋯ → Keys and MIDI)"]]],
   ["Program", [["R", "record a cue"], ["Shift+click Record here", "record at once, no questions"], ["O", "update the cue that is on (merge)"], ["Shift+O", "replace the cue that is on"],
     ["I / D", "insert a cue after / delete the current one"], ["C", "clear the programmer"], ["L", "locate (open white, centred)"], ["↑ ↓", "intensity ±5 (Shift: ±1)"]]],
   ["Selecting", [["A / Shift+A", "select all / none"], ["G", "make a group of the selection"], ["H / Shift+H", "highlight / solo the selection"],
@@ -474,7 +485,7 @@ const KEY_GROUPS = [
 const KEYS = KEY_GROUPS.flatMap(([, rows]) => rows);
 const SYNTAX = [
   ["1-4 red", "select 1 to 4, colour red"], ["1.3.5 dimmer 70", "select 1, 3 and 5, dimmer 70"], ["1 thru 8 @ 50", "select 1 to 8 at 50 %"],
-  ["all warm white", "every light warm white"], ["1-4 pan 90", "pan 90° (each light's own range)"], ["group 2 zoom 200", "a group, a raw value"],
+  ["all warm white", "every light warm white"], ["1-4 pan 90", "pan 90° (each light's own range)"], ["group 2 zoom 200", "a group, at an exact number (0 to 255)"],
   ["cue 3 go", "go to cue 3"], ["3 go", "the same"], ["record", "record a cue"], ["master 60", "grand master at 60 %"], ["blackout on", "blackout"],
 ];
 let helpTab = "start";
@@ -498,7 +509,7 @@ export function openHelp() {
     start: () => h("div", h("div.help-do", ...doing.map(([ic, name, says, fn]) => h("button", { type: "button", onclick: fn }, icon(ic), h("b", name), h("small", says)))),
       h("ol.help-steps", ...steps.map(([t, d, ic, links]) => h("li", icon(ic), h("div", h("b", t), h("span", d)), h("div.row-btns", ...links.map(([l, fn]) => h("button.btn.small", { type: "button", onclick: fn }, l))))))),
     keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
-    cmd: () => h("div", h("p.small", "Type in the command bar (Ask, or type a command… in the title bar): a command runs straight away."),
+    cmd: () => h("div", h("p.small", "Type it in the box at the top: a command runs straight away."),
       h("section.help-card", rows(SYNTAX)),
       h("p.muted.small", "Anything else, such as “slow blue wash on the movers”, goes to the Copilot. It shows what it would do before it touches a light.")),
   };

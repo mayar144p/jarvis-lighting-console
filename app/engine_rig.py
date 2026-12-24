@@ -883,7 +883,8 @@ class RigMixin:
         if not re.search(r"\d+$", src.get("name") or ""):
             v, _ = venue_mod.update_item(v, src["id"], {"name": f"{base} 1"})
         self._set_venue_doc(v)
-        return self._venue_result(f"{n - 1} copies, {abs(step):g} m apart along {axis}", ids=made)
+        return self._venue_result(f"{n - 1} {'copy' if n == 2 else 'copies'}, {abs(step):g} m apart, " + {
+            ("x", True): "to the right", ("x", False): "to the left", ("z", True): "towards the audience", ("z", False): "towards the stage"}[(axis, step >= 0)], ids=made)
 
     ALIGN_HOW = ("left", "right", "centre-x", "back", "front", "centre-z", "height",
                  "spread-x", "spread-z", "spread-height")
@@ -1605,7 +1606,7 @@ class RigMixin:
         v = venue_mod.normalise(self.venue)
         where = venue_mod.find(v, str(id or ""))
         if not where or where[0] != "rigging":
-            raise ValueError("pick a truss or pipe to save as a pod")
+            raise ValueError("pick a truss or pipe to save with its lights")
         src = v["rigging"][where[1]]
         label = str(name or src.get("name") or "Pod").strip()[:40]
         riders = [json.loads(json.dumps(h, default=str)) for h in self.patch
@@ -1616,7 +1617,7 @@ class RigMixin:
         d.mkdir(parents=True, exist_ok=True)
         key = self._venue_key(label)
         (d / f"{key}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        return {"key": key, "summary": f"pod {label!r} saved with {len(riders)} light(s)"}
+        return {"key": key, "summary": f"{label} saved with {len(riders)} light{'' if len(riders) == 1 else 's'}"}
 
     def _a_pod_list(self, **_):
         d = self._pod_dir()
@@ -1635,7 +1636,7 @@ class RigMixin:
         was saved): the truss, and new lights hung on it as they were."""
         f = self._pod_dir() / f"{self._venue_key(key)}.json"
         if not f.is_file():
-            raise ValueError(f"no pod {key!r}")
+            raise ValueError(f"no saved truss {key!r}")
         j = json.loads(f.read_text(encoding="utf-8"))
         raw = {k: (list(x_) if isinstance(x_, list) else x_) for k, x_ in (j.get("item") or {}).items() if k not in ("id", "group")}
         mx, mz = (raw["a"][0] + raw["b"][0]) / 2, (raw["a"][2] + raw["b"][2]) / 2
@@ -1651,7 +1652,7 @@ class RigMixin:
             h["head_no"] = -1 - i                      # (the copies are numbered afresh)
         mounts = {h["head_no"]: {**(h.get("mount") or {}), "rig": item["id"]} for h in rows}
         made = self._copy_heads(rows, dx, 0.0, dz, mounts) if rows else []
-        return self._venue_result(f"pod {raw['name']!r} in, with {len(made)} light(s)", id=item["id"], heads=made)
+        return self._venue_result(f"{raw['name']} is in, with {len(made)} light{'' if len(made) == 1 else 's'}", id=item["id"], heads=made)
 
     def _a_venue_save(self, name="", lights=True, **_):
         """Save this venue under a name - its room, rigging, zones and
