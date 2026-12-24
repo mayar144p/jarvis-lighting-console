@@ -27,7 +27,7 @@ MORE = (
     "floor_safe", "fx_available", "get_limits", "group_edit", "group_flash", "group_master", "insert_cue",
     "move_cue", "move_play", "move_range", "move_rename", "move_save",
     "nudge", "flip", "mirror_pan", "pad_info", "paperwork", "park", "patch_move_free", "place_many", "playback_mode",
-    "quick_colour_row", "quick_group_controls", "quick_edit", "quick_fader", "quick_from_programmer", "quick_update", "quick_layout", "quick_move", "quick_page", "quick_press", "quick_profile", "quick_profile_use", "quick_style",
+    "quick_colour_row", "quick_group_controls", "quick_edit", "quick_fader", "quick_from_programmer", "quick_update", "quick_layout", "quick_move", "quick_place", "quick_page", "quick_press", "quick_profile", "quick_profile_use", "quick_style",
     "quick_quant", "quick_rate", "quick_release_all", "playback_release_all", "quick_xy", "ready_check", "rename_cue",
     "rename_preset", "rig_add", "lights_plan", "fx_pictures", "where_used", "starter_looks", "starter_keep", "spread", "fix_floating", "rig_pieces", "rig_report", "rig_trim", "run_media", "run_matrix", "select_split",
     "show_versions", "sound_link", "sound_tempo", "sound_trigger", "step_capture", "step_fx_save",
@@ -44,7 +44,7 @@ MORE = (
 CONFIRM = {
     "set_output": "Go live: the real lights get the desk",
     "set_dry_run": "Switch the output (dry run / live)",
-    "fx_arm": "ARM the special effects and lasers",
+    "fx_arm": "Arm FX: arm the special effects and lasers",
     "fx_fire": "Fire the effect (confetti / CO2 / flame / sparks)",
     "fx_fog": "Fog / haze",
     "fx_laser": "Lasers on",

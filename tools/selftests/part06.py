@@ -625,7 +625,7 @@ Wireless LAN adapter Wi-Fi:
                   e._output_public()["target"]["host"] == "2.0.0.10", "")
             e2_pub = eng.Engine(db_path=db, dry_run=True)
             e2_pub.act("set_dmx_target", mode="node", host="2.0.0.10")
-            check("the status bar shows the new target before GO LIVE",
+            check("the status bar shows the new target before Go live",
                   e2_pub._sender is None
                   and e2_pub._output_public()["host"] == "2.0.0.10:6454",
                   str(e2_pub._output_public().get("host")))
@@ -1236,7 +1236,7 @@ def test_motion() -> None:
             check("the speed master reaches the live feed", e.lite().get("speed_master") == 0.5
                   if hasattr(e, "lite") else True, "")
 
-            # ---- the Move tab: spots from the venue, formations, nudge, range
+            # ---- the Position tab: spots from the venue, formations, nudge, range
             e.fx = []
             e.act("venue_template", key="club")
             spots = {x["key"]: x for x in e._move_spots()}
@@ -1274,7 +1274,7 @@ def test_motion() -> None:
                   min(top, bottom) - 300 <= coarse <= max(top, bottom) + 300, str((coarse, top, bottom)))
             e.act("move_range", axis="tilt", edge="clear")
             check("...and Clear removes it", "tilt" not in (e.patch[0].get("limits") or {}), "")
-            check("the snapshot carries the spots for the Move tab", bool(e.snapshot().get("move_spots")), "")
+            check("the snapshot carries the spots for the Position tab", bool(e.snapshot().get("move_spots")), "")
 
             # ---- stay on the dance floor -----------------------------------
             fl = e._floor_limits()
@@ -1363,10 +1363,10 @@ def test_motion() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
-    check("tidy: an 'In the programmer' bar, FX tab without movements, keyed Stop / Record",
+    check("tidy: an 'In the programmer' bar, Effects tab without movements, keyed Stop / Record",
           '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in ej and "runKey" in ej and "looksKey" in pj
           and 'id="prog-in"' in html and 'data-tab="tools"' not in html and 'id="fx-more"' in html, "")
-    check("the Move tab has a laser safe zone", "Laser safe zone" in js and '"laser_size", "max"' in js, "")
+    check("the Laser tab has a laser safe zone", "Laser safe zone" in js and '"laser_size", "max"' in js, "")
     check("moving lights: places to point at, steps by hand, movement tiles, the speed of all, range",
           all(k in js for k in ('"aim_spot"', "axisRows()", '"run_fx"', '"move_range"'))
           and 'run("nudge"' in (ROOT / "web" / "app" / "byhand.js").read_text(encoding="utf-8")

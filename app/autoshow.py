@@ -993,7 +993,7 @@ def refine(eng, ask: str, offline: bool = False) -> dict:
         raise ValueError("patch some lights first - there is nothing to design for")
     cur = (eng.timeline or {}).get("design")
     if not isinstance(cur, dict):
-        raise ValueError("there is no designed show on the timeline to change: make one first (Auto show)")
+        raise ValueError("there is no designed show on the timeline to change: make one first (Copilot -> Build a show)")
     cur = validate(cur, a)
     note = None
     if not offline and llm.available():

@@ -2,7 +2,7 @@
 // the same way everywhere and the status bar always knows the last action.
 import { act, noteError } from "./api.js";
 import { state, emit } from "./store.js";
-import { toast } from "./ui.js";
+import { barSays, toast } from "./ui.js";
 
 const LABELS = {
   set_intensity: "intensity", set_colour: "colour", set_position: "position",
@@ -31,14 +31,16 @@ export async function run(action, params = {}, opts = {}) {
     toast(err.message || String(err), "bad");
     return { ok: false, error: err.message };
   }
-  if (!opts.quiet && !lookup(action, params)) {
-    state.lastAction = (res.ok ? "" : "✕ ") + (res.summary || res.error || LABELS[action] || action);
+  const told = res.ok && opts.toast ? (typeof opts.toast === "string" ? opts.toast : res.summary || "Done") : "";
+  if (!opts.quiet && (told || !lookup(action, params)) && (res.ok || opts.silentError)) {   // (what went wrong is a toast)
+    state.lastAction = (res.ok ? "" : "✕ ") + (told || res.summary || res.error || LABELS[action] || action);
+    state.lastAt = performance.now();
   }
   emit("action", { action, params, res });
   if (res.internal) noteError(`${action}: ${res.error}`);     // a bug in the desk, not "can't do that"
   if (res.warning) toast(res.warning, "", 7000);                // another screen just changed the same thing
   if (!res.ok && !opts.silentError) toast(res.error || `${action} failed`, "bad");
-  else if (res.ok && opts.toast) toast(typeof opts.toast === "string" ? opts.toast : (res.summary || "Done"), "ok");
+  else if (told && (opts.quiet || !barSays())) toast(told, "ok");   // (the status bar says it: not twice)
   return res;
 }
 

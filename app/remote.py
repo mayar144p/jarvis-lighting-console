@@ -99,7 +99,7 @@ def desk_id() -> str:
 def info() -> dict:
     """Whether phones can reach this desk, at which addresses, with which code."""
     if not config.requires_token():
-        # (bound to this computer only: Desk -> Other computers, phones and tablets turns it on)
+        # (bound to this computer only: HAZE -> Phones and other computers turns it on)
         return {"network": False, "addresses": [], "port": config.PORT, "code": ""}
     from app import mdns
     return {"network": True, "port": config.PORT, "code": config.CONSOLE_TOKEN, "name": mdns.name(), "id": desk_id(),

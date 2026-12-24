@@ -31,7 +31,7 @@ body:
     id: files
     attributes:
       label: Screenshots or the show file
-      description: Drag files in here (Show ▾ → Save as… for the show). Never attach `.env`.
+      description: Drag files in here (for the show: its name at the top → Bring in, send out → Save everything to a file…). Never attach `.env`.
   - type: input
     id: version
     attributes:

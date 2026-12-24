@@ -10,7 +10,8 @@
 .tl.is-empty .tl-body { display: none; }
 .tl-start :is(h3, p) { margin: 0; }
 .tl-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220px * var(--ctl)), 1fr)); gap: 12px; }
-.tl-way { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 8px; padding: calc(14px * var(--ctl)); border: 1px solid var(--line); border-radius: var(--r-float); background: var(--raised); }
+.tl-way > .ic { width: calc(26px * var(--ctl)); height: calc(26px * var(--ctl)); margin-bottom: 2px; color: var(--lit); }
+.tl-way { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: start; gap: 8px; padding: calc(14px * var(--ctl)); border: 1px solid var(--line); border-radius: var(--r-float); background: var(--raised); }
 .tl-way b { font-weight: 600; }
 .tl-way .btn { background: var(--pressed); }
 .tl-way p { color: var(--text-2); font-size: var(--t-s); }
@@ -130,6 +131,11 @@
   .pb-btns { grid-template-columns: 1.5fr 1fr 1fr; }
   .pb-btns .go { grid-column: 1 / -1; }
 }
+/* (larger keys want that sooner) */
+@container pb (max-width: 420px) {
+  body:is(.gig, .surface) .pb-btns { grid-template-columns: 1.5fr 1fr 1fr; }
+  body:is(.gig, .surface) .pb-btns .go { grid-column: 1 / -1; }
+}
 @container pb (max-width: 230px) {
   .pb-shots { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 2px; }
   .pb-shots.one { grid-template-rows: minmax(0, 1fr); }
@@ -148,14 +154,20 @@
 .pb-rec b { font: 700 var(--t) var(--font); color: var(--text-2); }
 .pb-rec .pb-plus { font: 300 var(--t-xl) / 1 var(--font); transform: scale(1.4); color: var(--text-3); }
 .pb-rec:hover .pb-plus { color: var(--lit); }
-.pb-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; min-width: 0; }
-.pb-opt { height: var(--h-s); padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text-2); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
-.pb-opt:hover { color: var(--text); border-color: var(--lit); }
-.pb-opt.on { background: var(--select); border-color: var(--lit); color: var(--text); }
+.pb-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.pb-opt { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: var(--h-s); padding: 0 2px; border: 0; border-radius: var(--r); background: none; color: var(--text-2); font-size: var(--t-s); white-space: nowrap; cursor: pointer; }
+.pb-opt .ic { flex: none; width: calc(15px * var(--ctl)); height: calc(15px * var(--ctl)); }
+.pb-opt:hover { background: var(--hover); color: var(--text); }
+.pb-opt.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
+@container pb (max-width: 420px) { .pb-opt span { display: none; } }
 .pb-rec:hover { color: var(--text); background: var(--select); }
 .pb-strip > .pb { min-height: 0; overflow: hidden; }
 .pb-strip > .pb .pb-btns { min-height: 0; }
-.pb-strip { grid-auto-flow: row; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-columns: auto; gap: 6px; padding: 8px; background: transparent; overflow: hidden; }
+.pb-strip { grid-auto-flow: row; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-columns: auto; gap: 6px; padding: 8px; background: transparent; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
+/* more side by side than fit: faded where they go on (playbacks.js) */
+:is(.pb-strip, .pbm-rest, .qb-pages, .sf-pages).more-r { mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); }
+:is(.pb-strip, .pbm-rest, .qb-pages, .sf-pages).more-l { mask-image: linear-gradient(to left, black calc(100% - 40px), transparent); }
+:is(.pb-strip, .pbm-rest, .qb-pages, .sf-pages).more-l.more-r { mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent); }
 .pb-cues-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .pb-cues-head .btn { margin-left: auto; }
 .pb-cues-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
@@ -179,8 +191,12 @@ body.gig .pb-top .btn.icon { opacity: 1; }
 .pb.empty { padding: 0; border: 1px dashed var(--line-strong); background: color-mix(in srgb, var(--raised) 40%, transparent); }
 .pb.empty:hover { border-color: var(--text-3); }
 .pb[hidden] { display: none; }
-/* beside the "+" on a page with no cues */
-.pb-hint { grid-row: 1; grid-column: -1; align-self: center; max-width: calc(380px * var(--ctl)); margin: 0 0 0 12px; color: var(--text-3); font-size: var(--t-s); line-height: 1.5; }
+/* no cue list yet: how to make one (the Cues page says it itself) */
+.pb-hint { place-self: center; display: grid; justify-items: center; gap: 8px; max-width: calc(440px * var(--ctl)); color: var(--text-2); text-align: center; }
+.pb-hint > .ic, .cl-none > .ic { width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); color: var(--text-3); }
+.pb-hint b { font-size: var(--t-l); font-weight: 600; color: var(--text); }
+.pb-hint p { margin: 0 0 6px; }
+.pb-strip.bare > .pb, body[data-page="cues"] .pb-strip.bare { display: none; }
 .pb-hint[hidden] { display: none; }
 body.gig .pb .go, body.gig .pb button { min-height: calc(40px * var(--ctl)); min-width: calc(40px * var(--ctl)); }
 
@@ -224,7 +240,7 @@ body[data-page="cues"] .pb-cues { flex: 1; width: auto; border-left: 0; border-t
 tr:hover > .cue-grip .cue-grip-h { opacity: 1; }
 .cue-table .cue-pic { width: calc(150px * var(--ctl)); }
 .cue-pic .rig-thumb { display: block; width: calc(138px * var(--ctl)); height: calc(76px * var(--ctl)); border-radius: var(--r); }
-.cue-name input { width: 100%; min-width: calc(150px * var(--ctl)); height: var(--h); padding: 0 8px; border-color: transparent; background: transparent; font-size: var(--t-l); font-weight: 600; }
+.cue-name input { width: 100%; min-width: calc(150px * var(--ctl)); height: var(--h); padding: 0 8px; border-color: transparent; background: transparent; font-size: var(--t-l); font-weight: 600; text-overflow: ellipsis; }
 .cue-table tr:hover input[type="text"], .cue-table input[type="text"]:focus { border-color: var(--line-strong); background: var(--base); }
 .cue-more { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 8px 0; color: var(--text-2); font-size: var(--t-s); }
 .cue-more > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -291,3 +307,87 @@ tr:hover > .cue-grip .cue-grip-h { opacity: 1; }
 .cs-keys .go small { max-width: 100%; overflow: hidden; font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
 .cs-none { align-self: center; margin: 0; color: var(--text-2); }
 .cs-none + .btn { align-self: center; }
+
+/* -------------------------------------------- the page's cue lists (Play) */
+/* one large - now, next, the time left and GO - and the others beside it */
+.pb-mini { --pbm-h: clamp(calc(92px * var(--ctl)), 14.5vh, calc(190px * var(--ctl))); display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 6px; padding: 8px var(--pad) 6px; }
+/* more of them beside it: it gives them some of its width */
+.pb-mini:is([data-cols="2"], [data-cols="many"]) { --pbm-h: clamp(calc(114px * var(--ctl)), 14.5vh, calc(190px * var(--ctl))); }
+.pb-mini[data-cols="2"] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.pb-mini[data-cols="many"] { grid-template-columns: minmax(min(46%, calc(460px * var(--ctl))), 1fr) minmax(0, 1.5fr); }
+.pb-mini.alone { grid-template-columns: minmax(0, 1fr); }
+.pb-mini.alone .pbm-rest { display: none; }
+body:not([data-mode="live"]) .pb-mini { display: none; }
+.pbm { container: pbm / inline-size; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+.pbm.active { box-shadow: inset 0 2px var(--go); }
+.pbm-n { color: var(--text-3); }
+.pbm-btns { display: grid; gap: 4px; }
+.pbm-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0; border: 0; border-radius: var(--r); background: var(--pressed); font-weight: 600; font-size: var(--t-s); }
+.pbm-btns button:hover { background: var(--line-strong); }
+.pbm-btns .pbm-go { background: var(--go-face); color: var(--go); font-size: var(--t-l); font-weight: 700; }
+.pbm-btns .pbm-go:hover { background: color-mix(in srgb, var(--go) 22%, var(--go-face)); }
+.pbm-btns .pbm-go:active, .pbm-btns .pbm-go.down { background: var(--go); color: var(--go-ink); }
+.pbm-btns .pbm-flash.on { background: var(--lit); color: var(--lit-ink); }
+/* the large one: the cue on and the next one as pictures, their names big */
+.pbm.big { display: grid; grid-template-columns: minmax(0, 1fr) clamp(calc(120px * var(--ctl)), 15cqi, calc(200px * var(--ctl))); gap: 6px; height: var(--pbm-h); padding: 6px; }
+.pbm.big.active { box-shadow: inset 0 3px var(--go); }
+.pbm-shots { container: shots / inline-size; min-width: 0; min-height: 0; }
+.pbm-shots .pb-shots { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 6px; }
+.pbm-shots .pb-shots.one { grid-template-columns: minmax(0, 1fr); }
+.pbm-shots .pb-shot { background: var(--black); }
+.pbm-shots .pb-cap { padding: 26px 12px 10px; line-height: 1.1; }
+.pbm-shots .pb-cap small { font-size: var(--t-s); }
+.pbm-shots .pb-shot.now .pb-cap b, .pbm-shots .pb-shots.one .pb-cap b { font-size: clamp(20px, 4.6cqi, 40px); }
+.pbm-shots .pb-shot.next .pb-cap b { font-size: clamp(16px, 3.1cqi, 28px); color: var(--text-2); }
+.pbm.big.active .pb-shot.now small { color: var(--go); }
+.pbm-shots .pb-left { top: auto; bottom: 14px; right: 12px; padding: 0; background: none; font-size: clamp(15px, 2.4cqi, 24px); }
+.pbm-shots .pb-shot.now:has(.pb-left:not(:empty)) .pb-cap { padding-right: clamp(96px, 15cqi, 160px); }
+.pbm-shots .pb-time { height: 5px; }
+/* a narrow one: the time up in the corner, the cue's whole name under it */
+@container shots (max-width: 420px) {
+  .pbm-shots .pb-shots { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+  .pbm-shots .pb-cap, .pbm-shots .pb-shot.now:has(.pb-left:not(:empty)) .pb-cap { padding: 22px 9px 9px; }
+  .pbm-shots .pb-shot.now .pb-cap b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; font-size: var(--t-l); }
+  .pbm-shots .pb-shot.next .pb-cap b { font-size: var(--t); }
+  .pbm-shots .pb-left { top: 5px; right: 5px; bottom: auto; padding: 2px 7px; background: var(--scrim); font-size: var(--t-s); }
+}
+.pbm-tag { position: absolute; left: 6px; top: 6px; display: flex; align-items: baseline; gap: 6px; max-width: 40%; padding: 3px 9px; border-radius: var(--r-s) 0 var(--r-s) 0; background: var(--scrim); font-size: var(--t-s); pointer-events: none; }
+.pbm-tag b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pbm-level { flex: none; color: var(--blind); }
+.pbm-level:empty { display: none; }
+.pbm.big .pbm-btns { grid-template: minmax(0, 2fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.pbm.big .pbm-go { grid-column: 1 / 3; font-size: clamp(20px, 2.6vh, 34px); }
+.pbm.big .pbm-go .ic { width: 1em; height: 1em; }
+/* the others: two rows of small ones, a picture of what GO brings */
+.pbm-rest { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(var(--pbm-cols, 1), minmax(calc(186px * var(--ctl)), 1fr)); grid-auto-flow: column; gap: 6px; min-width: 0; height: var(--pbm-h); overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.pbm-rest:has(> .pbm:not([hidden]):only-of-type), .pbm-rest:not(:has(> .pbm:not([hidden]) ~ .pbm:not([hidden]))) { grid-template-rows: minmax(0, 1fr); }
+.pbm-in { position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / calc(86px * var(--ctl)) minmax(0, 1fr) auto; gap: 0 9px; height: 100%; padding: 4px; }
+.pbm-pic { grid-row: 1 / 4; min-height: 0; overflow: hidden; border-radius: var(--r-s); background: var(--well); }
+.pbm-top { display: flex; align-items: baseline; gap: 5px; min-width: 0; padding-top: 1px; font-size: var(--t-s); }
+.pbm-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t); font-weight: 600; }
+.pbm-in small { grid-column: 2; min-width: 0; min-height: 0; overflow: hidden; color: var(--text-3); font-size: var(--t-s); line-height: 1.2; }
+.pbm-in small > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbm-in small b { color: var(--text); font-weight: 600; }
+.pbm.active small b { color: var(--go); }
+.pbm-bar { grid-column: 2; height: 3px; overflow: hidden; border-radius: 2px; background: var(--well); }
+.pbm-lvl { display: block; height: 100%; background: var(--text-2); }
+.pbm-pick { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: pointer; }
+.pbm-pick:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.pbm-in .pbm-btns { position: relative; grid-column: 3; grid-row: 1 / 4; grid-template-columns: calc(62px * var(--ctl)) calc(50px * var(--ctl)); }
+/* many lists: the picture beside the name, GO and Flash under it; the row
+   scrolls sideways for the rest */
+.pbm-rest > .pbm { container-type: size; }
+@container pbm (max-width: 290px) {
+  .pbm-in { grid-template: auto minmax(0, 1fr) / calc(62px * var(--ctl)) minmax(0, 1fr); gap: 4px 7px; padding: 5px; }
+  .pbm-pic { grid-area: 1 / 1 / -1 / 2; }
+  .pbm-top { grid-column: 2; padding: 0; line-height: 1.15; }
+  .pbm-in small { display: none; }
+  .pbm-bar { grid-area: 1 / 1 / -1 / 2; align-self: end; z-index: 1; border-radius: 0 0 2px 2px; background: var(--scrim); }
+  .pbm-in .pbm-btns { grid-column: 2; grid-row: auto; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .pbm-in .pbm-go { font-size: var(--t); }
+}
+@container pbm (max-width: 290px) and (min-height: 76px) {
+  .pbm-in { grid-template-rows: auto auto minmax(0, 1fr); }
+  .pbm-in small { display: block; grid-column: 2; }
+  .pbm-in small span:nth-child(2) { display: none; }
+}

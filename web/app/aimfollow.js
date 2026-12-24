@@ -128,7 +128,9 @@ function make() {
   const arrows = h("div.aim-spotpad", { role: "group", "aria-label": "Move the spot a little" },
     ...[["left", "prev", -1, 0], ["away from you", "up", 0, -1], ["towards you", "caret", 0, 1], ["right", "next", 1, 0]].map(([w, ic, x, y]) =>
       h("button.btn", { type: "button", title: `Move where they point a little ${w} (the arrow keys too)`, "aria-label": `The spot ${w}`, onclick: () => { if (movers().length) nudgeRoom(x, y); else none(); } }, icon(ic))));
-  const roomBox = h("div.aim-room", room(), arrows);
+  // nothing to point yet: said on the room itself
+  const empty = h("div.aim-none", h("b"), h("span"), h("button.btn.primary", { type: "button", onclick: () => import("./dialogs.js").then((m) => m.openAddDialog()) }, "Add lights…"));
+  const roomBox = h("div.aim-room", room(), arrows, empty);
   const act = (words, ic, name, params, title) => h("button.btn", { type: "button", title, onclick: () => run(name, params, { toast: true }) }, icon(ic), words);
   const hand = h("div.aim-hand", handPad(), h("div.ph-foot", axisRows({ ids: true }), h("div.ph-acts",
     act("Centre", "centre", "set_position", { pan: 128, tilt: 128, unit: "255" }, "Pan and tilt to the middle of their travel"),
@@ -137,7 +139,7 @@ function make() {
   const note = h("p.muted.small.aim-only");
   const fans = h("div.aim-fan", h("span.k", "Heads"), seg("The heads of one light", [["0", "Together", "Every head on the spot (they sit side by side on the bar). Or pick heads in the title row to move them alone"],
     ["0.8", "Spread out", "Each head at a spot of its own, 0.8 m apart along the throw"], ["2", "Spread wide", "Each head at a spot of its own, 2 m apart along the throw"]], (k) => { fan = +k; sync(); }));
-  parts = { ways, views, stop, more, roomBox, hand, note, fans };
+  parts = { ways, views, stop, more, roomBox, hand, note, fans, arrows, empty };
   block = h("div.aim-left", h("div.aim-head", ways, h("span.sp"), stop, views, more), note, roomBox, hand, fans);
 }
 
@@ -145,8 +147,14 @@ const press = (box, k) => { for (const b of box.children) { const mine = b.datas
 
 function sync() {
   if (!block) return;
-  const spot = canPoint() && roomWorks(), on = spot && way === "room";
-  parts.ways.hidden = !spot;
+  const idle = !movers().length, spot = (idle || canPoint()) && roomWorks(), on = spot && (idle || way === "room");
+  const rig = ((state.snap && state.snap.patch) || []).some((x) => (x.map || []).includes("pan") || (x.map || []).includes("tilt"));
+  parts.empty.hidden = !idle;
+  parts.empty.children[0].textContent = rig ? "Select moving lights to point them" : "Add moving lights to point them";
+  parts.empty.children[1].textContent = rig ? "Then press a spot on this picture of your room, and they point there." : "Then press a spot on your room, and they point there.";
+  parts.empty.children[2].hidden = rig;
+  parts.arrows.hidden = idle;
+  parts.ways.hidden = !spot || idle;
   press(parts.ways, way); press(parts.views, view); press(parts.fans.querySelector(".seg"), fan);
   parts.views.hidden = parts.more.hidden = parts.roomBox.hidden = !on;
   parts.stop.hidden = !following;
@@ -155,7 +163,7 @@ function sync() {
   parts.roomBox.classList.toggle("setting", !!setting);
   const tilt = movers().some((x) => (x.map || []).includes("tilt"));
   wake();
-  parts.note.hidden = spot;
+  parts.note.hidden = spot || idle;
   parts.note.textContent = roomWorks() ? `These lights only ${tilt ? "tilt" : "pan"}, so they can't be pointed at a spot.` : "This computer can't draw the room in 3D: point the lights by pan and tilt.";
 }
 

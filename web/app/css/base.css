@@ -52,7 +52,7 @@ a { color: var(--text); }
 ::-webkit-scrollbar-thumb { background: var(--pressed); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-corner { background: transparent; }
-/* Reduce motion (Settings -> Screen, or the computer's own setting):
+/* Reduce motion (Settings -> Screen & 3D, or the computer's own setting):
    nothing slides, fades or pulses */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }

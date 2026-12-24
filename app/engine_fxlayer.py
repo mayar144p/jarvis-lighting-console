@@ -214,7 +214,7 @@ class FxLayerMixin:
                 # a spark machine's HEATER is no safety switch: it keeps the
                 # machine ready to fire (minutes to warm from cold), so it stays
                 # on from the moment the machine is added - through disarm and
-                # blackout - until it is switched off (or KILL FX).  ARM still
+                # blackout - until it is switched off (or Kill FX).  ARM still
                 # gates the firing.
                 if h.get("heater_on", True):
                     out.setdefault(h["head_no"], {}).update({"fx_arm": int(d.get("on_value") or 255), "_heater": 1})
@@ -299,13 +299,13 @@ class FxLayerMixin:
 
     def _a_fx_arm(self, state=True, minutes=None, **_):
         """ARM (or disarm) special effects and lasers.  Fire and laser
-        output only work while armed: until a disarm or KILL FX (a laser
+        output only work while armed: until a disarm or Kill FX (a laser
         stays on for the set), or for `minutes` when that's given."""
         if _truthy(state):
             if not self._sfx_armed():
                 self.fx_armed_at = time.monotonic()      # (a spark machine's heater: warming since)
             if minutes in (None, "") or str(minutes).lower() in ("0", "until", "forever", "show", "none", "-1", "inf"):
-                # armed for the whole set: only a disarm or KILL FX ends it
+                # armed for the whole set: only a disarm or Kill FX ends it
                 self.fx_armed_until = math.inf
                 return {"armed": True, "summary": "effects ARMED until you disarm"}
             secs = self.FX_ARM_S if minutes in (None, "") else max(30.0, min(12 * 3600.0, float(minutes) * 60))
@@ -325,7 +325,7 @@ class FxLayerMixin:
             self._sfx_stop(key, owner, force=True)
             return {"summary": "fire stopped"}
         if not self._sfx_armed():
-            raise ValueError("ARM the effects first")
+            raise ValueError("Press Arm FX first (on the right, above the master)")
         nums = self._sfx_targets(heads, group)
         if not self._sfx_start(key, "fire", nums, owner, seconds=seconds, height=height):
             raise ValueError("nothing to fire (no SFX selected, or a confetti tank is empty)")
@@ -350,12 +350,13 @@ class FxLayerMixin:
             self._sfx_stop(key, owner, force=True)
             return {"summary": "laser off"}
         if not self._sfx_armed():
-            raise ValueError("ARM the effects first")
+            raise ValueError("Press Arm FX first (on the right, above the master)")
         nums = self._sfx_targets(heads, group)
         vals = {str(k): int(_clamp(v, 0, 255)) for k, v in (values or {}).items()
                 if str(k) in LASER_ROLES}
         if not self._sfx_start(key, "laser", nums, owner, seconds=seconds, values=vals):
-            raise ValueError("no laser selected")
+            raise ValueError("Haze doesn't know what switches this laser on: its fixture file doesn't say"
+                             if any(self._laser_unlocked(h) for h in self.patch if h["head_no"] in nums) else "no laser selected")
         return {"summary": f"laser ON ({len(self.fx_runs[key]['heads'])})"}
 
     # A laser with no output channel (a Laserworld RS400G, a Stairville DJ
@@ -391,6 +392,12 @@ class FxLayerMixin:
                 out[role] = (zero[0], zero[0], zero[1], (on[0] + on[1]) // 2)
                 break
         return out
+
+    def _laser_unlocked(self, h: dict) -> bool:
+        """A laser whose file doesn't say what switches its beam on: the desk
+        can't fire it, nor hold it dark while disarmed (the Laser tab says so)."""
+        return self._head_class(h) == "laser" and "laser_on" not in h["map"] \
+            and not any(r.startswith("laser_beam") for r in h["map"]) and not self._laser_switch(h)
 
     def _laser_min(self, h: dict) -> int:
         """The lowest value on a laser's output channel that is not OFF:
@@ -436,7 +443,7 @@ class FxLayerMixin:
     def _a_fx_heater(self, heads=None, state=True, **_):
         """Switch a spark machine's heater on or off.  It is on from when the
         machine is added (so one preheated from its own remote stays ready);
-        it stays on through disarm and blackout; KILL FX switches it off."""
+        it stays on through disarm and blackout; Kill FX switches it off."""
         nums = self._sfx_targets(heads)
         rows = [h for h in self.patch if h["head_no"] in nums and "fx_arm" in h["map"] and self._is_heater(h)]
         if not rows:
@@ -1102,7 +1109,7 @@ class FxLayerMixin:
                           f"menu, or re-add it in the mode the light shows.")
         if not _truthy(strobe) and _truthy(move) and _truthy(colour):
             advice.append("The strobe was wrong but the rest was right: its file may describe the strobe "
-                          "wrongly - report it (right-click the light -> Report a problem) so it's fixed for everyone.")
+                          "wrongly - report it (right-click the light -> Report a problem with this light…) so it's fixed for everyone.")
         return {"tested": ok, "advice": advice,
                 "summary": f"{h.get('model')}: " + ("passed the test" if ok else "needs attention")}
 
@@ -1345,7 +1352,7 @@ class FxLayerMixin:
         its own pan/tilt travel, so twelve movers on three trusses all land
         on the same mark - the thing you would otherwise do head by head.
         `glide` (seconds): don't jump - glide there, the engine moving the
-        aim every frame (Position tab -> Follow speed), whatever the browser does.
+        aim every frame , whatever the browser does.
         `points` {light: [x, y, z]}: each light at a spot of its own (the
         rings dragged in the 3D: the lights keep their shape as they move).
         """

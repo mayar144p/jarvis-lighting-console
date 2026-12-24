@@ -99,14 +99,14 @@ class Backup:
 
     def copy_now(self, show_dir: Path, label: str | None = None) -> dict:
         """Copy one show (or every show) and their versions.  Returns
-        {copied, error}; the outcome is also kept for the Settings page."""
+        {copied, error}; the outcome is also kept for Settings -> Show backups."""
         with self._lock:
             folder = self.folder
             self.busy = True
         copied, error = 0, None
         try:
             if not folder:
-                raise ValueError("no backup folder chosen (Settings -> Backup)")
+                raise ValueError("no backup folder chosen (Settings -> Show backups)")
             dest = _dest(folder)
             dest.mkdir(parents=True, exist_ok=True)
             names = [label] if label else sorted(p.stem for p in Path(show_dir).glob("*.json")

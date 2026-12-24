@@ -197,5 +197,46 @@ for (const [k, S] of Object.entries(SETS)) {
   await sleep(1200);
   await photo("set-" + k, 480);
 }
+// the shows of New show (app/showtemplates.py), each opened by the desk and playing
+// (its own rig, a look on it that says what kind of night it is: [the group's
+// name, colours along it, level], the moving ones fanned out or on a spot)
+const SHOWS = {
+  club: { cam: [[4.6, 2.6, 13.4], [-0.9, 1.7, 2]], rig: [["Beams", ["#19c8ff"], 100, "fan"], ["Washes", ["#ff1f9c"], 100, "stage"], ["PARs", ["#7a2bff", "#ff1f9c"], 100, ""]] },
+  wedding: { cam: [[5.6, 3.1, 15.6], [-1.6, 1.1, 3]], house: 0.42, rig: [["Uplights", ["#ff9a4a"], 100, ""], ["Wash", ["#ffc48a"], 80, "stage"], ["Movers", ["#ffe2ee"], 100, "floor"]] },
+  band: { cam: [[6.4, 3, 18.5], [-0.8, 2.6, 2]], rig: [["Back wash", ["#1f4dff"], 100, "fan"], ["Beams", ["#ffb14a"], 100, "fan"], ["Front", ["#ffd2a0"], 45, "stage"], ["Floor bars", ["#1f4dff"], 100, ""]] },
+  theatre: { cam: [[-3.8, 3.3, 15.2], [0.5, 1.5, 1]], rig: [["FOH profiles", ["#ffe0b4"], 90, "stage"], ["Stage wash", ["#ff8a3c"], 80, "stage"], ["Back wash", ["#3a4dff"], 100, ""]] },
+  mobile_dj: { cam: [[-4.8, 2.6, 13.4], [0.9, 1.4, 2]], house: 0.4, rig: [["Movers", ["#ff2bd0"], 100, "fan"], ["Wave", ["#19d2ff"], 100, "fan"], ["Uplights", ["#5a2bff"], 100, ""]] },
+  corporate: { cam: [[4.8, 2.7, 13.8], [-1, 1.3, 2]], house: 0.42, rig: [["Stage key", ["#fff4e4"], 100, "stage"], ["Stage wash", ["#2f7dff"], 100, ""], ["Uplights", ["#0a6bff"], 100, ""], ["Movers", ["#19c0cc"], 100, "fan"]] },
+};
+for (const [k, S] of Object.entries(SHOWS)) {
+  if (!want("show-" + k)) continue;
+  await act("show_template", { name: k });
+  await act("venue_crowd", { density: 0.25 }).catch(() => {});
+  const st = await (await fetch(BASE + "api/console")).json(), snap = st.state || st, by = new Map(snap.patch.map((h) => [h.head_no, h]));
+  for (const [name, hexes, level, to] of S.rig) {
+    const g = snap.groups.find((x) => x.name === name);
+    if (!g) { console.log("   no group " + name); continue; }
+    await act("select_heads", { heads: g.heads });
+    await act("set_intensity", { level });
+    for (let i = 0; i < hexes.length; i++) {
+      await act("select_heads", { heads: g.heads.filter((_, j) => j % hexes.length === i) });
+      await act("set_colour", { hex: hexes[i] });
+    }
+    for (const [i, n] of (to ? g.heads : []).entries()) {
+      const h = by.get(n), side = g.heads.length > 1 ? (i / (g.heads.length - 1)) * 2 - 1 : 0;
+      if (!(h.map || []).includes("pan")) continue;
+      await act("select_heads", { heads: [n] });
+      await act("aim_at", to === "fan" ? { x: side * 7.5, y: 0, z: 7.5 - Math.abs(side) * 2.5 } : to === "floor" ? { x: side * 0.6, y: 0, z: 6 } : { x: h.x * 0.5, y: 0.8, z: 1.2 });
+    }
+  }
+  await act("clear_selection");
+  await sleep(1800);
+  const opts = { house: S.house || 0.34, exposure: 0.5, haze: 0.4 };
+  await look(S.cam, opts);
+  await sleep(2600);
+  await look(S.cam, opts);
+  await sleep(900);
+  await photo("show-" + k, 480);
+}
 await browser.close();
 done(0);

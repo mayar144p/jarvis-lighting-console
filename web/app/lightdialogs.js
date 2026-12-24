@@ -6,6 +6,8 @@ import { patch, outputState } from "./store.js";
 import { run } from "./actions.js";
 import { h, modal, toast, confirmBox } from "./ui.js";
 import { openChannels } from "./dialogs.js";
+import { dropZone } from "./dropzone.js";
+import { lightFace, notLive } from "./lightwin.js";
 
 // ===================================================== movement speed
 // Time the REAL light, so the visualiser moves it at the same pace: the
@@ -23,35 +25,41 @@ export async function openMotionCalibration(hd) {
   let t0 = 0;
   let axis = axes[0];
   let phase = "idle";                       // idle -> ready -> timing
-  const live = outputState() === "live";
-  const stepText = h("div.cal-step");
+  const stepText = h("p.lw-q");
+  const count = h("small.lw-step");
   const big = h("button.btn.primary.cal-big");
   const result = h("div.muted.small");
-  const fields = h("div.form-grid", ...axes.map((ax) => {
-    inputs[ax] = h("input", { type: "number", min: 0.2, max: 60, step: 0.1,
-      value: got.motion && got.motion[ax + "_s"] ? got.motion[ax + "_s"] : "", placeholder: "default" });
-    return h("label.field", h("span", `Full ${ax}, seconds`), inputs[ax]);
+  const fields = h("div.cal-times", ...axes.map((ax) => {
+    inputs[ax] = h("input.num", { type: "number", min: 0.2, max: 60, step: 0.1,
+      value: got.motion && got.motion[ax + "_s"] ? got.motion[ax + "_s"] : "", placeholder: "usual" });
+    return h("label.field", h("span", `All the way ${ax === "pan" ? "round" : "over"}`), h("div.rec-unit", inputs[ax], h("i", "s")));
   }));
-  const axisPick = h("div.row-btns", ...axes.map((ax) => h("button.btn.small", {
-    dataset: { ax }, onclick: () => { axis = ax; reset(); },
-  }, `Time ${ax}`)));
+  const axisPick = h("div.seg", ...axes.map((ax) => h("button", {
+    type: "button", dataset: { ax }, onclick: () => { axis = ax; reset(); },
+  }, ax === "pan" ? "Side to side" : "Up and down")));
+  // the sweep, drawn: the needle waits at one end, goes over while it is
+  // being timed, and rests where it stopped
+  const needle = h("i"), dial = h("div.cal-dial", needle, h("span"));
 
   const avg = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   function render() {
     [...axisPick.children].forEach((b) => b.classList.toggle("on", b.dataset.ax === axis));
+    dial.dataset.phase = phase;
+    needle.style.transitionDuration = phase === "timing" ? `${+inputs[axis].value || (axis === "pan" ? 3 : 2)}s` : ".3s";
+    dial.lastChild.textContent = taps[axis].length ? `${avg(taps[axis]).toFixed(1)} s` : "";
+    count.textContent = `Step ${{ idle: 1, ready: 2, timing: 3 }[phase]} of 3`;
     if (phase === "idle") {
-      stepText.textContent = `1. Send the head to the start of its ${axis}. Wait until the REAL light has stopped moving.`;
-      big.textContent = `Move to ${axis} start`;
+      stepText.textContent = "Send the light to one end, and wait until the real one has stopped moving.";
+      big.textContent = "Go to the start";
     } else if (phase === "ready") {
-      stepText.textContent = `2. Press Go and watch the real light: it sweeps the whole ${axis} at top speed.`;
+      stepText.textContent = "Press Go and watch the real light: it goes all the way to the other end, as fast as it can.";
       big.textContent = "Go";
     } else {
-      stepText.textContent = "3. Tap the moment the real light STOPS.";
-      big.textContent = "It stopped!";
+      stepText.textContent = "Tap the moment the real light stops.";
+      big.textContent = "It stopped";
     }
     const n = taps[axis].length;
-    result.textContent = n ? `${axis}: ${taps[axis].map((x) => x.toFixed(2)).join(" s, ")} s → using ${avg(taps[axis]).toFixed(2)} s` +
-      (n < 2 ? " (time it twice for a better average)" : "") : "";
+    result.textContent = n ? `Timed at ${taps[axis].map((x) => x.toFixed(2)).join(" s and ")} s${n < 2 ? ": once more makes it surer" : `, so ${avg(taps[axis]).toFixed(2)} s`}.` : "";
   }
   function reset() { phase = "idle"; render(); }
   big.addEventListener("click", async () => {
@@ -71,15 +79,15 @@ export async function openMotionCalibration(hd) {
       reset();
     }
   });
-  const body = h("div.cal",
-    h("p", `Make the 3D view move #${head} ${hd.name || hd.model} as fast as the real light. The result is saved for every ${hd.model}.`),
-    live ? null : h("p.out-bad", "The output is not live, so the real light will not move. Press Go live first, or type the times below from a stopwatch."),
-    axisPick, stepText, big, result, fields,
-    h("p.muted.small", "Tip: time each axis twice. The speed channel is set to fastest for the test, and the head gets back exactly what it was doing when you close this."));
+  const body = h("div.lw",
+    h("aside", lightFace(hd, `saved for every ${hd.model}`), fields),
+    h("div.lw-main", notLive("Nothing is being sent, so the real light won't move. Or type the times in from a stopwatch."),
+      axisPick, h("div.cal-now", dial, h("div", count, stepText)), big, result,
+      h("p.muted.small", "So the 3D moves this light at the pace of the real one. It goes back to what it was doing when you close this.")));
   const close = modal({
-    title: "Calibrate movement speed", body,
+    title: "Calibrate movement speed", body, wide: true,
     foot: [
-      h("button.btn", { onclick: async () => { await run("motion_set", { head, clear: true }, { toast: true }); close(); } }, "Back to defaults"),
+      h("button.btn", { onclick: async () => { await run("motion_set", { head, clear: true }, { toast: true }); close(); } }, "Back to the usual"),
       h("span.grow"),
       h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: async () => {
@@ -104,18 +112,24 @@ export async function openLightOutput(hd) {
   const got = await run("output_get", { head }, { silentError: true });
   if (!got.ok) { toast(got.error || "This light has no output to set", "bad"); return; }
   const p = got.photo || {};
-  const from = { file: "from its fixture file", yours: "as you set it", estimate: p.watts ? `estimated from its ${p.watts} W` : "estimated for its kind" }[p.lm_from] || "";
-  const lm = h("input", { type: "number", min: 50, max: 80000, step: 50, value: p.lm || "" });
-  const lens = p.lens ? `${p.lens[0]}°${p.lens[1] !== p.lens[0] ? `-${p.lens[1]}°` : ""} (fixture file)` : `${got.type_beam[0]}°${got.type_beam[1] !== got.type_beam[0] ? `-${got.type_beam[1]}°` : ""} (usual for a ${got.kind.toLowerCase()})`;
-  const beam = h("input", { type: "number", min: 0.5, max: 170, step: 0.5, value: p.beam || "", placeholder: "as the file says" });
+  const from = { file: "from its fixture file", yours: "as you set it", estimate: p.watts ? `worked out from its ${p.watts} W` : "the usual for its kind" }[p.lm_from] || "";
+  const lm = h("input.num", { type: "number", min: 50, max: 80000, step: 50, value: p.lm || "" });
+  const deg = (r) => `${r[0]}°${r[1] !== r[0] ? ` to ${r[1]}°` : ""}`;
+  const beam = h("input.num", { type: "number", min: 0.5, max: 170, step: 0.5, value: p.beam || "", placeholder: "file" });
+  // where it stands among lights people know, on a scale that doubles
+  const place = (v) => Math.max(0, Math.min(100, Math.log(v / 500) / Math.log(80) * 100));
+  const mark = h("i"), scale = h("div.lo-scale", mark, ...[[1000, "small PAR"], [4000, "club spot"], [12000, "touring wash"], [35000, "arena beam"]].map(([v, t]) => h("span", { style: { left: `${place(v)}%` } }, h("small", t))));
+  const show = () => { mark.style.width = `${place(+lm.value || p.lm || 500)}%`; };
+  lm.addEventListener("input", show);
+  show();
   const close = modal({
     title: `Light output: ${hd.model}`,
-    body: h("div",
-      h("p", `How bright every ${hd.model} is in the 3D: its beam in the haze and the light it puts on the floor. Now ${p.lm} lumens, ${from}.`),
-      h("div.form-grid",
-        h("label.field", h("span", "Light output (lumens)"), lm),
-        h("label.field", h("span", "Beam angle (degrees)"), beam)),
-      h("p.muted.small", `Its beam: ${lens}. Lumens are on the maker's data sheet ("luminous flux"); a zoom light's angle follows its zoom channel unless you set one here.`)),
+    wide: true,
+    body: h("div.lw", h("aside", lightFace(hd, `now ${p.lm} lumens, ${from}`)),
+      h("div.lw-main", h("p.lw-q", `How bright every ${hd.model} is in the 3D: its beam in the haze, and the light it puts on the floor.`),
+        h("label.field", h("span", "Light output"), h("div.rec-unit", lm, h("i", "lumens"))), scale,
+        h("label.field", h("span", "Beam angle"), h("div.rec-unit", beam, h("i", `degrees. ${p.lens ? `Its file says ${deg(p.lens)}` : `Usual for a ${got.kind.toLowerCase()}: ${deg(got.type_beam)}`}`))),
+        h("p.muted.small", "The maker's data sheet has the lumens, as \"luminous flux\". A light with a zoom follows its zoom, unless you set an angle here."))),
     foot: [
       h("button.btn", { onclick: async () => { await run("output_set", { head, clear: true }, { toast: true }); close(); } }, "Back to the fixture file"),
       h("span.grow"),
@@ -308,11 +322,10 @@ export function openFixtureBuilder(onSaved, from = null) {
   const close = modal({
     title: "Build a fixture yourself", wide: true,
     body: h("div.man",
-      h("p.muted.small", { style: { margin: 0 } }, "For a light with no library file and no manual to hand: type its channels in the order the light uses them ",
-        "(its menu or the sticker often lists them), or start from a usual layout and change it. Values are optional - add them for a strobe, a shutter, a wheel or an effect so the desk knows which numbers do what."),
-      h("div.form-grid", h("label.field", h("span", "Manufacturer"), maker), h("label.field", h("span", "Model"), model),
-        h("label.field", h("span", "Start from"), start)),
-      editorBox),
+      h("section", h("h3", h("i", "1"), "Which light"), h("div.form-grid", h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Model"), model))),
+      h("section", h("h3", h("i", "2"), "Start from the nearest layout"), h("label.field", start)),
+      h("section", h("h3", h("i", "3"), "Its channels, in the order the light uses them"),
+        h("p.muted.small", "Its menu, or the sticker on it, often lists them. The values are only needed where the numbers matter: a strobe, a shutter, a wheel, an effect."), editorBox)),
     foot: [h("span.muted.small.grow", "Saved to your library like any other fixture; then add it to the rig."),
       h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", {
@@ -336,22 +349,15 @@ export function openFixtureBuilder(onSaved, from = null) {
 export function openManualFixture(onSaved) {
   const maker = h("input", { type: "text", placeholder: "e.g. Chauvet DJ" });
   const model = h("input", { type: "text", placeholder: "e.g. Funfetti Shot" });
-  const text = h("textarea", { rows: 8, placeholder: "Paste the DMX chart here (from the manual or its PDF), e.g.\n1 Off/On\n000-009 Off\n010-255 On" });
-  const file = h("input", { type: "file", accept: ".pdf,.txt,application/pdf,text/plain" });
+  const text = h("textarea", { rows: 7, placeholder: "Or paste its DMX chart here, e.g.\n1 Off/On\n000-009 Off\n010-255 On" });
   const status = h("div.muted.small");
-  const review = h("div.man-review");
+  const review = h("div.man-review", h("p.muted.small", "The channels show here once the chart is read."));
   let draft = null;
-  file.addEventListener("change", async () => {
-    const f = file.files && file.files[0];
-    if (!f) return;
-    status.textContent = "Reading the file…";
-    try {
-      text.value = f.name.toLowerCase().endsWith(".pdf") ? await pdfText(f) : await f.text();
-      status.textContent = `Read ${f.name}. Press "Read the chart".`;
-    } catch (err) {
-      status.textContent = "Could not read that file: " + err.message;
-    }
-  });
+  const file = dropZone({ accept: ".pdf,.txt", title: "Drop its manual here", hint: "a PDF, or a text file", onFile: async (f) => {
+    text.value = f.name.toLowerCase().endsWith(".pdf") ? await pdfText(f) : await f.text();
+    readBtn.click();
+    return "Read. Press to choose another";
+  } });
   const readBtn = h("button.btn.primary", {
     onclick: async () => {
       status.textContent = "Reading the DMX chart…";
@@ -366,18 +372,18 @@ export function openManualFixture(onSaved) {
 
   function renderReview() {
     if (!draft || !(draft.modes || []).length) { review.replaceChildren(); return; }
-    if (draft.manufacturer && !maker.value) maker.value = draft.manufacturer;
-    if (draft.model && !model.value) model.value = draft.model;
+    if (draft.manufacturer && draft.manufacturer !== "Unknown" && !maker.value) maker.value = draft.manufacturer;
+    if (draft.model && draft.model !== "Fixture" && !model.value) model.value = draft.model;
     review.replaceChildren(modesEditor(draft));
   }
 
   const close = modal({
     title: "Fixture from its manual", wide: true,
     body: h("div.man",
-      h("div.form-grid", h("label.field", h("span", "Manufacturer"), maker), h("label.field", h("span", "Model"), model),
-        h("label.field", h("span", "Manual (PDF or text)"), file)),
-      text, h("div.row-btns", readBtn, status), review),
-    foot: [h("span.muted.small.grow", "The desk stores exactly this table. Effects fire only from their armed FX buttons."),
+      h("section", h("h3", h("i", "1"), "Which light"), h("div.form-grid", h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Model"), model))),
+      h("section", h("h3", h("i", "2"), "Its DMX chart"), h("div.man-in", file, text), h("div.row-btns", readBtn, status)),
+      h("section", h("h3", h("i", "3"), "Check it against the manual"), review)),
+    foot: [h("span.muted.small.grow", "It is kept exactly as the table shows. Effects still fire only while armed."),
       h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", {
         onclick: async () => {
@@ -426,16 +432,33 @@ export async function openLightTest(hd) {
   const res = { light: null, move: true, colour: true, strobe: true };
   const findings = [];                         // what the step-by-step checks found
   const many = (st.heads || 1) > 1 ? ` (all ${st.heads} heads)` : "";
-  const box = h("div.lt");
-  const live = outputState() === "live";
   let closed = false;
+  // what the test goes through, beside the light: where it is now, and how
+  // each one went
+  const STEPS = [["mode", "Its mode and address"], ["light", "It lights up"], ...(st.pan || st.tilt ? [["move", "It moves"]] : []),
+    ...(st.colour ? [["colour", "Its colours"]] : []), ...(st.strobe ? [["strobe", "It strobes"]] : [])];
+  const how = {};                              // step -> now | ok | bad
+  let at = "mode";
+  const steps = h("ol.lw-steps");
+  const mark = (k, to) => {
+    how[k] = to;
+    if (to === "now") at = k;
+    steps.replaceChildren(...STEPS.map(([key, text], i) => h("li" + (how[key] ? `.${how[key]}` : ""),
+      h("i", how[key] === "ok" ? "✓" : how[key] === "bad" ? "!" : String(i + 1)), text)));
+  };
+  const area = h("div.lt");
+  const box = h("div.lw", h("aside", lightFace(hd, "", ".tall"), steps), h("div.lw-main", notLive(), area));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ask = (text, buttons) => new Promise((resolve) => {
-    box.replaceChildren(
-      live ? null : h("p.out-bad", "The output is not live: the real light will not react. Press Go live first."),
-      h("p.lt-q", text),
-      h("div.row-btns", ...buttons.map(([label, value, cls]) => h("button.btn" + (cls ? "." + cls : ""), { onclick: () => resolve(value) }, label))));
+  // `pic`: what the real light should show, drawn
+  const ask = (text, buttons, pic = null) => new Promise((resolve) => {
+    area.replaceChildren(
+      h("small.lw-step", `Step ${STEPS.findIndex(([k]) => k === at) + 1} of ${STEPS.length}`),
+      pic || "", h("p.lw-q", text),
+      h("div.lt-answers", ...buttons.map(([label, value, cls]) => h("button.btn" + (cls ? "." + cls : ""), { type: "button", onclick: () => resolve(value) }, label))));
   });
+  // the light's own little display, as it should read
+  const display = () => h("div.lt-lcd", h("span", h("small", "Addr"), h("b", String(st.address).split(".").pop().padStart(3, "0"))),
+    h("span", h("small", "Mode"), h("b", `${st.channels} ch`)));
 
   // Every DMX channel of the light on its own fader, written straight to
   // the wire: finds what the REAL light needs even when the file (or the
@@ -457,13 +480,13 @@ export async function openLightTest(hd) {
           h("span.lt-l", { title: `${c.label} (${c.role}) - DMX ${c.abs}` }, c.label),
           input, out, h("span.lt-q2", quick(0), quick(128), quick(255)));
       });
-      box.replaceChildren(
-        live ? null : h("p.out-bad", "The output is not live: the real light will not react. Press Go live first."),
+      area.replaceChildren(
+        h("small.lw-step", "By hand"),
         h("p.small", "Each fader drives one DMX channel of this light directly (the number is its channel, hover for the address). "
           + "Move them until the real light comes on - usually a dimmer to 255 and a shutter somewhere between 0 and 255. "
           + "If the channel that lights it is not the one called Dimmer or Shutter, the light is in a different DMX mode from the one added."),
         h("div.lt-chs", ...rows),
-        h("div.row-btns",
+        h("div.lt-answers",
           h("button.btn.primary", { onclick: async () => {
             const r = await run("light_test", { head, step: "keep" }, { silentError: true });
             if (r.ok) toast(r.summary, "ok");
@@ -473,9 +496,13 @@ export async function openLightTest(hd) {
     });
   }
 
+  // a beam from above as the real one should look: its colour, and moving
+  // or flashing as it does
+  const beam = (hex, cls = "") => { const el = h("div.lt-beam" + cls, h("i")); el.style.setProperty("--beam", hex); return el; };
+
   async function lightStep() {
-    const first = await ask(`#${head} ${hd.name || hd.model} should now be ON: full, white, centred. Is the real light on?`,
-      [["Yes, it's on", "yes", "primary"], ["No, it's dark", "no"], ["Set channels by hand", "hand"]]);
+    const first = await ask("It should be on now: full, white, and pointing straight. Is the real light on?",
+      [["Yes, it's on", "yes", "primary"], ["No, it's dark", "no"], ["Set channels by hand", "hand"]], beam("#ffffff"));
     if (first === "yes") return true;
     if (first === "hand") return faders();
     const cands = st.gate ? st.candidates || [] : [];
@@ -518,10 +545,9 @@ export async function openLightTest(hd) {
   // not move and colours land wrong - so it's the first question.
   async function modeStep() {
     const modes = st.modes || [];
-    const a = await ask(`Look at the light's own display (or its DIP switches). It should be in mode "${st.mode}" - ${st.channels} channels - `
-      + `starting at DMX address ${String(st.address).split(".").pop()}${st.address.includes(".") ? ` on universe ${st.address.split(".")[0]}` : ""}. Is it?`,
-      [["Yes, it matches", "yes", "primary"], ...(modes.length > 1 ? [["It shows another mode", "other"]] : []), ["I can't see it", "skip"]]);
-    if (a !== "other") return false;
+    const a = await ask(`Look at the light's own display, or its switches. Does it say address ${String(st.address).split(".").pop()} and ${st.channels} channels ("${st.mode}")?`,
+      [["Yes, it matches", "yes", "primary"], ...(modes.length > 1 ? [["It shows another mode", "other"]] : []), ["I can't see it", "skip"]], display());
+    if (a !== "other") { res.mode = a === "yes"; return false; }
     const pick = await ask("Which mode does the light show?",
       [...modes.filter((m) => m.name !== st.mode).map((m) => [`${m.name} (${m.channels} ch)`, m.name, "primary"]), ["Back", ""]]);
     if (!pick) return modeStep();
@@ -547,9 +573,9 @@ export async function openLightTest(hd) {
 
   async function strobeStep() {
     await run("light_test", { head, step: "strobe", value: "fast" }, { silentError: true });
-    const a = await ask(`It should be strobing FAST now${many}. Is it?`, [["Yes", true, "primary"], ["No", false]]);
+    const a = await ask(`It should be strobing fast now${many}. Is it?`, [["Yes", true, "primary"], ["No", false]], beam("#ffffff", ".fast"));
     await run("light_test", { head, step: "strobe", value: "slow" }, { silentError: true });
-    const b = a && await ask("Now it should strobe SLOWLY. Is it?", [["Yes", true, "primary"], ["No", false]]);
+    const b = a && await ask("Now it should strobe slowly. Is it?", [["Yes", true, "primary"], ["No", false]], beam("#ffffff", ".slow"));
     await run("light_test", { head, step: "strobe", value: "off" }, { silentError: true });
     return !!(a && b);
   }
@@ -561,7 +587,7 @@ export async function openLightTest(hd) {
     // "all 4 heads" only for an axis each head has (a Wave 360's pan turns the whole body)
     const n = (hd.map || []).filter((r) => r === axis).length;
     const a = await ask(`It should ${axis === "pan" ? "turn left and right (pan)" : "tip down and up (tilt)"} now${n > 1 ? ` (all ${n} heads)` : ""}. Did the real light do that?`,
-      [["Yes", "yes", "primary"], ["Again", "again"], ["No / something else moved", "no"]]);
+      [["Yes", "yes", "primary"], ["Again", "again"], ["No, or something else moved", "no"]], beam("#ffffff", `.${axis}`));
     if (a === "again") return sweep(axis);
     await run("light_test", { head, step: axis, value: 0.5 }, { silentError: true });
     return a === "yes";
@@ -570,8 +596,8 @@ export async function openLightTest(hd) {
   async function colours() {
     for (const [hex, name] of [["#ff0000", "red"], ["#00ff00", "green"], ["#0000ff", "blue"]]) {
       await run("light_test", { head, step: "colour", hex }, { silentError: true });
-      const a = await ask(`It should be ${name.toUpperCase()} now${many}${st.mixing ? "" : " (or the closest colour on its wheel)"}. Is it?`,
-        [["Yes", true, "primary"], ["No", false]]);
+      const a = await ask(`It should be ${name} now${many}${st.mixing ? "" : " (or the closest colour on its wheel)"}. Is it?`,
+        [["Yes", true, "primary"], ["No", false]], beam(hex));
       if (!a) {
         if (st.mixing && !closed) await colourChannels();
         return false;
@@ -618,11 +644,12 @@ export async function openLightTest(hd) {
 
   const close = modal({
     title: `Test ${hd.model}`, body: box, wide: true,
-    foot: [h("span.muted.small.grow", `Mode ${st.mode} (${st.channels} channels) at ${st.address}. The light gets back what it was doing afterwards.`),
+    foot: [h("span.muted.small.grow", "The light goes back to what it was doing afterwards."),
       h("button.btn", { onclick: () => close() }, "Close")],
     onClose: () => { closed = true; run("light_test", { head, step: "end" }, { silentError: true }); },
   });
 
+  mark("mode", "now");
   if (await modeStep()) {
     // the light is re-patched in the mode it really is in: test that
     close();
@@ -631,18 +658,28 @@ export async function openLightTest(hd) {
     return;
   }
   if (closed) return;
+  mark("mode", res.mode ? "ok" : "");
+  mark("light", "now");
   res.light = await lightStep();
   if (!closed && res.light && st.zero) await zeroStep();
-  if (!closed && res.light && st.pan) res.move = await sweep("pan");
-  if (!closed && res.light && st.tilt && res.move) res.move = await sweep("tilt");
-  if (!closed && res.light && st.colour) res.colour = await colours();
-  if (!closed && res.light && st.strobe) res.strobe = await strobeStep();
+  if (closed) return;
+  mark("light", res.light ? "ok" : "bad");
+  if (res.light && (st.pan || st.tilt)) {
+    mark("move", "now");
+    if (st.pan) res.move = await sweep("pan");
+    if (!closed && st.tilt && res.move) res.move = await sweep("tilt");
+    mark("move", res.move ? "ok" : "bad");
+  }
+  if (!closed && res.light && st.colour) { mark("colour", "now"); res.colour = await colours(); mark("colour", res.colour ? "ok" : "bad"); }
+  if (!closed && res.light && st.strobe) { mark("strobe", "now"); res.strobe = await strobeStep(); mark("strobe", res.strobe ? "ok" : "bad"); }
   if (closed) return;
   const r = await run("light_tested", { head, light: !!res.light, move: res.move, colour: res.colour, strobe: res.strobe }, { silentError: true });
   const ok = r.ok && r.tested;
-  box.replaceChildren(
-    h(ok ? "p.out-ok" : "p.out-bad", ok ? `✓ ${hd.model} passed: it lights, moves, changes colour${st.strobe ? " and strobes" : ""} as expected. Every ${hd.model} is ready.`
-      : `⚠ ${hd.model} needs attention.`),
+  area.replaceChildren(
+    h("small.lw-step", "Done"),
+    h("p.lw-q", ok ? `Every ${hd.model} is ready.` : `${hd.model} needs a look.`),
+    ok ? h("p.muted", "It does what the desk expects. You won't be asked about this model again.") : "",
     ...[...findings, ...(r.advice || [])].map((t) => h("p.small", t)),
-    ok ? null : h("div.row-btns", h("button.btn", { onclick: () => { close(); openChannels([head]); } }, "Show its DMX channels")));
+    h("div.lt-answers", ok ? h("button.btn.primary", { onclick: () => close() }, "Done")
+      : h("button.btn", { onclick: () => { close(); openChannels([head]); } }, "Show its DMX channels")));
 }

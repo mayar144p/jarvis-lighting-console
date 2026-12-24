@@ -2,7 +2,7 @@
   "Name": "Haze Lighting Desk",
   "Version": "1.0.0.0",
   "Author": "Haze",
-  "Description": "GO, blackout, the desk's buttons and tap tempo on the keys; the grand master and playback faders on the dials. Talks to the desk over OSC (Settings -> MIDI & OSC -> OSC in).",
+  "Description": "GO, blackout, the desk's buttons and tap tempo on the keys; the grand master and playback faders on the dials. Talks to the desk over OSC (Connect -> Stream Deck and OSC -> Listen for OSC).",
   "URL": "https://github.com/mayar144p/haze-lighting-console",
   "SDKVersion": 2,
   "Software": { "MinimumVersion": "6.4" },

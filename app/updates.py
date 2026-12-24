@@ -4,7 +4,7 @@ brings itself up to date from git when it opens.)
 Once a day at most, in the background, the desk asks GitHub for the latest
 release of Haze and compares its version with this one; the top bar then
 offers it ("Haze 0.3.0 is out - Download").  Nothing is downloaded or
-installed by itself, and the check can be turned off (Settings -> Screen).
+installed by itself, and the check can be turned off (Settings -> Screen & 3D).
 
 The app passes its version (HAZE_VERSION) and that it is the installed one
 (HAZE_PACKED) when it starts the engine.

@@ -401,9 +401,9 @@ def test_hardening(tmp: Path) -> None:
         check("the desk itself has no app manifest; phones get their own remote page (web/remote.html)",
               call("/manifest.webmanifest") == 404 and call("/remote.html") == 200
               and call("/remote/manifest.webmanifest") == 200, "")
-        check("the network check answers (Settings -> Output)",
+        check("the network check answers (Connect -> Output)",
               call("/api/console/network") == 200, "")
-        check("the Stream Deck plugin downloads (Settings -> MIDI & OSC)",
+        check("the Stream Deck plugin downloads (Connect -> Stream Deck and OSC)",
               call("/api/console/streamdeck_plugin") == 200, "")
         check("the open libraries are searchable over HTTP",
               call("/api/fixtures/library?q=intimidator") == 200, "")
@@ -992,7 +992,7 @@ def test_api_auth() -> None:
         req = urllib.request.Request("http://127.0.0.1:%d/" % port)
         with urllib.request.urlopen(req, timeout=15) as resp:
             hdrs = {k.lower(): v for k, v in resp.getheaders()}
-        check("the page cannot be framed - it has GO LIVE and BLACKOUT on it",
+        check("the page cannot be framed - it has Go live and BLACKOUT on it",
               "frame-ancestors" in hdrs.get("content-security-policy", ""),
               hdrs.get("content-security-policy", "<no CSP header>"))
         check("and is not sniffable into a different type",

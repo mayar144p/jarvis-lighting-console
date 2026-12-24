@@ -374,18 +374,16 @@ class RigMixin:
             return
         if name in self.LOCK_PATCH and state == "locked":
             raise ValueError(
-                f"LOCKED: {name} changes the patch, which is refused while "
-                f"the rig is up. Set DESIGN to change the patch.")
+                "Locked: the patch can't be changed. "
+                "To change it: the lock at the top right -> Design.")
         if state == "locked" and name not in UNDO_EXCLUDED and name not in self.LOCKED_PLAY:
             raise ValueError(
-                f"LOCKED: playing only - {name} would change the lights or the show. "
-                f"GO, faders, buttons and blackout still work; set OPERATE to busk "
-                f"with the programmer, DESIGN to edit.")
+                "Locked: only playing works (GO, faders, buttons, Blackout). "
+                "To change something: the lock at the top right -> Design.")
         if name in self.LOCK_PATCH or name in self.LOCK_LIBRARY:
             raise ValueError(
-                f"OPERATE: {name} edits the show, not the performance, and "
-                f"is refused so a stray click cannot change it. Set DESIGN "
-                f"to edit.")
+                "Operate: the show can't be edited, only played. "
+                "To edit it: the lock at the top right -> Design.")
 
     LOCK_ACTIONS = frozenset({"set_lock", "unlock", "status"})
 
@@ -411,22 +409,21 @@ class RigMixin:
         self.lock_state = want
         self._autosave()
         said = {
-            "design": "DESIGN — everything is editable",
-            "operate": ("OPERATE — the show runs, the show cannot be "
-                        "edited (faders, cues and the programmer still "
-                        "work)"),
-            "locked": ("LOCKED — playing only: GO, faders, buttons and "
-                       "blackout work; nothing can be changed (OPERATE to "
-                       "busk, DESIGN to edit)"),
+            "design": "Design: everything can be edited",
+            "operate": ("Operate: the show can't be edited; playing it and "
+                        "the programmer work"),
+            "locked": "Locked: only playing works",
         }[want]
         return {"state": want, "has_password": bool(self._lock_hash),
                 "summary": said}
 
-    def _a_unlock(self, password=None, **_):
-        """Leave `locked`, with the password if one is set."""
-        if getattr(self, "lock_state", "design") != "locked":
-            return {"state": getattr(self, "lock_state", "design"),
-                    "summary": "was not locked"}
+    def _a_unlock(self, password=None, to="operate", **_):
+        """Leave `locked` - or with to="design" either lock - with the
+        password if one is set."""
+        now = getattr(self, "lock_state", "design")
+        want = "design" if str(to).strip().lower() == "design" else "operate"
+        if now == "design" or now == want:
+            return {"state": now, "summary": "was not locked"}
         if getattr(self, "_lock_hash", ""):
             if password is None or not str(password):
                 raise ValueError("this lock has a password")
@@ -434,7 +431,7 @@ class RigMixin:
                 str(password).encode("utf-8")).hexdigest()
             if not _secrets_equal(got, self._lock_hash):
                 raise ValueError("wrong password")
-        return self._a_set_lock(state="operate")
+        return self._a_set_lock(state=want)
 
     # ------------------------------------------------------------------
     # the venue (app/venue.py): room, stage, zones, rigging, objects
@@ -533,7 +530,7 @@ class RigMixin:
         return False
 
     def _a_fix_floating(self, **_):
-        """Ready? -> Fix: hung lights in mid air get a truss along them (one
+        """Check the show's own fix: hung lights in mid air get a truss along them (one
         per row, at the height they hang, so they don't move up or down);
         floor-standing things up in the air get a stand under them."""
         hung, standing = self._floating()
@@ -670,7 +667,7 @@ class RigMixin:
         self._set_venue_doc(venue_mod.normalise(v))
         return self._venue_result(
             f"Venue cleared ({gone} thing{'' if gone == 1 else 's'} removed"
-            + (", the walls kept" if _truthy(keep_room) else ", the room sizes itself again") + ") - Ctrl+Z brings it back")
+            + (", the walls kept" if _truthy(keep_room) else ", the room sizes itself again") + ") - Undo brings it back")
 
     # -- other ways to make a room than drawing it ------------------------
     def _a_venue_shape(self, shape="rectangle", width=None, depth=None, height=None,
@@ -1573,10 +1570,30 @@ class RigMixin:
             out.append({"key": path.stem, "name": data.get("name") or path.stem,
                         "lights": len(data.get("patch") or []), "saved": data.get("saved"),
                         "shape": "custom" if room.get("outline") else "rectangle",
-                        "size": [room.get("width"), room.get("depth")],
+                        "size": [room.get("width"), room.get("depth")], "plan": self._venue_plan(v, data.get("patch") or []),
                         "rigging": len(v.get("rigging") or [])})
         self._venue_list_cache = (stamp, out)
         return out
+
+    @staticmethod
+    def _venue_plan(v: dict, patch: list) -> dict:
+        """A saved venue from above, small: walls, stage, trusses and lights
+        in metres, for its picture where venues are chosen."""
+        def r(*xs):
+            return [round(float(x or 0), 2) for x in xs]
+
+        def box(cx, z0, w, d):
+            return [r(cx - w / 2, z0), r(cx + w / 2, z0), r(cx + w / 2, z0 + d), r(cx - w / 2, z0 + d)]
+        try:
+            room, st = v.get("room") or {}, v.get("stage") or {}
+            back = room.get("back")
+            wall = [r(*p[:2]) for p in room.get("outline") or []] or (
+                box(room.get("cx") or 0, -1 if back is None else back, room["width"], room["depth"]) if room.get("width") and room.get("depth") else [])
+            return {"outline": wall[:80], "stage": box(st.get("x") or 0, st.get("z") or 0, st["width"], st.get("depth") or 2) if st.get("width") else None,
+                    "rigs": [r(g["a"][0], g["a"][2], g["b"][0], g["b"][2]) for g in (v.get("rigging") or [])[:80] if g.get("a") and g.get("b")],
+                    "lights": [r(p["x"], p["z"]) for p in (h.get("pos") or h for h in patch[:200]) if isinstance(p, dict) and "x" in p and "z" in p]}
+        except (TypeError, ValueError, KeyError, IndexError):
+            return {"outline": [], "stage": None, "rigs": [], "lights": []}
 
     def _pod_dir(self) -> Path:
         return self._venue_dir().parent / "pods"

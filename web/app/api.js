@@ -11,7 +11,7 @@ const TOKEN_KEY = "haze.token";
 let asking = null;
 let snoozeUntil = 0;
 
-// a pairing code from the desktop app (Desk -> Other computers, phones and tablets): typed on
+// a pairing code from the desktop app (HAZE -> Phones and other computers): typed on
 // a phone it may come in lower case or with its dash
 const clean = (t) => {
   const s = String(t || "").trim();
@@ -59,9 +59,10 @@ function headers(json) {
 function askToken() {
   if (Date.now() < snoozeUntil) return Promise.resolve(false);
   if (asking) return asking;
-  asking = promptBox("This desk needs its code",
-    "Type the pairing code shown on the desk (Desk → Other computers, phones and tablets), or the CONSOLE_TOKEN from .env",
-    "", { ok: "Connect", placeholder: "ABCDE-12345" })
+  // (a code was sent and refused: say so, or it looks as if nothing happened)
+  asking = promptBox("Join this desk",
+    (token() ? "That code isn't right, or it was changed. " : "Type the code to use this desk from here. ") + "It is on the main computer, under HAZE → Phones and other computers.",
+    "", { ok: "Join", placeholder: "ABCDE-12345", big: true })
     .then((t) => {
       if (t) { setToken(clean(t)); return true; }
       snoozeUntil = Date.now() + 30000;

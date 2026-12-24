@@ -6,7 +6,7 @@ find the bridge, press its round button and pair (the bridge hands out a
 key), then each linked desk light's colour and brightness are sent to its
 Hue lamp.  A bridge takes about ten lamp changes a second, so only the
 changes go, newest first, at most RATE a second: Hue lamps follow a slow
-fade nicely; a chase or a strobe is beyond them (the Settings page says so).
+fade nicely; a chase or a strobe is beyond them (Connect -> Philips Hue says so).
 
 The key is kept in DATA/hue.json on this computer only - never in a show,
 never shown on screen.

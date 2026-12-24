@@ -109,7 +109,13 @@ function plotSheet(showAddr) {
   const P = side ? (x, z) => [z, -x] : (x, z) => [x, z];
   const pts = (list) => list.map(([x, z]) => P(x, z).join(",")).join(" ");
   const box = (cx, cz, w, d) => [[cx - w / 2, cz - d / 2], [cx + w / 2, cz - d / 2], [cx + w / 2, cz + d / 2], [cx - w / 2, cz + d / 2]];
-  const text = (x, z, str, attrs) => { const [px, py] = P(x, z); return el("text", { x: px, y: py, ...attrs }, document.createTextNode(str)); };
+  // (every word has a white edge: it reads over a truss or a wall)
+  const HALO = { stroke: "#fff", "stroke-width": 0.14, "stroke-linejoin": "round", "paint-order": "stroke" };
+  // an area's name in its corner, clear of the lights in the middle
+  const corner = (ps, str, attrs) => {
+    const xy = ps.map(([x, z]) => P(x, z)), x = Math.min(...xy.map((q) => q[0])), y = Math.max(...xy.map((q) => q[1]));
+    return el("text", { x: x + 0.22, y: y - 0.22, ...HALO, ...attrs }, document.createTextNode(str));
+  };
   const pad = 1.2;
   const corners = box((r.cx || 0), z0 + r.depth / 2, r.width, r.depth).map(([x, z]) => P(x, z));
   const minX = Math.min(...corners.map((c) => c[0])), minY = Math.min(...corners.map((c) => c[1]));
@@ -120,16 +126,16 @@ function plotSheet(showAddr) {
   const outline = (r.outline || []).length > 2 ? r.outline : box(r.cx || 0, z0 + r.depth / 2, r.width, r.depth);
   svg.append(el("polygon", { points: pts(outline), fill: "none", stroke: "#111", "stroke-width": 0.12 }));
   // zones and objects, light
+  const names = [];
   for (const zn of v.zones || []) {
     if (!(zn.points || []).length) continue;
     svg.append(el("polygon", { points: pts(zn.points), fill: zn.kind === "dancefloor" ? "#eef5fb" : "#f6f6f6", stroke: "#bbb", "stroke-width": 0.04, "stroke-dasharray": "0.2 0.12" }));
-    const cx = zn.points.reduce((a, q) => a + q[0], 0) / zn.points.length, cz = zn.points.reduce((a, q) => a + q[1], 0) / zn.points.length;
-    svg.append(text(cx, cz, (zn.name || zn.kind).toUpperCase(), { "text-anchor": "middle", "font-size": 0.42 * k, fill: "#aaa", "font-weight": 600 }));
+    names.push(corner(zn.points, zn.name || zn.kind, { "font-size": 0.38 * k, fill: "#8a8a8a", "font-weight": 600 }));
   }
   const st = v.stage;
   if (st && st.width) {
-    svg.append(el("polygon", { points: pts(box(st.x || 0, (st.z || 0) + (st.depth || 2) / 2, st.width, st.depth || 2)), fill: "#e9e9e9", stroke: "#666", "stroke-width": 0.06 }),
-      text(st.x || 0, (st.z || 0) + (st.depth || 2) / 2, "STAGE", { "text-anchor": "middle", "font-size": 0.45 * k, fill: "#888", "font-weight": 700, "dominant-baseline": "middle" }));
+    svg.append(el("polygon", { points: pts(box(st.x || 0, (st.z || 0) + (st.depth || 2) / 2, st.width, st.depth || 2)), fill: "#e9e9e9", stroke: "#666", "stroke-width": 0.06 }));
+    names.push(corner(box(st.x || 0, (st.z || 0) + (st.depth || 2) / 2, st.width, st.depth || 2), "Stage", { "font-size": 0.38 * k, fill: "#6a6a6a", "font-weight": 600 }));
   }
   for (const o of v.objects || []) {
     if (o.kind === "mark") {
@@ -168,18 +174,59 @@ function plotSheet(showAddr) {
     const label = `${rg.name}${trim > 1 ? ` @ ${trim.toFixed(1)} m` : ""}`;
     // a run across the page: its name to the left; up the page: above it
     svg.append(upright
-      ? el("text", { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) - 0.25, "text-anchor": "middle", "font-size": 0.3 * k, fill: "#333", "font-style": "italic" }, document.createTextNode(label))
-      : el("text", { x: Math.min(...xs) - 0.2, y: ys.reduce((a, e) => a + e, 0) / ys.length + 0.1, "text-anchor": "end", "font-size": 0.3 * k, fill: "#333", "font-style": "italic" }, document.createTextNode(label)));
+      ? el("text", { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) - 0.25, "text-anchor": "middle", "font-size": 0.3 * k, fill: "#333", "font-style": "italic", ...HALO }, document.createTextNode(label))
+      : el("text", { x: Math.min(...xs) - 0.2, y: ys.reduce((a, e) => a + e, 0) / ys.length + 0.1, "text-anchor": "end", "font-size": 0.3 * k, fill: "#333", "font-style": "italic", ...HALO }, document.createTextNode(label)));
   }
-  // lights
-  for (const L of data.lights) {
-    const [px, py] = P(L.x, L.z);
-    const g = el("g", { transform: `translate(${px} ${py}) scale(${k})` });
-    g.append(symbol(L.type));
-    g.append(el("text", { y: -0.5, "text-anchor": "middle", "font-size": 0.34, "font-weight": 700, fill: "#111" }, document.createTextNode(String(L.n))));
-    if (showAddr) g.append(el("text", { y: 0.78, "text-anchor": "middle", "font-size": 0.24, fill: "#0b4f86" }, document.createTextNode(`${L.universe}.${String(L.address).padStart(3, "0")}`)));
-    svg.append(g);
+  svg.append(...names);
+  // lights: drawn as large as the space to the next one allows.  Each one's
+  // number and address go where nothing else is, with a thin line back to the
+  // light when that is a little way off.
+  const at = data.lights.map((L) => P(L.x, L.z));
+  const near = at.map(([x, y], i) => Math.min(9, ...at.map(([a, b], j) => { const d = Math.hypot(a - x, b - y); return j !== i && d > 0.05 ? d : 9; })));
+  const size = near.map((d) => Math.max(0.42, Math.min(k, d * 1.15)));
+  const taken = at.map(([x, y], i) => [x - size[i] * 0.5, y - size[i] * 0.42, x + size[i] * 0.5, y + size[i] * 0.42, 6]);
+  for (const t of svg.querySelectorAll("text")) {                    // the names already there
+    const fs = +t.getAttribute("font-size"), w = t.textContent.length * fs * 0.48, x = +t.getAttribute("x"), y = +t.getAttribute("y"), an = t.getAttribute("text-anchor");
+    const l = an === "middle" ? x - w / 2 : an === "end" ? x - w : x;
+    taken.push([l, y - fs * 0.8, l + w, y + fs * 0.2, 5]);
   }
+  for (const rg of v.rigging || []) {                                // over a truss only when there is no better place
+    const [ax, ay] = P(rg.a[0], rg.a[2]), [bx, by] = P(rg.b[0], rg.b[2]), q = Math.max(0.12, rg.size || 0.3) / 2;
+    taken.push([Math.min(ax, bx) - q, Math.min(ay, by) - q, Math.max(ax, bx) + q, Math.max(ay, by) + q, 1.5]);
+  }
+  const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const big = 0.32 * k, small = 0.25 * k, lines = [], syms = [], words = [];
+  [...data.lights.keys()].sort((a, b) => near[a] - near[b] || at[a][1] - at[b][1] || at[a][0] - at[b][0]).forEach((i) => {
+    const L = data.lights[i], [px, py] = at[i];
+    const num = String(L.n), adr = showAddr ? `${L.universe}.${String(L.address).padStart(3, "0")}` : "";
+    const nw = num.length * big * 0.52, aw = adr.length * small * 0.47, gap = adr ? big * 0.3 : 0;
+    const one = [nw + gap + aw, big * 0.8], two = adr ? [Math.max(nw, aw), big * 0.85 + small] : one;
+    let best = null;
+    [0, 0.45, 0.95, 1.5, 2.1, 2.8].forEach((far) => {
+      for (const [dx, dy, dear] of [[1, 0, 0], [-1, 0, 0.02], [0, -1, 0.04], [0, 1, 0.05], [1, -1, 0.1], [1, 1, 0.1], [-1, -1, 0.12], [-1, 1, 0.12]]) {
+        const stack = dx === 0, [w, h2] = stack ? two : one;
+        const cx = px + dx * (size[i] * 0.5 + 0.1 * k + far * k * (dy ? 0.8 : 1) + w / 2), cy = py + dy * (size[i] * 0.44 + 0.08 * k + far * k * (dx ? 0.8 : 1) + h2 / 2);
+        const r2 = [cx - w / 2 - 0.05, cy - h2 / 2 - 0.05, cx + w / 2 + 0.05, cy + h2 / 2 + 0.05];
+        const out = r2[0] < minX - pad || r2[2] > minX + W + pad || r2[1] < minY - pad || r2[3] > minY + H + pad ? 9 : 0;
+        // (a line back to the light must not run through another one)
+        const run = far ? taken.slice(0, at.length).filter((t, j) => { if (j === i) return false; for (let u = 0.15; u < 1; u += 0.1) { const x = px + (cx - px) * u, y = py + (cy - py) * u; if (x > t[0] && x < t[2] && y > t[1] && y < t[3]) return true; } return false; }).length : 0;
+        const cost = taken.reduce((a, t) => a + over(r2, t) * t[4], 0) + far * 0.22 + (far ? 0.12 : 0) + dear + out + run * 1.5;
+        if (!best || cost < best.cost - 1e-6) best = { cost, r2, cx, cy, w, h2, stack, far, dx, dy };
+      }
+    });
+    taken.push([...best.r2, 6]);
+    const { cx, cy, w, h2 } = best, t0 = (x, y, fs, fill, str, more) => el("text", { x, y, "font-size": fs, fill, ...HALO, ...more }, document.createTextNode(str));
+    if (best.far) lines.push(el("line", { x1: px, y1: py, x2: cx - best.dx * w / 2, y2: cy - best.dy * h2 / 2, stroke: "#777", "stroke-width": 0.03 }));
+    if (best.stack && adr) words.push(t0(cx, cy - h2 / 2 + big * 0.76, big, "#111", num, { "font-weight": 700, "text-anchor": "middle" }), t0(cx, cy + h2 / 2, small, "#0b4f86", adr, { "text-anchor": "middle" }));
+    else {
+      words.push(t0(cx - w / 2, cy + big * 0.36, big, "#111", num, { "font-weight": 700 }));
+      if (adr) words.push(t0(cx - w / 2 + nw + gap, cy + big * 0.36, small, "#0b4f86", adr));
+    }
+    const sym = symbol(L.type);
+    sym.setAttribute("transform", `translate(${px} ${py}) scale(${size[i]})`);
+    syms.push(sym);
+  });
+  svg.append(...lines, ...syms, ...words);
   // scale bar, and which way the audience is
   const sy = minY + H + 0.7;
   svg.append(el("line", { x1: minX, y1: sy, x2: minX + 2, y2: sy, stroke: "#111", "stroke-width": 0.08 }),
@@ -243,7 +290,7 @@ function rigSheet() {
   const rep = data.rigging;
   return hx("section", { class: "sheet", id: "sheet-rig" }, hx("h2", "Rigging"),
     hx("div", { class: "meta" }, hx("span", hx("b", `${rep.total_kg} kg`), " in all"), hx("span", hx("b", rep.points), " pick-up points")),
-    rep.rigs.length ? hx("table", hx("thead", hx("tr", ...["Piece", "Pieces", "Length m", "Trim m", "Own kg", "Lights", "Lights kg", "Total kg", "Points", "kg / point", "Notes"].map((t) => hx("th", t)))),
+    rep.rigs.length ? hx("table", hx("thead", hx("tr", ...["Name", "Pieces", "Length m", "Height m", "Own kg", "Lights", "Lights kg", "Total kg", "Points", "kg / point", "Notes"].map((t, i) => hx("th", { class: i && i < 10 ? "n" : "" }, t)))),
       hx("tbody", ...rep.rigs.map((x) => hx("tr",
         hx("td", hx("b", x.name)), hx("td", { class: "n" }, x.pieces), hx("td", { class: "n" }, x.length), hx("td", { class: "n" }, x.trim ?? "—"),
         hx("td", { class: "n" }, x.self_kg), hx("td", { class: "n" }, x.lights.map((l) => l.head).join(", ") || "—"), hx("td", { class: "n" }, x.light_kg),
@@ -261,27 +308,24 @@ function handoverSheet() {
   const ho = data.handover || {};
   const lockSay = { locked: "Locked: playing only. GO, faders, buttons and blackout work; nothing can be changed.",
     operate: "Operate: the show runs and you can busk, but the show can't be edited.",
-    design: "Not locked: everything can be changed. Lock it (the lock button in the top bar) before you leave." }[ho.lock] || "";
+    design: "Not locked: everything can be changed. Lock it (the padlock, top right) before you leave." }[ho.lock] || "";
   const lists = (ho.lists || []).map((L) => hx("div", { class: "ho-list" },
-    hx("h3", `Playback ${L.n}` + (L.name ? `: ${L.name}` : "")),
+    hx("h3", L.name && L.name !== `Cue list ${L.n}` ? `Cue list ${L.n}: ${L.name}` : `Cue list ${L.n}`),
     hx("p", { class: "meta" }, L.steps ? `Press GO once: it steps by itself${L.loop ? " and loops" : ""}. Release to stop it.` : "Press GO for each next cue. Release to stop it."),
     hx("ol", ...L.cues.map((c) => hx("li", { value: c.n }, c.name, c.fade ? hx("span", { class: "meta" }, ` · ${c.fade}s fade`) : null)),
       L.more ? hx("li", { class: "meta" }, `…and ${L.more} more`) : null)));
-  const pages = (ho.pages || []).map((P) => hx("div", { class: "ho-list" },
-    hx("h3", `Buttons · ${P.name}`),
-    hx("table", hx("tbody", ...P.buttons.map((b) => hx("tr",
-      hx("td", { class: "n" }, b.slot),
-      hx("td", b.colour ? hx("span", { class: "sw", style: `background:${b.colour}` }) : null, " ", hx("b", b.label)),
-      hx("td", { class: "meta" }, b.how)))))));
+  const pages = (ho.pages || []).map((P) => hx("div", { class: "ho-page" }, hx("h3", P.name),
+    hx("ul", ...P.buttons.map((b) => hx("li", hx("i", b.slot), b.colour ? hx("span", { class: "sw", style: `background:${b.colour}` }) : hx("span"),
+      hx("b", b.label), hx("small", b.how))))));
   return hx("section", { class: "sheet", id: "sheet-handover" },
     hx("h1", `Handover · ${data.show || "Untitled show"}`),
     hx("p", { class: "meta" }, `For the operator tonight. Printed ${new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.`),
     hx("h2", "If something goes wrong"),
     hx("ul", { class: "ho-sos" },
-      hx("li", hx("b", "Everything off now: "), "BLACKOUT (beside the playbacks, or the X key). Press it again to bring the lights back."),
-      hx("li", hx("b", "Too bright / too much: "), "pull the master fader down."),
-      hx("li", hx("b", "A stuck look: "), "Release all (Play screen), then GO the house look again."),
-      hx("li", hx("b", "The lights don't answer: "), "the output in the top bar must say Live. If it says Blind or Ready, press it and Go live."),
+      hx("li", hx("b", "Everything off now: "), "BLACKOUT, bottom right on every page. Press it again to bring the lights back."),
+      hx("li", hx("b", "Too bright / too much: "), "pull the Master down, on the right."),
+      hx("li", hx("b", "A stuck look: "), "hold Release all, above BLACKOUT, then GO the house look again."),
+      hx("li", hx("b", "The lights don't answer: "), "top right must say Live. If it says Blind, press Go live."),
       hx("li", hx("b", "The desk froze: "), "close it and start it again. It opens the last show; the lights hold their look meanwhile.")),
     hx("h2", "The desk"),
     hx("ul", hx("li", lockSay + (ho.has_password ? " (It has a password: ask the person who set it up.)" : "")),
@@ -289,7 +333,7 @@ function handoverSheet() {
       ho.strobe_cap ? hx("li", `Strobes are limited to ${ho.strobe_cap} flashes a second (venue safety).`) : null,
       ho.schedule && ho.schedule.length ? hx("li", "The desk runs by itself at: " + ho.schedule.join("; ") + ".") : null),
     lists.length ? hx("h2", "Cue lists") : null, hx("div", { class: "ho-cols" }, ...lists),
-    pages.length ? hx("h2", "Buttons") : null, hx("div", { class: "ho-cols" }, ...pages),
+    pages.length ? hx("h2", "Buttons") : null, ...pages,
     !lists.length && !pages.length ? hx("p", { class: "empty" }, "No cue lists or buttons in this show yet.") : null,
     hx("p", { class: "meta" }, "Notes:"), hx("div", { class: "ho-notes" }));
 }

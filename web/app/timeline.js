@@ -2,10 +2,11 @@
 // song's waveform, a beat grid and snapping.  The engine owns the clock
 // (lights stay in time even if this tab stutters); this panel draws it,
 // edits it, and keeps the audio following the engine.
+import { fxPicture, wake } from "./fxpicture.js";
 import { post, token } from "./api.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, modal, toast, promptBox, typingInField, cssVar, pressNow } from "./ui.js";
+import { count, $, h, menu, modal, toast, promptBox, typingInField, cssVar, pressNow } from "./ui.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
 import { icon } from "./icons.js";
 import { hasExtra } from "./extras.js";
@@ -14,6 +15,7 @@ import { groupColour, GROUP_TINTS } from "./groupcolour.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { rigThumb } from "./rigthumb.js";
 import { peekAlong } from "./peek.js";
+import { listName } from "./cuedialogs.js";
 
 const LANE_H = 46;
 const KINDS = [["cue", "Cues", "a cue list's cues, each at its moment"],
@@ -70,6 +72,9 @@ function trackColour(tr, i) {
   const gi = used.size === 1 ? groups.findIndex((g) => g.n === [...used][0] || g.name === [...used][0]) : groups.findIndex((g) => g.name === bare);
   return gi >= 0 ? groupColour(groups[gi], gi) : GROUP_TINTS[i % GROUP_TINTS.length];
 }
+const listOf = (tr) => ((state.snap && state.snap.playbacks) || []).find((p) => p.n === tr.playback) || { n: tr.playback };
+// a track nobody named is called what it plays
+const trackName = (tr) => { const s = String(tr.name || "").replace(/^Auto · /, ""); return tr.kind === "cue" && (!s || s === "Cue") ? listName(listOf(tr)) : s; };
 const KIND_LINE = { cue: (tr) => `Cues, list ${tr.playback}`, button: () => "Button presses", fx: () => "Effects",
   level: (tr) => (tr.target === "master" ? "Level, the master" : `Level, cue list ${String(tr.target || "").replace("pb", "")}`) };
 
@@ -136,7 +141,7 @@ function render() {
   // each track: its colour down the edge, its name, what it plays, Mute, ⋯
   d.tracks.forEach((tr, i) => {
     const colour = trackColour(tr, i);
-    const bare = String(tr.name || "").replace(/^Auto · /, "");
+    const bare = trackName(tr);
     heads.push(h("div.tl-head" + (tr.mute ? ".muted" : ""), { dataset: { track: tr.id, kind: tr.kind }, style: `--k:${colour}` },
       h("div.tl-head-text", h("b", { title: tr.name.startsWith("Auto · ") ? `${bare} (made by the show builder)` : bare }, bare),
         h("small", (KIND_LINE[tr.kind] || (() => ""))(tr))),
@@ -315,7 +320,7 @@ function clipLabel(tr, c) {
     const name = c.step ? (c.label || (step && step.name) || "Step effect")
       : c.move ? (c.label || (mv && mv.name) || "Move") : (FX.find(([k]) => k === c.fx) || [c.fx, c.fx])[1];
     const t = c.target || {};
-    const who = t.type ? (TARGETS.find(([k]) => k === t.type) || [0, t.type])[1] : t.group ? `group ${t.group}` : t.heads ? `${t.heads.length} light(s)` : "all";
+    const who = t.type ? (TARGETS.find(([k]) => k === t.type) || [0, t.type])[1] : t.group ? `group ${t.group}` : t.heads ? `${count(t.heads.length, "light")}` : "all";
     return `${name} · ${who}`;
   }
   return "";
@@ -343,7 +348,7 @@ function clipEl(tr, c, after) {
   if (until) el.style.width = Math.max(10, until - 1) + "px";
   if (span) {
     el.style.width = Math.max(6, c.dur * pxs) + "px";
-    // (a short hit is moved here; its length is changed zoomed in, or in Edit)
+    // (a short hit is moved here; its length is changed zoomed in, or with its Edit…)
     if (wide >= 18) {
       const grip = h("i.grip");
       el.appendChild(grip);
@@ -453,7 +458,8 @@ function drawRuler(width) {
     const w = g.measureText(num).width;
     g.font = `400 ${Math.round(12 * k)}px ${font}`;
     g.fillStyle = ink.time;
-    g.fillText(fmt(i * barS).replace(/\.0$/, ""), x + 6 + w + 7 * k, mid);
+    const at = fmt(i * barS).replace(/\.0$/, ""), tx = x + 6 + w + 7 * k;
+    if (i && tx + g.measureText(at).width <= width) g.fillText(at, tx, mid);      // (0:00 is on the playhead; none cut off at the end)
   }
   g.font = `600 ${Math.round(12 * k)}px ${font}`;
   parts.forEach((m, i) => {
@@ -517,7 +523,7 @@ function drawHead() {
 // ------------------------------------------------------ nothing on it yet
 /** The cue lists that have cues, as ways to fill the timeline. */
 const fromLists = () => ((state.snap && state.snap.playbacks) || []).filter((p) => (p.stack || []).length)
-  .map((p) => ({ label: `Cues from ${p.name || `cue list ${p.n}`}`, hint: `${p.stack.length} cues, timed by their fades and follows`,
+  .map((p) => ({ label: `Cues from ${listName(p)}`, hint: `${count(p.stack.length, "cue")}, timed by their fades`,
     run: () => run("timeline_from_playback", { playback: p.n }, { toast: true }) }));
 
 // An empty timeline offers three ways to start it.  With music on it but no
@@ -529,15 +535,15 @@ function drawStart(d) {
   $("#tl").classList.toggle("is-empty", empty && !d.audio);
   if (!empty) { box.replaceChildren(); return; }
   const lists = fromLists();
-  const way = (title, text, label, fn, off = "") => h("div.tl-way", h("b", title), h("p", off || text),
+  const way = (ic, title, text, label, fn, off = "") => h("div.tl-way", icon(ic), h("b", title), h("p", off || text),
     h("button.btn", { type: "button", disabled: !!off, onclick: fn }, label));
   box.replaceChildren(
     h("h3", d.audio ? "The music is on. Now the light:" : "Start the timeline"),
     h("div.tl-ways", ...[
-      d.audio ? null : way("From the music", "Add the song. The desk finds its tempo and its parts, and you place cues against them.", "Add music…", () => $("#tl-audio-file").click()),
-      way("From a cue list", "Every cue in a row, timed by its own fades. Then drag them where you want them.", "Use a cue list…",
+      d.audio ? null : way("music", "From the music", "Add the song. The desk finds its tempo and its parts, and you place cues against them.", "Add music…", () => $("#tl-audio-file").click()),
+      way("cues", "From a cue list", "Every cue in a row, timed by its own fades. Then drag them where you want them.", "Use a cue list…",
         (e) => (lists.length === 1 ? lists[0].run() : menu(e.currentTarget, lists)), lists.length ? "" : "No cue list has cues yet. Record one on the Cues page first."),
-      way("With the Copilot", d.audio ? "It listens to the parts of this song and builds a show for it. You change what you like." : "Say what the show should be and it builds one. You change what you like.", "Build a show…",
+      way("spark", "With the Copilot", d.audio ? "It listens to the parts of this song and builds a show for it. You change what you like." : "Say what the show should be and it builds one. You change what you like.", "Build a show…",
         () => import("./copilot.js").then((m) => m.openCopilot("design"))),
     ].filter(Boolean)),
     h("p.muted.small", "Or add an empty track with + Track."));
@@ -545,12 +551,12 @@ function drawStart(d) {
 
 // ------------------------------------------------------------ editing
 const lists = () => ((state.snap && state.snap.playbacks) || []);
-const listLabel = (p) => p.name || `Cue list ${p.n}`;
 function addTrackMenu(btn) {
   menu(btn, [
     ...KINDS.map(([k, l, hint]) => ({ label: l + (k === "cue" || k === "level" ? "…" : ""), hint, run: () => addTrack(k, btn) })),
     "-",
-    ...fromLists(),
+    // (a few lists: straight here; many: behind one line)
+    ...(fromLists().length > 4 ? [{ label: "All the cues of a list…", hint: "in a row, timed by their fades", sub: fromLists() }] : fromLists()),
   ]);
 }
 
@@ -559,11 +565,11 @@ function addTrack(kind, btn) {
   if (kind === "cue") {
     const full = lists().filter((p) => (p.stack || []).length);
     if (!full.length) { toast("No cue list has cues yet. Record one on the Cues page first."); return; }
-    if (full.length === 1) { add({ playback: full[0].n, name: listLabel(full[0]) }); return; }
-    menu(btn, full.map((p) => ({ label: listLabel(p), hint: `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}`, run: () => add({ playback: p.n, name: listLabel(p) }) })));
+    if (full.length === 1) { add({ playback: full[0].n, name: listName(full[0]) }); return; }
+    menu(btn, full.map((p) => ({ label: listName(p), hint: `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}`, run: () => add({ playback: p.n, name: listName(p) }) })));
   } else if (kind === "level") {
     menu(btn, [{ label: "The master", hint: "everything, up and down together", run: () => add({ target: "master", name: "Grand master" }) }, "-",
-      ...lists().filter((p) => (p.stack || []).length).map((p) => ({ label: listLabel(p), hint: "its fader", run: () => add({ target: `pb${p.n}`, name: listLabel(p) }) }))]);
+      ...lists().filter((p) => (p.stack || []).length).map((p) => ({ label: listName(p), hint: "its fader", run: () => add({ target: `pb${p.n}`, name: listName(p) }) }))]);
   } else {
     add({ name: kind === "button" ? "Hits" : "Effects" });
   }
@@ -580,32 +586,39 @@ function addClip(tr, t, ev, existing = null) {
     ]);
   } else if (tr.kind === "button") {
     const buttons = (((state.snap && state.snap.quick) || {}).buttons || []);
-    if (!buttons.length) { toast("Set up some quick buttons first (Buttons → Suggest)"); return; }
-    menu(anchor, buttons.map((b) => ({ label: b.label, hint: `${b.kind} · page ${b.page}`,
+    if (!buttons.length) { toast("There are no buttons yet: make some on the Buttons page first"); return; }
+    menu(anchor, buttons.map((b) => ({ label: b.label, hint: `page ${b.page}`,
       run: () => save({ button: b.id, dur: existing ? existing.dur : +(beat()).toFixed(3) }) })));
   } else if (tr.kind === "fx") {
     // the effects, and the show's own saved effects with their settings
     const moves = (state.snap && state.snap.moves) || [];
-    const fx = h("select.select", h("optgroup", { label: "Effects" }, ...FX.map(([k, l]) => h("option", { value: k }, l))),
-      moves.length ? h("optgroup", { label: "Your saved effects" }, ...moves.map((m) => h("option", { value: "move:" + m.id }, m.name))) : null);
-    const who = h("select.select", ...TARGETS.map(([k, l]) => h("option", { value: k }, l)),
-      ...((state.snap && state.snap.groups) || []).map((g) => h("option", { value: "g" + g.n }, "Group: " + g.name)));
-    const dur = h("input", { type: "number", min: 0.1, step: 0.5, value: existing ? existing.dur : +(beat() * 16).toFixed(2) });
-    if (existing) {
-      fx.value = existing.move ? "move:" + existing.move : existing.fx;
-      const t0 = existing.target || {};
-      who.value = t0.group !== undefined ? "g" + t0.group : t0.type || "all";
-    }
+    let pick = existing ? (existing.move ? "move:" + existing.move : existing.fx) : FX[0][0], who = "all";
+    if (existing) { const t0 = existing.target || {}; who = t0.group !== undefined ? "g" + t0.group : t0.type || "all"; }
+    const tile = (v, name, lib) => h("button.fxc" + (pick === v ? ".on" : ""), { type: "button", "aria-pressed": String(pick === v), dataset: { v },
+      onclick: (e) => { pick = v; for (const x of e.currentTarget.closest(".fxc-all").querySelectorAll(".fxc")) { x.classList.toggle("on", x.dataset.v === v); x.setAttribute("aria-pressed", String(x.dataset.v === v)); } } },
+      fxPicture(lib, () => true), h("span", name));
+    const tiles = h("div.fxc-all", { onpointermove: () => wake() }, h("div.fxc-grid", ...FX.map(([k, l]) => tile(k, l, k))),
+      moves.length ? h("h3", "Your saved effects") : null, moves.length ? h("div.fxc-grid", ...moves.map((m) => tile("move:" + m.id, m.name, m.lib))) : null);
+    const on = h("div.fxc-on"), groups = ((state.snap && state.snap.groups) || []).map((g) => ["g" + g.n, g.name]);
+    const chips = (list) => h("div.chip-row", ...list.map(([k, l]) => h("button.chip" + (who === k ? ".on" : ""), { type: "button", onclick: () => { who = k; drawOn(); } }, l)));
+    const drawOn = () => on.replaceChildren(chips(TARGETS), ...(groups.length ? [h("small", "or a group"), chips(groups)] : []));
+    drawOn();
+    // its length in bars of the song, or in seconds
+    const bar = beat() * 4, dur = h("input.num", { type: "number", min: 0.1, step: 0.5, value: existing ? existing.dur : +(bar * 4).toFixed(2), "aria-label": "Length in seconds" });
+    const bars = h("div.seg"), drawBars = () => bars.replaceChildren(...[1, 2, 4, 8, 16].map((b) => h("button" + (Math.abs(+dur.value - b * bar) < 0.03 ? ".on" : ""), { type: "button",
+      onclick: () => { dur.value = String(+(b * bar).toFixed(2)); drawBars(); } }, `${b} bar${b > 1 ? "s" : ""}`)));
+    dur.addEventListener("input", drawBars);
+    drawBars();
     const close = modal({
-      title: existing ? "Edit effect clip" : "Effect clip",
-      body: h("div.form-grid", h("label.field", h("span", "Effect"), fx), h("label.field", h("span", "On"), who), h("label.field", h("span", "Length (s)"), dur)),
-      foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: () => {
-        const w = who.value;
-        const pick = fx.value.startsWith("move:") ? { move: fx.value.slice(5), fx: "" } : { fx: fx.value, move: "" };
-        save({ ...pick, dur: +dur.value || 4, target: w === "all" ? { all: true } : w[0] === "g" ? { group: +w.slice(1) } : { type: w } });
+      title: existing ? "Change the effect" : "An effect here", wide: true,
+      body: h("div.fxc-body", tiles, h("div.field", h("span", "On"), on), h("div.field", h("span", "For"), h("div.rec-fade", bars, h("div.rec-unit", dur, h("i", "s"))))),
+      foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: () => {
+        save({ ...(pick.startsWith("move:") ? { move: pick.slice(5), fx: "" } : { fx: pick, move: "" }), dur: +dur.value || 4,
+          target: who === "all" ? { all: true } : who[0] === "g" ? { group: +who.slice(1) } : { type: who } });
         close();
-      } }, "Save")],
+      } }, existing ? "Change it" : "Add it")],
     });
+    wake(20000);
   }
   function save(fields) {
     if (existing) run("timeline_clip", { id: existing.id, ...fields });
@@ -671,7 +684,7 @@ function detectBpm() {
 }
 
 /** The song's parts (intro, build, drop, breakdown, outro) as markers, from
- * its loudness phrase by phrase - Auto show then follows this song. */
+ * its loudness phrase by phrase - Design the show then follows this song. */
 function findParts() {
   if (!audio || !audio.decoded) { toast("The audio is still loading - try again in a moment"); return; }
   const d = doc();

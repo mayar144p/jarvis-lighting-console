@@ -151,7 +151,7 @@ jobs:
           retention-days: 14
 
   # the installers of a version tag, published as a GitHub release: the
-  # installed desks find it there (Settings -> Screen: tell me when a newer
+  # installed desks find it there (Settings -> Screen & 3D: tell me when a newer
   # Haze is out) - nothing installs by itself
   release:
     if: startsWith(github.ref, 'refs/tags/v')

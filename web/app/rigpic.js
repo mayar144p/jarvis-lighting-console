@@ -96,7 +96,7 @@ export function rigScene(patch, venue, w, h, { mini = false, near = false } = {}
   const most = Math.max(1, ...rows.values());
   const size = mini ? Math.max(3, Math.min(h * 0.15, (w / most) * 0.6)) : near ? Math.max(11, Math.min(h * 0.3, 34, (w / most) * 0.6)) : Math.max(13, Math.min(h * 0.15, 32, (w / most) * 0.62));
   const mx = size * (mini ? 1.3 : 1.1) + (mini ? 2 : near ? 4 : 14), mt = size * (mini ? 0.9 : 0.75) + (mini ? 0 : 6), mb = mini ? size * 0.7 : size * 0.8 + (near ? 2 : 12);
-  let sx = (w - 2 * mx) / Math.max(0.5, hi[0] - lo[0]);
+  let sx = Math.max(w * 0.4, w - 2 * mx) / Math.max(0.5, hi[0] - lo[0]);   // (a sliver of a picture still has a width)
   const sy = (h - mt - mb) / Math.max(0.5, hi[1] - lo[1]);
   sx = Math.min(sx, sy * (near ? 9 : 4.5));
   const ox = w / 2 - ((lo[0] + hi[0]) / 2) * sx, oy = mt + hi[1] * sy, up = near && lights.length && lights.every((l) => hangOf(l) !== "standing");
@@ -174,7 +174,7 @@ export function drawRoom(ctx, scene) {
   const fy = at([0, 0, R.z0])[1], x0 = at([R.x0, 0, R.z0])[0], x1 = at([R.x1, 0, R.z0])[0];
   const near = Math.max(R.z0 + 1, scene.ez - 5), n0 = at([R.x0, 0, near]), n1 = at([R.x1, 0, near]);
   const f = ctx.createLinearGradient(0, fy, 0, h);
-  f.addColorStop(0, "#17181a"); f.addColorStop(1, "#1f2123");
+  f.addColorStop(0, mini ? "#121315" : "#17181a"); f.addColorStop(1, mini ? "#17181a" : "#1f2123");
   ctx.fillStyle = f;
   ctx.beginPath(); ctx.moveTo(x0, fy); ctx.lineTo(x1, fy); ctx.lineTo(n1[0], Math.max(h, n1[1])); ctx.lineTo(n0[0], Math.max(h, n0[1])); ctx.fill();
   if (mini) return;

@@ -30,12 +30,13 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-table tbody tr.sel { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
 .su-table tbody tr.sel td { color: var(--text); }
 .su-grp { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: var(--t-s); }
-.su-grp i { width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); border-radius: 2px; background: var(--c); }
+.su-grp i { flex: none; width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); border-radius: 2px; background: var(--c); }
+.su-grp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .su-more { color: var(--text-3); }
 
 /* pictures: each kind of light a card, its lights a key each */
 .su-grid[data-view="pictures"] .su-table-wrap, .su-grid[data-view="table"] .su-kindlist { display: none; }
-.su-kindlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(390px * var(--ctl)), 1fr)); align-content: start; gap: 10px; flex: 1; min-height: 0; padding: 12px var(--pad); overflow-y: auto; }
+.su-kindlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(390px * var(--ctl)), 1fr)); grid-auto-rows: max-content; align-content: start; gap: 10px; flex: 1; min-height: 0; padding: 12px var(--pad); overflow-y: auto; }
 .su-card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-float); background: var(--raised); overflow: hidden; }
 .su-card.many { grid-column: 1 / -1; }
 .su-card.one { flex-direction: row; align-items: center; }
@@ -47,7 +48,10 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-card-text { display: grid; gap: 3px; flex: 1; min-width: 0; }
 .su-card-text b { overflow: hidden; font-size: var(--t-l); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .su-card-text small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
-.su-card-groups { display: flex; margin-top: 2px; color: var(--text-2); }
+/* (one line: two names, each shortened when it must be, and how many more) */
+.su-card-groups { display: flex; gap: 12px; min-width: 0; margin-top: 2px; color: var(--text-2); }
+.su-card-groups .su-grp { flex: 0 1 auto; min-width: calc(44px * var(--ctl)); margin: 0; }
+.su-card-groups .su-more { flex: none; font-size: var(--t-s); }
 .su-count { color: var(--text-2); font-size: var(--t-xl); font-weight: 500; font-variant-numeric: tabular-nums; }
 .su-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(86px * var(--ctl)), 1fr)); gap: 5px; padding: 4px 10px 10px; }
 .su-light { position: relative; display: flex; align-items: baseline; gap: 7px; min-width: 0; min-height: calc(34px * var(--ctl)); padding: 0 9px; border: 0; border-radius: var(--r); background: var(--panel); color: var(--text-2); font: inherit; line-height: calc(34px * var(--ctl)); cursor: pointer; user-select: none; }
@@ -57,8 +61,9 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-light.named { grid-column: span 2; }
 .su-light.sel { background: var(--lit); color: var(--lit-ink); }
 .su-light.sel b { color: var(--lit-ink); }
-.su-dots { position: absolute; right: 6px; top: 6px; display: flex; gap: 2px; }
-.su-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+/* the groups of its own: a short line in each one's colour, along the bottom */
+.su-dots { position: absolute; left: 9px; right: 9px; bottom: 4px; display: flex; gap: 3px; }
+.su-dots i { flex: 0 1 calc(14px * var(--ctl)); height: 3px; border-radius: 2px; background: var(--c); }
 /* a light's picture (lightpics.js): its icon until it is there */
 .lp { display: inline-grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; flex: none; width: calc(26px * var(--ctl)); height: calc(26px * var(--ctl)); color: var(--text-3); }
 .lp img { width: 100%; height: 100%; object-fit: contain; animation: lp-in .25s; }
@@ -111,6 +116,8 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .ck-next-text small { color: var(--text-2); font-size: var(--t-s); }
 .ck-next .btn { height: calc(40px * var(--ctl)); padding: 0 18px; }
 .ck-next.done { box-shadow: inset 3px 0 var(--go); }
+.ck-next.bad { box-shadow: inset 3px 0 var(--live); }
+.ck-next-keys { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; }
 /* what the desk found: the whole width, a line per thing, its lights and its key */
 .ck-found .ck-group-head h3 { font-size: var(--t-l); }
 .ck-found.clear .ck-group-head { justify-content: flex-start; align-items: center; gap: 14px; }
@@ -138,7 +145,7 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .ck-group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line-strong); }
 .ck-group-head h3 { font-size: var(--t); font-weight: 600; }
 .ck-group-head .link { font-size: var(--t-s); min-height: calc(28px * var(--ctl)); padding: 0 6px; }
-.su-step { display: grid; grid-template-columns: calc(20px * var(--ctl)) minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: calc(52px * var(--ctl)); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.su-step { display: grid; grid-template-columns: calc(20px * var(--ctl)) minmax(0, 1fr) auto var(--h); align-items: center; gap: 4px 12px; min-height: calc(52px * var(--ctl)); padding: 7px 0; border-bottom: 1px solid var(--line); }
 .su-step > .lamp { justify-self: center; width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); }
 .su-step > .lamp:not(.go, .blind, .live) { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .su-step-text { display: grid; gap: 1px; min-width: 0; }
@@ -149,7 +156,13 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .su-mark.ok { background: var(--go); box-shadow: none; color: var(--lit-ink); }
 .su-mark.bad { background: var(--live); box-shadow: none; color: var(--text); }
 .su-mark.info { color: var(--text-2); }
+/* nothing to tick off here: a dot, not an empty box */
+.su-mark.any { box-shadow: none; }
+.su-mark.any::before { content: ""; width: calc(6px * var(--ctl)); height: calc(6px * var(--ctl)); border-radius: 50%; background: var(--line-strong); }
 .su-mark.warn, .su-mark.todo { background: var(--blind); box-shadow: none; color: var(--lit-ink); }
+
+/* Output: what kind of USB box, under its two lists */
+.out-box .ow-set + p { margin-top: 10px; }
 
 /* -------------------------------------------------------------- the Room */
 .rm { display: grid; grid-template-columns: minmax(0, 1fr) calc(340px * var(--ctl)); height: 100%; min-height: 0; }
@@ -163,9 +176,10 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .rm-step { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .rm-step-head { display: flex; align-items: flex-start; gap: 10px; }
 .rm-step .row-btns { display: flex; flex-wrap: wrap; gap: 6px; }
-.rm-none { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px; text-align: center; }
+.rm-none { display: none; align-items: center; gap: 16px; margin: 0 var(--pad) 12px; padding: 14px 16px; border-radius: var(--r-float); background: var(--raised); box-shadow: inset 3px 0 var(--lit); }
+.rm-none div { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.rm-none .btn { flex: none; }
 .rm.is-empty .rm-none { display: flex; }
-.rm.is-empty .rm-plan > .pl { display: none; }
 
 .rm-rules > .mv-sec { display: grid; gap: 8px; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .rm-rules :is(h3, p) { margin: 0; }
@@ -191,9 +205,9 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .cn-row .lamp:not(.go, .blind, .live) { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .cn-pane { min-height: 0; overflow-y: auto; padding: 14px calc(24px * var(--ctl)) 32px; }
 .cn-pane > * { max-width: calc(760px * var(--ctl)); }
-.cn-pane .set-title { font-size: var(--t-xl); }
+.cn-pane .set-title { margin-bottom: 14px; font-size: var(--t-xl); }
+.cn-pane .set-title:has(+ .cn-about) { margin-bottom: 4px; }
 .cn-about { margin: 0 0 14px; color: var(--text-2); }
-.cn-more { margin-top: 14px; }
 
 /* ------------------------------------------------------ the light picked */
 .su-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }

@@ -6,15 +6,21 @@ import { state, on, patch } from "./store.js";
 import { request } from "./api.js";
 import { h } from "./ui.js";
 import { drawLights, drawRoom, rgbOf, rigScene } from "./rigpic.js";
+import { solidTile } from "./solid.js";
 
 const pics = new Map();                          // key -> {v, heads} (null: nothing to show)
 const shown = new Map();                         // canvas -> {key, what}
+const PIC_MOST = 180;
 let spans = {}, timer = 0, busy = false, again = false, sig = "";
 const rooms = new Map();                         // "w x h" -> {rig, scene, back}: the room is drawn once per size
 
+// (the phone remote asks with its own pairing code)
+let fetcher = request;
+export const picturesFrom = (fn) => { fetcher = fn; };
+
 /** The key of what a picture is of. */
 export const picKey = (w) => (w.cue !== undefined ? `c:${w.playback || 1}:${w.cue}` : w.look !== undefined ? `l:${w.look}`
-  : w.steps ? `x:${JSON.stringify(w.steps)}` : w.ask ? `a:${w.ask}` : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : `p:${w.kind}:${w.palette}`);
+  : w.steps ? `x:${JSON.stringify(w.steps)}` : w.ask ? `a:${w.ask}` : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : w.draft ? `d:${JSON.stringify(w.draft)}` : `p:${w.kind}:${w.palette}`);
 
 const eye = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((list) => {
   for (const e of list) {
@@ -31,10 +37,13 @@ const fit = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((l
   for (const e of list) { const it = shown.get(e.target); if (it && it.on) paint(e.target, it); }
 });
 
-/** A picture of `what` ({cue, playback} | {look} | {button} | {palette, kind}). */
-export function rigThumb(what, cls = "") {
+/** A picture of `what` ({cue, playback} | {look} | {button} | {palette, kind} |
+ *  {draft}: a button not saved yet).  `hz`: a strobe, drawn as its pulses
+ *  (a saved button's own is looked up). */
+export function rigThumb({ hz = 0, ...what }, cls = "") {
+  if (what.button && !hz) hz = (((state.snap && state.snap.quick && state.snap.quick.buttons) || []).find((b) => b.id === what.button) || {}).hz;
   const el = h("canvas.rig-thumb" + cls, { "aria-hidden": "true" });
-  const it = { key: picKey(what), what, on: false };
+  const it = { key: picKey(what), what, hz: +hz || 0, on: false };
   shown.set(el, it);
   if (eye) eye.observe(el);
   if (fit) fit.observe(el);
@@ -83,15 +92,34 @@ function paint(el, it) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const looks = new Map(((pic && pic.heads) || []).map(([n, a, hex, pan, tilt, zoom, cells]) =>
     [n, { a, rgb: rgbOf(hex), pan, tilt, zoom, cells, span: spans[n] }]));
-  drawLights(ctx, r.scene, looks);
+  if (it.hz) drawPulses(ctx, r.scene, looks, w, hh, dpr, it.hz);
+  else drawLights(ctx, r.scene, looks);
   el.classList.toggle("none", pic === null);
   glow(el, looks);
+}
+
+// A strobe isn't a steady light, so it isn't drawn as one: its beams are cut
+// into the pulses they are, more of them the faster it goes.
+function drawPulses(ctx, scene, looks, w, hh, dpr, hz) {
+  drawLights(ctx, scene, new Map());               // the lights themselves, dark
+  const c = document.createElement("canvas");
+  c.width = w * dpr; c.height = hh * dpr;
+  const x = c.getContext("2d");
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawLights(x, scene, looks);
+  const n = hz < 3 ? 3 : hz < 7 ? 4 : hz < 14 ? 7 : 9;
+  x.globalCompositeOperation = "destination-out";
+  const gaps = x.createLinearGradient(0, 0, 0, hh);          // each one at full, then gone
+  for (let i = 0; i < n; i++) for (const [at, off] of [[0, 0], [0.42, 0], [0.62, 0.9], [0.985, 0.9], [0.99, 0]]) gaps.addColorStop(Math.min(1, (i + at) / n), `rgb(0 0 0 / ${off})`);
+  x.fillStyle = gaps;
+  x.fillRect(0, 0, w, hh);
+  ctx.drawImage(c, 0, 0, w, hh);
 }
 
 // A button that is on glows in the light it makes: the colour most of its
 // light has, bright enough to be seen as a line round it.
 function glow(el, looks) {
-  const btn = el.closest(".qbtn");
+  const btn = el.closest(".qbtn, .rm-btn");
   if (!btn) return;
   let r = 0, g = 0, b = 0;
   for (const l of looks.values()) {
@@ -100,9 +128,22 @@ function glow(el, looks) {
   }
   const top = Math.max(r, g, b);
   if (!top) { btn.style.removeProperty("--glow"); btn.style.removeProperty("--glow-ink"); return; }
+  if (btn.dataset.lit) solidTile(btn, [r, g, b].map((v) => 25 + v / top * 220));      // (a solid one in the colour of its light)
   const c = [r, g, b].map((v) => Math.round(60 + v / top * 195));
   btn.style.setProperty("--glow", `rgb(${c.join(" ")})`);
   btn.style.setProperty("--glow-ink", c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 > 110 ? "var(--lit-ink)" : "var(--text)");
+}
+
+/** Pictures just put on the page, drawn at once where they are known (they
+ *  don't blink when a page is drawn again).  `moved`: [[old button id, new]]
+ *  of buttons that changed places: their pictures go along. */
+export function showThumbs(box, moved = []) {
+  const was = moved.map(([a, b]) => [`b:${b}`, pics.get(`b:${a}`)]);
+  for (const [k, p] of was) if (p) pics.set(k, p);
+  for (const el of box.querySelectorAll("canvas.rig-thumb")) {
+    const it = shown.get(el);
+    if (it && pics.has(it.key)) { it.on = true; paint(el, it); }
+  }
 }
 
 /** The picture played: what moves in `what` moves on it, until the function
@@ -148,9 +189,13 @@ function ask() {
 async function fetchPics() {
   if (busy) { again = true; return; }
   const want = {}, have = {};
-  for (const [el, it] of shown) {
+  let left = PIC_MOST;                             // (the desk answers so many at once: first the ones not seen yet)
+  const list = [...shown].sort((a, b) => pics.has(a[1].key) - pics.has(b[1].key));
+  for (const [el, it] of list) {
     if (!el.isConnected) { if (it.on !== false || it.mark) { shown.delete(el); if (eye) eye.unobserve(el); } continue; }
-    if (!it.on || it.given) continue;
+    if (!it.on || it.given || it.key in want) continue;
+    if (!left) { again = again || !pics.has(it.key); continue; }
+    left--;
     want[it.key] = it.what;
     const p = pics.get(it.key);
     if (p) have[it.key] = p.v;
@@ -158,7 +203,7 @@ async function fetchPics() {
   if (!Object.keys(want).length) return;
   busy = true;
   try {
-    const d = await request("/api/console/look_pics", { want, have });
+    const d = await fetcher("/api/console/look_pics", { want, have });
     if (d.spans && Object.keys(d.spans).length) spans = d.spans;
     for (const [k, v] of Object.entries(d.pics || {})) pics.set(k, v);
     if (d.more) again = true;
@@ -173,7 +218,9 @@ on("snapshot", (s) => {
   // something saved changed (not just the selection or a fader): ask what
   // became different - the desk answers with those alone
   const u = s.undo || {};
-  const k = [s.patch_rev, s.show_file, u.depth, u.undo, u.can_redo, (s.presets || []).length, (s.quick && s.quick.buttons || []).length].join("|");
+  const k = [s.patch_rev, s.show_file, u.depth, u.undo, u.can_redo, (s.presets || []).length, (s.quick && s.quick.buttons || []).length,
+    // (a GO button shows the cue it would play: another one after each GO)
+    (s.playbacks || []).map((p) => p.index).join()].join("|");
   if (k === sig) return;
   sig = k;
   ask();

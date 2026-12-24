@@ -384,8 +384,8 @@ class ProgrammerMixin:
         cut = self._range_cut(row) if name == "range" else []
         if cut:
             msg += " - " + "; ".join(cut[:3]) + (" (+%d more)" % (len(cut) - 3) if len(cut) > 3 else "")
-            if any("Stay on the floor" in c for c in cut):
-                msg += ". To go the whole way, turn Stay on the floor off (Position -> Limits)"
+            if any("(the edge of the dance floor)" in c for c in cut):
+                msg += ". To go the whole way, turn off “Circles and sweeps fit on the floor” on the Room page"
         return {"fx": row["id"], "effect": name, "heads": len(capable), "cut": cut,
                 "skipped": [h["head_no"] for h in skipped],
                 "summary": msg}
@@ -414,7 +414,7 @@ class ProgrammerMixin:
 
     def _range_cut(self, row: dict) -> list[str]:
         """An A -> B the limits cut short, light by light: "#2 tilt stops at
-        -12° (Stay on the floor)" - the light only travels the part it can
+        -12° (the edge of the dance floor)" - the light only travels the part it can
         reach, and the operator should know why."""
         by_no = {h["head_no"]: h for h in self.patch}
         out = []
@@ -440,7 +440,7 @@ class ProgrammerMixin:
                             stops.add(round((edge - 0.5) * span[i]))
                             olo, ohi = sorted(own[axis])
                             if olo - 0.005 <= f <= ohi + 0.005:
-                                why = "Stay on the floor"
+                                why = "the edge of the dance floor"
                 if stops:
                     out.append("#%d %s stops at %s (%s)" % (n, axis, " / ".join("%+d°" % s for s in sorted(stops)), why))
         return out
@@ -1033,7 +1033,7 @@ class ProgrammerMixin:
             note += f"; {moved} cue(s) that use it follow"
         return {"kind": key, "n": n, "name": label, "disagree": disagree, "per_light": bool(disagree),
                 "roles": sorted(values), "cues": moved,
-                "summary": f"recorded {key} palette {label}{note}"}
+                "summary": f"saved the {key} {label}{note}"}
 
     def _a_palette_edit(self, kind=None, palette=None, name=None, delete=False, **_):
         """Rename a palette, or delete it (the cues keep their values)."""
@@ -1051,12 +1051,12 @@ class ProgrammerMixin:
                         refs = {h: {r: ref for r, ref in rr.items() if ref != [key, entry["n"]]}
                                 for h, rr in cue["refs"].items()}
                         cue["refs"] = {h: rr for h, rr in refs.items() if rr}
-            return {"kind": key, "n": entry["n"], "summary": f"deleted {key} palette {entry['name']}"}
+            return {"kind": key, "n": entry["n"], "summary": f"deleted the saved {key} {entry['name']}"}
         new = str(name or "").strip()[:32]
         if not new:
-            raise ValueError("a palette needs a name")
+            raise ValueError("it needs a name")
         entry["name"] = new
-        return {"kind": key, "n": entry["n"], "summary": f"{key} palette {entry['n']} is now {new!r}"}
+        return {"kind": key, "n": entry["n"], "summary": f"the saved {key} is now called {new}"}
 
     DEFAULT_COLOURS = (("White", "#ffffff"), ("Red", "#ff0000"), ("Amber", "#ff8c00"), ("Yellow", "#ffe000"),
                        ("Green", "#00ff00"), ("Cyan", "#00ffff"), ("Blue", "#0000ff"), ("Pink", "#ff7fbf"),
@@ -1120,8 +1120,8 @@ class ProgrammerMixin:
             if keep_refs is not None:
                 self.__dict__["prog_refs"] = keep_refs
         if not made:
-            raise ValueError(f"no {key} palettes to add: they are there already, or no light here can do them")
-        return {"kind": key, "made": made, "summary": f"{len(made)} {key} palette(s): {', '.join(made)}"}
+            raise ValueError(f"no {key}s to add: they are there already, or no light here can do them")
+        return {"kind": key, "made": made, "summary": f"saved {len(made)} {key}s: {', '.join(made)}"}
 
     @staticmethod
     def _palette_row(entry: dict, head: dict) -> dict:

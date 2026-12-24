@@ -38,7 +38,7 @@ TIMEOUT_S = 1.5
 def _host_ok(host: str) -> str:
     host = str(host or "").strip().removeprefix("http://").rstrip("/")
     if not host or len(host) > 100 or not all(c.isalnum() or c in ".-:[]" for c in host):
-        raise ValueError("the main desk's address is like 192.168.1.20:8787 (Desk -> Other computers, phones and tablets on the main desk shows it)")
+        raise ValueError("the main desk's address is like 192.168.1.20:8787 (HAZE -> Phones and other computers on the main desk shows it)")
     return host
 
 

@@ -1,10 +1,13 @@
-// The title bar: the show, what leaves this computer, undo, the lock; and
+// The title bar: HAZE, the show, undo, the lock; the output column; and
 // the status bar under the desk.
+import { cards, nowPic } from "./winparts.js";
+import { icon } from "./icons.js";
 import { state, on, outputState } from "./store.js";
-import { post } from "./api.js";
+import { get, post } from "./api.js";
 import { run } from "./actions.js";
-import { $, h, menu, modal, confirmBox, promptBox, toast, plain } from "./ui.js";
+import { count, $, h, menu, modal, confirmBox, promptBox, toast, plain } from "./ui.js";
 import { openShowMenu, openSettings, openHelp } from "./dialogs.js";
+import { deskMenuItems } from "./wincontrols.js";
 
 // how an undo step reads in the top bar (the action's name otherwise)
 const UNDO_NAMES = {
@@ -20,19 +23,58 @@ const LABELS = {
   live: ["Live", ""],
 };
 
+// Going live: the lights as they will look the moment it is pressed, where
+// it goes (the same drawing as Connect -> Output), and the two keys.
+// Resolves true (go), false (not now).
+async function askLive() {
+  const s = state.snap || {}, o = s.output || {}, heads = s.patch || [], n = heads.length;
+  const { wire } = await import("./connectpanes.js");
+  const usb = /^(usbpro|opendmx)$/.test(o.transport || ""), at = String(o.host || ""), ip = at.replace(/:\d+$/, "");
+  const here = !usb && /^(127\.|localhost|::1|\[::1\])/.test(ip);
+  const one = (o.target || {}).mode === "node", proto = o.transport === "sacn" ? "sACN" : "Art-Net";
+  const lit = Object.values(state.looks || {}).some((l) => l.a > 0.02);
+  const path = () => wire(["computer", "This computer", "the desk"], [usb ? "USB" : here ? "" : proto, "", here ? "bad" : "on"],
+    here ? ["computer", "This same computer", o.virtual_node ? "the virtual node" : "no lights here"] : usb ? ["usb", "The USB DMX box", ip] : ["node", one ? "The node" : "Every node on the network", ip],
+    [here ? "" : "DMX", "", here ? "bad" : "on"], ["bulb", count(n, "light"), here ? "not reached" : "in the room"]);
+  const fade = +s.safe_start || 0;
+  const says = here ? "It is set to send to this same computer. Choose your lighting network, a node or a USB box, then go live."
+    : !n ? "Add your lights first, or go live and add them after."
+      : s.blackout ? "They come on when you press BLACKOUT again."
+        : `${lit ? "" : "Nothing is lit now, so they start dark. "}${fade ? `They fade up over ${count(fade, "second")}. ` : ""}BLACKOUT is always on the right.`;
+  const warn = h("p.gl-warn", { hidden: true }), way = path(), where = h("button.btn", { type: "button", hidden: true }, "Choose where it goes…");
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } close(); };
+    const key = (label, cls, fn) => h("button.btn" + cls, { type: "button", onclick: fn }, label);
+    const close = modal({
+      title: "Go live?",
+      body: h("div.gl", nowPic(heads.map((x) => x.head_no)),
+        h("h3", here ? "No light will react yet" : n && s.blackout ? `Blackout is on: ${count(n, "light")} ${n === 1 ? "stays" : "stay"} dark` : n ? `${count(n, "light")} ${n === 1 ? "starts" : "start"} doing what you see here` : "There are no lights in this show yet"),
+        h("p", says), way, warn),
+      foot: [key("Cancel", "", () => finish(false)), h("span.grow"), where,
+        ...(here ? [key("Go live anyway", "", () => finish(true)),
+          key("Choose where it goes…", ".primary", () => { finish(false); import("./settings.js").then((m) => m.openSettingsAt("output")); })]
+          : [key("Go live", ".danger.gl-go", () => finish(true))])],
+      onClose: () => { if (!done) { done = true; resolve(false); } },
+    });
+    // the cable is out, or it leaves by the wrong network: said before, not after
+    get("/api/console/network").then((net) => {
+      if (here || !net || !net.check || net.check.ok || !net.check.message) return;
+      warn.replaceChildren(icon("warn"), net.check.message.charAt(0).toUpperCase() + net.check.message.slice(1));
+      way.querySelectorAll(".ow-line").forEach((l) => l.classList.replace("on", "bad"));
+      warn.hidden = where.hidden = false;
+      where.onclick = () => { finish(false); import("./settings.js").then((m) => m.openSettingsAt("output")); };
+    }).catch(() => {});
+  });
+}
+
 export async function goLive() {
-  const s = state.snap || {};
-  const host = (s.output && s.output.host) || "the network";
-  const ok = await confirmBox("Go live",
-    `Send DMX to ${host}?\n\nEvery fixture on the rig will do what the desk says, starting now. BLACKOUT and Stop are one click away.`,
-    { ok: "Go live", danger: true });
-  if (!ok) return;
-  if (s.dry_run) {
+  if (!await askLive()) return;
+  if ((state.snap || {}).dry_run) {
     const r = await run("set_dry_run", { state: false, confirm: true });
     if (!r.ok) return;
   }
-  const r = await run("set_output", { state: 1, confirm: true });
-  if (r.ok) toast("Live - sending to " + host, "ok");
+  await run("set_output", { state: 1, confirm: true });       // (the output column and the status bar say Live)
 }
 
 // Stopping the output ends the night: the recap is offered as a bar.
@@ -95,10 +137,13 @@ function renderUndo() {
   $("#redo-btn").title = u.can_redo ? `Redo ${String(u.redo || "").replace(/_/g, " ")}` : "Nothing to redo";
 }
 
+// each lock: its word by the padlock, what it means, and the strip over the
+// pages where something can't be done now (the keys that would are dimmed
+// by shell.css; pressed all the same, the strip answers)
 const LOCKS = {
   design: ["Design", "Design: edit anything"],
-  operate: ["Operate", "Operate: the show runs, the show cannot be edited"],
-  locked: ["Locked", "Locked: the show runs and the patch is frozen"],
+  operate: ["Operate", "Operate: play it, and use the programmer. The show can't be edited", "Operate: the show can't be edited.", "Playing it and the programmer work."],
+  locked: ["Locked", "Locked: only playing works", "Locked: only playing works.", "GO, faders, buttons and Blackout."],
 };
 
 function renderLock() {
@@ -110,20 +155,44 @@ function renderLock() {
   document.body.dataset.lock = lk;              // the panels show it (app.css)
   $("#lock-label").textContent = (LOCKS[lk] || LOCKS.design)[0];
   b.title = (LOCKS[lk] || LOCKS.design)[1];
+  const strip = $("#lock-strip"), page = document.body.dataset.page;
+  if (!strip) return;
+  strip.hidden = lk === "design" || page === "play" || (lk === "operate" && page === "program");
+  if (strip.dataset.lock === lk || lk === "design") return;
+  strip.dataset.lock = lk;
+  strip.replaceChildren(icon("lock"), h("span", h("b", LOCKS[lk][2]), " ", LOCKS[lk][3]),
+    h("button.btn.small", { type: "button", onclick: () => setLock("design") }, "Unlock…"));
+}
+
+// (the padlock's word and the strip say it: no toast, no line in the status bar)
+async function setLock(target) {
+  const s = state.snap || {};
+  if ((s.lock || "design") !== "design" && s.lock_has_password && target === "design") {
+    const pw = await promptBox("Unlock", "Password", "", { ok: "Unlock" });
+    if (pw !== null) run("unlock", { password: pw, to: "design" }, { quiet: true });
+    return;
+  }
+  run("set_lock", { state: target }, { quiet: true });
+}
+
+// A key the lock has dimmed, pressed: nothing happens but the answer why
+function lockedPress(e) {
+  if ((document.body.dataset.lock || "design") === "design" || !(e.target instanceof Element)) return;
+  const el = e.target.closest("button, input, select, #programmer, #fixtures-panel");
+  if (!el || getComputedStyle(el).cursor !== "not-allowed") return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.type !== "click") return;
+  const strip = $("#lock-strip");
+  if (strip.hidden) { toast(`${LOCKS[document.body.dataset.lock][2]} The lock, top right, opens it.`); return; }
+  strip.classList.remove("ask");
+  void strip.offsetWidth;                  // (again from the start)
+  strip.classList.add("ask");
 }
 
 function lockMenu(anchor) {
-  const s = state.snap || {};
-  const cur = s.lock || "design";
-  const setTo = async (target) => {
-    if (cur !== "design" && s.lock_has_password && target === "design") {
-      const pw = await promptBox("Unlock", "Password", "", { ok: "Unlock" });
-      if (pw === null) return;
-      run("unlock", { password: pw }, { toast: true });
-      return;
-    }
-    run("set_lock", { state: target }, { toast: true });
-  };
+  const cur = (state.snap && state.snap.lock) || "design";
+  const setTo = setLock;
   menu(anchor, [
     { label: (cur === "design" ? "✓ " : "") + "Design", hint: "edit anything", run: () => setTo("design") },
     { label: (cur === "operate" ? "✓ " : "") + "Operate", hint: "play and busk with the programmer - the show can't be edited", run: () => setTo("operate") },
@@ -131,7 +200,7 @@ function lockMenu(anchor) {
     "-",
     { label: "Lock with a password…", run: async () => {
       const pw = await promptBox("Lock with a password", "Password (needed to unlock)", "", { ok: "Lock" });
-      if (pw) run("set_lock", { state: "operate", password: pw }, { toast: true });
+      if (pw) run("set_lock", { state: "operate", password: pw }, { quiet: true });
     } },
     { label: "Hand over to a guest…", hint: "lock it and print a one-page sheet for tonight's operator", run: handOver },
   ]);
@@ -142,25 +211,43 @@ function lockMenu(anchor) {
 // the handover sheet: what each cue list and button does, and what to do
 // when something goes wrong.
 export function handOver() {
-  const how = h("select", h("option", { value: "locked" }, "Playing only: GO, faders, buttons, blackout"),
-    h("option", { value: "operate" }, "Playing and busking: the programmer too, the show can't be edited"));
-  const pw = h("input", { type: "password", placeholder: "optional", autocomplete: "new-password" });
+  let how = "locked";
+  const pw = h("input", { type: "password", autocomplete: "new-password" });
   const sheet = h("input", { type: "checkbox", checked: true });
   const close = modal({
     title: "Hand over to a guest",
-    body: h("div.field",
-      h("p", "For a guest operator or the house: the show plays, but nothing can be changed by mistake."),
-      h("label", "They can ", how),
-      h("label", "Password to unlock ", pw),
-      h("label.check", sheet, " Print the handover sheet (cue lists, buttons, what to do if something goes wrong)")),
+    body: h("div.small-win",
+      h("p", "The show plays, and nothing in it can be changed by mistake."),
+      cards("What the guest can do", [["locked", "play", "Play only", "GO, faders, buttons and Blackout"],
+        ["operate", "sliders", "Play and make looks", "Program too; the show itself stays as it is"]], how, (k) => { how = k; }),
+      h("label.field", h("span", "Password to unlock (you can leave it empty)"), pw),
+      h("label.check", sheet, h("span", "Print a sheet for them: the cue lists, the buttons, and what to do when something goes wrong"))),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
       h("button.btn.primary", { onclick: async () => {
-        const r = await run("set_lock", { state: how.value, ...(pw.value ? { password: pw.value } : {}) }, { toast: true });
+        const r = await run("set_lock", { state: how, ...(pw.value ? { password: pw.value } : {}) }, { quiet: true });
         if (!r.ok) return;
         close();
         if (sheet.checked) window.open("/plot.html?only=handover", "_blank");
       } }, "Lock and hand over")],
   });
+}
+
+// HAZE, top left: what belongs to the desk and not to the show.  In the
+// desktop app its windows and this computer's own things are here too.
+async function hazeMenu(anchor) {
+  const desk = await deskMenuItems();
+  const one = (id) => desk.filter((x) => x.id === id);
+  menu(anchor, [
+    { id: "phone-btn", icon: "phone", label: "Phones and other computers…", hint: "play from a phone, or work from a second computer", run: () => import("./remotepanel.js").then((m) => m.openOthers()) },
+    { id: "settings-btn", icon: "setup", label: "Settings…", hint: "screen, safety, backup, the AI", run: () => openSettings() },
+    desk.length ? { icon: "computer", label: "Screens…", hint: "what each monitor shows, the 3D in front", run: () => import("./screens.js").then((m) => m.openScreens()) } : null,
+    "-",
+    { id: "help-btn", icon: "help", label: "Help…", hint: "getting started, the command line", run: openHelp },
+    { icon: "eye", label: "What's this?", hint: "press it, then anything on the screen", run: () => import("./helpmode.js").then((m) => m.whatsThis()) },
+    { icon: "play", label: "Take the tour", hint: "a minute round this page", run: () => import("./welcome.js").then((m) => m.startTour()) },
+    { icon: "warn", label: "Report a bug…", run: () => import("./bugreport.js").then((m) => m.openBugReport()) },
+    ...(desk.length ? ["-", ...one("quit")] : []),
+  ]);
 }
 
 function renderShow() {
@@ -217,7 +304,7 @@ function renderStatus() {
     item(tm, t.state === "steady" ? "ok" : t.state === "uneven" ? "warn" : "bad",
       t.state === "steady" ? "Smooth" : t.state === "uneven" ? "A few late frames" : "Frames stuttering",
       `DMX timing, last ${Math.round(t.window * t.period_ms / 1000)} s: every ${t.period_ms} ms; `
-      + `slowest gap ${t.worst_ms} ms, ${t.late} late frame(s)`
+      + `slowest gap ${t.worst_ms} ms, ${count(t.late, "late frame")}`
       + (t.state === "steady" ? "" : ". Close other screens or heavy programs on this computer."));
   }
   // how it goes out (Art-Net, its universes, how many frames a second -
@@ -231,14 +318,12 @@ function renderStatus() {
   net.title = `${proto} to ${o.host || "?"}`;
   const used = heads.reduce((n, x) => n + (x.channels || (x.map || []).length || 1), 0);
   $("#st-rig").textContent = heads.length ? `${heads.length} light${heads.length === 1 ? "" : "s"}, ${used} of ${Math.max(1, unis.length) * 512} channels` : "No lights yet";
-  $("#st-last").textContent = plain(state.lastAction || "");
-  const stale = s.stale_heads || [];
-  if (stale.length) {
-    $("#st-last").textContent = `Cues point at ${stale.length} unpatched light${stale.length === 1 ? "" : "s"}: ${stale.slice(0, 6).join(", ")}`;
-    $("#st-last").className = "st-grow warn";
-  } else {
-    $("#st-last").className = "st-grow";
-  }
+  const last = $("#st-last"), stale = s.stale_heads || [], fresh = performance.now() - (state.lastAt || -1e9) < 4000;
+  const warn = stale.length && !fresh;
+  const says = warn ? `Cues point at ${stale.length} unpatched light${stale.length === 1 ? "" : "s"}: ${stale.slice(0, 6).join(", ")}` : plain(state.lastAction || "");
+  if (last.textContent !== says) last.textContent = says;
+  last.title = says;
+  last.className = "st-grow" + (warn ? " warn" : fresh ? " new" : "");
 }
 
 function renderLink() {
@@ -343,21 +428,18 @@ export function initTopbar() {
   if (more) more.addEventListener("click", (e) => {
     const steps = ((state.snap && state.snap.undo) || {}).steps || [];
     const ago = (s) => (s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
-    menu(e.currentTarget, steps.map((s, i) => ({
-      label: (i === 0 ? "Undo: " : `Undo ${i + 1} changes, back to before: `) + s.label,
-      hint: ago(s.ago),
-      run: async () => { for (let k = 0; k <= i; k++) await run("undo", {}); toast(`Undid ${i + 1} change${i ? "s" : ""} - Redo brings them back`, "ok"); },
-    })));
+    menu(e.currentTarget, [{ head: "Go back to before…" }, ...steps.map((s, i) => ({
+      label: s.label, hint: ago(s.ago),
+      run: async () => { for (let k = 0; k <= i; k++) await run("undo", {}, { toast: k === i ? `Undid ${i + 1} change${i ? "s" : ""} - Redo brings ${i ? "them" : "it"} back` : "" }); },
+    }))]);
   });
   $("#redo-btn").addEventListener("click", () => run("redo", {}, { toast: true }));
   $("#lock-btn").addEventListener("click", (e) => lockMenu(e.currentTarget));
+  for (const ev of ["pointerdown", "mousedown", "click"]) $(".workspace").addEventListener(ev, lockedPress, true);
+  on("page", renderLock);
   $("#show-btn").addEventListener("click", (e) => openShowMenu(e.currentTarget, menu));
-  $("#settings-btn").addEventListener("click", () => openSettings());
+  $("#haze-btn").addEventListener("click", (e) => hazeMenu(e.currentTarget));
   $("#view3d-btn").addEventListener("click", () => import("./view3d.js").then((m) => m.open3d()));
-  $("#phone-btn").addEventListener("click", () => import("./remotepanel.js").then((m) => m.openPhoneQr()));
-  // (the desktop app's Desk -> Other computers, phones and tablets -> Show the QR code)
-  if (window.hazeDesk && window.hazeDesk.onDo) window.hazeDesk.onDo((what) => { if (what === "phoneqr") import("./remotepanel.js").then((m) => m.openPhoneQr()); });
-  $("#help-btn").addEventListener("click", openHelp);
   on("snapshot", () => { renderOutput(); renderUndo(); renderLock(); renderShow(); renderStatus(); });
   on("lite", () => { renderOutput(); renderUndo(); renderLock(); renderStatus(); });
   on("action", renderStatus);

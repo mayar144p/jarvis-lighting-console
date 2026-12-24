@@ -41,20 +41,26 @@ function draw() {
 // numbers under the lights, a ring round the picked ones, the box being dragged
 // (`keep`: the ones a pick would leave, while the pointer rests on it: the others step back)
 function marks(sel, keep) {
-  const lit = css("--lit"), ink = css("--lit-ink"), dim = css("--text-3");
-  const f = Math.max(9, Math.min(12, scene.size * 0.42));
+  const lit = css("--lit"), ink = css("--lit-ink"), dim = css("--text-2"), black = css("--black");
+  const f = Math.max(10, Math.min(12, scene.size * 0.42));
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${f}px "Barlow Semi Condensed", sans-serif`;
+  const isPicked = (o) => sel.has(o.n) && (!keep || keep.has(o.n));
+  const spots = numbersAt(f, isPicked);
   for (const o of scene.heads) {
-    const picked = sel.has(o.n) && (!keep || keep.has(o.n)), y = o.y + (o.hung ? (o.fam === "mover" ? 1.42 : 0.86) : (o.fam === "mover" ? 0.42 : 0.82)) * o.s, w = f * (0.55 * String(o.n).length + 0.7);
-    if (picked) {
+    const picked = isPicked(o), at = spots.get(o.n);
+    if (picked && at) {
+      const w = f * (0.55 * String(o.n).length + 0.7);
       ctx.fillStyle = lit; ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(o.x - w / 2, y - f * 0.62, w, f * 1.24, 3); else ctx.rect(o.x - w / 2, y - f * 0.62, w, f * 1.24);
+      if (ctx.roundRect) ctx.roundRect(at[0] - w / 2, at[1] - f * 0.62, w, f * 1.24, 3); else ctx.rect(at[0] - w / 2, at[1] - f * 0.62, w, f * 1.24);
       ctx.fill();
-      ctx.fillStyle = ink; ctx.fillText(o.n, o.x, y + 0.5);
-    } else if (scene.size >= 15 || o.n === hover) {
-      ctx.shadowColor = "#000"; ctx.shadowBlur = 3;
-      ctx.fillStyle = o.n === hover ? lit : dim; ctx.fillText(o.n, o.x, y + 0.5);
-      ctx.shadowBlur = 0;
+      ctx.fillStyle = ink; ctx.fillText(o.n, at[0], at[1] + 0.5);
+    } else if (picked) {
+      // (no room for its number: a dot where it would be)
+      ctx.fillStyle = lit; ctx.beginPath(); ctx.arc(o.x, under0(o), 3, 0, 7); ctx.fill();
+    } else if (at) {
+      // (readable over a lit floor too: a dark edge round the figures)
+      ctx.strokeStyle = black; ctx.globalAlpha = 0.75; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeText(o.n, at[0], at[1] + 0.5); ctx.globalAlpha = 1;
+      ctx.fillStyle = o.n === hover ? lit : dim; ctx.fillText(o.n, at[0], at[1] + 0.5);
     }
     if (o.n === hover || (keep && keep.has(o.n))) {
       ctx.strokeStyle = lit; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.2; ctx.beginPath();
@@ -67,6 +73,34 @@ function marks(sel, keep) {
     ctx.strokeRect(Math.min(band.x0, band.x1) + 0.5, Math.min(band.y0, band.y1) + 0.5, Math.abs(band.x1 - band.x0), Math.abs(band.y1 - band.y0));
     ctx.setLineDash([]);
   }
+}
+// where a light's number goes: just under it
+const under0 = (o) => o.y + (o.hung ? (o.fam === "mover" ? 1.42 : 0.86) : (o.fam === "mover" ? 0.42 : 0.82)) * o.s;
+/** Each light's number where it touches no other: under the light, a little
+ *  to the side, a line lower or above it - the nearest that is clear, better
+ *  off the other lights - or not at all (pointing at the light says it).
+ *  The one pointed at and the picked ones choose first. */
+let spotsKey = "", spots = new Map();
+function numbersAt(f, isPicked) {
+  const all = scene.size >= 15, key = JSON.stringify([f, hover, all, scene.heads.map((o) => [o.n, Math.round(o.x), Math.round(o.y), isPicked(o)])]);
+  if (key === spotsKey) return spots;
+  spotsKey = key; spots = new Map();
+  const rank = (o) => (o.n === hover ? 0 : isPicked(o) ? 1 : 2), placed = [];
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const bodies = scene.heads.map((o) => { const [cx, cy] = middle(o), rx = o.s * o.w * 0.42, ry = o.s * (o.fam === "mover" ? 0.7 : o.fam === "bar" ? 0.22 : 0.42); return [o.n, [cx - rx, cy - ry, cx + rx, cy + ry]]; });
+  for (const o of scene.heads.filter((x) => all || rank(x) < 2).sort((a, b) => rank(a) - rank(b) || a.n - b.n)) {
+    const w = f * (0.55 * String(o.n).length + (rank(o) < 2 ? 0.8 : 0.35)), hh = f * 1.24, y = under0(o), top = o.y - (o.hung ? 0.55 : o.fam === "mover" ? 1.35 : 0.8) * o.s;
+    const box = ([x, yy]) => [x - w / 2, yy - hh / 2, x + w / 2, yy + hh / 2];
+    let at = null, best = 1e9;
+    for (const [dx, yy, far] of [[0, y, 0], [-0.35, y, 1], [0.35, y, 1], [-0.7, y, 2], [0.7, y, 2], [0, y + hh, 3], [-0.6, y + hh, 4], [0.6, y + hh, 4], [0, top, 4.5]]) {
+      const p = [o.x + dx * w, yy], b = box(p);
+      if (yy < hh / 2 || yy > scene.h - hh / 2 || far >= best || placed.some((q) => hit(b, q))) continue;
+      const cost = far + (bodies.some(([n, q]) => n !== o.n && hit(b, q)) ? 2.5 : 0);
+      if (cost < best) { best = cost; at = p; }
+    }
+    if (at) { spots.set(o.n, at); placed.push(box(at)); }
+  }
+  return spots;
 }
 const colours = {};
 const css = (name) => colours[name] || (colours[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#fff");

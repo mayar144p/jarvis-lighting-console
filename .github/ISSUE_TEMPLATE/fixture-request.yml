@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Easiest: on the desk, **Add fixtures** → search → **Request it…** fills this in.
+        Thanks! Easiest: on the desk, **Add lights** → **Can't find it?** → **Request it…** fills this in.
         The light's manual (or its DMX chart) is what makes it possible to add - a link or the PDF.
   - type: input
     id: light

@@ -399,7 +399,7 @@ await act("select_heads", { heads: [5] }); await act("set_colour", { hex: "#ff00
 await sleep(800);
 await p.locator("#undo-more").click(); await sleep(300);
 const um = await p.locator(".menu").innerText().catch(() => "");
-check("the Undo history lists the last changes in words", /Undo: Level/.test(um) && /Colour/.test(um), um.slice(0, 160));
+check("the Undo history lists the last changes in words", /Go back to before/.test(um) && /Level · 1 light/.test(um) && /Colour · 1 light/.test(um), um.slice(0, 160));
 const depth0 = (await snap()).undo.depth;
 await p.locator(".menu button", { hasText: "Colour" }).click(); await sleep(800);
 check("...and undoes back to the one picked", (await snap()).undo.depth === depth0 - 2, `${depth0} -> ${(await snap()).undo.depth}`);
@@ -464,9 +464,9 @@ console.log("Runs by itself");
   check("with nothing running it says so, and there is no Stop", /Nothing runs by itself/.test(await p.locator(".ra-now").innerText()), "");
   await p.locator("#ra-autopilot select").selectOption("5"); await sleep(500);
   await p.locator("#ra-autopilot header button").click(); await sleep(700);
-  check("the autopilot starts from its list, its looks shown calm to big", (await snap()).autopilot.running === "looks" && await p.locator(".ap-tier .chip").count() === 3, JSON.stringify((await snap()).autopilot));
-  await p.locator(".ap-tier .chip").last().click(); await sleep(600);
-  check("a tap on a look plays it", (await snap()).playbacks.find((x) => x.n === 5).active === true && await p.locator(".ap-tier .chip.on").count() === 1, "");
+  check("the autopilot starts from its list, its looks shown calm to big", (await snap()).autopilot.running === "looks" && await p.locator(".ap-tier .ap-look").count() === 3, JSON.stringify((await snap()).autopilot));
+  await p.locator(".ap-tier .ap-look").last().click(); await sleep(600);
+  check("a tap on a look plays it", (await snap()).playbacks.find((x) => x.n === 5).active === true && await p.locator(".ap-tier .ap-look.on").count() === 1, "");
   await p.locator("#ra-clock button", { hasText: "Add a time" }).click(); await sleep(200);
   await p.locator("#ra-clock input[type=time]").fill("03:00"); await p.locator("#ra-clock select").first().selectOption("blackout");
   await p.locator("#ra-clock button", { hasText: /^Add$/ }).click(); await sleep(700);
@@ -508,7 +508,8 @@ console.log("The button editor");
   const after = await mine();
   const off = before.filter((x, i) => x !== after[i]);
   check("a button of every kind, opened and saved, stays exactly what it was", before.length === old.length && !off.length, `${off[0]} -> ${after[before.indexOf(off[0])]}`);
-  await p.locator(`#qb-grid [data-slot="${old.length + 1}"]`).click(); await sleep(200);
+  await p.locator(`#qb-grid [data-slot="${old.length + 1}"]`).click(); await sleep(300);
+  await p.locator(".qb-inspector button", { hasText: "Set one up myself" }).click(); await sleep(300);
   check("a new button: ten kinds, Look first", (await p.locator(".qe-kind-opt").count()) === 10 && /^Look/.test(await p.locator(".qe-kind-opt").first().innerText()), "");
   await p.locator(".qe-kind-opt").first().click(); await sleep(150);
   await p.locator(".qe-seg button", { hasText: "Leave it" }).first().click();
@@ -556,6 +557,7 @@ console.log("Light output in the 3D");
 await closeModals();
 await p.evaluate(() => import("/app/fixtures.js").then((m) => m.rowMenu(m.atPointer({ clientX: 500, clientY: 300 }), 3)));
 await sleep(400);
+await p.locator(".menu button", { hasText: "Address, type and channels" }).click(); await sleep(300);
 const lmItem = p.locator(".menu button", { hasText: "Light output in the 3D" });
 check("a light's menu has Light output in the 3D, with its lumens", (await lmItem.count()) === 1 && /lm/.test(await lmItem.innerText()), await p.locator(".menu").innerText().catch(() => ""));
 await lmItem.click(); await sleep(900);
@@ -628,7 +630,7 @@ console.log("Hue, NDI and timecode: only once they are there");
   const lines = () => p.evaluate(() => [...document.querySelectorAll(".cn-row")].map((x) => x.dataset.k));
   check("Connect lists none of them at first", !(await lines()).some((k) => ["hue", "video", "timecode"].includes(k)), (await lines()).join());
   await p.click(".cn-else"); await sleep(150); await p.locator(".menu button", { hasText: "Timecode" }).click(); await sleep(500);
-  check("...Something else… brings one, open at its settings", (await lines()).includes("timecode") && /Not following/.test(await p.locator(".cn-pane").innerText()), (await lines()).join());
+  check("...Something else… brings one, open at its settings", (await lines()).includes("timecode") && /The timeline follows/.test(await p.locator(".cn-pane").innerText()), (await lines()).join());
 }
 await act("output_set", { head: 3, clear: true });
 await closeModals();
@@ -650,7 +652,7 @@ check("...cancelled, it stops there", ranOut === "done" && (await p.locator(".mo
 await closeModals();
 
 const laid = await p.evaluate(() => import("/app/guidecard.js").then((m) => {
-  const v = m.replyView("Lines the real lights up with the desk.\n1. Set up → **Line up with the real lights…**\n2. Nudge it onto the mark, press **It's on the mark ✓**\n- tip: *Fine* for the last bit");
+  const v = m.replyView("Lines the real lights up with the desk.\n1. Room → **Match…**\n2. Nudge it onto the mark, press **It's on the mark ✓**\n- tip: *Fine* for the last bit");
   return { steps: v.querySelectorAll(".gc-step").length, names: v.querySelectorAll(".gc-ui").length, seps: v.querySelectorAll(".gc-sep").length,
     stars: /\*/.test(v.textContent) };
 }));

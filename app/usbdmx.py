@@ -254,7 +254,7 @@ class _OpenPort:
             elif sys.platform == "darwin":
                 fcntl.ioctl(fd, 0x80085402, struct.pack("Q", OPEN_BAUD))   # IOSSIOSPEED
         except OSError:
-            pass                                       # a test pipe; a real box then shows garbage, said in Settings
+            pass                                       # a test pipe; a real box then shows garbage, said in Connect -> Output
 
     def send_break(self) -> None:
         """The line held low >88 us (here ~0.2-1 ms), then the mark after break."""

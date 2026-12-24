@@ -1,5 +1,5 @@
-// The 3D view: off for now, while it is rebuilt.  Settings -> Screen & 3D
-// turns it back on for this computer; a window of its own (Desk -> 3D view,
+// The 3D view in the desk's own window: off unless Settings -> Screen & 3D
+// turns it on for this computer; a window of its own (HAZE -> Windows and touch -> 3D view,
 // Show mode: ?window=stage) or ?3d=1 always has it.  Off, three.js is
 // never loaded and the panels share the whole screen.
 import { toast } from "./ui.js";

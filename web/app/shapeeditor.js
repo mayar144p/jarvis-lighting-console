@@ -141,7 +141,7 @@ export function openShapeEditor(shape) {
     svg.append(el("polyline", { points: path.join(" "), class: "shape-path" }), trail);
     s.points.forEach(([x, y], i) => {
       const c = el("circle", { cx: x, cy: -y, r: 0.07, class: "shape-pt" + (i === 0 ? " first" : "") });
-      const tx = el("text", { x: x + 0.09, y: -y - 0.09, class: "shape-n" });
+      const tx = el("text", { x: x + (-y < -0.85 ? -0.17 : 0.09), y: -y + (-y < -0.85 ? 0.03 : -0.09), class: "shape-n" });   // (at the top edge: beside the point, not on "tilt up")
       tx.textContent = String(i + 1);
       c.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); drag = i; svg.setPointerCapture(ev.pointerId); });
       c.addEventListener("dblclick", (ev) => {
@@ -223,24 +223,24 @@ export function openShapeEditor(shape) {
   spin();
   const how = zone
     ? `The box is the ${zone} on the floor, seen from above: every beam draws this shape on it, wherever the light hangs.`
-    : `The box is what the light can reach round where it is aimed: ${deg}° each way (the movement's Size). Seen from behind the light - right is pan right, up is tilt up. The dot is the beam; the two tracks below are what the pan and the tilt motors do in one loop (${loopS} s at the movement's speed).`;
+    : `The box is ${deg}° each way from where the light is aimed, seen from behind it. The red dot is the beam. Pan and Tilt below show one time round (${loopS} s).`;
   const body = h("div.shape-ed",
     h("div.shape-left", svg, now,
       h("div.shape-tracks", panT.box, tiltT.box),
-      h("p.muted.small", "Draw the path: press and drag on the box with the mouse or a finger, then let go. Drag a point to fine-tune it, double-click one to take it away. The beam goes round in the order you drew it (1 is yellow).")),
+      h("p.muted.small", "Press and drag in the box to draw it. Drag a point to move it, double-click one to take it away. The beam goes round from 1 up.")),
     h("div.shape-right",
       h("label.field", h("span", "Name"), name),
       h("div.field", h("span", "Path"), smooth),
       h("div.field", h("span", "Start from"), presets),
       h("p.small.shape-how", how),
       status,
-      h("p.muted.small", "Size, speed, a wave across the lights and Where are the movement's, on the Effects tab, used when the shape runs - change them there.")));
+      h("p.muted.small", "Its size, its speed and how it spreads over the lights are set on Effects while it runs.")));
   const save = async (andRun) => {
     const r = await run("shape_save", { id: shape ? shape.id : undefined, shape: { name: s.name || "Shape", points: s.points, smooth: s.smooth } }, { toast: true });
     if (r.ok) { close(); if (andRun) runShape(r.id); }
   };
   const close = modal({
-    title: shape ? `Shape: ${shape.name}` : "New shape", body, wide: true,
+    title: shape ? shape.name : "Draw a path", body, wide: true,
     foot: [shape ? h("button.btn.ghost", { onclick: () =>
       deleteSaved("shape", shape.id, shape.name, async () => { await run("shape_delete", { id: shape.id }, { toast: true }); close(); }) }, "Delete") : null, h("span.grow"), h("button.btn", { onclick: () => save(false) }, "Save"),
     h("button.btn.primary", { title: "Save it and run it on the selected moving lights", onclick: () => save(true) }, "Save and run")].filter(Boolean),

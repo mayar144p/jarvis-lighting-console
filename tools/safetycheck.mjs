@@ -115,7 +115,7 @@ await sleep(600);
 const fader = await p.evaluate(() => { const f = document.querySelector('.pb[data-pb="1"] .vfader'); return f ? f.getBoundingClientRect().width : 0; });
 check("a playback fader is at least 36 px wide", fader >= 35.5, String(fader));
 
-// Live: GO on screen above the buttons; one BLACKOUT
+// Play: GO on screen above the buttons; one BLACKOUT
 await ws("live");
 await sleep(1200);
 const mini = await p.evaluate(() => [...document.querySelectorAll("#pb-mini .pbm:not([hidden])")].length);

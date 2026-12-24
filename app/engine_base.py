@@ -691,7 +691,7 @@ ACTIONS = (
     "venue_update", "venue_remove", "starter_keep", "venue_set", "venue_set_move", "venue_set_apart", "venue_underlay", "venue_shell", "venue_crowd",
     "venue_camera", "venue_info", "venue_orient", "attach_heads", "place_many", "duplicate_heads", "venue_duplicate", "pod_save", "pod_list", "pod_insert",
     "quick_set", "quick_colour_row", "quick_group_controls", "quick_edit", "quick_update", "quick_press", "quick_alive", "quick_release_all", "quick_defaults",
-    "quick_page", "quick_profile", "quick_profile_use", "quick_move", "quick_rate", "group_flash", "quick_from_laser", "quick_style", "quick_layout", "show_new", "show_template", "show_templates", "tempo_phrase",
+    "quick_page", "quick_profile", "quick_profile_use", "quick_move", "quick_place", "quick_rate", "group_flash", "quick_from_laser", "quick_style", "quick_layout", "show_new", "show_template", "show_templates", "tempo_phrase",
     "venue_save", "venue_open", "venue_delete",
     "patch_move_free", "change_type", "venue_rig", "ready_check", "show_versions", "restore_version", "rdm_compare",
     "show_export", "show_files", "show_rename", "show_copy", "show_delete", "notice_seen",

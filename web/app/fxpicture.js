@@ -186,6 +186,11 @@ function tick() {
       else if (!still && !c._new) continue;
       if (!due && !c._new && !still) continue;
       c._new = false;
+      if (c._draw) {
+        const got = size(c);
+        if (got) c._draw(...got, (on || play) && !calm() ? now / 1000 : 0.8, inks());
+        continue;
+      }
       if (c._live) { paintLive(c, c._live(), c._moving); if (calm()) more = true; continue; }
       const secs = c._path ? 4 : c._wave ? 2 : ((pictures || {})[c._fx] || {}).secs || 2;
       // (a still one: a moment that shows its form, not its start)
@@ -211,6 +216,14 @@ export function fxPicture(name, on) {
   load();
   const c = canvas("fxpic");
   if (name.startsWith("wave:")) c._wave = name.slice(5); else c._fx = name;
+  c._on = on;
+  return c;
+}
+/** A picture drawn by `draw(g, width, height, seconds, inks)`, moving like the
+ *  others: among the tiles, or while `on()`. */
+export function drawnPicture(draw, on, cls = "fxpic") {
+  const c = canvas(cls);
+  c._draw = draw;
   c._on = on;
   return c;
 }

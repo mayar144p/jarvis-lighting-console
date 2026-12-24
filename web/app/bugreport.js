@@ -56,12 +56,13 @@ export function openBugReport(head = null) {
     sendBtn.hidden = !relay;
     saveBtn.className = relay ? "btn" : "btn primary";
     note.textContent = relay
-      ? "Never included: the .env file, the AI key or any password. Send report files it for you - no GitHub account needed; "
+      ? "Never in it: the AI key or any password. Send report files it for you - no GitHub account needed; "
         + "or save it and open GitHub yourself."
-      : "Never included: the .env file, the AI key or any password. "
+      : "Never in it: the AI key or any password. "
         + "It is saved on this computer; you drag it into the GitHub issue that opens (a GitHub account is needed).";
-    list.replaceChildren(...d.files.map((f) => h("li", h("code", f.name), h("span.muted", " " + kb(f.bytes)))),
-      h("li", h("code", "3d-view.png"), h("span.muted", " a picture of the 3D view")));
+    const plain = { "report.json": "What you write here, this desk's version and settings", "recent-errors.txt": "The last things that went wrong", "show.json": "The show, so the same rig can be tried",
+      "light/fixture-as-the-desk-read-it.json": "This light, as the desk knows it", "light/dmx-channels.json": "What it is being sent", "light/what-the-3d-is-told.json": "What the 3D draws of it" };
+    list.replaceChildren(...d.files.map((f) => h("li", { title: `${f.name}, ${kb(f.bytes)}` }, plain[f.name] || f.name)), h("li", { title: "3d-view.png" }, "A picture of the 3D view"));
   };
   show.addEventListener("change", preview);
   let busy = false;
@@ -106,7 +107,7 @@ export function openBugReport(head = null) {
   const saveBtn = h("button.btn.primary", { onclick: () => send(false) }, "Save report and open GitHub");
   const sendBtn = h("button.btn.primary", { hidden: true, onclick: () => send(true),
     title: "Files the report on the desk's GitHub page for you, with everything attached - no GitHub account needed" }, "Send report");
-  const note = h("p.muted.small", "Never included: the .env file, the AI key or any password. "
+  const note = h("p.muted.small", "Never in it: the AI key or any password. "
     + "It is saved on this computer; you drag it into the GitHub issue that opens (a GitHub account is needed).");
   const close = modal({
     title: hd ? `Report a problem with #${head} ${hd.model || hd.name || ""}` : "Report a bug",

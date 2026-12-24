@@ -28,7 +28,7 @@ export function drawCueStrip(box, { pb, lists, name, pick, record, open }) {
     const cues = h("ol.cs-cues", { "aria-label": `The cues of ${name(pb)}`, dataset: { pb: pb.n } }, ...stack.map((c, i) => h("li" + (i === cur ? pb.active ? ".on" : ".was" : i === nextAt ? ".next" : ""),
       h("button", { type: "button", title: `Go to ${label(c)}`, dataset: { peek: JSON.stringify({ cue: c.n, playback: pb.n }) }, onclick: () => run("cue_go", { playback: pb.n, cue: i + 1 }) },
         rigThumb({ cue: c.n, playback: pb.n }), h("span", h("i", String(i + 1)), label(c)), i === cur ? bar : null))),
-    h("li.cs-add", h("button", { type: "button", title: "Record what the programmer holds as the next cue of this list (Shift+click: straight away, no questions)", onclick: (e) => record(e, pb.n) }, h("b", "+"), h("span", "Record a cue"))));
+    h("li.cs-add", h("button", { type: "button", title: "Record this look as the next cue of this list (Shift+click: straight away, no questions)", onclick: (e) => record(e, pb.n) }, h("b", "+"), h("span", "Record a cue"))));
     box.replaceChildren(list, cues, h("div.cs-keys",
       pressNow(h("button", { type: "button", title: "Back one cue", "aria-label": "Back one cue" }, icon("back")), () => run("cue_back", { playback: pb.n })),
       h("button", { type: "button", title: "Stop: release this cue list", "aria-label": "Stop", disabled: !pb.active, onclick: () => run("playback_release", { playback: pb.n }) }, icon("stop")),

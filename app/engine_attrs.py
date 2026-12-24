@@ -499,7 +499,7 @@ class AttrMixin:
             twin = fixlib.twin_gobos(head.get("manufacturer") or "", head.get("model") or "", len(stand))
             if not twin and stand:
                 # or the maker's own GDTF, fetched for the light's 3D body
-                # (Fixtures -> Get the makers' 3D models): its gobo images
+                # (the 3D view's Show ▾ -> Standard models…): its gobo images
                 from app import config, gdtfshare
                 body = gdtfshare.GdtfShare.cached_body(config.GDTF_SHARE_CACHE, head.get("manufacturer") or "",
                                                        head.get("model") or "")
@@ -757,12 +757,12 @@ class AttrMixin:
             maps = [set(h["map"]) for h in heads]
             if any("wheel" in m for m in maps):
                 raise ValueError("these lights' colour wheels aren't named in their files - "
-                                 "Colour tab -> Name the colours… once (look at the real light), then pick")
+                                 "Colour tab -> Name them… once (look at the real light), then pick")
             if maps and all(m & {"uv"} and not m & {"red", "green", "blue", "white", "amber"} for m in maps):
                 raise ValueError("these are UV lights: they have one colour - set their level instead")
             raise ValueError("selected heads have no colour channels")
         note = (f"; {unknown} light(s) have a colour wheel their file doesn't name - "
-                "Colour tab -> Name the colours… once, then colours land on the right slot") if unknown else ""
+                "Colour tab -> Name them… once, then colours land on the right slot") if unknown else ""
         up, dark = self._colour_bring_up(heads)
         if up:
             note += f"; {len(up)} light(s) were at 0% - brought up to full so the colour shows"

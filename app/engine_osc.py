@@ -84,7 +84,7 @@ class OscMixin:
         to_host = str(host).strip() if host else st.get("host", "")
         to_port = int(port) if port is not None else int(st.get("port", 53000))
         if not to_host or not _HOST.match(to_host):
-            raise ValueError("set where OSC goes first (Connect -> Stream Deck and OSC -> OSC out)")
+            raise ValueError("set where OSC goes first (Connect -> Stream Deck and OSC -> Tell another program what this desk does)")
         if not 1 <= to_port <= 65535:
             raise ValueError("a port is 1-65535")
         args = [] if value in (None, "") else [value]

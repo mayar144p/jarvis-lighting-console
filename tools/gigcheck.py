@@ -190,7 +190,7 @@ def main() -> int:
             # every button on page 1, pressed and let go
             for btn in [b for b in e.quick if b["page"] == 1][:24]:
                 r = e.act("quick_press", id=btn["id"], down=True)
-                if not r.get("ok") and "ARM" not in str(r.get("error")):
+                if not r.get("ok") and "Press Arm FX first" not in str(r.get("error")):
                     check(False, f"button {btn['label']} pressed", str(r.get("error")))
                 frame(e)
                 e.act("quick_press", id=btn["id"], down=False)

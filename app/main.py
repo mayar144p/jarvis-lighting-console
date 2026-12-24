@@ -657,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(exc)}, 400)
             return self._json({**out, "ai": llm.public()})
         if route == "/api/console/unpack":
-            # Show menu -> Open everything from a file: a show with its
+            # The show's name -> Bring in, send out -> Open everything from a file: a show with its
             # fixtures, per-model settings and files (app/showpack.py)
             from app import showpack
             try:
@@ -1674,7 +1674,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return None
         if route == "/api/console/pack":
-            # Show menu -> Save everything to a file (app/showpack.py)
+            # The show's name -> Bring in, send out -> Save everything to a file (app/showpack.py)
             from app import showpack
             try:
                 fname, data = showpack.build(engine_mod.ENGINE, str(query.get("show", "")))
@@ -1862,6 +1862,9 @@ def main() -> None:
         print(f"* offline AI: skipped ({exc})")
 
     try:
+        # (three windows and a few phones all load at once when the desk starts
+        # again: Python's own queue of 5 waiting connections drops some)
+        ThreadingHTTPServer.request_queue_size = 128
         server = ThreadingHTTPServer((config.HOST, config.PORT), Handler)
     except OSError as exc:
         print(f"* Cannot open port {config.PORT}: {exc}")

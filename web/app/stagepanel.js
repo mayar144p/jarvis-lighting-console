@@ -1,4 +1,5 @@
 // The 3D stage in the middle of the desk, and its HUD.
+import { icon } from "./icons.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { Stage } from "/js/stage/stage.js";
 import { setScreenMediaLoader } from "/js/stage/venue.js";
@@ -55,21 +56,11 @@ function fixturesFor(p) {
   }));
 }
 
-// "4 lights use a placeholder 3D": so a drawn stand-in is never mistaken
-// for the real light.  Click: fetch the makers' own 3D from GDTF Share.
-function showDrawn() {
-  const chip = $("#drawn-chip");
-  if (!chip) return;
-  const drawn = state.drawn3d;
-  const p = patch();
-  const n = drawn ? p.filter((h) => drawn.has(h.head_no)).length : 0;
-  if (stage) stage.setDrawn(drawn);
-  chip.hidden = !n;
-  if (!n) return;
-  chip.textContent = n === p.length ? `Placeholder 3D (${n})` : `${n} of ${p.length} placeholder 3D`;
-  chip.title = `${n === 1 ? "1 light shows" : `${n} lights show`} a drawn placeholder, not the real fixture: `
-    + "no 3D model came with its profile. Click to fetch the makers' own 3D from GDTF Share (the DMX profile stays as it is).";
-}
+// Lights whose own 3D didn't come with their file show a standard model of
+// their kind: the picked one's tag says so, and Show ▾ counts them (and
+// fetches the makers' own from GDTF Share).
+const standardCount = () => (state.drawn3d ? patch().filter((h) => state.drawn3d.has(h.head_no)).length : 0);
+const showDrawn = () => { if (stage) stage.setDrawn(state.drawn3d); };
 
 let syncLater = 0;
 function syncRig() {
@@ -100,7 +91,7 @@ function syncRig() {
   const empty = !p.length;
   $("#stage-hint").classList.toggle("must", empty || document.body.classList.contains("arranging"));
   $("#stage-hint").textContent = empty
-    ? "The stage is empty - add fixtures and they appear here, modelled for their type and brand."
+    ? "The stage is empty - add lights and they appear here, modelled for their type and brand."
     : document.body.classList.contains("arranging")
       ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
       : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
@@ -144,13 +135,14 @@ async function loadScreenMedia(id) {
 // Copy / paste on the plan: the lights copied (their numbers); a paste makes
 // new lights of the same types at the next free addresses (duplicate_heads)
 let plotClip = [];
+const key = (k) => (shortcutsOn() ? k : "");      // (a key is named only while the keys are on)
 
 function plotEdit(what, at) {
   const sel = (state.snap && state.snap.selected) || [];
   if (what === "copy") {
     if (!sel.length) { toast("Select the lights to copy first", "bad"); return; }
     plotClip = [...sel];
-    toast(`${sel.length} light${sel.length === 1 ? "" : "s"} copied: right-click the plan (or Ctrl+V) to paste`);
+    toast(`${sel.length} light${sel.length === 1 ? "" : "s"} copied: right-click the plan ${shortcutsOn() ? "(or Ctrl+V) " : ""}to paste`);
     return;
   }
   const heads = what === "duplicate" ? sel : plotClip;
@@ -176,7 +168,7 @@ function plotEdit(what, at) {
 
 function planMenu(anchor, at) {
   menu(anchor, [
-    { label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: "Ctrl+V", disabled: !plotClip.length, run: () => plotEdit("paste", at) },
+    { label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: key("Ctrl+V"), disabled: !plotClip.length, run: () => plotEdit("paste", at) },
     "-",
     { label: "Fit the whole room", run: () => stage.fitRoom() },
   ]);
@@ -186,10 +178,10 @@ function plotMenu(anchor, head) {
   const sel = (state.snap && state.snap.selected) || [];
   if (!stage.wire) return rowMenu(anchor, head);
   const edit = [
-    { label: sel.includes(head) && sel.length > 1 ? `Duplicate ${sel.length} lights` : "Duplicate", hint: "Ctrl+D", run: () => {
+    { label: sel.includes(head) && sel.length > 1 ? `Duplicate ${sel.length} lights` : "Duplicate", hint: key("Ctrl+D"), run: () => {
       if (!sel.includes(head)) select([head]).then(() => plotEdit("duplicate")); else plotEdit("duplicate");
     } },
-    { label: "Copy", hint: "Ctrl+C", run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
+    { label: "Copy", hint: key("Ctrl+C"), run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
   ];
   if (sel.length < 2 || !sel.includes(head)) {
     menu(anchor, [...edit, "-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) }]);
@@ -321,7 +313,6 @@ export function initStage() {
   on("snapshot", syncRig);
   on("snapshot", (s) => { stage.djView = s && s.venue_orient; stage.setSides(stage.djView); });
   on("models3d", showDrawn);
-  $("#drawn-chip").addEventListener("click", () => realBodies());
   on("selection", (sel) => stage.setSelected(sel));
   on("lite", (l) => { if (l.selected) stage.setSelected(l.selected); });
   // (a cue or look the pointer rests on is shown instead: peek.js)
@@ -414,7 +405,8 @@ export function initStage() {
         const other = stage.proj === "top" ? "per" : "top";
         window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
       } },
-      { label: "The makers' 3D bodies and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
+      standardCount() ? { label: `Standard models (${standardCount()})…`, hint: `${standardCount() === 1 ? "1 light is" : `${standardCount()} lights are`} drawn by kind: get the makers' own 3D and gobos`, run: () => realBodies() }
+        : { label: "The makers' 3D and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
       { label: tick(!$("#vis-fps").hidden) + "Frames per second", run: () => { const b = $("#vis-fps"); b.hidden = !b.hidden; keep("fps", b.hidden ? "0" : "1"); } },
     ]);
   });
@@ -568,27 +560,26 @@ function initVisBar() {
   }, 500);
 }
 
-const LAYERS = [["room", "The room", "walls, floor, the stage"], ["rigging", "Rigging", "truss, pipes, towers, stands"],
-  ["objects", "Objects", "booth, bar, speakers, screens, furniture"], ["zones", "Zones", "dance floor, bar, no-go…"],
-  ["lights", "Lights", "locked: a drag can't move them (for the show)"], ["grid", "Grid", "the metre grid on the plan"]];
+const LAYERS = [["room", "The room", "walls, floor, stage", "plot"], ["rigging", "Trusses and stands", "truss, pipes, towers", "all"],
+  ["objects", "Furniture and gear", "booth, bar, speakers, screens", "cube"], ["zones", "Areas", "dance floor, bar, keep clear", "centre"],
+  ["lights", "Lights", "lock them for the show", "bulb"], ["grid", "The metre grid", "on the floor and the plan", "odd"]];
 
 /** Layers: each part of the room shown or hidden, and locked so a click
  *  or a drag can't move it (remembered on this computer). */
-function openLayers() {
+export function openLayers() {
   const cur = () => stage.layers || {};
   const save = () => { try { localStorage.setItem("haze.layers", JSON.stringify(cur())); } catch (e) { /* private */ } };
-  const row = ([k, label, hint]) => {
+  const row = ([k, label, hint, ic]) => {
     const L = { show: true, lock: false, ...(cur()[k] || {}) };
-    const show = h("input", { type: "checkbox", checked: L.show, "aria-label": `Show ${label}` });
-    const lock = h("input", { type: "checkbox", checked: L.lock, "aria-label": `Lock ${label}`, disabled: k === "grid" });
-    const set = () => { stage.setLayers({ [k]: { show: show.checked, lock: lock.checked } }); save(); };
-    show.addEventListener("change", set);
-    lock.addEventListener("change", set);
-    return h("tr", h("td", h("b", label), h("div.muted.small", hint)), h("td.c", show), h("td.c", lock));
+    const li = h("li", { dataset: { k } });
+    const key = (what, name, says) => h("button.layer-key", { type: "button", "aria-label": `${name} ${label}`, title: says, onclick: () => { L[what] = !L[what]; stage.setLayers({ [k]: { show: L.show, lock: L.lock } }); save(); paint(); } }, icon(what === "show" ? "eye" : "lock"));
+    const show = key("show", "Show", "Show or hide it"), lock = k === "grid" ? null : key("lock", "Lock", "Locked: a click or a drag can't move it");
+    const paint = () => { for (const [b, w] of [[show, "show"], [lock, "lock"]]) if (b) { b.classList.toggle("on", !!L[w]); b.setAttribute("aria-pressed", String(!!L[w])); } li.classList.toggle("off", !L.show); };
+    li.append(icon(ic), h("div", h("b", label), h("small", hint)), ...[show, lock].filter(Boolean));
+    paint();
+    return li;
   };
-  modal({ title: "Layers", body: h("table.layers-table",
-    h("thead", h("tr", h("th", ""), h("th.c", "Show"), h("th.c", "Lock"))),
-    h("tbody", ...LAYERS.map(row))) });
+  modal({ title: "Layers", body: h("div.small-win", h("p", "Hide a part of the room to see past it, or lock it so it can't be moved by mistake."), h("ul.layer-list", ...LAYERS.map(row))) });
 }
 
 function showProjection(kind) {

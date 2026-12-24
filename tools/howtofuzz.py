@@ -46,7 +46,7 @@ TOPICS: list[tuple[str, list[str]]] = [
     (r"Cues and cue lists", ["record a cue", "make a cue list", "put cues on a fader", "update a cue",
                              "change the fade time of a cue", "go to the next cue", "record a cue on playback 2"]),
     (r"Groups", ["make a group", "add lights to a group", "rename a group", "remove a light from a group"]),
-    (r"Palettes", ["make a colour palette", "record a position palette", "save a look as a palette",
+    (r"Saved looks", ["make a colour palette", "record a position palette", "save a look as a palette",
                    "change a palette so every cue follows"]),
     (r"Effects", ["make a colour chase", "run an effect on the movers", "make a circle movement",
                   "stop an effect", "make a dimmer chase"]),

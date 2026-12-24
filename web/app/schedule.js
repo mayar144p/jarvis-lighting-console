@@ -6,6 +6,7 @@ import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, menu, toast } from "./ui.js";
 import { openAuto } from "./runsby.js";
+import { listName } from "./cuedialogs.js";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const sched = () => (state.snap && state.snap.schedule) || { on: true, entries: [], does: {} };
@@ -28,7 +29,7 @@ function nightLine(s) {
   const pct = (x) => `${(100 * x).toFixed(2)}%`;
   let last = -1;
   const marks = night(s).map((e) => {
-    const x = share(e.time), room = x - last > 0.05;
+    const x = share(e.time), room = x - last > 0.09;
     if (room) last = x;
     return h("i.sched-mark" + (e.on === false ? ".off" : "") + (s.next && s.next.id === e.id ? ".next" : ""), { style: { left: pct(x) }, title: e.text }, room ? h("span", e.time) : null);
   });
@@ -74,7 +75,7 @@ export function clockCard() {
 
 function entryForm(done) {
   const s = sched();
-  const time = h("input", { type: "time", value: "22:00", required: true });
+  const time = h("input", { type: "time", value: "22:00", required: true, "aria-label": "At what time" });
   const days = new Set([0, 1, 2, 3, 4, 5, 6]);
   const dayBox = h("div.chip-row");
   const drawDays = () => dayBox.replaceChildren(...DAYS.map((d, i) => h("button.chip" + (days.has(i) ? ".on" : ""), { type: "button",
@@ -84,16 +85,18 @@ function entryForm(done) {
   drawDays();
   const does = s.does && Object.keys(s.does).length ? s.does : { cue: "GO a cue", button: "Press a button", autopilot_on: "Autopilot on", autopilot_off: "Autopilot off",
     master: "Master to a level", blackout: "Blackout", blackout_off: "Blackout off", release: "Release everything" };
-  const what = h("select.select", ...Object.entries(does).map(([k, label]) => h("option", { value: k }, label)));
+  const what = h("select.select", { "aria-label": "What it does" }, ...Object.entries(does).map(([k, label]) => h("option", { value: k }, label)));
   const extra = h("span.sched-extra");
   let pick = {};
   const drawExtra = () => {
     pick = {};
     const pbs = (state.snap && state.snap.playbacks) || [];
     if (what.value === "cue" || what.value === "autopilot_on") {
-      const cues = pbs.flatMap((p) => (what.value === "cue" ? (p.stack || []).map((c) => [`${p.n}:${c.n}`, `List ${p.n} cue ${c.n}${c.name ? " · " + c.name : ""}`])
-        : [[`${p.n}:1`, `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} cues`]]));
-      const sel = h("select.select", ...(cues.length ? cues : [["", "no cues yet: record some first"]]).map(([v, l]) => h("option", { value: v }, l)));
+      // (a list's cues under its name)
+      const cues = what.value === "cue" ? pbs.filter((p) => (p.stack || []).length).map((p) => h("optgroup", { label: listName(p) },
+        ...p.stack.map((c) => h("option", { value: `${p.n}:${c.n}` }, `${c.n} · ${c.name || "Cue " + c.n}`))))
+        : pbs.map((p) => h("option", { value: `${p.n}:1` }, `${listName(p)} · ${(p.stack || []).length} look${(p.stack || []).length === 1 ? "" : "s"}`));
+      const sel = h("select.select", { "aria-label": what.value === "cue" ? "Which cue" : "Which cue list" }, ...(cues.length ? cues : [h("option", { value: "" }, "no cues yet: record some first")]));
       const set = () => { const [p, c] = sel.value.split(":").map(Number); pick = { playback: p || 1, cue: c || 1 }; };
       sel.addEventListener("change", set);
       set();
@@ -117,14 +120,14 @@ function entryForm(done) {
   };
   what.addEventListener("change", drawExtra);
   drawExtra();
-  const name = h("input", { type: "text", maxlength: 40, placeholder: "a name (optional), e.g. Doors open" });
+  const name = h("input", { type: "text", maxlength: 40, placeholder: "Name it, e.g. Doors open", "aria-label": "Its name (optional)" });
   const add = h("button.btn.primary", { type: "button", onclick: async () => {
     if (!time.value) { toast("Pick a time", "bad"); return; }
     const r = await run("schedule", { add: { time: time.value, days: [...days].sort(), do: what.value, name: name.value.trim(), ...pick } }, { toast: true });
     if (r && r.ok !== false) done();
   } }, "Add");
   setTimeout(() => time.focus(), 0);
-  return h("div.sched-form", h("div.row-btns", time, what, extra), dayBox, h("div.row-btns", name, add, h("button.btn.ghost", { type: "button", onclick: done }, "Cancel")));
+  return h("div.sched-form", h("div.row-btns", time, what, extra), dayBox, h("div.row-btns", h("div.sched-name", name), add, h("button.btn.ghost", { type: "button", onclick: done }, "Cancel")));
 }
 
 function when(iso) {

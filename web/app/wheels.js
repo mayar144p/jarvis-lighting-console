@@ -95,8 +95,9 @@ function valuesOf(attr) {
     const lk = looks[n], own = (prog[n] || prog[String(n)] || {})[attr];
     const v = !lk ? undefined : attr === "pan" || attr === "tilt" ? lk[attr] : attr === "level" ? lk.a
       : attr === "red" ? hexPart(lk.hex, 0) : attr === "green" ? hexPart(lk.hex, 1) : attr === "blue" ? hexPart(lk.hex, 2) : undefined;
-    // what the live feed doesn't carry (white, amber, UV, zoom...): the programmer's own value
-    return [n, typeof v === "number" ? v : typeof own === "number" ? own / 255 : null];
+    // what the live feed doesn't carry (white, amber, UV, zoom...): the
+    // programmer's own value, as a share of what that channel takes
+    return [n, typeof v === "number" ? v : typeof own === "number" ? own / ((state.attrFull || {})[attr] || 255) : null];
   });
 }
 function valueOf(attr) {

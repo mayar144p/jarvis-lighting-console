@@ -6,8 +6,8 @@
 // Built from the venue (spots come from its dance floor and zones) and the
 // engine's movement effects (app/motion.py): a shape of a given size around
 // the aim, fitted inside each light's range, never faster than its motor.
-import { MOVE_NAMES, currentMove, fxBeats, fxSide, fxTile, mineHere } from "./effects.js";
-import { pathPicture } from "./fxpicture.js";
+import { MOVE_NAMES, currentMove, fxBeats, fxSettings, fxSide, fxTile, mineHere, openFx, renderRunning, runningFx } from "./effects.js";
+import { drawnPicture, pathPicture } from "./fxpicture.js";
 import { speedRow, spreadRow } from "./fxrows.js";
 import { get } from "./api.js";
 import { state, on, selectionHeads } from "./store.js";
@@ -15,6 +15,7 @@ import { run } from "./actions.js";
 import { $, h, toast } from "./ui.js";
 import { aimBlock } from "./aimfollow.js";
 import { roomThumb } from "./aimroom.js";
+import { filled } from "./beampic.js";
 import { axisRows } from "./byhand.js";
 import { openShapeEditor, runShape, setShapeKnobs, shapes } from "./shapeeditor.js";
 
@@ -128,7 +129,7 @@ function spinControl(a) {
   });
   const b = (label, d, title) => h("button.chip" + (dir === d ? ".on" : ""), { title, onclick: () => send(d) }, label);
   return h("div.mv-row", h("span.k", { title: a.name }, spinName(a.name)),
-    h("span.chip-row", b("↺", -1, "Spin counter-clockwise"), b("■ stop", 0, "Stop spinning"), b("↻", 1, "Spin clockwise")),
+    h("span.chip-row", b("↺", -1, "Spin counter-clockwise"), b("Stop", 0, "Stop spinning"), b("↻", 1, "Spin clockwise")),
     h("span.muted.small", "slow"), speed, h("span.muted.small", "fast"));
 }
 
@@ -158,8 +159,8 @@ function ownBlock() {
       }, ...(a.slots || []).map((s) => h("option", { value: s.value, selected: a.value != null && a.value >= s.from && a.value <= s.to }, s.name)))));
     }
   }
-  return rows.length ? section("This light's own moves", ...rows,
-    h("p.muted.small", "The light's own motor programs. With 'Movement stays on the floor', keep its tilt pointing down so a spin stays on the floor.")) : null;
+  return rows.length ? { name: "Its own moves", body: [...rows,
+    h("p.muted.small", "Programs built into the light, run by its own motors. Keep its tilt pointing down, so a spin stays on the floor.")] } : null;
 }
 
 const movers = () => selectionHeads().filter((x) => (x.map || []).includes("pan") || (x.map || []).includes("tilt"));
@@ -282,33 +283,45 @@ const roamPick = new Set(["dancefloor"]);
 let roamPct = 25;               // % of the fastest these lights can follow
 // how fast they wander: a % of the fastest the selected lights can follow
 const roamWord = (p) => `${p}%`;
-function roamSlider() {
-  const out = h("span.mv-roam-v", roamWord(roamPct));
-  const input = h("input.mv-roam-speed", { type: "range", min: 5, max: 100, step: 5, value: roamPct,
-    title: "How fast they wander, as a share of the fastest these lights can follow (100% = their motors at full speed). Start roaming again to use a new speed.", "aria-label": "Roam speed",
-    oninput: (e) => { roamPct = +e.target.value; out.textContent = roamWord(roamPct); } });
-  return h("label.mv-roam-sp", h("span.muted.small", "Speed"), input, out);
-}
+const NO_ROAM = new Set(["dj", "bar", "stage", "foh", "backstage", "keepout"]);
+// (never over the DJ, the bar, the stage, the operator or a keep-out: the
+// desk refuses those, app/roomsense.py NO_ROAM)
+const roamKinds = () => [...new Map((((state.snap && state.snap.venue) || {}).zones || []).filter((z) => !NO_ROAM.has(z.kind)).map((z) => [z.kind, z.name || z.kind])).entries()];
+const startRoam = () => run("roam", { zones: [...roamPick], percent: roamPct }, { toast: true });
+let roamT = 0;
 function roamBlock() {
-  const zones = (((state.snap && state.snap.venue) || {}).zones || []);
-  if (!zones.length) return null;
-  // (never over the DJ, the bar, the stage, the operator or a keep-out: the
-  // desk refuses those, app/roomsense.py NO_ROAM)
-  const NO_ROAM = new Set(["dj", "bar", "stage", "foh", "backstage", "keepout"]);
-  const kinds = [...new Map(zones.filter((z) => !NO_ROAM.has(z.kind)).map((z) => [z.kind, z.name || z.kind])).entries()];
-  if (!kinds.length) return null;
+  const kinds = roamKinds();
+  if (!axes().both || !kinds.length) return null;
   for (const k of [...roamPick]) if (!kinds.some(([x]) => x === k)) roamPick.delete(k);
   if (!roamPick.size) roamPick.add(kinds[0][0]);
-  const roaming = ((state.snap && state.snap.fx) || []).filter((f) => f.lib === "roam");
-  return h("div.mv-row.mv-roam", h("span.k", "Roam"),
-    h("span.chip-row", ...kinds.map(([k, name]) => h("button.chip" + (roamPick.has(k) ? ".on" : ""), {
-      title: `Wander inside the ${name}`, onclick: () => { if (roamPick.has(k) && roamPick.size > 1) roamPick.delete(k); else roamPick.add(k); render(true); },
-    }, name))),
-    roamSlider(),
-    h("button.btn.small", { title: "The selected moving lights wander inside these zones",
-      onclick: () => run("roam", { zones: [...roamPick], percent: roamPct }, { toast: true }) }, roaming.length ? "Roam (again)" : "Start roaming"),
-    roaming.length ? h("button.btn.small.ghost", { onclick: () => Promise.all(roaming.map((f) => run("stop_fx", { id: f.id }))) }, "Stop") : null);
+  const on = () => runningFx("roam");
+  // (changed while they roam: they go on with it at once)
+  const again = () => { clearTimeout(roamT); if (on()) roamT = setTimeout(startRoam, 250); };
+  const out = h("output", roamWord(roamPct));
+  const speed = filled(h("input", { type: "range", min: 5, max: 100, step: 5, value: roamPct, "aria-label": "Roam speed",
+    title: "How fast they wander, as a share of the fastest these lights can follow (100% = their motors at full speed)" }));
+  speed.addEventListener("input", () => { roamPct = +speed.value; out.textContent = roamWord(roamPct); });
+  speed.addEventListener("change", again);
+  return { name: "Roam", start: startRoam, body: [
+    h("div.fxr", h("div.fxr-h", h("span.k", "Where")), h("div.chip-row", ...kinds.map(([k, name]) => h("button.chip" + (roamPick.has(k) ? ".on" : ""), {
+      type: "button", "aria-pressed": String(roamPick.has(k)), title: `Wander inside the ${name}`,
+      onclick: () => { if (roamPick.has(k) && roamPick.size > 1) roamPick.delete(k); else roamPick.add(k); again(); renderRunning(true); } }, name)))),
+    h("div.fxr", h("div.fxr-h", h("span.k", "How fast"), h("span.muted.small", "of the fastest they can")), h("div.fl.bare", speed, out)),
+    h("p.muted.small", "Each light wanders on a path of its own, never over the DJ, the bar, the stage or a keep-out zone.")] };
 }
+// lights wandering inside a zone
+const roamPic = (on) => drawnPicture((g, w, hh, t, k) => {
+  g.strokeStyle = k.line; g.lineWidth = 2; g.setLineDash([4, 4]); g.strokeRect(w * 0.14, 7, w * 0.72, hh - 14); g.setLineDash([]);
+  g.fillStyle = k.own;
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w * (0.5 + 0.3 * Math.sin(t * (0.5 + i * 0.13) + i * 2.1)), hh * (0.5 + 0.26 * Math.sin(t * (0.7 + i * 0.11) + i * 1.3)), 3.5, 0, 7); g.fill(); }
+}, on);
+// the light itself turning
+const ownPic = (on) => drawnPicture((g, w, hh, t, k) => {
+  const r = hh / 2 - 8, a = t * 1.6;
+  g.strokeStyle = k.line; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, hh / 2, r, 0, 7); g.stroke();
+  g.strokeStyle = g.fillStyle = k.own; g.beginPath(); g.arc(w / 2, hh / 2, r, a, a + 1.9); g.stroke();
+  g.beginPath(); g.arc(w / 2 + Math.cos(a + 1.9) * r, hh / 2 + Math.sin(a + 1.9) * r, 3.5, 0, 7); g.fill();
+}, on);
 
 // Where the beams may go: the room's keep-out zones and the lights told to
 // stay in a zone (app/engine_zones.py) - every cue, palette, effect and roam
@@ -320,7 +333,7 @@ function zonesBlock() {
   const name = (id) => (zs.find((z) => z.id === id) || {}).name || "a zone";
   return section("Keep lights in a zone",
     h("p.muted.small", (staying.length ? `${staying.length} light${staying.length === 1 ? " stays" : "s stay"} in ${[...new Set(staying.flatMap((x) => x.stay.map(name)))].join(" / ")}.` : "No light is held in a zone.")
-      + " Everything a held light plays stays inside: cues, palettes, effects, roams."),
+      + " Everything a held light plays stays inside: cues, saved positions, effects, roams."),
     h("div.row-btns", h("button.btn", { title: "These lights' beams stay inside the zones you pick", onclick: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) }, "Keep lights in a zone…")));
 }
 
@@ -372,6 +385,9 @@ function movementRow() {
     h("div.fx-cards", ...MOVES.filter(([name]) => canRun(name, ax)).map(([name, label]) => fxTile(name, label, { on: here((f) => f.lib === name), tap: () => tapMove(name) })),
       ...(ax.both ? [...shapes().map((sh) => fxTile(`shape:${sh.id}`, sh.name, { pic: (on) => pathPicture(sh, on), on: here((f) => f.lib === "shape" && (f.params || {}).shape === sh.id),
         tap: () => tapPath(sh), title: `${sh.name}: a path you drew` })),
+      ...(roamKinds().length ? [fxTile("roam", "Roam", { pic: roamPic, on: () => !!runningFx("roam"), tap: () => openFx("roam"), title: "The lights wander inside a zone of the room, each on its own path" })] : [])] : []),
+      ...(ownBlock() ? [fxTile("own", "Its own moves", { pic: ownPic, on: () => false, tap: () => openFx("own"), title: "Programs built into the light: spins, tilt programs, their speed" })] : []),
+      ...(ax.both ? [
       h("button.fx-card.fx-new", { type: "button", title: "Draw a path of your own for the beams to follow", onclick: () => openShapeEditor(null) }, h("span", "+"), h("b", "Draw a path…"))] : [])));
 }
 
@@ -535,9 +551,9 @@ function laserBlock(ls) {
   const has = (r) => ls.some((x) => (x.map || []).includes(r));
   const low = ls.filter((x) => x.y != null && +x.y < EYE_SAFE_M);
   const warn = low.length ? h("p.mv-warn.small",
-    `${low.map((x) => `#${x.head_no} is at ${(+x.y).toFixed(1)} m`).join(", ")} in the venue. If it really hangs that low, ` +
-    `beams may reach eye level: hang lasers ${EYE_SAFE_M} m or more above the crowd, or aim them above it. ` +
-    `(Not placed yet? Set its height in the venue editor.)`) : null;
+    `${low.map((x) => `Light ${x.head_no} hangs at ${(+x.y).toFixed(1)} m`).join(", ")} in your room. If that is right, ` +
+    `its beams may reach people's eyes: hang lasers ${EYE_SAFE_M} m or more above the crowd, or aim them above it. ` +
+    `(Not placed yet? Set its height on the Room page.)`) : null;
   const state1 = (role) => {
     if (!one) return "";
     const m = (one.range_marks || {})[role];
@@ -548,21 +564,21 @@ function laserBlock(ls) {
   const b = (label, axis, edge, title) => h("button.chip", { title, onclick: () => run("move_range", { axis, edge }, { toast: true }) }, label);
   const rows = [];
   if (has("laser_y")) {
-    rows.push(h("div.chip-row", h("span.k", "Beam height"),
+    rows.push(h("div.fl", h("span.k", "Beam height"), h("div.chip-row",
       b("Set lowest", "laser_y", "low", "The lowest the beams may go - above everyone's eyes"),
       b("Set highest", "laser_y", "high", "The highest the beams may go"), b("Clear", "laser_y", "clear"),
-      one ? h("span.muted.small", state1("laser_y")) : null));
+      one ? h("span.muted.small", state1("laser_y")) : null)));
   }
   if (has("laser_size")) {
-    rows.push(h("div.chip-row", h("span.k", "Size"),
+    rows.push(h("div.fl", h("span.k", "Size"), h("div.chip-row",
       b("Set largest", "laser_size", "max", "The biggest the pattern may open"), b("Clear", "laser_size", "clear"),
-      one ? h("span.muted.small", state1("laser_size")) : null));
+      one ? h("span.muted.small", state1("laser_size")) : null)));
   }
   const fixed = !has("laser_y") && !has("laser_size");
   return section("Laser safe zone", warn,
     h("p.muted.small", fixed
       ? "These beams are fixed: they go where the laser is hung and pointed. Keep them above the crowd by how it is rigged."
-      : "With the laser running, move its Y on the Laser tab until the beams just clear the tallest head, and Set lowest; then the top, Set highest. Cues and buttons then stay inside."),
+      : "With the laser running, move Up and down until the beams just clear the tallest head, and press Set lowest; then the top, and Set highest. Cues and buttons then stay inside."),
     ...rows);
 }
 
@@ -590,21 +606,19 @@ function render(force = false) {
   renderRules(sel);
   const safe = $("#laser-safe");
   if (safe) safe.replaceChildren(...[laserBlock(ls)].filter(Boolean));
-  const aim = $("#move-aim"), pt = $("#mv-pt"), point = $("#mv-point"), more = $("#move-more");
-  const show = (on) => { if (aim) aim.hidden = !on; if (pt) pt.hidden = !on; };
-  if (!sel.length) {                      // (the tab itself says what to select)
-    show(false);
-    box.replaceChildren();
-    if (more) more.replaceChildren();
-    return;
-  }
-  show(true);
-  // aiming at a spot (on the room, the places) needs pan and tilt
+  const aim = $("#move-aim"), point = $("#mv-point");
+  // the room is always there; with nothing to point it says what to do first
   if (aim && aim.firstChild !== aimBlock()) aim.replaceChildren(aimBlock());
   aimBlock();
+  if (!sel.length) {
+    if (point) point.replaceChildren();
+    box.replaceChildren();
+    return;
+  }
+  // aiming at a spot (on the room, the places) needs pan and tilt
   if (point) point.replaceChildren(...(axes().both ? [spotsBlock()] : []));
   box.replaceChildren(movementRow());
-  if (more) more.replaceChildren(...[axes().both ? roamBlock() : null, ownBlock()].filter(Boolean));
+  renderRunning();                        // (lights the tiles just drawn)
   loadOwn();
 }
 
@@ -618,6 +632,8 @@ function renderRules(sel) {
 export const showRules = () => renderRules(movers());
 
 export function initMovePanel() {
+  fxSettings("roam", roamBlock, () => [roamKinds(), [...roamPick]]);
+  fxSettings("own", ownBlock, () => [own.key, own.rev || 0]);
   // Position sizes its map and pad from the height there is (app.css --ph)
   const pane = document.querySelector('.tab-pane[data-pane="position"]');
   if (pane && window.ResizeObserver) new ResizeObserver(() => pane.style.setProperty("--ph", `${pane.clientHeight}px`)).observe(pane);

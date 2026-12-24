@@ -365,7 +365,7 @@ class SelectMixin:
             lights = [h for h in heads if self._takes_light(h)]
             if not lights:
                 raise ValueError("the selection is only lasers / special effects - "
-                                 "use the Laser and SFX tabs or their FX buttons")
+                                 "use the Laser and Special FX tabs or their FX buttons")
             heads = lights
         if not heads:
             # A selection that no longer intersects the patch must not

@@ -362,6 +362,8 @@ const STEPS = [
   ["20-fixtures-menus", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click('#pb-mode [data-mode="faders"]'); await p.click("#fx-more"); await p.waitForTimeout(300); }],
   ["21-show-menu", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.waitForTimeout(400); }],
   ["22-tempo-menu", async (p) => { await closeAll(p); if (await p.isVisible("#tempo-more")) await p.click("#tempo-more"); await p.waitForTimeout(300); }],
+  ["21a-haze-menu", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.waitForTimeout(400); }],
+  ["21b-show-menu-in-out", async (p) => { await closeAll(p); await p.click("#show-btn"); await p.locator(".menu .mi-sub").first().click(); await p.waitForTimeout(300); }],
   ["23-views-menu", async (p) => { await closeAll(p); await p.click("#vis-camera"); await p.waitForTimeout(300); }],
   // (zones, lights only and the crowd are under the 3D's Show ▾)
   ["24-crowd-menu", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("The crowd…")'); await p.waitForTimeout(300); }],
@@ -377,8 +379,8 @@ const STEPS = [
   ["32-add-dialog", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click("#add-btn"); await p.waitForTimeout(800); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["32b-starter-looks", async (p) => { await closeAll(p); await p.evaluate(() => import("/app/starters.js").then((m) => m.openStarters())); await p.waitForTimeout(1500); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["32a-add-list", async (p) => { await closeAll(p); await p.click("#add-btn"); await p.waitForTimeout(600); for (const q of ["4x slimpar", "2x sharpy"]) { await p.fill(".al-q", q); await p.press(".al-q", "Enter"); await p.waitForTimeout(700); } await p.locator(".al-where").first().click(); await p.waitForTimeout(400); }],
-  ["33-settings", async (p) => { await closeAll(p); await p.click("#settings-btn"); await p.waitForTimeout(900); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["34-help", async (p) => { await closeAll(p); await p.click("#help-btn"); await p.waitForTimeout(500); }],
+  ["33-settings", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.click("#settings-btn"); await p.waitForTimeout(900); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["34-help", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.click("#help-btn"); await p.waitForTimeout(500); }],
   ["35-cmdbar", async (p) => { await closeAll(p); await p.click("#palette-btn"); await p.waitForTimeout(400); await p.keyboard.type("red"); await p.waitForTimeout(500); }],
   ["36-copilot", async (p) => { await p.keyboard.press("Escape"); await closeAll(p); await p.click("#ai-btn"); await p.waitForTimeout(600); }],
   ["37-copilot-design", async (p) => { await p.click('#copilot-tabs [data-ctab="design"]'); await p.waitForTimeout(400); }],
@@ -446,7 +448,7 @@ const STEPS = [
   ["62-stage-full", async (p) => { await closeAll(p); await p.click("#fullscreen-btn"); await p.waitForTimeout(600); }],
   ["63-end", async (p) => {
     await p.keyboard.press("Escape"); await closeAll(p);
-    // (back to Program from Live: step 61)
+    // (back to Build from Play: step 61)
     await p.click('#nav [data-page="program"]', { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(300);
   }],
@@ -455,8 +457,8 @@ const STEPS = [
 const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "27a-choose-room", "28-rigging",
   "29-arrange-draw", "30-arrange-room", "31-arrange-done", "62-stage-full"]);
 
-// The 3D's own window, opened as the operator opens it: the title bar's 3D
-// key (in a browser a window of its own, ?window=stage; the desktop app
+// The 3D's own window, opened as the operator opens it: the navigation's 3D
+// view key (in a browser a window of its own, ?window=stage; the desktop app
 // opens its 3D window the same way).  Once a width: it stays open.
 async function open3dWindow(p) {
   await closeAll(p);

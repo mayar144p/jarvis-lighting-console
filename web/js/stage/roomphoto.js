@@ -80,7 +80,7 @@ async function shoot(venue, patch, { w, h, view, turn, booth }) {
   else if (view === "dj" && booth) {
     const f = (booth.front * Math.PI) / 180;
     dir = new THREE.Vector3(-Math.sin(f), 0.62, -Math.cos(f)).normalize();
-  } else dir = new THREE.Vector3(0, 0.55, 1).normalize();
+  } else dir = new THREE.Vector3(0, 0.38, 1).normalize();
   // what is in the picture: the lights, the stage and every place that has a
   // name (all of the room when it has none, or from above)
   const pts = [], v3 = (x, y, z) => pts.push(new THREE.Vector3(x, y, z)), st = built.venue.stage;

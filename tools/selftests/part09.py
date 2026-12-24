@@ -5,6 +5,7 @@ from tools.selftests import fakes
 
 import json
 import math
+import random
 import re
 import socket
 import tempfile
@@ -1971,10 +1972,10 @@ def test_paint_and_shapes() -> None:
 
 
 def test_move_buttons_and_glide() -> None:
-    """Plan steps 6 and 7: a button straight from the Move tab (a roam, a
+    """Plan steps 6 and 7: a button straight from the Position tab (a roam, a
     shape, a movement) for the selected lights or their group; the follow
     speed glided by the engine at the DMX rate."""
-    print("Move tab: instant buttons; follow speed in the engine")
+    print("Position tab: instant buttons; follow speed in the engine")
     from app import engine as eng
 
     with tempfile.TemporaryDirectory() as td:
@@ -2740,7 +2741,7 @@ def test_venue_sky() -> None:
     check("the AI can set the sky (venue_room takes it)", "sky" in aitools.params_of(eng_mod.Engine, "venue_room")
           and "sky_turn" in aitools.params_of(eng_mod.Engine, "venue_room"), "")
     sj = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
-    check("Settings -> Venue has the sky, a turn and your own picture",
+    check("the Room page has the sky, a turn and your own picture",
           "skyRow(v)" in sj and "Your own 360° picture…" in sj and "sky_turn" in sj, "")
 
 
@@ -3237,6 +3238,14 @@ def test_beam_switch_lasers() -> None:
             e.act("blackout", state=1)
             check("Blackout: 'No beam' (still armed)", wire()[col] <= 63 and not drawn(), str(wire()))
             e.act("blackout", state=0)
+            check("...and the Laser tab may say it is locked", next(x for x in e.snapshot()["patch"] if x["head_no"] == 1)["laser_unlocked"] is False, "")
+            # the same laser from a file that names nothing: the desk can't hold it dark, and says so
+            e.act("fx_arm", state=True)
+            named, e.head_ranges = e.head_ranges, lambda _h: {}
+            r = e.act("fx_laser", heads=[1], down=True)
+            check("a laser whose file doesn't say what switches it on: flagged, and the key says why it can't fire",
+                  e._laser_unlocked(h) and not r.get("ok") and "what switches this laser on" in str(r.get("error")), str(r))
+            e.head_ranges = named
             e.act("fx_kill")
             check("killed: 'No beam' again", wire()[col] <= 63 and not drawn(), str(wire()))
             for q in ("Antari X-310 Pro Fazer", "Robe Fog 1500 FT"):
@@ -3389,7 +3398,7 @@ def test_locate_takes_over() -> None:
 
 
 def test_fx_tweak_live() -> None:
-    """A running effect's speed and size change as it runs (the FX tab's
+    """A running effect's speed and size change as it runs (the Effects tab's
     tap buttons): no restart, and the shape carries on from where it is."""
     print("fx_tweak: speed / size live, no jump")
     from app import engine as eng
@@ -3789,7 +3798,7 @@ def test_usb_dmx() -> None:
             check("unplugged: an error to show, the desk goes on, it tries again later",
                   s2.errors == 1 and s2.last_error and e.output["errors"] >= 1, str(s2.stats()))
             info = e.network_info()
-            check("Settings -> Output lists the USB ports and says this one isn't there",
+            check("Connect -> Output lists the USB ports and says this one isn't there",
                   "usb_ports" in info and info["check"] and not info["check"]["ok"], str(info.get("check")))
         finally:
             e.shutdown()
@@ -4060,8 +4069,8 @@ def test_real_bodies() -> None:
     sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
     check("the 3D model list uses a fetched body when the profile has none",
           'bodies.body_file(x.get("manufacturer") or "", x.get("model") or "")' in mj and '"/api/gdtf/bodies"' in mj, "")
-    check("View -> The makers' 3D bodies fetches them and reloads the models",
-          "The makers' 3D bodies" in sp and 'post("/api/gdtf/bodies"' in sp and 'modelSig = "";' in sp, "")
+    check("Show ▾ -> Standard models… / The makers' 3D and gobos… fetches them and reloads the models",
+          "Standard models (" in sp and "The makers' 3D and gobos…" in sp and 'post("/api/gdtf/bodies"' in sp and 'modelSig = "";' in sp, "")
 
 
 def test_lookcheck() -> None:
@@ -4541,7 +4550,7 @@ def test_button_looks() -> None:
             check("2 x 1 is the old 'wide'", b.get("size") == "wide", str(b))
             b = e.act("quick_set", page=1, slot=11, button={"kind": "flash", "shape": "rounded", "fill": "outline", "text": "m"}).get("button") or {}
             check("the defaults aren't stored", not {"shape", "fill", "text", "w", "h", "size"} & set(b), str(b))
-            for bad, why in (({"w": 5}, "too wide"), ({"h": 5}, "too tall"), ({"shape": "hexagon"}, "a shape it doesn't have"),
+            for bad, why in (({"w": 13}, "too wide"), ({"h": 13}, "too tall"), ({"shape": "hexagon"}, "a shape it doesn't have"),
                              ({"fill": "neon"}, "a fill it doesn't have"), ({"text": "huge"}, "a text size it doesn't have"),
                              ({"icon": "unicorn"}, "an icon it doesn't have")):
                 check(f"refused: {why}", not e.act("quick_set", page=1, slot=12, button={"kind": "flash", **bad}).get("ok"))
@@ -4550,7 +4559,7 @@ def test_button_looks() -> None:
             check("33 icons", len(e.QUICK_ICONS) == 33 and len(set(e.QUICK_ICONS)) == 33)
             # a look copied onto other buttons, what they do untouched
             before = {k: v for k, v in next(x for x in e.quick if x["id"] == "q1-11").items()}
-            look = {k: v for k, v in next(x for x in e.quick if x["id"] == "q1-1").items() if k in e.STYLE_KEYS}
+            look = {k: v for k, v in next(x for x in e.quick if x["label"] == "Red").items() if k in e.STYLE_KEYS}      # (moved over: others were put on its places)
             r = e.act("quick_style", ids=["q1-11"], style=look)
             after = next(x for x in e.quick if x["id"] == "q1-11")
             check("paste look: the same shape, fill, size, icon...", r.get("ok") and all(after.get(k) == v for k, v in look.items()), str(after))
@@ -4559,7 +4568,7 @@ def test_button_looks() -> None:
             r = e.act("quick_style", page=1, style={"shape": "pill"})
             check("paste look on a whole page", r.get("ok") and all(x.get("shape") == "pill" for x in e.quick if x["page"] == 1), r.get("summary"))
             check("a look naming only the shape leaves the rest (size, fill...)",
-                  next(x for x in e.quick if x["id"] == "q1-1").get("w") == 3 and next(x for x in e.quick if x["id"] == "q1-1").get("fill") == "solid")
+                  next(x for x in e.quick if x["label"] == "Red").get("w") == 3 and next(x for x in e.quick if x["label"] == "Red").get("fill") == "solid")
             e.act("quick_style", ids=["q1-11"], style={"shape": None, "fill": None, "w": None, "h": None, "size": None})
             after = next(x for x in e.quick if x["id"] == "q1-11")
             check("a full look (as Paste look sends it) takes off what the copied button doesn't have",
@@ -4574,7 +4583,7 @@ def test_button_looks() -> None:
             check("12 across, 8 rows: room for move buttons too", e._quick_public()["layout"]["2"]["rows"] == 8, str(r))
             r = e.act("quick_layout", page=2, cols=12, rows=20)
             check("never more buttons than a page holds (12 across: 12 rows)", e._quick_public()["layout"]["2"]["rows"] == 12, str(r))
-            check("refused: 7 across", not e.act("quick_layout", page=2, cols=7).get("ok"))
+            check("refused: 13 across", not e.act("quick_layout", page=2, cols=13).get("ok"))
             check("refused: a row height it doesn't have", not e.act("quick_layout", page=2, height="giant").get("ok"))
             e.act("quick_set", page=3, slot=20, button={"kind": "flash"})
             r = e.act("quick_layout", page=3, cols=4, rows=2)
@@ -4597,13 +4606,13 @@ def test_button_looks() -> None:
             e.act("quick_set", page=1, slot=1, clear=True)
             e.act("load_show", name="looks")
             check("a saved show keeps its grids and looks", e._quick_public()["layout"].get("2") == {"cols": 5, "rows": 4, "height": "l"}
-                  and next(x for x in e.quick if x["id"] == "q1-1").get("w") == 3, str(e._quick_public()["layout"]))
+                  and next(x for x in e.quick if x["label"] == "Red").get("w") == 3, str(e._quick_public()["layout"]))
             e2 = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
             try:
                 with e.lock:
                     pay = json.loads(e._autosave_payload())
                 pay["quick_layout"]["33"] = {"cols": 8}
-                pay["quick_layout"]["1"] = {"cols": 7}
+                pay["quick_layout"]["1"] = {"cols": 13}
                 pay["quick_layout"]["3"] = "junk"
                 e2._restore_payload(pay)
                 lay = e2._quick_public()["layout"]
@@ -4784,6 +4793,13 @@ def test_show_templates() -> None:
                 hung = [h for h in e.patch if (h.get("mount") or {}).get("rig")]
                 check(f"{t['label']}: the lights hang on the room's trusses",
                       len(hung) == sum(x[3] for x in t["lights"] if x[4]), f"{len(hung)}")
+            e.act("show_template", name="wedding")
+            up = [x for x in e.patch if "Freedom" in x["model"]]
+            room = e.venue["room"]
+            check("the wedding's uplights stand round the room, along both side walls",
+                  len(up) == 8 and {x["x"] > 0 for x in up} == {True, False} and all(abs(abs(x["x"]) - room["width"] / 2) < 0.6 for x in up)
+                  and len({x["z"] for x in up}) == 4, str([(x["x"], x["z"]) for x in up]))
+            e.act("undo")
             check("each template is one undo step", len(e._undo) == undo0 + len(showtemplates.TEMPLATES), str(len(e._undo) - undo0))
             for _ in showtemplates.TEMPLATES:
                 e.act("undo")
@@ -5163,7 +5179,7 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
     check("Set up: its own pages, no lights beside them and nothing to play",
           not st["side"] and st["hub"] and not st["dock"] and not st["programmer"], str(st))
     check("Program: the lights, the programmer over the dock", pr["side"] and pr["programmer"] and pr["dock"] and not pr["max"], str(pr))
-    check("Live: no side panel, the dock on the whole work area, the group faders as a strip, what plays now",
+    check("Play: no side panel, the dock on the whole work area, the group faders as a strip, what plays now",
           not lv["side"] and lv["dock"] and lv["max"] and lv["strip"] and lv["now"] and not lv["programmer"], str(lv))
     check("the output column (Go live, the master, BLACKOUT) on every page", st["rail"] and pr["rail"] and lv["rail"])
     check("Buttons and Cues: pages of their own, the whole work area (no programmer)",
@@ -6049,7 +6065,7 @@ def test_sweep3_fixes() -> None:
           and "this._slow >= 3 ? performance.now() + Math.min(took, 2000) : 0" in st)
     dl = dialogs_js()
     css = desk_css()
-    check("Output's choices have room (not cut off)", "out-grid" in dl and ".out-grid" in css)
+    check("Output's choices have room (not cut off)", "ow-ways" in (ROOT / "web" / "app" / "connectpanes.js").read_text(encoding="utf-8") and ".ow-ways" in css)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
     check("no Groups strip above the fixture list (groups are its folders)", 'id="group-chips"' not in html and "#group-chips" not in fx)
@@ -6057,7 +6073,7 @@ def test_sweep3_fixes() -> None:
     gi = (ROOT / "web" / "app" / "goboicon.js").read_text(encoding="utf-8")
     pg = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("each gobo button shows its gobo (its picture, as the light throws it)", "/api/console/gobo?ref=" in gi
-          and "export function goboIcon" in gi and "goboIcon(goboRef(role, s))" in pg and "goboIcon(goboRef(a.role, s))" in pg
+          and "export function goboIcon" in gi and ": goboRef(a.role, s)), goboName(s)" in pg and ".map((s) => beamTile(goboIcon(" in pg
           and "goboIcon(ref)" in dv, "")
     check("a group held in the side panel flashes (a tap still selects it)", "function holdToFlash(list)" in fx
           and '"group_flash", { group, down: true }' in fx and "holdToFlash(list);" in fx and 'closest(".grp-row")' in fx, "")
@@ -6154,7 +6170,7 @@ def test_sweep3_adds() -> None:
             port = rx.getsockname()[1]
             try:
                 check("OSC out: an address that isn't one is refused", not e.act("osc_send", address="go").get("ok"))
-                check("...with nowhere set, says where to set it", "OSC out" in (e.act("osc_send", address="/go").get("error") or ""))
+                check("...with nowhere set, says where to set it", "Tell another program" in (e.act("osc_send", address="/go").get("error") or ""))
                 e.act("osc_out", host="127.0.0.1", port=port, feedback=True)
                 e.act("osc_send", address="/go", value=1)
                 check("a message arrives where OSC out points", osc.parse(rx.recvfrom(2048)[0]) == [("/go", [1])])
@@ -6193,7 +6209,7 @@ console.log(JSON.stringify({ av: V.pickFormat((m) => true, true), plain: V.pickF
     # the best quality: noted while it plays, drawn frame by frame (stagecheck plays a film back)
     mr = (ROOT / "web" / "app" / "movierender.js").read_text(encoding="utf-8")
     check("...or the best: noted while it plays, then drawn frame by frame and encoded with the music",
-          'value: "best"' in vr and "new ShowNotes(stage)" in vr and "renderFilm(stage, notes" in vr and "timelineMusic()" in vr
+          '["best", "camera", "Best"' in vr and "new ShowNotes(stage)" in vr and "renderFilm(stage, notes" in vr and "timelineMusic()" in vr
           and "stage.beginFilm(W, H)" in mr and "stage.filmFrame(base + t)" in mr and "new VideoEncoder(" in mr
           and "new AudioEncoder(" in mr and "stage.endFilm()" in mr, "")
     vend = ROOT / "web" / "vendor" / "muxers"
@@ -6525,11 +6541,12 @@ def test_remote_desk() -> None:
     rule for the port (this network and Tailscale only)."""
     print("Another computer: the whole desk, and Windows Firewall")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
-    check("the dialog offers to let the port through Windows Firewall (an admin prompt)",
-          "Let it through Windows Firewall" in mj and "-Verb RunAs" in mj and "advfirewall firewall add rule" in mj)
+    rp = (ROOT / "web" / "app" / "remotepanel.js").read_text(encoding="utf-8")
+    check("the window offers to let the port through Windows Firewall (an admin prompt)",
+          "Let Haze through…" in rp and "-Verb RunAs" in mj and "advfirewall firewall add rule" in mj)
     check("...from this network and Tailscale only, never the open internet", "remoteip=LocalSubnet,100.64.0.0/10" in mj)
     check("...and says a computer gets the whole desk, with a Tailscale address marked",
-          "A computer gets the whole desk" in mj and "isTailscale" in mj)
+          "The whole desk, working on the same show" in rp and "a.tailscale" in rp and "isTailscale" in mj)
     ex = (ROOT / ".env.example").read_text(encoding="utf-8")
     check(".env: HOST=0.0.0.0 and a CONSOLE_TOKEN let other computers in (documented)", "HOST=0.0.0.0" in ex)
     from app import config
@@ -6540,7 +6557,7 @@ def test_remote_desk() -> None:
 def test_desk_popups() -> None:
     """Every box the desk shows is in its own look: the pairing-code box, the
     drop-down lists, and the desktop app's own questions (Close Haze?,
-    Other computers…), which used to be the system's grey boxes."""
+    Phones and other computers…), which used to be the system's grey boxes."""
     print("Pop-ups in the desk's own look")
     import re as _re
     web = [f for f in (ROOT / "web").rglob("*.js") if "vendor" not in f.parts]
@@ -6559,10 +6576,11 @@ def test_desk_popups() -> None:
     check("the desktop app asks through the page (preload bridge, shipped in the build)",
           'preload: path.join(__dirname, "preload.js")' in mj and "exposeInMainWorld(\"hazeDesk\"" in pre and '"preload.js"' in pkg)
     check("...the window stays isolated and sandboxed", "contextIsolation: true, sandbox: true" in mj)
-    body = mj[mj.index("async function phonesDialog"):]
-    body = body[:body.index("\n}\n")]
-    check("Close Haze? and Other computers… use the desk's boxes; the system box is only the fallback",
-          "showMessageBox" not in body and "showMessageBoxSync" not in mj and mj.count("dialog.showMessageBox(") == 1)
+    rp = (ROOT / "web" / "app" / "remotepanel.js").read_text(encoding="utf-8")
+    check("...Phones and other computers is a window of the page: let in, stop, new code, firewall",
+          'send("desk:do", what)' in mj and 'showInDesk(win, "others")' in mj and "others:do" in pre and all(f'"{w}"' in rp and f'"{w}"' in mj for w in ("on", "off", "code", "firewall")))
+    check("Close Haze? uses the desk's box; the system box is only the fallback",
+          "showMessageBoxSync" not in mj and mj.count("dialog.showMessageBox(") == 1)
     check("...a question waits for a reloaded page instead of going to the old one",
           "pageUp.delete(w.webContents)" in mj and '"did-start-loading"' in mj)
     ui = (ROOT / "web" / "app" / "ui.js").read_text(encoding="utf-8")
@@ -6604,8 +6622,8 @@ def test_gdtf_own_3d_and_placeholders() -> None:
     dj = dialogs_js()
     sj = stage_js()
     check("one answer for which lights are drawn, shared by the 3D and the list", "state.drawn3d" in r3 and "modelDefs(" in sp and "isDrawn(" in fx)
-    check("the stage says 'placeholder 3D' on the light's tag, and a chip counts them (click: the makers' 3D)",
-          "placeholder 3D" in sj and "setDrawn(" in sj and 'id="drawn-chip"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    check("the stage says 'standard model' on the light's tag, and Show ▾ counts them (it fetches the makers' 3D)",
+          "standard model" in sj and "setDrawn(" in sj and "Standard models (" in sp
           and "realBodies()" in sp)
     check("the fixture list marks a drawn light's icon, and the Add preview says when it is a stand-in",
           'classList.add("drawn")' in fx and "A stand-in: no 3D model came with this light" in dj)
@@ -6697,7 +6715,7 @@ def test_open_dmx() -> None:
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
             r = e.act("set_dmx_target", mode="usb", host="COM7", transport="opendmx")
-            check("Settings -> Output: a USB box of the Open DMX kind", r.get("ok")
+            check("Connect -> Output: a USB box of the Open DMX kind", r.get("ok")
                   and r["target"] == {"mode": "usb", "host": "COM7", "transport": "opendmx"}
                   and "Open DMX" in r.get("summary", ""), str(r))
             check("...and the engine drives it with the Open DMX sender", type(e._get_sender()).__name__ == "OpenDmxSender")
@@ -6784,7 +6802,7 @@ def test_show_backup() -> None:
     check("the AI never touches backups", {"backup", "backup_now", "backup_shows", "backup_restore"} <= set(aitools.NEVER))
     st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
     dj = dialogs_js()
-    check("Settings -> Show backups, and Show -> Restore from backup…", '"backup", "Show backups"' in st and "Restore from backup…" in dj)
+    check("Settings -> Show backups, and the show's name -> Backup -> Restore from backup…", '"backup", "Show backups"' in st and "Restore from backup…" in dj)
 
 
 def _ws_frame(text: str) -> bytes:
@@ -7524,7 +7542,7 @@ def test_look_and_reach() -> None:
 
 
 def test_modes_and_checkin() -> None:
-    """The screen by job - Set up / Program / Live - with the Live view and
+    """The screen by job - Set up / Build / Play - with the Play view and
     the Set up hub; what is connected in the status bar; and the venue
     check-in that swaps the venue's lights in for the show's."""
     print("Modes, the Live view, connections and the venue check-in")
@@ -7893,7 +7911,7 @@ def test_b1_real_lights() -> None:
             e.act("clear_programmer")
             check("...and Clear stops it", not e.__dict__.get("desk_strobe") and not e._looks()[0].get("hz"), str(e._looks()[0]))
             pj = (web / "programmer.js").read_text(encoding="utf-8")
-            check("...the programmer has the Desk strobe row", '"desk_strobe"' in pj and "Desk strobe" in pj, "")
+            check("...the programmer has its strobe from Haze", '"desk_strobe"' in pj and '"From Haze"' in pj, "")
             # -- per head: head 1 red, head 2 blue, each keeps its own
             e.selected = [3]
             e.act("set_intensity", level=100)
@@ -8003,7 +8021,8 @@ def test_b2_groups() -> None:
     cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
     check("drag lights onto a group in the Groups list; the selection's Group… adds them to one or takes them out",
           "function dragStart" in fx and "function dropTarget" in fx and '"group_edit", { group: t.to, add: d.heads }' in fx
-          and "function selGroupMenu" in fx and '"group_edit", { group: g.n, remove: sel.filter(' in fx, "")
+          and "function selGroupMenu" in fx and '"group_edit", { group: g.n, remove: heads.filter(' in fx
+          and '"group_edit", { group: g.n, add: heads }' in fx, "")
     check("the screen: a group's menu (its folder, a right-click), Add to group on a light, Tidy auto copies",
           "export function groupMenu" in fx and '"group_edit"' in fx and "function groupItems" in fx
           and "auto: true" in fx and "auto: true" in cj, "")
@@ -8057,7 +8076,7 @@ def test_b3_buttons() -> None:
             e.act("quick_press", id=b["id"], down=True)            # latch: off
             # open it in the programmer, change it, update
             e.act("quick_edit", id=b["id"])
-            check("Edit -> Open in the programmer: its lights selected, its colour in the programmer",
+            check("Edit in Program: its lights selected, its colour in the programmer",
                   e.selected == [1, 2] and e.quick_editing == b["id"]
                   and any(e._family(k) == "colour" for k in e.programmer.get(1) or {}), str(e.programmer.get(1)))
             before = dict((b.get("values") or {}).get("1") or {})
@@ -8092,8 +8111,8 @@ def test_b3_buttons() -> None:
             e.shutdown()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("the screen: Open in the programmer / Update button, page tiles, patterns, order, offsets, what goes in",
-          '"quick_edit"' in qb and '"quick_update"' in pj and "Update button" in pj and "folderBack" in qb
+    check("the screen: Edit in Program / Update button, page tiles, patterns, order, offsets, what goes in",
+          '"quick_edit"' in qb and qb.count('"Edit in Program"') == 2 and '"quick_update"' in pj and "Update button" in pj and "folderBack" in qb
           and "PATTERNS" in qb and "Pan offset" in qb and "What goes in" in pj and "keep: [...keep]" in pj, "")
     # closing a window counts as Cancel (onClose): Make it must answer
     # before it closes, or the answer is always "cancelled" and no button
@@ -8136,7 +8155,7 @@ def test_b4_movement() -> None:
     half = motion.position("range", 0.5, pq, (0.5, 0.5), lim, span)
     check("...and the pan at its own speed too", deg(half) == -30 and round((half["tilt"] - 0.5) * 270) == -50, str(half))
     check("...a faster tilt asks the motor for more", motion.amplitude("range", tq, span)[1] == 2 * motion.amplitude("range", dict(tq, tilt_speed=0.0), span)[1], "")
-    # a limit (Stay on the floor) cuts -100 short at -20: the light travels
+    # a limit (the edge of the dance floor) cuts -100 short at -20: the light travels
     # -20 .. +40 the whole trip, never waits at the edge
     cut_lim = ((0.5 - 20.0 / 540, 1.0), (0.0, 1.0))
     cut = [deg(motion.position("range", t, p, (0.5, 0.5), cut_lim, span)) for t in (0.0, 0.1, 0.4, 0.5)]
@@ -8151,7 +8170,8 @@ def test_b4_movement() -> None:
             e.act("venue_template", name="club")
             e.act("add_heads", query="Wave 360", mode="33 ch.", qty=1)
             r = e.act("run_fx", name="range", heads=[1], params={"tilt_a": 40, "tilt_b": -40, "pan_a": 0, "pan_b": 0})
-            check("an A -> B cut short says where it stops and why", bool(r.get("cut")) and "Stay on the floor" in r.get("summary", ""),
+            check("an A -> B cut short says where it stops and why", bool(r.get("cut")) and "(the edge of the dance floor)" in r.get("summary", "") and "Circles and sweeps fit on the floor" in r.get("summary", "")
+                  and "Circles and sweeps fit on the floor" in (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8"),
                   str(r.get("summary")))
             e.act("floor_safe", movement=False)
             r = e.act("run_fx", name="range", heads=[1], params={"tilt_a": 40, "tilt_b": -40, "pan_a": 0, "pan_b": 0})
@@ -8204,7 +8224,7 @@ def test_b4_movement() -> None:
             check("...edited and saved, it still has no copy of the other's wave", not blue.get("fx_list"), str(blue.get("fx_list")))
             check("...and the wave button runs on", b["id"] in e.quick_active
                   and any(f.get("lib") == "range" for f in e.fx), str(sorted(e.quick_active)))
-            # the Move tab changing a number: the movement is replaced, never stacked
+            # the Effects tab changing a number: the movement is replaced, never stacked
             if b["id"] in e.quick_active:
                 e.act("quick_press", id=b["id"], down=True)        # (the Wave button off: it holds light 1)
             for tilt in (10, 20, 30):
@@ -8225,7 +8245,7 @@ def test_b4_movement() -> None:
     mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
-    check("the Move tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
+    check("the Effects tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
           '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and "pan and tilt at speeds of their own keep their balance" in mv and "replace: true" in mv and "applying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const f = currentMove();" in mv and '(f.from || "programmer") === "programmer"' in ej and "they will play the new one too" in (ROOT / "web" / "app" / "whereused.js").read_text(encoding="utf-8") and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
           and "degIn(knobs.arc" in mv and "spreadRow({ value: knobs.spread" in mv, "")
     check("the head strip: copy to all, a gradient, tilt per head as a bar and a wave",
@@ -8303,8 +8323,9 @@ def test_b6_layouts() -> None:
     check("no 3D in the desk's window: no 3D column (the 3D opts in), and the 3D stops drawing", "ws-nostage" in ws
           and ".workspace > .stage-wrap { grid-area: stage; display: none; }" in css
           and ":root.has3d .workspace > .stage-wrap { display: block; }" in css and 'classList.contains("ws-nostage")' in st, "")
-    check("Live: the buttons on the whole work area - no separate full-screen page; its key fills the monitor",
-          'id="qb-faders"' not in html and "qb-fullscreen" not in css and 'id="qb-full"' in html and "requestFullscreen" in qbj, "")
+    check("Play: the buttons on the whole work area - no separate full-screen page; its key fills the monitor",
+          'id="qb-faders"' not in html and "qb-fullscreen" not in css and 'id="qb-full"' in html
+          and "requestFullscreen" in (web / "surface.js").read_text(encoding="utf-8") and "initSurface();" in qbj, "")
     check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, the side panel's minimum",
           "--dock-def: clamp(" in css and 'id="grp-fold-btn"' in html and ".grp-dock.folded" in css
           and ".fx-table-wrap { position: relative; flex: 1; min-height: 150px;" in css and "--side-w: clamp(calc(264px * var(--ctl))" in css, "")
@@ -8443,13 +8464,46 @@ def test_colour_row() -> None:
             e.act("quick_press", id=rd2["id"], down=True)              # the group colour off
             check("...and when it goes off, its lights go back to the colour underneath",
                   gr["id"] in e.quick_active and hexof(1) == hexof(4), f"{hexof(1)} {hexof(4)}")
+            # held ones lie over the others: let go, what was there is back
+            e.act("quick_release_all")
+            H = {}
+            for i, (nm, hx, md) in enumerate((("R", "#ff0000", "latch"), ("Y", "#ffff00", "latch"), ("b", "#0000ff", "hold"),
+                                              ("g", "#00ff00", "hold"), ("w", "#ffffff", "hold"))):
+                H[nm] = e.act("quick_set", page=3, slot=i + 1, button={"kind": "colour", "label": nm, "colour": hx, "mode": md, "target": {"all": True}})["id"]
+            on = lambda: "".join(sorted(k for k, v in H.items() if v in e.quick_active))  # noqa: E731
+            pr = lambda k, d=True: e.act("quick_press", id=H[k], down=d)  # noqa: E731
+            pr("R"); pr("b"); mid = on(); pr("b", False)
+            check("a colour held over a latched one: that one is back when it is let go", (mid, on()) == ("b", "R"), f"{mid} {on()}")
+            pr("b"); pr("g"); pr("w"); seen = [on()]
+            for k in "wgb":
+                pr(k, False); seen.append(on())
+            check("three held one after the other come back one by one", seen == ["w", "g", "b", "R"], str(seen))
+            pr("b"); pr("g"); pr("b", False); a = on(); pr("g", False)
+            check("...one let go while covered stays away", (a, on()) == ("g", "R"), f"{a} {on()}")
+            pr("b"); pr("Y"); a = on(); pr("b", False); b2 = on(); pr("Y"); c = on()
+            check("a latched one pressed while another is held takes over for good", (a, b2, c) == ("Y", "Y", ""), f"{a} {b2} {c}")
+            rng, down, bad = random.Random(5), [], ""
+            for _i in range(600):
+                k = rng.choice("RYbgw")
+                if k in "RY":
+                    pr(k)
+                elif k in down:
+                    down.remove(k); pr(k, False)
+                else:
+                    down.append(k); pr(k)
+                if len(on()) > 1 or (down and not on()):
+                    bad = f"{_i} {k} {down} {on()}"
+                    break
+            for k in list(down):
+                pr(k, False)
+            check("600 presses in any order: always one on while a finger is down, none left held", not bad and on() in ("", "R", "Y"), bad or on())
         finally:
             e.shutdown()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     pjs = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("FX -> Running: a button's / cue's effect has Stop only, no knobs (no changing a playing button by accident)",
           "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "const list = all().filter(isMine);" in pjs, "")
-    check("the screen: + Colour row... in Edit, and on a light's menu",
+    check("the screen: Colour row… on the Buttons page, and on a light's menu",
           "export function makeColourRow" in qb and "makeColourRow" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
 
 
@@ -8497,7 +8551,7 @@ def test_led_sfx() -> None:
             # its CO2 button: says why when it can't fire, fires while held when armed
             fire = e.act("quick_set", page=1, slot=2, button={"kind": "sfx", "label": "CO2 FIRE", "mode": "hold", "target": {"all": True}})
             r = e.act("quick_press", id=fire["id"], down=True)
-            check("an effect button that can't fire says why (not armed)", not r.get("ok") and "ARM" in (r.get("error") or ""), str(r))
+            check("an effect button that can't fire says why (not armed)", not r.get("ok") and "Press Arm FX first" in (r.get("error") or ""), str(r))
             e.act("fx_arm", state=True)
             r = e.act("quick_press", id=fire["id"], down=True)
             check("...armed, it fires while held", r.get("active") and fire["id"] in e.fx_runs, str(r))
@@ -8525,7 +8579,7 @@ def test_led_sfx() -> None:
     check("the programmer shows Colour and Level for an effects machine with LEDs",
           'hd.body.class === "sfx" && (hd.map || []).some((r) => LED_ROLES.has(r))' in pj, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("Arm FX and Kill FX: always in the title bar (no screen hides it any more)",
+    check("Arm FX and Kill FX: always in the output column (no screen hides it any more)",
           'id="fx-arm"' in html and 'id="fx-kill"' in html and 'id="qb-arm"' not in html
           and "export function toggleArm" in (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8"), "")
 
@@ -8647,9 +8701,10 @@ def test_lights_fader() -> None:
           and 'h("small", b.note ||' in qb and '"Description"' in qb and 'id="grp-dock"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "quick_group_controls" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
     css = desk_css()
-    check("a fader tile shows its name: on the value's line, two lines when tall, one line in S rows",
-          'h("span.qfader-top", h("b.qfader-name"' in qb and "-webkit-line-clamp: 2" in css
-          and '.qb-grid[data-height="s"] .qctl.qfader' in css and "@container (max-width: 150px)" in css, "")
+    sl = (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
+    check("a fader tile shows its name beside its value; the whole tile is the fader, standing up when it is taller than wide",
+          'h("span.qfader-top", h("b.qfader-name"' in qb and "slide(el," in qb and "--tall" in sl and "onHome" in sl
+          and ".qctl.qfader {" in css, "")
     check("the screen: Fader -> Some lights (their brightness / a master), with Which lights",
           '"Some lights"' in qb and '"Their brightness"' in qb and 'what === "lights"' in qb, "")
 
@@ -8672,8 +8727,9 @@ def test_programmer_pages() -> None:
     check("Position only aims; the movements are on Effects, with what is running beside them",
           'id="move-panel"' not in pane("position") and 'id="move-aim"' in pane("position")
           and all(f'id="{k}"' in pane("fx") for k in ("move-panel", "fx-grid", "stepfx-new", "pix-pane", "move-knobs", "fx-params", "fx-running")), "")
-    check("Beam: every channel once, its quick values under its slider", 'id="beam-quick"' in pane("beam") and 'id="attr-list"' in pane("beam")
-          and "const quick = heads ? null : quickValues(a);" in pj and "strobeRow = strobe && !mixed ? attrRow(strobe) : null" in pj, "")
+    check("Beam: every channel once - zoom, focus, iris, frost and prism as pictures, the rest under their own names", 'id="beam-quick"' in pane("beam") and 'id="attr-list"' in pane("beam")
+          and "const SHAPE = [" in pj and "function strobeBlock(" in pj and "function placed(st)" in pj and "quickValues" not in pj
+          and all(f" {k}Pic" in (ROOT / "web" / "app" / "beampic.js").read_text(encoding="utf-8") for k in ("function zoom", "function focus", "const iris", "const frost", "const prism")), "")
     ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
     check("Effects: what they change in front of each row; the one picked over what is running",
           'const ROWS = [["colour", "Colour"], ["dimmer", "Level"], ["beam", "Beam"]];' in ej and pane("fx").index('id="fx-now"') < pane("fx").index('id="move-knobs"') < pane("fx").index('id="fx-running"'), "")
@@ -8683,13 +8739,23 @@ def test_programmer_pages() -> None:
           and "zonesBlock(), floorBlock(), rangeBlock(sel)" in mv and '"move_range"' in mv, "")
     check("the lasers' safe zone is on the Laser tab", 'id="laser-safe"' in pane("laser") and "laserBlock(ls)" in mv, "")
     check("direction, arc and lock fold away; the shutter's open-value finder once it is known",
-          "Direction, arc and lock" in mv and 'h("span.k", "Direction")' in mv and "Find its open value" in pj, "")
+          "Direction, arc and lock" in mv and 'h("span.k", "Direction")' in mv and "This is open" in pj and "a.open_known" in pj, "")
     save = pj[pj.index("function saveMenu("):pj.index("export function initProgrammer()")]
     check("one Save for all of it: button, cue, look, palettes, effects", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
-          "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a colour palette…", "As a position palette…",
-          "As a beam palette…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
+          "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
+          "As a saved beam…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
     px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
-    check("the panel tools only with a panel or a pixel bar in the rig", '!selectedPanels().length ? null : h("div.pix-row", h("span.k", "Panels")' in px, "")
+    check("the panel tools only with a panel or a pixel bar in the rig", '!selectedPanels().length ? null : row("Panels", panelNote(), [' in px, "")
+    check("Paint the rig, pictures, roaming and a light's own moves are tiles whose settings open beside them, with one Start",
+          'fxSettings("paint", paintBlock' in px and 'fxSettings("media", mediaBlock' in px and 'fxSettings("roam", roamBlock' in mv and 'fxSettings("own", ownBlock' in mv
+          and ej.count("fx-start") == 1 and "Select some lights first" in ej, "")
+    fp = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    check("Laser and Special FX: Arm FX in the line that says it is locked is the one in the output column; fog asks for no arming",
+          "onclick: toggleArm }, st.armed ? \"Disarm\" : \"Arm FX\")" in fp and "fire.length ? [armedLine(st, \"fire\")] : []" in fp and '"Other channels"' in fp, "")
+    check("...a laser the desk can't lock is never called locked; the tab sets only its own machines",
+          "canFire ? [armedLine(st)] : []" in fp and "Haze can't lock" in fp and "heads: tabHeads()" in fp, "")
+    check("a colour on cyan, magenta and yellow flags shows in the box, the swatches and the foot of the programmer",
+          '["cyan", "magenta", "yellow"].map(progValue)' in pj and 'const cmy = ["cyan", "magenta", "yellow"];' in (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8"), "")
 
 
 def test_look_shares_the_frame() -> None:
@@ -8825,7 +8891,7 @@ def test_own_strobe() -> None:
         finally:
             e.shutdown()
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("the programmer: Strobe buttons -> Desk strobe / Its own", '"own_strobe"' in pj and '"Strobe buttons"' in pj, "")
+    check("the programmer: Buttons use -> From Haze / Its own", '"own_strobe"' in pj and '"Buttons use"' in pj and '"From Haze"' in pj and '"Its own"' in pj, "")
 
 
 def test_newest_button_wins() -> None:
@@ -9052,7 +9118,7 @@ def test_buttons_between_pages() -> None:
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
     check("the screen: Page in the button editor, drop on a page's tab, a named empty page stays, the spare tab is a +",
           'row("Page", pickList([[null, pageChoices()]]' in qb and 'to_slot: "free"' in qb and "function pagesThere" in qb
-          and '"+"' in qb and "qb-newpage" in qb, "")
+          and '"+"' in qb and "openNewPage()" in qb, "")
     check("Make a button: On the page", '"On the page"' in pj and "page: toPage" in pj, "")
 
 
@@ -9188,7 +9254,7 @@ def test_show_pack() -> None:
             (audio / "packcheck0123456789.mp3").unlink(missing_ok=True)
     dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
-    check("the Show menu: Save everything to a file (asks where) / Open everything from a file",
+    check("the show's name -> Bring in, send out: Save everything to a file (asks where) / Open everything from a file",
           "Save everything to a file" in dj and "Open everything from a file" in dj and "hazeDesk.saveAs" in dj
           and "/api/console/unpack" in dj and '"desk:saveAs"' in mj and "showSaveDialog" in mj, "")
 
@@ -9490,7 +9556,7 @@ def test_match_room() -> None:
     fx = (app_dir / "fixtures.js").read_text(encoding="utf-8")
     check("each moving light's own menu: Match and Invert", "Match with the real light" in fx
           and '"set_orient", { heads: sameSelection(head), invert_pan' in fx and "Invert tilt" in fx, "")
-    check("Match is on the Set up screen, the command bar and each moving light's menu",
+    check("Match is on the Room page, the command bar and each moving light's menu",
           "matchroom.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
           and "matchroom.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "matchroom.js" in fx, "")
 
@@ -9596,7 +9662,7 @@ def test_programmer_pro_tools() -> None:
 
 
 def test_desk_view() -> None:
-    """The desk view (Programmer -> Palettes, or the Desk workspace): the
+    """The desk view (Programmer -> Saved): the
     usual palettes made for the rig (each light its own), palettes renamed
     and deleted, and the windows / command strip on screen."""
     print("Desk view: palette windows, the usual palettes, the command strip")
@@ -9640,8 +9706,8 @@ def test_desk_view() -> None:
     check("the programmer's Palettes tab, and the desk keeps the tab you left", 'data-tab="desk"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "sel.dataset.tab" in wsj and "saved.tab" in wsj and "export const BOTTOMS" in ws, "")
     pl = (ROOT / "web" / "app" / "plot.js").read_text(encoding="utf-8")
-    check("the plot: Plan / Front / Side, head numbers / names / DMX, click and box select, Design mode moves lights",
-          all(k in pl for k in ('"plan", "Plan"', '"front", "Front"', '"side", "Side"', '"nos", "Head numbers"',
+    check("the plot: Plan / Front / Side, light numbers / names / DMX, click and box select, Design mode moves lights",
+          all(k in pl for k in ('"plan", "Plan"', '"front", "Front"', '"side", "Side"', '"nos", "Light numbers"',
                                 '"dmx", "DMX addresses"', '"set_place"', "Design mode", "pl-rect", "trussPath"))
           and "plotView" in pl and "plotView(" in (ROOT / "web" / "app" / "setuppages.js").read_text(encoding="utf-8"), "")
 
@@ -10347,7 +10413,7 @@ def test_touch_surface() -> None:
           "three/four fingers off while full screen and put back after (and at the next start after a crash)",
           'require("koffi")' in mj and "SHGetPropertyStoreForWindow" in mj and "edgeSwitch(win, true)" in mj
           and "lockGestures(any)" in mj and '"enter-html-full-screen"' in mj and "lockGestures(false)" in mj
-          and '"_fingersWere" in saved' in mj and "Lock every touch gesture while full screen" in mj
+          and '"_fingersWere" in saved' in mj and '"swipes:set"' in mj and "Off while Haze fills the screen" in (ROOT / "web" / "app" / "screens.js").read_text(encoding="utf-8")
           and '"Left_Edgy_Enabled"' in mj and '"Right_Edgy_Enabled"' in mj and "putTouchBack()" in mj, "")
     dc = (ROOT / "tools" / "desktopcheck.mjs").read_text(encoding="utf-8")
     check("the Windows desktop check reads back what Windows took",
@@ -10355,15 +10421,20 @@ def test_touch_surface() -> None:
     ui = (ROOT / "web" / "app" / "ui.js").read_text(encoding="utf-8")
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     check("one finger per fader, button, pad, Flash and knob",
-          "if (dragging !== null) return;" in ui and "if (finger !== null) return;" in qb
+          "if (dragging !== null) return;" in ui and "if (finger !== null || sameTip(e)) return;" in qb
+          and "|| held || " in (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
           and "if (down !== null) return;" in qb
           and "if (finger !== null) return;" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
           and "if (finger !== null || e.button !== 0) return;" in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8"), "")
+    check("a tap that got no click (another finger down, a fader just let go) is given one, once",
+          "const fingers = new Map(), served = new Set();" in ui and "if (served.delete(e.pointerId))" in ui, "")
     check("a finger held on a live button opens no menu (the mouse's right-click still does)",
           "if (!byTouch(e)) speedMenu(el, b)" in qb and "export const byTouch" in ui, "")
     tc = (ROOT / "tools" / "touchcheck.mjs").read_text(encoding="utf-8")
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     check("the real-finger check runs in CI", "Input.dispatchTouchEvent" in tc and "node tools/touchcheck.mjs" in ci, "")
+    sc = (ROOT / "tools" / "surfacecheck.mjs").read_text(encoding="utf-8")
+    check("and the show surface's: played and arranged by finger", "Input.dispatchTouchEvent" in sc and "node tools/surfacecheck.mjs" in ci, "")
 
 
 def test_old_show_files() -> None:
@@ -10496,8 +10567,8 @@ def test_screen_sizes() -> None:
     uc = (ROOT / "tools" / "uicheck.mjs").read_text(encoding="utf-8")
     check("the screen check takes whole screens (2560x1440)", '.split("x").map(Number)' in uc, "")
     # the checks see the desk as it opens (the 3D has a window of its own,
-    # opened from the title bar's 3D key), not the old 3D inside the desk
-    check("the screen checks open the desk as it opens and the 3D in its own window (the title bar's 3D key)",
+    # opened from the navigation's 3D view key), not the old 3D inside the desk
+    check("the screen checks open the desk as it opens and the 3D in its own window (the navigation's 3D view key)",
           "await p.goto(BASE);" in uc and 'p.waitForEvent("popup"' in uc and 'p.click("#view3d-btn"' in uc
           and "IN_3D.has(name)" in uc and 'w3.goto(BASE + "?window=stage")' in (ROOT / "tools" / "vischeck.mjs").read_text(encoding="utf-8")
           and not any("3d=1" in (ROOT / "tools" / f).read_text(encoding="utf-8")
@@ -10506,7 +10577,7 @@ def test_screen_sizes() -> None:
 
 def test_desktop_frame() -> None:
     """The desktop app's windows have no system title bar: the desk's own
-    top bar moves the window, with minimise / maximise / close and the Desk
+    top bar moves the window, with minimise / maximise / close and the HAZE
     menu in it (the 3D window's toolbar too); the 3D window comes to the
     front when opened (and can be kept on top); a setting changed in one
     window reaches the others."""
@@ -10516,15 +10587,15 @@ def test_desktop_frame() -> None:
     wc = (ROOT / "web" / "app" / "wincontrols.js").read_text(encoding="utf-8")
     css = desk_css()
     check("no system title bar (a Mac keeps its window dots)", '{ frame: false }' in mj and 'titleBarStyle: "hidden"' in mj, "")
-    check("the bar's buttons and Desk menu reach the app", 'ipcMain.on("win:do"' in mj and 'ipcMain.handle("win:menu"' in mj
+    check("the bar's buttons and HAZE menu reach the app", 'ipcMain.on("win:do"' in mj and 'ipcMain.handle("win:menu"' in mj
           and 'ipcMain.on("win:run"' in mj and 'act: (what) => ipcRenderer.send("win:do"' in pj, "")
-    check("minimise / maximise / close on the top bar, the logo opens the Desk menu",
-          'btn("min", "Minimise"' in wc and 'btn("close", "Close"' in wc and "openDeskMenu(brand)" in wc, "")
+    check("minimise / maximise / close on the top bar, the app's own things under HAZE",
+          'btn("min", "Minimise"' in wc and 'btn("close", "Close"' in wc and "deskMenuItems()" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8") and 'id="haze-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
     check("the bar moves the window, its buttons stay clickable", ".frameless .topbar { padding-right: 0; -webkit-app-region: drag; }" in css
           and ".frameless .topbar > * { -webkit-app-region: no-drag; }" in css
           and '.frameless[data-window="stage"] .vis-bar { -webkit-app-region: drag;' in css and ".frameless .vis-bar > * { -webkit-app-region: no-drag; }" in css, "")
     check("the 3D window comes to the front, and can be kept on top", "win.moveTop();" in mj and "win.focus();" in mj
-          and '"Keep the 3D view on top"' in mj and 'setAlwaysOnTop(!!on, "floating")' in mj, "")
+          and '"3D view in front of the desk"' in (ROOT / "web" / "app" / "screens.js").read_text(encoding="utf-8") and 'setAlwaysOnTop(true, "floating")' in mj, "")
     mn = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
     check("a setting changed in one window reaches the others (calm flashing, look, Gig mode)",
           'window.addEventListener("storage"' in mn and 'e.key === "haze.calm"' in mn and 'e.key === "haze.theme"' in mn, "")
@@ -10533,7 +10604,7 @@ def test_desktop_frame() -> None:
     check("the keys have icons, as on a pro desk: Record, Update, Fade in, Delay, Fan, Flip, Mirror...",
           all(f"  {k}: '" in ic for k in ("rec", "update", "fadein", "fadeout", "delay", "fan", "flip", "mirror", "locate", "go", "stop"))
           and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-          and 'icon("fadein"), "Fade in"' in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
+          and 'icon("fadein")' in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
           and 'icon("stop")' in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8"), "")
 
 
@@ -10675,7 +10746,7 @@ def test_room_by_pointing() -> None:
     rt = (ROOT / "web" / "app" / "roomteach.js").read_text(encoding="utf-8")
     check("the Teach the room box: point, add corners, Not here, stay in", '"beam_spot"' in rt and '"keep_out_here"' in rt
           and '"stay_in"' in rt and '"room_fit"' in rt and "Add this corner" in rt, "")
-    check("...on the Set up screen and the command bar", "roomteach.js" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
+    check("...on the Room page and the command bar", "roomteach.js" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
           and "roomteach.js" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     check("keep-out zones always show in the 3D, a wall as a band along it", 'buildZones(v, (z) => z.kind === "keepout")' in vj
@@ -10712,8 +10783,8 @@ def test_room_by_pointing() -> None:
 
     css = desk_css()
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    check("faders fill to their level, with a cap a finger can catch", "export function faderFill" in qb
-          and "linear-gradient(to top, color-mix(in srgb, var(--fill) 75%, transparent) var(--v, 100%)" in css, "")
+    check("faders fill to their level, with a cap a finger can catch", "export function slide(tile" in (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
+          and ".qs-fill { position: absolute;" in css and "height: calc((100% - var(--cap-l)) * var(--v) + 3px)" in css and "--cap-l: calc(18px * var(--ctl))" in css, "")
 
     qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the button editor in three tabs (what it does / look / how it plays), Timing explained, Try it",
@@ -10737,16 +10808,18 @@ def test_room_by_pointing() -> None:
             e.act("set_lock", state="locked")
             r = e.act("set_intensity", level=90)
             check("LOCKED is playing only: the programmer is refused too, saying what still works",
-                  not r.get("ok") and "playing only" in str(r.get("error")), str(r))
+                  not r.get("ok") and "only playing works" in str(r.get("error")), str(r))
             check("...GO, the master and blackout still work",
-                  "LOCKED" not in str(e.act("cue_go", playback=1).get("error")) and e.act("master", level=80).get("ok") and e.act("blackout", state=1).get("ok"), "")
+                  "Locked" not in str(e.act("cue_go", playback=1).get("error")) and e.act("master", level=80).get("ok") and e.act("blackout", state=1).get("ok"), "")
             e.act("set_lock", state="operate")
             check("OPERATE still lets the programmer busk", e.act("set_intensity", level=90).get("ok"), "")
         finally:
             e.shutdown()
     css = desk_css()
-    check("the lock shows: LOCKED / OPERATE in colour in the top bar, the panels dimmed behind a note when locked",
-          'body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after' in css
+    check("the lock shows: Locked / Operate in colour in the top bar, one quiet strip over the page, what can't be used dimmed",
+          'body[data-lock="locked"] :is(#programmer, #fixtures-panel) >' in css and ".lock-strip" in css
+          and 'id="lock-strip"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+          and 'body:is([data-lock="locked"], [data-lock="operate"]) :is(#prog-record' in css
           and "document.body.dataset.lock = lk" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
     dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
     check("Help in tabs: Getting started, Command line - and the keys, grouped, only while the shortcuts are on",
@@ -10828,7 +10901,7 @@ def test_show_safety_speed() -> None:
     check("F1-F3 switch the modes; [ and ] step through the lights",
           '{ F1: "setup", F2: "program", F3: "live" }' in keys and 'k === "[" || k === "]"' in keys, "")
     check("the patch deletes say how many lights, in red, last on the menu",
-          "label: `Remove ${n} from the patch`, danger: true" in fx and "Remove all ${lights(n)}" in fx and "...patchCleanup()," in (web / "setupscreen.js").read_text(encoding="utf-8"), "")
+          "label: `Remove ${n} from the patch…`, danger: true" in fx and "Remove all ${lights(n)}" in fx and "...patchCleanup()," in (web / "setupscreen.js").read_text(encoding="utf-8"), "")
     check("going Live offers the lock once a session (Don't ask again kept)", "async function offerLock()" in ws and '"haze.noLockAsk"' in ws, "")
 
 
@@ -10886,7 +10959,7 @@ def test_visual_polish() -> None:
           and ".seg button.on, .seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--pressed); color: var(--text); font-weight: 600; }" in css
           and ".btn.primary, .btn.on { background: var(--lit); color: var(--lit-ink);" in css, "")
     mh = (web / "modehub.js").read_text(encoding="utf-8")
-    check("Live: what plays now in one slim strip above the buttons, only while something plays",
+    check("Play: what plays now in one slim strip above the buttons, only while something plays",
           'h("div.hub-body.live.now"' in mh and 'box.classList.toggle("quiet", !busy)' in mh
           and "body[data-page=\"play\"] .work > .modehub.quiet { display: none; }" in css and ".lb-cells {" not in css, "")
     ui = (web / "ui.js").read_text(encoding="utf-8")
@@ -10981,14 +11054,14 @@ def test_dock_and_desk_fit() -> None:
     dv = (web / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
-    check("group faders: a finger's width each, full names, a strip that scrolls and fades where more wait",
-          ".master.grp { flex: 1 1 0; min-width: calc(58px * var(--ctl));" in css and "@container grp" in css and 'h("span.m-name"' in pb
+    check("group faders: room for the name beside a fader as tall as the strip, a strip that scrolls and fades where more wait",
+          ".master.grp { flex: 1 1 0; min-width: calc(116px * var(--ctl));" in css and "@container grp" in css and 'h("span.m-name"' in pb
           and "function scrollHints()" in pb and ".grp-masters.more-r" in css, "")
     check("only the playbacks in use show, and one + after them; a card never taller than the dock",
           "const shown = new Set(page.filter((pb) => (pb.stack || []).length || pb.n === plus)" in pb
           and "grid-template-rows: minmax(0, 1fr)" in css, "")
-    check("a playback's options are buttons on its card (+ Cue, Cues, Loop, Auto)",
-          'const opts = h("div.pb-opts"' in pb and ".pb-opt.on {" in css, "")
+    check("a playback's options are buttons on its card (+ Cue, Cues, Loops, By itself)",
+          'const opts = h("div.pb-opts"' in pb and '"Loops", "Loops:' in pb and '"By itself", "Plays by itself:' in pb and ".pb-opt.on {" in css, "")
     check("the head chips sit in the programmer's title row", 'id="prog-heads"' in html and '$("#prog-heads")' in pj, "")
     check("the usual-palettes tile only when the rig can do it, and it can be put away",
           "canMake(kind) && !noOffer().includes(kind)" in dv and '"haze.dvNoOffer"' in dv, "")
@@ -11027,13 +11100,13 @@ def test_programmer_overhaul() -> None:
           ".fxp { display: grid;" in css and "function movementRow()" in mv and "function renderMoveKnobs(" in mv, "")
     check("the level a bar beside every tab (Full and Out under it, no fade box); Colour and Beam made for a wide panel", ".level .level-bar {" in css and 'id="int-full"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and 'id="int-fade"' not in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and ".col-grid { display: grid; grid-template-columns: auto minmax(0, 1fr);" in css and ".picker canvas {" in css
-          and ".beam-cols { columns: calc(300px * var(--ctl)) 3;" in css, "")
+          and ".beam-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);" in css, "")
     check("Text size: Standard / Large / Extra large, layout and all", ':root[data-textsize="xl"]' in css
           and "--ts: calc(var(--ts-base) * var(--ts-user) * var(--ts-gig))" in css
           and "TEXT_SCALE" in (web / "theme.js").read_text(encoding="utf-8"), "")
     check("the programmer's foot doesn't move (the why is a tooltip)", 'if (w) w.textContent = "";' in pj, "")
     mp = (web / "movepanel.js").read_text(encoding="utf-8")
-    check("Roam's speed is a slider (any speed, named as it moves)", "function roamSlider()" in mp and '"Roam speed"' in mp, "")
+    check("Roam's speed is a slider (any speed, named as it moves)", "function roamBlock()" in mp and 'type: "range", min: 5, max: 100, step: 5, value: roamPct, "aria-label": "Roam speed"' in mp and "out.textContent = roamWord(roamPct)" in mp, "")
     pj2 = (web / "effects.js").read_text(encoding="utf-8")
     check("a colour effect (and Breathe) goes through the colours you pick, in order",
           "function colourPicker(f)" in pj2 and '"haze.fxColours"' in pj2, "")
@@ -11049,7 +11122,7 @@ def test_programmer_overhaul() -> None:
     ws = (web / "workspaces.js").read_text(encoding="utf-8")
     check("no layouts menu: the three modes are the switch, and no 3D view toggle hides in a menu",
           "function openMenu" not in ws and '"3D view", hint: "show or hide' not in ws, "")
-    check("the title bar has a 3D view key (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d.js").read_text(encoding="utf-8")
+    check("the navigation has a 3D view key (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d.js").read_text(encoding="utf-8")
           and "m.open3d()" in (web / "topbar.js").read_text(encoding="utf-8") and 'id="view3d-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
 
 
@@ -11107,7 +11180,7 @@ def test_shapes_drawn_palettes_fit() -> None:
     dv = (web / "palettes.js").read_text(encoding="utf-8")
     css = desk_css()
     check("a shape is drawn with one stroke, turned into key points (no clicking point by point)",
-          "function fromStroke(raw)" in se and "Draw the path: press and drag" in se and "s.points.splice(best + 1, 0, p)" not in se, "")
+          "function fromStroke(raw)" in se and "Press and drag in the box to draw it" in se and "s.points.splice(best + 1, 0, p)" not in se, "")
     check("...the box says its degrees, which way is pan and tilt, and shows the motors' tracks",
           "▲ tilt up" in se and "pan ▶" in se and 'track(zone ? "Across" : "Pan")' in se and "now: pan ${fmt(x)}, tilt ${fmt(y)}" in se, "")
     check("...and whether the path stays inside the box (Fit inside the box)", "function overshoot(pts, smooth)" in se
@@ -12592,7 +12665,7 @@ def test_help_everywhere() -> None:
             e.act("set_colour", hex="#ff0000")
             steps = e.snapshot()["undo"]["steps"]
             check("the undo history says what each change was, newest first",
-                  [s["label"] for s in steps[:2]] == ["Colour", "Add lights"], str(steps))
+                  [s["label"] for s in steps[:2]] == ["Colour · 1 light", "Add lights"], str(steps))
             e.stop() if hasattr(e, "stop") else None
         finally:
             config.DATA = old
@@ -13545,8 +13618,8 @@ def test_easier_screens() -> None:
     check("a laptop's screen: the dock starts lower", "@media (max-height: 960px)" in css, "")
     check("the Level column: a word over Open / Closed, the sentence on hover",
           "box.title = why" in prog and '"Open"),' in prog and '"Closed"),' in prog and "Open - light on" not in prog, "")
-    check("a light that may stay dark: said once (the finder on Beam, elsewhere a line that names it), with the button that settles it",
-          'const bad = tab === "beam" ? []' in prog and 'id="open-chip"' not in html and "Test this light…" in prog and 'id="prog-dark"' in html
+    check("a light that may stay dark: the same line on every tab, naming it, with the button that settles it; by hand on Beam",
+          "const bad = selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);" in prog and "Set its shutter by hand" in prog and 'id="open-chip"' not in html and "Test this light…" in prog and 'id="prog-dark"' in html
           and prog.count("renderMayStayDark();") == 2 and "Find what opens it…" in prog, "")
     check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
     check("one Save on the programmer: a button, the next cue, both, or a cue with its options",
@@ -14021,7 +14094,7 @@ def test_open_qlc_show() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web"
-    check("the screen: Show menu, Set up's lights step and the command box open it",
+    check("the screen: the show's name, Set up's lights step and the command box open it",
           "function importQlc(" in (web / "app" / "dialogs.js").read_text(encoding="utf-8")
           and "Open a QLC+ show…" in (web / "app" / "modehub.js").read_text(encoding="utf-8")
           and "importQlc" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
@@ -14086,7 +14159,7 @@ def test_safe_start() -> None:
         finally:
             e.shutdown()
             config.DATA = old_data
-    check("the screen: Settings -> Output has it",
+    check("the screen: Connect -> Output has it",
           "function safeStartRow(" in (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Safe start" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
@@ -14324,7 +14397,7 @@ console.log(JSON.stringify(mainColours(px)));
     check("the dark around the lights isn't a colour", "#000000" not in hexes, str(cols))
     check("each colour as a light makes it (full)", all(max(int(x[i:i + 2], 16) for i in (1, 3, 5)) == 255 for x in hexes), str(hexes))
     check("put on or spread across the selected lights", 'run("set_colour", { hex: c.hex }' in src
-          and "Spread them across the selected lights" in src, "")
+          and "Spread them over the selected lights" in src, "")
     check("a seeing AI copies the whole look, and the copilot is told how",
           "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "assistant.py").read_text(encoding="utf-8"), "")
     check("the screen: Program's colour tab and the command box open it",
@@ -14485,7 +14558,7 @@ def test_led_panels() -> None:
           all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("run_matrix", "set_grid", "media_get", "Draw on the panels"))
           and "matrixBlock" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
     check("a PNG onto the panels: shrunk to their pixels (fit, fill or stretch), see-through is off, then touched up",
-          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Picture…"))
+          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Choose a picture…"))
           and "PNG onto the panels…" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
           and "animated GIF" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
@@ -14963,3 +15036,138 @@ def test_desk_video() -> None:
           "Gyan.FFmpeg" in (ROOT / "run-desktop.bat").read_text(encoding="utf-8")
           and "ffmpeg" in (ROOT / "run-desktop.sh").read_text(encoding="utf-8"), "")
     check("the guide tells it", "FFmpeg" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
+
+
+def test_quick_surface() -> None:
+    """The page of buttons set up by hand: a grid that keeps every button's
+    place, buttons that change places, ones put down freely, titles with a
+    row of their own, solid colours instead of pictures."""
+    print("Buttons: moved, put down freely, titles, solid colours")
+    from app import engine as eng
+    with tempfile.TemporaryDirectory() as td:
+        e = eng.Engine(db_path=Path(td) / "f.db", dry_run=True, show_dir=Path(td) / "s")
+        try:
+            def at(label):
+                return next((b["id"] for b in e.quick if b["label"] == label), None)
+
+            def places():
+                return {b["label"]: (b["slot"], b.get("w", 1), b.get("h", 1)) for b in e.quick if b["page"] == 1}
+            r = e.act("quick_place", page=1, buttons=[
+                {"slot": 1, "button": {"kind": "flash", "label": "A"}},
+                {"slot": 8, "button": {"kind": "colour", "colour": "#ff0000", "label": "R", "mode": "latch"}},
+                {"slot": 9, "button": {"kind": "fader", "label": "M", "control": {"what": "master"}, "h": 2}},
+                {"button": {"kind": "several", "label": "S", "steps": [{"action": "quick_press", "args": {"id": "q1-8"}}]}}])
+            check("ready-made ones put on a page in one step, one without a place in the next free one", r.get("ok") and at("S") == "q1-2", str(r))
+            e.act("quick_press", id="q1-8")
+            e.act("quick_move", page=1, slot=8, to_page=1, to_slot=12)
+            check("moved while it is on: it stays on", list(e.quick_active) == ["q1-12"], str(e.quick_active))
+            check("...and the button that presses it still finds it",
+                  next(b for b in e.quick if b["label"] == "S")["steps"][0]["args"]["id"] == "q1-12")
+            e.act("quick_layout", page=1, cols=9, keep=True)
+            check("one more across: every button keeps its place", (at("A"), at("M"), at("R")) == ("q1-1", "q1-10", "q1-13"), str(places()))
+            e.act("quick_layout", page=1, cols=3, rows=3, keep=True)
+            check("fewer across: the ones with no place left move to a free one", len({b["slot"] for b in e.quick}) == 4 and at("M") == "q1-4", str(places()))
+            r = e.act("quick_layout", page=1, cols=2, rows=1, keep=True)
+            check("a grid they don't fit in is refused, in words", not r.get("ok") and "fit" in r["error"], str(r))
+            r = e.act("quick_page", page=1, copy=True)
+            two = [b for b in e.quick if b["page"] == 2]
+            check("a page copied: its buttons press the copies", r.get("page") == 2 and len(two) == 4
+                  and next(b for b in two if b["label"] == "S")["steps"][0]["args"]["id"].startswith("q2-"), str(r))
+            r = e.act("quick_place", new=True, name="Sliders", cols=8, rows=3, buttons=[{"kind": "fader", "control": {"what": "master"}, "label": "x", "slot": 1, "h": 3}])
+            check("a new page with its buttons and name", r.get("page") == 3 and e.quick_names["3"] == "Sliders", str(r))
+            e.act("undo")
+            check("...is one Undo", not [b for b in e.quick if b["page"] == 3] and "3" not in e.quick_names)
+        finally:
+            e.shutdown()
+        e = eng.Engine(db_path=Path(td) / "g.db", dry_run=True, show_dir=Path(td) / "s2")
+        try:
+            def P():
+                return {b["label"]: (b["slot"], b.get("w", 1), b.get("h", 1)) for b in e.quick if b["page"] == 1}
+
+            def one(label):
+                return next(b for b in e.quick if b["label"] == label)
+            e.act("quick_place", page=1, buttons=[
+                {"slot": 1, "button": {"kind": "flash", "label": "A", "w": 2, "h": 2}}, {"slot": 3, "button": {"kind": "flash", "label": "b"}},
+                {"slot": 4, "button": {"kind": "flash", "label": "c"}}, {"slot": 12, "button": {"kind": "flash", "label": "d"}}])
+            e.act("quick_move", page=1, slot=1, to_page=1, to_slot=3, room=True)
+            check("a big one makes room for itself", P() == {"A": (3, 2, 2), "b": (1, 1, 1), "c": (2, 1, 1), "d": (5, 1, 1)}, str(P()))
+            r = e.act("quick_move", page=1, slot=1, to_page=1, trade=3)
+            check("two change places, each taking the other's size; nothing else moves",
+                  P() == {"A": (1, 1, 1), "b": (3, 2, 2), "c": (2, 1, 1), "d": (5, 1, 1)} and r.get("id") == "q1-3", str((P(), r)))
+            e.act("quick_place", page=1, buttons=[{"slot": 9, "button": {"kind": "colour", "colour": "#00ff00", "mode": "latch", "label": "free"}}])
+            e.act("quick_press", id="q1-9")
+            r = e.act("quick_move", page=1, slot=9, to_page=1, at=[5.4, 1.25, 1, 1])
+            check("put down anywhere: free of the grid, and still on", one("free")["at"] == [5.4, 1.25, 1.0, 1.0] and one("free")["slot"] > e.QUICK_SLOTS
+                  and list(e.quick_active) == [r.get("id")], str((one("free"), r)))
+            r = e.act("quick_place", page=1, buttons=[{"button": {"kind": "flash", "label": f"n{i}"}} for i in range(12)])
+            under = e._quick_under_free(1, 8)
+            check("a new one never goes under it", under == {14, 15, 22, 23} and not {one(f"n{i}")["slot"] for i in range(12)} & under, str((under, P())))
+            f = one("free")
+            e.act("quick_set", page=1, slot=f["slot"], button={**{k: v for k, v in f.items() if k != "at"}, "label": "still"})
+            check("its settings changed: it stays where it is", one("still")["at"] == f["at"])
+            e.act("quick_move", page=1, slot=one("still")["slot"], to_page=1, trade=one("A")["slot"])
+            check("a free one and one on the grid change places", P()["still"] == (1, 1, 1) and one("A")["at"] == [5.4, 1.25, 1.0, 1.0], str(P()))
+            e.act("quick_move", page=1, slot=one("A")["slot"], to_page=1, to_slot=2, room=True)
+            check("back on the grid: the one there steps aside", P()["A"] == (2, 1, 1) and "at" not in one("A") and P()["c"][0] != 2, str(P()))
+            check("a place that isn't four numbers is refused in words",
+                  "in grid places" in e.act("quick_move", page=1, slot=2, to_page=1, at=[1, 2]).get("error", ""))
+            e.act("quick_move", page=1, slot=2, to_page=1, at=[99, 99, 1, 1])
+            check("never off the page for good", one("A")["at"] == [11.0, 11.0, 1.0, 1.0], str(one("A")))
+            r = e.act("save_show", name="free")
+            e.act("show_new")
+            e.act("load_show", name="free")
+            check("saved with the show", one("A").get("at") == [11.0, 11.0, 1.0, 1.0], str(r))
+            # titles
+            e.act("show_new")
+            e.act("quick_place", page=1, buttons=[{"slot": i, "button": {"kind": "flash", "label": f"f{i}"}} for i in (1, 2, 9, 10)])
+            r = e.act("quick_place", page=1, buttons=[{"slot": 9, "row": True, "button": {"kind": "label", "label": "Second\nrow", "w": 4, "align": "left"}}])
+            check("a title over a row of buttons gets a row of its own; what was there goes down",
+                  P() == {"f1": (1, 1, 1), "f2": (2, 1, 1), "Second\nrow": (9, 4, 1), "f9": (17, 1, 1), "f10": (18, 1, 1)}
+                  and e._quick_layouts()["1"]["rows"] == 4, str((P(), r)))
+            e.act("quick_move", page=1, slot=9, to_page=1, to_slot=1, row=True)
+            check("moved over the first row: its own row goes along, no empty one stays",
+                  P() == {"Second\nrow": (1, 4, 1), "f1": (9, 1, 1), "f2": (10, 1, 1), "f9": (17, 1, 1), "f10": (18, 1, 1)}, str(P()))
+            e.act("quick_set", page=1, slot=1, clear=True, row=True)
+            check("taken away: its row goes too", P() == {"f1": (1, 1, 1), "f2": (2, 1, 1), "f9": (9, 1, 1), "f10": (10, 1, 1)}, str(P()))
+            long = "Band on at nine.\nWalk-in music until then, house lights at 40%, no strobe before the speeches"
+            e.act("quick_set", page=1, slot=20, button={"kind": "label", "label": long})
+            check("a note keeps its words and its lines", any(b["label"] == long for b in e.quick))
+            check("...a button's name stays short", len(e.act("quick_set", page=1, slot=21, button={"kind": "flash", "label": long})["button"]["label"]) <= 24)
+            # solid colours
+            e.act("quick_layout", page=1, face="solid", all_pages=True)
+            check("solid colours for every page - the ones to come too, and no grid changes", e._quick_layouts().get("0") == {"face": "solid"}
+                  and e._quick_layouts()["1"]["rows"] == 3 if "1" in e._quick_layouts() else e._quick_layouts() == {"0": {"face": "solid"}}, str(e._quick_layouts()))
+            e.act("quick_layout", page=2, face="lights")
+            check("...but pictures on this one", e._quick_layouts()["2"]["face"] == "lights", str(e._quick_layouts()))
+            e.act("quick_layout", page=2, cols=6, all_pages=True)
+            check("a new grid for every page keeps each page's look", e._quick_layouts()["2"].get("face") == "lights" and "face" not in e._quick_layouts()["1"], str(e._quick_layouts()))
+            e.act("save_show", name="solid")
+            e.act("show_new")
+            e.act("load_show", name="solid")
+            check("saved with the show", e._quick_layouts().get("0") == {"face": "solid"} and e._quick_layouts()["2"]["face"] == "lights", str(e._quick_layouts()))
+            check("one button its own way", e.act("quick_set", page=1, slot=22, button={"kind": "flash", "fill": "lights"})["button"]["fill"] == "lights")
+            # moved about at random: none lost, none in another's place
+            e.act("show_new")
+            e.act("quick_place", page=1, buttons=[{"slot": i + 1, "button": {"kind": "label" if i == 3 else "flash", "label": f"x{i}"}} for i in range(9)])
+            rnd = random.Random(3)
+            bad = ""
+            for i in range(400):
+                b, o, k = rnd.choice(e.quick), rnd.choice(e.quick), rnd.random()
+                if k < .2:
+                    r = e.act("quick_set", page=1, slot=b["slot"], button={**b, "w": rnd.randint(1, 3), "h": rnd.randint(1, 3)})
+                elif k < .3:
+                    r = e.act("quick_layout", page=1, cols=rnd.randint(4, 9), rows=rnd.randint(3, 6), keep=True)
+                elif k < .5:
+                    r = e.act("quick_move", page=1, slot=b["slot"], to_page=1, trade=o["slot"])
+                elif k < .7:
+                    r = e.act("quick_move", page=1, slot=b["slot"], to_page=1, at=[rnd.random() * 8, rnd.random() * 3, 1, 1])
+                else:
+                    r = e.act("quick_move", page=1, slot=b["slot"], to_page=1, to_slot=rnd.randint(1, 24), room=True, row=b["kind"] == "label")
+                ids = [x["id"] for x in e.quick]
+                if len(ids) != len(set(ids)) or {x["label"] for x in e.quick} != {f"x{j}" for j in range(9)} \
+                        or any(bool(x.get("at")) != (x["slot"] > e.QUICK_SLOTS) for x in e.quick):
+                    bad = f"step {i}: {ids} {r}"
+                    break
+            check("400 moves at random: none lost, none in another's place", not bad, bad)
+        finally:
+            e.shutdown()

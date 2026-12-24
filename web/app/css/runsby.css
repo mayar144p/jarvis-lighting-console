@@ -3,7 +3,7 @@
  * What runs now on top, with the one Stop; under it the autopilot, and
  * beside it the songs and the clock.
  */
-.ra { display: grid; gap: calc(16px * var(--ctl)); align-content: start; max-width: calc(1280px * var(--ctl)); margin: 0 auto; padding: calc(20px * var(--ctl)) calc(24px * var(--ctl)) calc(32px * var(--ctl)); }
+.ra { display: grid; gap: calc(16px * var(--ctl)); align-content: start; max-width: calc(1280px * var(--ctl)); margin: 0 auto; padding: calc(18px * var(--ctl)) calc(24px * var(--ctl)) calc(24px * var(--ctl)); }
 .ra :is(p, h3) { margin: 0; }
 .ra [hidden] { display: none; }
 .ra-head { display: flex; align-items: center; gap: 4px 14px; min-height: calc(40px * var(--ctl)); }
@@ -24,7 +24,7 @@
 .ra-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .ra-text b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .ra-text small { color: var(--text-2); font-size: var(--t-s); }
-.ra-row1 .ra-text b { font-size: var(--t-l); font-weight: 600; }
+.ra-row1 .ra-text b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--t-l); font-weight: 600; white-space: normal; }
 /* the phrase going by, a block a bar */
 .ra-bars { display: grid; flex: 0 1 calc(280px * var(--ctl)); gap: 5px; min-width: calc(110px * var(--ctl)); }
 .ra-bars > div { display: flex; gap: 2px; }
@@ -49,8 +49,16 @@
 /* the autopilot: its looks from calm to big, or what the AI is told */
 .ap-part { display: grid; gap: 10px; }
 .ap-list { max-width: calc(360px * var(--ctl)); }
-.ap-pool { display: grid; gap: 1px; }
-.ap-tier { display: grid; grid-template-columns: calc(64px * var(--ctl)) minmax(0, 1fr); align-items: start; gap: 8px; padding: 6px 8px; border-radius: var(--r); background: var(--well); }
+.ap-pool { display: grid; gap: 1px; max-height: calc(440px * var(--ctl)); overflow-y: auto; border-radius: var(--r); }
+.ap-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(104px * var(--ctl)), 1fr)); gap: 6px; min-width: 0; }
+.ap-look { display: grid; gap: 3px; min-width: 0; padding: 3px 3px 5px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); font-size: var(--t-s); text-align: left; cursor: pointer; }
+.ap-look:hover { background: var(--hover); }
+.ap-look .rig-thumb { width: 100%; height: calc(50px * var(--ctl)); border-radius: var(--r-s); }
+.ap-look span { overflow: hidden; padding: 0 4px; text-overflow: ellipsis; white-space: nowrap; }
+.ap-look.on { background: var(--select); box-shadow: inset 0 0 0 2px var(--go); }
+.ap-none { display: grid; justify-items: center; gap: 6px; padding: calc(20px * var(--ctl)); border-radius: var(--r); background: var(--well); text-align: center; }
+.ap-none p { max-width: 44ch; margin-bottom: 4px; color: var(--text-2); }
+.ap-tier { display: grid; grid-template-columns: calc(64px * var(--ctl)) minmax(0, 1fr); align-items: start; gap: 8px; padding: 6px 8px; background: var(--well); }
 .ap-tier > span { padding-top: calc(5px * var(--ctl)); color: var(--text-2); font-size: var(--t-s); }
 .ap-tier.now { box-shadow: inset 2px 0 var(--go); }
 .ap-tier.now > span { color: var(--text); }
@@ -64,13 +72,15 @@
 .ra-song.on { background: var(--select); box-shadow: inset 2px 0 var(--lit); }
 
 /* the clock: the night on a line, noon to noon, and a row for each time */
-.sched-line { position: relative; height: calc(46px * var(--ctl)); margin: 0 8px; border-bottom: 2px solid var(--line-strong); }
-.sched-line em { position: absolute; bottom: 4px; padding-left: 5px; border-left: 1px solid var(--line-strong); color: var(--text-3); font-size: var(--t-xs); font-style: normal; font-variant-numeric: tabular-nums; }
+.sched-line { position: relative; height: calc(40px * var(--ctl)); margin: 0 8px calc(26px * var(--ctl)); border-bottom: 2px solid var(--line-strong); }
+/* the hours under the line; the time now stands on it, below the times above */
+.sched-line em { position: absolute; top: calc(100% + 2px); padding: 7px 0 0 5px; border-left: 1px solid var(--line-strong); line-height: 1; color: var(--text-3); font-size: var(--t-xs); font-style: normal; font-variant-numeric: tabular-nums; }
 .sched-mark { position: absolute; bottom: calc(-6px * var(--ctl)); width: calc(10px * var(--ctl)); height: calc(10px * var(--ctl)); margin-left: calc(-5px * var(--ctl)); border-radius: 50%; background: var(--text); }
 .sched-mark.next { background: var(--lit); box-shadow: 0 0 0 3px var(--select); }
 .sched-mark.off { background: var(--panel); box-shadow: inset 0 0 0 2px var(--text-3); }
 .sched-mark span { position: absolute; bottom: calc(26px * var(--ctl)); left: 50%; color: var(--text); font-size: var(--t-s); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
-.sched-now { position: absolute; bottom: 0; width: 2px; height: 100%; margin-left: -1px; background: var(--go); }
+.sched-now { position: absolute; bottom: 0; width: 2px; height: calc(15px * var(--ctl)); margin-left: -1px; background: var(--go); }
+.sched-now::before { content: ""; position: absolute; top: 0; left: -3px; border: 4px solid transparent; border-top: 6px solid var(--go); border-bottom: 0; }
 .ra-card.is-off :is(.sched-line, .sched-list) { opacity: .5; }
 .sched-list { display: grid; }
 .sched-row { display: flex; align-items: center; gap: 12px; min-height: calc(40px * var(--ctl)); border-top: 1px solid var(--line); }
@@ -79,5 +89,8 @@
 .sched-row small { margin-left: 10px; color: var(--text-2); font-size: var(--t-s); }
 .sched-time { min-width: calc(48px * var(--ctl)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sched-add { padding: 12px; border-radius: var(--r); background: var(--raised); }
+.sched-add .chip.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text); }
+.sched-name { flex: 1; min-width: calc(180px * var(--ctl)); max-width: calc(300px * var(--ctl)); }
+.sched-name input { width: 100%; }
 .sched-form { display: grid; gap: 10px; }
 .sched-extra { display: inline-flex; align-items: center; gap: 4px; }

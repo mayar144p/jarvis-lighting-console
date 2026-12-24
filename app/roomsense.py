@@ -153,7 +153,7 @@ def plan(eng) -> dict:
 
 def describe(p: dict) -> str:
     if not p["zones"]:
-        return ("The room has no zones yet: draw the dance floor, VIP, bar, DJ and stage in the Venue tab "
+        return ("The room has no zones yet: draw the dance floor, VIP, bar, DJ and stage on the Room page "
                 "(or ask me to add them) so the show knows where the people and the staff are.")
     return "THE ROOM (what each zone is for):\n" + "\n".join(p["rules"])
 

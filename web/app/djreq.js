@@ -1,7 +1,7 @@
 // DJ / host requests (web/requests.html) on the desk: each one a card -
 // Do it (the copilot does it now, live, within the room's rules) or No
 // thanks.  The phone sees the answer.  And the link to hand the DJ.
-import { post } from "./api.js";
+import { get, post } from "./api.js";
 import { state, on } from "./store.js";
 import { $, h, modal, toast } from "./ui.js";
 
@@ -57,21 +57,33 @@ async function doIt(r, card) {
   }
 }
 
-export async function openRequestsLink() {
+/** The link and its QR code, what they do with it, and a new code. */
+export async function requestsPane() {
   let d = await post("/api/console/requests", {});
-  const link = h("input.input", { readonly: true });
-  const paint = () => { link.value = `${location.origin}/requests.html?r=${d.code}`; };
+  // a phone on the Wi-Fi reaches this computer by its address, not "localhost"
+  const net = await get("/api/remote").catch(() => ({}));
+  const usable = (net.addresses || []).filter((a) => !a.vpn && !a.tailscale)[0] || (net.addresses || [])[0];
+  const base = net.network && usable ? `http://${usable.address}:${net.port}` : location.origin;
+  const link = h("input", { readonly: true, "aria-label": "The link" }), code = h("div.rq-code");
+  const paint = async () => {
+    link.value = `${base}/requests.html?r=${d.code}`;
+    const svg = await import("./remotepanel.js").then((m) => m.qrSvg(link.value, 6)).catch(() => null);
+    if (svg) { svg.setAttribute("aria-label", "QR code for the requests page"); code.replaceChildren(svg); }
+  };
   paint();
-  modal({
-    title: "DJ / host requests",
-    body: h("div.djreq-link",
-      h("p", "Give the DJ or the host this link: they tap what they'd like (more energy, a speech, a blackout for the intro…) "
-        + "and it shows here, on the desk. You tap Do it - the copilot does it, live, within the room's rules - or No thanks."),
-      h("p.muted.small", "The link can only send requests, never run the desk. On another device use this computer's network address "
-        + "(Desk → Other computers, phones and tablets…) in place of localhost."),
-      link,
-      h("div.row-btns",
-        h("button.btn", { onclick: async () => { try { await navigator.clipboard.writeText(link.value); toast("Link copied", "ok"); } catch { link.select(); } } }, "Copy the link"),
-        h("button.btn.ghost", { title: "Phones with the old link can't send any more", onclick: async () => { d = await post("/api/console/requests", { new_code: true }); paint(); toast("New code: the old link stops working", "ok"); } }, "New code"))),
-  });
+  return [h("div.rq", code, h("div",
+    h("p.lw-q", "The DJ or the host scans this, or opens the link, and asks for what they'd like."),
+    h("ol.rq-steps", h("li", h("b", "They tap a wish"), "more energy, a speech, a blackout for the intro…"),
+      h("li", h("b", "It shows here"), "on the desk, whatever page you are on"),
+      h("li", h("b", "You decide"), "Do it, and the Copilot does it live within the room's rules. Or No thanks.")),
+    h("div.rq-link", link, h("button.btn.primary", { onclick: async () => { try { await navigator.clipboard.writeText(link.value); toast("Link copied", "ok"); } catch { link.select(); } } }, "Copy the link")),
+    net.network ? h("p.muted.small", "Their phone must be on the same Wi-Fi. It can only ask, never run the desk.")
+      : h("p.warn-text.small", "Phones aren't let in yet, so this only opens on this computer. In the Haze app: HAZE → Phones and other computers."),
+    h("div.rq-new", h("button.btn", { onclick: async () => { d = await post("/api/console/requests", { new_code: true }); paint(); toast("New code: the old link stops working", "ok"); } }, "New code"),
+      h("small", "the old link stops working"))))];
+}
+
+export async function openRequestsLink() {
+  const close = modal({ title: "DJ / host requests", wide: true, body: h("div", ...(await requestsPane())),
+    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")] });
 }

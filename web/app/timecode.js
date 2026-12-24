@@ -5,6 +5,7 @@ import { run } from "./actions.js";
 import { ltcListening, startLtc, stopLtc } from "./ltcin.js";
 import { state, on } from "./store.js";
 import { h, promptBox, toast } from "./ui.js";
+import { ways, wire } from "./connectpanes.js";
 
 const now = () => (((state.snap || {}).timeline || {}).transport || {}).timecode || {};
 const typed = (v) => (String(v).includes(":") ? String(v).split(":").reduce((a, x) => a * 60 + (+x || 0), 0) : +v || 0);
@@ -42,14 +43,18 @@ let live = null;                        // the panel on the screen follows the s
 on("snapshot", () => { if (live && live.line.isConnected) live.paint(); });
 
 export function timecodePanel() {
-  const line = h("b"), keys = h("div.row-btns");
+  const path = h("div"), PICK = { off: stop, mtc: () => follow(false), ltc: () => follow(true) };
+  const keys = ways("The clock the timeline follows", [["off", "music", "Its own", "you press Play"], ["mtc", "sliders", "MIDI timecode (MTC)", "from the desk's MIDI input"],
+    ["ltc", "mic", "Audio timecode (LTC)", "a timecode track into this computer's sound input"]], (k) => PICK[k]());
   const paint = () => {
-    line.textContent = !now().follow ? "Not following" : now().running ? `Following ${timecodeLine()}` : "Following: none heard yet";
-    keys.replaceChildren(...timecodeItems().map((x) => h("button.btn", { type: "button", title: x.hint || "", disabled: x.disabled, onclick: x.run }, x.label)));
+    const tc = now(), ltc = tc.follow && ltcListening(), at = !tc.follow ? "off" : ltc ? "ltc" : "mtc";
+    for (const b of keys.children) { b.classList.toggle("on", b.dataset.k === at); b.setAttribute("aria-pressed", String(b.dataset.k === at)); }
+    path.replaceChildren(wire(["music", "The show's clock", tc.follow && tc.running ? tc.time : "a sound desk, a video server"],
+      [ltc ? "LTC" : "MTC", tc.follow ? (tc.running ? "running" : "none heard yet") : "off", tc.follow && tc.running ? "on" : ""],
+      ["computer", "The timeline", tc.follow ? "plays along with it" : "plays by its own clock"], ["", "", tc.follow && tc.running ? "on" : ""], ["bulb", "The lights", ""]));
   };
   paint();
-  live = { line, paint };
-  return h("div.field", h("p", line), keys,
-    h("p.muted.small", "The timeline jumps to where the timecode is and plays along, and stops when it stops. "
-      + "MIDI timecode comes in on the MIDI input picked in MIDI controllers."));
+  live = { line: path, paint };
+  return h("div.out-box", path, h("section", h("h3", "The timeline follows"), keys,
+    h("p.ow-word", "It jumps to where the timecode is and plays along, and stops when it stops.")));
 }

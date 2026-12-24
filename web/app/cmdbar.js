@@ -10,12 +10,14 @@
 import { post } from "./api.js";
 import { state, patch } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, h, toast } from "./ui.js";
+import { $, count, h, toast } from "./ui.js";
+import { icon } from "./icons.js";
 import { openAddDialog, openHelp, openSettings, saveShow, openCueDialog } from "./dialogs.js";
 import { openShowCheck } from "./showcheck.js";
 import { askCopilot } from "./copilot.js";
 import { HAS_3D, stagePanel } from "./view3d.js";
 import { SETTINGS_PAGES, CONNECT_PAGES, openSettingsAt } from "./settings.js";
+import { shortcutsOn } from "./shortcuts.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
 
 const lazy = (mod, fn, ...args) => import(mod).then((m) => m[fn](...args));
@@ -105,7 +107,7 @@ function colourHits(q) {
     kind: "colour", title: picked ? `Make the ${picked === 1 ? "picked light" : `${picked} picked lights`} ${c}` : `Make all ${n} lights ${c}`,
     icon: swatch(TINT[c]), run: () => run("run_command", { text: picked ? c : `all ${c}` }, { toast: true }) }));
 }
-const FAMILY = { colour: "colour palette", position: "position palette", beam: "beam palette" };
+const FAMILY = { colour: "colour", position: "position", beam: "beam" };
 // the effects this rig can run (asked once per patch)
 let fxFor = -1, fxList = [];
 async function loadFxNames() {
@@ -124,7 +126,7 @@ function showHits(q) {
   const need = () => { if (picked) return true; toast("Pick the lights first"); return false; };
   for (const p of s.presets || []) if (has(p.name)) out.push({ kind: "look", title: p.name, desc: "a look: puts it on the lights", icon: swatch((p.hexes || [])[0]), run: () => run("include_preset", { preset: p.n }, { toast: true }) });
   for (const [kind, list] of Object.entries(s.palettes || {})) {
-    for (const p of list || []) if (FAMILY[kind] && has(p.name)) out.push({ kind: "palette", title: p.name, desc: FAMILY[kind] + (picked ? "" : ", for the lights you pick"), icon: kind === "colour" ? swatch(p.hex) : null, run: () => need() && run("include_palette", { kind, palette: p.n }, { toast: true }) });
+    for (const p of list || []) if (FAMILY[kind] && has(p.name)) out.push({ kind: "palette", title: p.name, desc: FAMILY[kind] + (picked ? "" : " for the lights you pick"), icon: kind === "colour" ? swatch(p.hex) : null, run: () => need() && run("include_palette", { kind, palette: p.n }, { toast: true }) });
   }
   for (const b of (s.quick || {}).buttons || []) {
     if (!has(b.label) || b.kind === "label") continue;
@@ -146,18 +148,24 @@ async function showButton(b) {
   if (el) { el.classList.add("gc-pulse"); setTimeout(() => el.classList.remove("gc-pulse"), 2600); }
 }
 
-// What the screen has right now: its buttons and tabs by name ("Show me")
+// What the screen has right now: its buttons and tabs by name ("Show me").
+// A key made of parts (its number, its name) reads as words: "7 Blue"
+function wordsOf(el) {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = [];
+  while (walk.nextNode()) { const t = walk.currentNode.data.replace(/\s+/g, " ").trim(); if (t) out.push(t); }
+  return out.join(" ");
+}
 function onScreen(q) {
   if (q.length < 3) return [];
   const seen = new Set();
   const out = [];
   for (const el of document.querySelectorAll("button, [role=tab], summary, .tb-btn")) {
     if (el.offsetParent === null || el.closest("#cmd-results, .cmdbar, .guide-card, .coach")) continue;
-    const name = (el.textContent || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+    const name = wordsOf(el) || el.getAttribute("aria-label") || "";
     if (name.length < 3 || name.length > 40 || seen.has(name.toLowerCase())) continue;
     if (!name.toLowerCase().includes(q)) continue;
     seen.add(name.toLowerCase());
-    out.push({ kind: "show", title: `Show me: ${name}`, desc: "on the screen now", run: () => pointAt(name) });
+    out.push({ kind: "show", title: `Show me: ${name}`, desc: "on the screen now", run: () => pointAt(el.isConnected ? el : name) });
     if (out.length >= 2) break;
   }
   return out;
@@ -201,7 +209,7 @@ function describe(step) {
     case "select_heads": return `select ${p.heads ? span(p.heads) : p.head + (p.head_end ? "–" + p.head_end : "")}`;
     case "select_all": return "select all";
     case "select_group": return `select group ${p.group ?? p.n}`;
-    case "set_colour": return `colour ${p.hex}`;
+    case "set_colour": return `colour ${Object.keys(TINT).find((k) => TINT[k] === String(p.hex).toLowerCase()) || p.hex}`;
     case "set_intensity": return `intensity ${p.level}%`;
     case "set_attr_range": return p.clear ? `release ${p.attribute}` : `${p.attribute} ${p.value}${p.unit === "degree" ? "°" : ""}`;
     case "set_position": return `aim ${p.pan ?? "–"} / ${p.tilt ?? "–"}`;
@@ -235,7 +243,7 @@ function candidates(text) {
   // an action by its own name, then what the show has, then looser matches
   out.push(...actions.filter((a) => a.rank === 0), ...own, ...actions.filter((a) => a.rank));
   for (const g of (state.snap && state.snap.groups) || []) {
-    if (g.name.toLowerCase().includes(q)) out.push({ kind: "group", title: `Select ${g.name}`, desc: `${g.heads.length} fixtures`, run: () => select(g.heads) });
+    if (g.name.toLowerCase().includes(q)) out.push({ kind: "group", title: `Select ${g.name}`, desc: count(g.heads.length, "light"), run: () => select(g.heads) });
   }
   const words = q.replace(/^#/, "").split(/\s+/);
   const hits = patch().filter((hd) => {
@@ -243,7 +251,7 @@ function candidates(text) {
     return words.every((w) => hay.includes(w));
   });
   if (hits.length && !/^\d+$/.test(q)) {
-    out.push({ kind: "select", title: `Select ${hits.length === 1 ? hits[0].name : hits.length + " × " + (hits[0].body ? hits[0].body.label : "fixtures")}`, desc: hits.slice(0, 6).map((x) => "#" + x.head_no).join(" "), run: () => select(hits.map((x) => x.head_no)) });
+    out.push({ kind: "select", title: `Select ${hits.length === 1 ? hits[0].name : hits.length + " × " + (hits[0].body ? hits[0].body.label : "lights")}`, desc: hits.slice(0, 6).map((x) => "#" + x.head_no).join(" "), run: () => select(hits.map((x) => x.head_no)) });
   }
   for (const pb of (state.snap && state.snap.playbacks) || []) {
     if ((pb.name && pb.name.toLowerCase().includes(q)) || q === `pb${pb.n}` || q === `cue list ${pb.n}`) out.push({ kind: "go", title: `GO on ${pb.name || `cue list ${pb.n}`}`, run: () => run("cue_go", { playback: pb.n }) });
@@ -253,17 +261,23 @@ function candidates(text) {
   return [...out.slice(0, Math.max(5, 10 - help.length)), ...help].slice(0, 10);
 }
 
+// what a line is, in a word at its end, and its picture at the front
+const KINDS = { action: ["bolt", ""], colour: ["bulb", "Colour"], look: ["save", "Look"], palette: ["aim", "Saved"], button: ["button", "Button"],
+  effect: ["wave", "Effect"], show: ["eye", "On screen"], guide: ["book", "Guide"], word: ["book", "Word"], group: ["bulb", "Group"], select: ["bulb", "Lights"],
+  go: ["play", "Cues"], cmd: ["enter", "Command"], ai: ["send", "Copilot"] };
+
 function render(text) {
   const box = $("#cmd-results");
   const syntax = isSyntax(text);
   const mode = $("#cmd-mode");
   const ai = text.trim() && !syntax && !items.some((it) => it.kind !== "ai");
-  mode.textContent = syntax ? "CMD" : text.trim() ? (ai ? "ASK" : "FIND") : "CMD";
-  mode.classList.toggle("ai", mode.textContent === "ASK");
+  mode.textContent = syntax ? "Command" : ai ? "Ask" : "Find";
+  mode.classList.toggle("ai", mode.textContent === "Ask");
   const rows = items.map((it, i) => h("div.cmd-item" + (i === active ? ".on" : ""), {
     onmousemove: () => { if (active !== i) { active = i; render(text); } },
     onclick: () => execute(i),
-  }, h("span.k", it.kind), it.icon || null, h("span.t", it.title), it.desc ? h("span.d", it.desc) : null));
+  }, h("span.i", it.icon || icon((KINDS[it.kind] || KINDS.action)[0])), h("span.t", it.title), it.desc ? h("span.d", it.desc) : null,
+  h("span.k", (KINDS[it.kind] || KINDS.action)[1])));
   box.replaceChildren(...rows);
   if (lastPreview) box.append(lastPreview);
 }
@@ -317,8 +331,19 @@ function execute(i) {
   it.run();
 }
 
+// Right under the search box, as wide as it (its middle, where that is narrow)
+function place() {
+  const bar = $("#cmdbar"), box = document.querySelector(".cmd-group"), at = box && box.getBoundingClientRect();
+  if (!at || !at.width) { bar.style.left = ""; bar.style.width = ""; return; }
+  const edge = $("#cmdbar-scrim").getBoundingClientRect(), w = Math.min(Math.max(at.width, 620), edge.width - 16);
+  bar.style.width = `${w}px`;
+  bar.style.left = `${Math.max(8, Math.min(at.left + (at.width - w) / 2 - edge.left, edge.width - w - 8))}px`;
+}
+addEventListener("resize", () => { if (isOpen()) place(); });
+
 export function openCmdbar(prefill = "") {
   $("#cmdbar-scrim").classList.remove("hidden");
+  place();
   loadFxNames();
   const input = $("#cmd-input");
   input.value = prefill;
@@ -346,4 +371,5 @@ export function initCmdbar() {
   });
   $("#cmdbar-scrim").addEventListener("mousedown", (e) => { if (e.target.id === "cmdbar-scrim") close(); });
   $("#palette-btn").addEventListener("click", () => openCmdbar());
+  $("#palette-key").hidden = !shortcutsOn();
 }

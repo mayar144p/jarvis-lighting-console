@@ -19,6 +19,13 @@
 .pool header h3 { flex: 1; margin: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
 .pool header .count { color: var(--text-3); font-weight: 500; }
 .pool header .look-search { width: 100%; height: var(--h-s); margin: 0; }
+/* (in line with the name over it and the field) */
+.pool header #starters-btn { width: 100%; padding: 0; justify-content: flex-start; }
+@container (max-width: 560px) {
+  .pool header { flex-wrap: nowrap; }
+  .pool header .look-search { width: calc(170px * var(--ctl)); }
+  .pool header #starters-btn { width: auto; }
+}
 
 /* a look: its colours along the top, its name and what it holds; a tap
    plays it, its ⋯ updates, renames, makes a button, deletes */

@@ -340,7 +340,7 @@ async function fit(rig) {
       if (c.kelvin && !fullMix) bad("a white-temperature slider, but it can't mix white");
     }
     if (tabs.includes("position")) {
-      await click('#prog-tabs [data-tab="position"]', "Move tab");
+      await click('#prog-tabs [data-tab="position"]', "Position tab");
       await sleep(300);
       const pad = await p.evaluate(() => { const el = document.querySelector("#pad"); return el ? { noPan: el.classList.contains("no-pan"), noTilt: el.classList.contains("no-tilt") } : null; });
       if (pad && pad.noPan === has.has("pan")) bad(has.has("pan") ? "pans, the pad says it doesn't" : "doesn't pan, the pad offers pan");
@@ -409,7 +409,7 @@ async function steps() {
   if (movers.length || !BRANDS) {
   await click('#sel-picks [data-act="clear_selection"]', "None");
   await p.evaluate((hs) => import("/app/actions.js").then((m) => m.select(hs)), movers);
-  await click('#prog-tabs [data-tab="position"]', "Move tab");
+  await click('#prog-tabs [data-tab="position"]', "Position tab");
   const pan0 = Object.fromEntries(movers.map((h) => [h, F[h] && F[h].pan]));
   await clickText(".mv-spot", "Dance floor");
   ({ F, V } = await layers("aim at the floor", 4500));
@@ -421,7 +421,7 @@ async function steps() {
 
   console.log("6. Rainbow on everything");
   await click('#sel-picks [data-act="select_all"]', "All");
-  await click('#prog-tabs [data-tab="fx"]', "FX tab");
+  await click('#prog-tabs [data-tab="fx"]', "Effects tab");
   await clickText(".fx-card", "Rainbow");
   const f1 = await feed();
   await sleep(900);

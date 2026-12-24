@@ -6,6 +6,7 @@ import { state, on, selected, patch } from "./store.js";
 import { run, select } from "./actions.js";
 import { h } from "./ui.js";
 import { zoneOutline } from "./zoneshape.js";
+import { pointIn } from "./drafting.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs = {}, ...kids) => {
@@ -16,12 +17,13 @@ const s = (tag, attrs = {}, ...kids) => {
 };
 
 const VIEWS = [["plan", "Plan"], ["front", "Front"], ["side", "Side"]];
-const LABELS = [["nos", "Head numbers"], ["names", "Names"], ["dmx", "DMX addresses"]];
+const LABELS = [["nos", "Light numbers"], ["names", "Names"], ["dmx", "DMX addresses"]];
 const FILTERS = [["all", "All"], ["hung", "Hung"], ["floor", "On the floor"], ["movers", "Movers"]];
 let view = "plan", labels = "nos", filter = "all", design = false;
 let zoom = 1, panX = 0, panY = 0;
 
 const venue = () => (state.snap && state.snap.venue) || {};
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const hung = (hd) => hd.stance ? hd.stance === "hang" : (hd.kind === "truss" || (+hd.y || 0) >= 2);
 const isMover = (hd) => (hd.map || []).includes("pan") && (hd.map || []).includes("tilt");
 
@@ -95,10 +97,41 @@ function trussPath(a, b, size) {
   return s("path", { d, class: "pl-truss" });
 }
 
+// what is written under a light, its number being on it
 function label(hd) {
-  if (labels === "names") return hd.name || String(hd.head_no);
+  if (labels === "names") return hd.name || hd.model || "";
   if (labels === "dmx") return `${hd.universe || 1}.${String(hd.address || 1).padStart(3, "0")}`;
-  return String(hd.head_no);
+  return "";
+}
+
+// how wide a word is, in px, at a size (the page's own letters)
+let pen = null;
+function wide(text, px) {
+  pen = pen || document.createElement("canvas").getContext("2d");
+  pen.font = `600 ${px}px ${getComputedStyle(document.body).fontFamily}`;
+  return pen.measureText(text).width;
+}
+const meets = (a, b, gap = 0) => a[0] < b[2] + gap && b[0] < a[2] + gap && a[1] < b[3] + gap && b[1] < a[3] + gap;
+const boxAt = (x, y, w, ht) => [x - w / 2, y - ht / 2, x + w / 2, y + ht / 2];
+
+/** Lights that would sit on each other moved just clear, in px: a row on a
+ *  truss stays a row, one straight over another goes above or below it. */
+function apart(list, size) {
+  const need = size + 1.5;
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, ox = need - Math.abs(dx), oy = need - Math.abs(dy);
+        if (ox <= 0.01 || oy <= 0.01) continue;
+        moved = true;
+        if (ox <= oy) { const p = (ox / 2) * (dx < 0 || (dx === 0 && a.n > b.n) ? -1 : 1); a.x -= p; b.x += p; }
+        else { const p = (oy / 2) * (dy < 0 || (dy === 0 && a.n > b.n) ? -1 : 1); a.y -= p; b.y += p; }
+      }
+    }
+    if (!moved) break;
+  }
+  return list;
 }
 
 function shown(hd) {
@@ -108,12 +141,14 @@ function shown(hd) {
   return true;
 }
 
-function draw(svg, px = 1000, whole = false) {
+function draw(svg, px = 1000, high = 700, whole = false) {
   const [x0, y0, x1, y1] = bounds(whole);
   const w = (x1 - x0) / zoom, ht = (y1 - y0) / zoom;
   svg.setAttribute("viewBox", `${x0 + panX + ((x1 - x0) - w) / 2} ${y0 + panY + ((y1 - y0) - ht) / 2} ${w} ${ht}`);
   const v = venue();
-  const g = s("g");
+  const g = s("g"), names = [], steel = [];
+  // one px of the screen, in metres of the room
+  const k = Math.max(w / Math.max(200, px), ht / Math.max(150, high));
   const room = v.room || {};
   // the room, the stage, the zones
   if (+room.width > 0) {
@@ -126,6 +161,8 @@ function draw(svg, px = 1000, whole = false) {
     const st = v.stage;
     const [ax, ay] = flat(st.x - st.width / 2, 0, st.z - st.depth / 2), [bx, by] = flat(st.x + st.width / 2, st.height || 0.05, st.z + st.depth / 2);
     g.append(s("rect", { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.max(0.05, Math.abs(bx - ax)), height: Math.max(0.05, Math.abs(by - ay)), class: "pl-stage" }));
+    const [l, r, t, b] = [st.x - st.width / 2, st.x + st.width / 2, st.z - st.depth / 2, st.z + st.depth / 2];
+    if (view === "plan" && whole) names.push({ text: "Stage", pts: [[l, t], [r, t], [r, b], [l, b]], cls: "" });
   }
   if (view === "plan") {
     for (const z of v.zones || []) {
@@ -133,16 +170,14 @@ function draw(svg, px = 1000, whole = false) {
       const pts = zoneOutline(z, v.room);
       g.append(s("polygon", { points: pts.map(([x, zz]) => `${x},${zz}`).join(" "), class: "pl-zone" + (z.kind === "keepout" ? " keepout" : "") },
         s("title", {}, z.name || z.kind)));
-      if (whole) {
-        const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length, mz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-        g.append(s("text", { x: mx, y: mz, "font-size": 13 * (w / Math.max(200, px)), class: "pl-name" + (z.kind === "keepout" ? " keepout" : "") }, z.name || z.kind));
-      }
+      if (whole) names.push({ text: z.name || (z.kind === "keepout" ? "Keep out" : z.kind), pts, cls: z.kind === "keepout" ? " keepout" : "" });
     }
   }
   // the room's objects: their outline from above, their box from the front / side
   for (const o of v.objects || []) {
     if (o.kind === "mark" || o.kind === "haze") continue;        // (a haze area isn't on the plot)
     const title = s("title", {}, o.name || o.kind.replace(/_/g, " "));
+    if (view === "plan" && whole) names.push({ text: cap(o.name || o.kind.replace(/_/g, " ")), at: [o.x, o.z], room: Math.abs((o.rot || 0) % 180) > 45 ? [o.d, o.w] : [o.w, o.d], cls: " obj" });
     if (view === "plan") {
       // the 3D turns an object by -rot about up: on this plan (z down) that is +rot
       const t = `translate(${o.x},${o.z}) rotate(${o.rot || 0})`;
@@ -172,24 +207,72 @@ function draw(svg, px = 1000, whole = false) {
   for (const r of v.rigging || []) {
     // a curved piece (an arc, a spiral, an S): drawn in short straight bits along its curve
     const n = r.bend ? Math.max(2, Math.ceil(Math.abs(r.bend) / 8)) : 1;
-    for (let i = 0; i < n; i++) g.append(trussPath(curveAt(r, i / n), curveAt(r, (i + 1) / n), Math.max(0.2, +r.size || 0.3)));
+    for (let i = 0; i < n; i++) {
+      const a = curveAt(r, i / n), b = curveAt(r, (i + 1) / n), size = Math.max(0.2, +r.size || 0.3), [ax, ay] = flat(...a), [bx, by] = flat(...b);
+      g.append(trussPath(a, b, size));
+      steel.push([(Math.min(ax, bx) - size / 2) / k, (Math.min(ay, by) - size / 2) / k, (Math.max(ax, bx) + size / 2) / k, (Math.max(ay, by) + size / 2) / k]);
+    }
   }
   // the lights
   const sel = new Set(selected());
-  // a light is the same size on screen whatever the zoom (22 px), as on a plot
-  const size = 22 * (w / Math.max(200, px));
-  for (const hd of patch()) {
-    if (!shown(hd)) continue;
-    const [px, py] = flat(+hd.x || 0, +hd.y || 0, +hd.z || 0);
-    const on = sel.has(hd.head_no);
-    const head = s("g", { class: "pl-head" + (on ? " on" : "") + (isMover(hd) ? " mover" : ""), "data-head": hd.head_no, transform: `translate(${px},${py})` },
+  // a light is the same size on screen whatever the zoom (22 px, less when
+  // they hang close), and none sits on another: moved clear, with a thin
+  // line back to where it really is
+  const at = patch().filter(shown).map((hd) => { const [x, y] = flat(+hd.x || 0, +hd.y || 0, +hd.z || 0); return { hd, n: hd.head_no, x0: x / k, y0: y / k, x: x / k, y: y / k }; });
+  const near = at.map((a) => Math.min(...at.map((b) => (a === b ? 1e9 : Math.hypot(a.x - b.x, a.y - b.y))).filter((d) => d > 3), 1e9)).sort((a, b) => a - b);
+  const px1 = Math.max(16, Math.min(22, (near[Math.floor(near.length / 4)] || 22) - 1.5)), size = px1 * k;
+  apart(at, px1);
+  const taken = at.map((o) => boxAt(o.x, o.y, px1, px1));
+  const under = s("g"), over = s("g");
+  for (const o of at) {
+    const { hd } = o, on = sel.has(hd.head_no);
+    if (Math.hypot(o.x - o.x0, o.y - o.y0) > 5) under.append(s("path", { d: `M${o.x0 * k},${o.y0 * k}L${o.x * k},${o.y * k}`, class: "pl-lead", "data-lead": hd.head_no }));
+    const digits = String(hd.head_no), fs = Math.min(px1 * 0.72, (px1 * 0.72 * (px1 - 3.5)) / Math.max(1, wide(digits, px1 * 0.72)));
+    const head = s("g", { class: "pl-head" + (on ? " on" : "") + (isMover(hd) ? " mover" : ""), "data-head": hd.head_no, transform: `translate(${o.x * k},${o.y * k})` },
       isMover(hd) ? s("rect", { x: -size / 2, y: -size / 2, width: size, height: size, rx: size * 0.2 }) : s("circle", { r: size / 2 }),
-      s("text", { y: size * 0.32, "font-size": size * 0.9 }, label(hd)));
+      s("text", { y: fs * 0.36 * k, "font-size": fs * k }, digits));
     head.append(s("title", {}, `${hd.name || "light " + hd.head_no} · ${hd.universe || 1}.${hd.address || 1}`));
-    g.append(head);
+    over.append(head);
   }
+  // names and addresses under the lights, where there is room for them (the
+  // selected ones first)
+  let left = 0;
+  if (labels !== "nos") {
+    for (const o of [...at].sort((a, b) => sel.has(b.n) - sel.has(a.n))) {
+      const text = label(o.hd), wd = wide(text, 11) + 8, spot = [px1 / 2 + 8, -px1 / 2 - 7].map((dy) => ({ dy, b: boxAt(o.x, o.y + dy, wd, 12) })).find(({ b }) => !taken.some((q) => meets(b, q, 1)));
+      if (!spot) { left += 1; continue; }
+      taken.push(spot.b);
+      over.append(s("text", { x: o.x * k, y: (o.y + spot.dy + 4) * k, "font-size": 11 * k, "stroke-width": 2 * k, class: "pl-label" + (sel.has(o.n) ? " on" : "") }, text));
+    }
+  }
+  // the zones' and the furniture's names, clear of the lights, the walls and the truss
+  // (a truss at an angle: only its ends' box, so it is left out)
+  taken.push(...steel.filter((q) => Math.min(q[2] - q[0], q[3] - q[1]) < 24));
+  if (+room.width > 0) {
+    const r = roomBox(room), [l, t, rr, b] = [r.x0 / k, r.z0 / k, r.x1 / k, r.z1 / k];
+    taken.push([l, t - 1, rr, t + 1], [l, b - 1, rr, b + 1], [l - 1, t, l + 1, b], [rr - 1, t, rr + 1, b]);
+  }
+  for (const z of names) {
+    const wd = wide(z.text, 12);
+    let to = null;
+    if (z.pts) {
+      const xs = z.pts.map((p) => p[0] / k), ys = z.pts.map((p) => p[1] / k), poly = z.pts.map((p) => [p[0] / k, p[1] / k]);
+      const [l, r, t, b] = [Math.min(...xs) + 8 + wd / 2, Math.max(...xs) - 8 - wd / 2, Math.min(...ys) + 13, Math.max(...ys) - 11], mx = (l + r) / 2, my = (t + b) / 2;
+      // (a corner, as on a drawing; inside a room of any shape)
+      to = [[l, t], [l, b], [r, t], [r, b], [mx, my], [mx, t], [mx, b], [l, my], [r, my]].filter(([x, y]) => l <= r + 1 && [-1, 1].every((q) => pointIn([x + (q * wd) / 2, y], poly)))
+        .find(([x, y]) => !taken.some((q) => meets(boxAt(x, y, wd, 14), q, 2)));
+      if (!to && labels === "nos") to = [xs.reduce((a, x) => a + x, 0) / xs.length, ys.reduce((a, y) => a + y, 0) / ys.length];
+    } else if (wd + 8 < z.room[0] / k && z.room[1] / k > 13) {
+      to = [z.at[0] / k, z.at[1] / k];
+      if (taken.some((q) => meets(boxAt(to[0], to[1], wd, 14), q, 1))) to = null;
+    }
+    if (!to) continue;
+    taken.push(boxAt(to[0], to[1], wd, 14));
+    under.append(s("text", { x: to[0] * k, y: (to[1] + 4) * k, "font-size": 12 * k, "stroke-width": 2 * k, class: "pl-name" + z.cls }, z.text));
+  }
+  g.append(under, over);
   svg.replaceChildren(g);
-  return { size };
+  return { size, left, at: new Map(at.map((o) => [o.n, [o.x * k, o.y * k]])) };
 }
 
 /** The drawing with its keys: {el, stop}.  `whole`: the room's own page -
@@ -218,10 +301,11 @@ export function plotView({ whole = false } = {}) {
   const hint = h("p.muted.small");
   let geo = { size: 0.3 };
   function paint() {
-    geo = draw(svg, svg.clientWidth || 1000, whole);
+    geo = draw(svg, svg.clientWidth || 1000, svg.clientHeight || 700, whole);
     svg.classList.toggle("designing", design);
     hint.textContent = design ? "Drag a light to where it really hangs - it snaps onto a truss it is dropped on. Undo takes it back."
-      : "Click a light to select it (Shift adds) · drag a box round several · wheel zooms · right-drag moves the view.";
+      : "Click a light to select it (Shift adds) · drag a box round several · wheel zooms · right-drag moves the view."
+        + (geo.left ? ` Zoom in for the other ${geo.left} ${labels === "names" ? "names" : "addresses"}.` : "");
   }
   const toRoom = (e) => {
     const pt = svg.createSVGPoint();
@@ -249,10 +333,12 @@ export function plotView({ whole = false } = {}) {
     if (!drag) return;
     const p = toRoom(e);
     if (drag.pan) {
-      const vb = svg.viewBox.baseVal, k = vb.width / svg.clientWidth;
+      const vb = svg.viewBox.baseVal, k = Math.max(vb.width / svg.clientWidth, vb.height / svg.clientHeight);
       panX = drag.px - (e.clientX - drag.x) * k; panY = drag.py - (e.clientY - drag.y) * k;
       paint();
     } else if (drag.move) {
+      const lead = svg.querySelector(`[data-lead="${drag.move}"]`);
+      if (lead) lead.remove();
       drag.g.setAttribute("transform", `translate(${p.x},${p.y})`);
       drag.to = [p.x, p.y];
     } else if (drag.band) {
@@ -276,7 +362,7 @@ export function plotView({ whole = false } = {}) {
     } else if (d.band && d.x1 !== undefined) {
       const [lx, hx] = [Math.min(d.x0, d.x1), Math.max(d.x0, d.x1)], [ly, hy] = [Math.min(d.y0, d.y1), Math.max(d.y0, d.y1)];
       const inside = patch().filter((hd) => shown(hd)).filter((hd) => {
-        const [px, py] = flat(+hd.x || 0, +hd.y || 0, +hd.z || 0);
+        const [px, py] = (geo.at && geo.at.get(hd.head_no)) || flat(+hd.x || 0, +hd.y || 0, +hd.z || 0);
         return px >= lx && px <= hx && py >= ly && py <= hy;
       }).map((hd) => hd.head_no);
       if (inside.length) select(d.add ? [...new Set([...selected(), ...inside])] : inside);

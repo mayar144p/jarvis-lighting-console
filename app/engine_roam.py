@@ -72,7 +72,7 @@ class RoamMixin:
         v = venue_mod.normalise(getattr(_ZONES_TL, "venue", None) or self.venue)
         all_z = v.get("zones") or []
         if not all_z:
-            raise ValueError("draw a zone first (a dance floor, a DJ booth...) in the Venue tab")
+            raise ValueError("draw a zone first (a dance floor, a DJ booth...) on the Room page (Arrange the room → Draw)")
         want = zones if isinstance(zones, list) else [zones] if zones else ["dancefloor"]
         out = []
         for w in want:

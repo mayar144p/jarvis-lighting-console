@@ -9,5 +9,11 @@ export function initDeskBridge() {
     const i = await choiceBox(q.title || "Haze", q);
     desk.answer(q.id, i);
   });
+  // (the desktop app's own menu, or after it started the desk again: listened
+  // for before the page says it is ready, or what is asked right away is lost)
+  if (desk.onDo) desk.onDo((what) => {
+    if (what === "others") import("./remotepanel.js").then((m) => m.openOthers());
+    if (what === "screens") import("./screens.js").then((m) => m.openScreens());
+  });
   desk.ready();
 }

@@ -8,24 +8,25 @@ import { post } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { pairUp } from "./rigmatch.js";
+import { icon } from "./icons.js";
+import { askingLights, foundRow } from "./lightwin.js";
 
 export async function openCheckin() {
-  const body = h("div.checkin", h("p.muted", "Asking the lights here… (a few seconds)"));
+  const body = h("div.rdm", askingLights("Asking the lights here what they are"));
   const close = modal({ title: "Venue check-in", wide: true, body });
   const d = await post("/api/console/rdm", {}).catch((e) => ({ error: e.message }));
   const r = d.result || {};
   const patch = (state.snap && state.snap.patch) || [];
   const byNo = new Map(patch.map((x) => [x.head_no, x]));
   if (d.error || !r.ok || !(r.devices || []).length) {
-    body.replaceChildren(
-      h("p", (d.error || r.error) ? `RDM failed: ${d.error || r.error}` : "No light answered."),
-      h("p.muted.small", "Check-in asks the lights over RDM: it needs a node with RDM on and lights that support it. "
-        + "Without it, match the rig by hand: the DMX map shows every address, and a light's ⋯ → Change fixture type… "
-        + "swaps it for the venue's model (its cues and songs carry over)."),
+    body.replaceChildren(h("div.empty-note", icon("cable"), h("b", d.error || r.error ? "The lights here couldn't be asked" : "No light answered"),
+      h("p", d.error || r.error || "Check-in needs a node with RDM switched on, and lights that support it."),
+      h("p", "By hand: a light's ⋯ menu → Address, type and channels → Change type… makes it the venue's model. Its cues and songs carry over."),
       h("div.row-btns",
+        h("button.btn", { onclick: () => { close(); openCheckin(); } }, "Ask again"),
         h("button.btn", { onclick: () => import("./fixtures.js").then((m) => m.openDmxMap()) }, "DMX map…"),
         h("button.btn", { onclick: () => import("./fixtures.js").then((m) => m.scanRig()) }, "Find nodes"),
-        h("button.btn", { onclick: () => { close(); import("./dialogs.js").then((m) => m.openAddDialog()); } }, "Add lights…")));
+        h("button.btn", { onclick: () => { close(); import("./addlights.js").then((m) => m.openAddDialog()); } }, "Add lights…"))));
     return;
   }
   const devs = r.devices || [];
@@ -45,29 +46,20 @@ export async function openCheckin() {
     pick.addEventListener("change", () => { if (pick.value !== "") use(s, found[+pick.value]); });
     return pick;
   };
+  const part = (title, rows) => (rows.length ? [h("h3", title, h("small", rows.length)), h("ul", ...rows)] : []);
   body.replaceChildren(
-    h("p", h("b", `${ok.length} of ${patch.length} light${patch.length === 1 ? "" : "s"} found as patched`),
-      h("span.muted", ` · ${found.length} other light(s) here · ${silent.length} of the show's not heard`)),
-    pairs.length ? h("h3", "Lights to swap in") : null,
-    ...pairs.map(({ head: s, dev }) => h("div.rdm-row.different",
-      h("span.ready-ic", "⇄"),
-      h("div", h("b", `#${s.head} ${s.name || s.model || ""}`), h("div.small", `isn't here. ${dev.name} at ${addr(dev)} is the same kind of light.`)),
-      h("div.row-btns", h("button.btn.small.primary", { onclick: () => use(s, dev) }, "Use it"), choose(s)))),
-    differ.length ? h("h3", "Patched here, but a different light") : null,
-    ...differ.map((x) => h("div.rdm-row.different", h("span.ready-ic", "!"),
-      h("div", h("b", x.name), h("div.small", x.note)),
-      h("div.row-btns", h("button.btn.small", { onclick: () => use({ head: x.head }, x) }, "Change it to this light")))),
-    alone.length ? h("h3", "The show's lights not heard here") : null,
-    ...alone.map((s) => h("div.rdm-row.silent", h("span.ready-ic", "?"),
-      h("div", h("b", `#${s.head} ${s.name || ""}`), h("div.small", "no answer, and no light of its kind found (no RDM? off? another address?)")),
-      h("div.row-btns", found.length ? choose(s) : null,
-        h("button.btn.small.ghost", { onclick: () => run("park", { heads: [s.head], mode: "dark" }, { toast: true }) }, "Park it dark")))),
-    loose.length ? h("h3", "Other lights here") : null,
-    ...loose.map((x) => h("div.rdm-row.new", h("span.ready-ic", "+"),
-      h("div", h("b", x.name), h("div.small", `${addr(x)}${x.footprint ? ` · ${x.footprint} ch` : ""}`)),
-      h("div.row-btns", h("button.btn.small", { onclick: () => run("add_heads", { query: x.name, universe: x.universe, address: x.address }, { toast: true }) }, "Add it")))),
-    h("div.row-btns", { style: { marginTop: "14px" } },
+    h("div.recap-nums", ...[[`${ok.length} of ${patch.length}`, "of the show's lights are here"], [found.length, "other lights here"], [silent.length, "of the show's not heard"]].map(([n, l]) => h("div", h("b", String(n)), h("small", l)))),
+    ...part("Lights to swap in", pairs.map(({ head: s, dev }) => foundRow("different", byNo.get(s.head), `${s.head}  ${s.name || s.model || ""}`,
+      `Isn't here. ${dev.name} at ${addr(dev)} is the same kind of light.`, h("button.btn.small.primary", { onclick: () => use(s, dev) }, "Use it"), choose(s)))),
+    ...part("Here, but a different light", differ.map((x) => foundRow("different", byNo.get(x.head), x.name, x.note,
+      h("button.btn.small.primary", { onclick: () => use({ head: x.head }, x) }, "Change it to this light")))),
+    ...part("The show's lights not heard here", alone.map((s) => foundRow("silent", byNo.get(s.head), `${s.head}  ${s.name || ""}`,
+      "No answer, and none of its kind found. It may have no RDM, be off, or be at another address.", found.length ? choose(s) : null,
+      h("button.btn.small.ghost", { onclick: () => run("park", { heads: [s.head], mode: "dark" }, { toast: true }) }, "Park it dark")))),
+    ...part("Other lights here", loose.map((x) => foundRow("new", null, x.name, `${addr(x)}${x.footprint ? ` · ${x.footprint} channels` : ""}`,
+      h("button.btn.small", { onclick: () => run("add_heads", { query: x.name, universe: x.universe, address: x.address }, { toast: true }) }, "Add it")))),
+    h("div.row-btns",
       h("button.btn", { onclick: () => { close(); import("./showcheck.js").then((m) => m.openShowCheck()); } }, "Check the show…"),
-      h("span.muted.small", "Swapped lights keep their number, groups, cues and songs; Undo takes each one back.")));
+      h("span.muted.small", "A light swapped in keeps the number, groups, cues and songs. Undo takes each back.")));
   if (!pairs.length && !differ.length && !alone.length && !loose.length) toast("Every light here is as the show expects", "ok");
 }

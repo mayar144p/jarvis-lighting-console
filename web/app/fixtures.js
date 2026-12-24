@@ -2,7 +2,7 @@
 import { state, on, patch, selected } from "./store.js";
 import { deleteSaved, usedItem } from "./whereused.js";
 import { run, select } from "./actions.js";
-import { $, h, menu, promptBox, confirmBox, toast, modal } from "./ui.js";
+import { count, $, h, menu, promptBox, confirmBox, toast, modal } from "./ui.js";
 import { openAddDialog, openChannels, openProfileEditor, openCsvImport, openMotionCalibration, openLightTest } from "./dialogs.js";
 import { post, get } from "./api.js";
 import { isDrawn, modelDefs } from "./real3d.js";
@@ -11,6 +11,7 @@ import { groupColour } from "./groupcolour.js";
 import { initSelBar, renderSelBar } from "./selbar.js";
 import { lightPic } from "./lightpics.js";
 import { icon } from "./icons.js";
+import { askingLights, foundRow, lightFace } from "./lightwin.js";
 
 let anchor = null;                 // last plain-clicked head, for shift ranges
 let filterText = "";
@@ -83,9 +84,9 @@ function clusters(rows) {
 
 const addr = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 
-// a light whose 3D is a drawn placeholder (no model came with its profile)
+// a light whose 3D is a standard model (none came with its profile)
 // - its type icon gets a dashed amber frame, so the narrow list keeps its width
-const DRAWN_TIP = "Placeholder 3D: the 3D view draws a stand-in for this kind of light, not the real fixture (no 3D model came with its profile). The \"placeholder 3D\" chip on the stage fetches the makers' own.";
+const DRAWN_TIP = "A standard model: the 3D draws this kind of light, not this exact one (none came with its file). Show ▾ → Standard models, in the 3D view, fetches the maker's own.";
 export function typeIcon(body, n) {
   const ic = iconFor(body);
   if (!isDrawn(n)) return ic;
@@ -113,7 +114,7 @@ function lamps(heads, cls = "") {
 }
 // its picture, and on its corner a warning when its channels are a guess
 const picture = (hd, bad) => h("span.f-pic", lightPic(hd), bad && bad.unverified
-  ? h("span.warn-ic", { title: "Generic channel layout - check it matches the real fixture" }, icon("warn")) : null);
+  ? h("span.warn-ic", { title: "Standard channels: check they match the real light" }, icon("warn")) : null);
 
 function headRow(hd, child = false) {
   const b = hd.body || {};
@@ -322,20 +323,25 @@ if (typeof ResizeObserver !== "undefined") {
   requestAnimationFrame(() => { const w = $(".fx-table-wrap"); if (w) new ResizeObserver(snugSoon).observe(w); });
 }
 
+// The groups some lights can join, and the ones they are in
+const groupAdds = (heads) => userGroups().filter((g) => !isAuto(g) && heads.some((x) => !(g.heads || []).includes(x)))
+  .map((g) => ({ label: g.name, swatch: groupColour(g, userGroups().indexOf(g)), hint: lights((g.heads || []).length),
+    run: () => run("group_edit", { group: g.n, add: heads }, { toast: true }) }));
+const groupOuts = (heads) => userGroups().filter((g) => !isAuto(g) && heads.some((x) => (g.heads || []).includes(x)))
+  .map((g) => ({ label: g.name, swatch: groupColour(g, userGroups().indexOf(g)), hint: lights((g.heads || []).length),
+    run: () => run("group_edit", { group: g.n, remove: heads.filter((x) => (g.heads || []).includes(x)) }, { toast: true }) }));
+
 // The selection's Group…: a new group of them, or add them to one, or take
-// them out of one
+// them out of one (more groups than fit at a glance: each in a list of its own)
 export function selGroupMenu(anchor) {
   const sel = selected();
   if (!sel.length) { toast("Select lights first"); return; }
-  const groups = userGroups().filter((g) => !isAuto(g));
-  const addTo = groups.filter((g) => sel.some((x) => !(g.heads || []).includes(x)));
-  const outOf = groups.filter((g) => sel.some((x) => (g.heads || []).includes(x)));
+  const add = groupAdds(sel), out = groupOuts(sel), n = lights(sel.length);
+  const few = add.length + out.length <= 10;
   menu(anchor, [
-    { label: `Make a group of them…`, run: makeGroup },
-    ...(addTo.length ? ["-", ...addTo.slice(0, 12).map((g) => ({ label: `Add them to “${g.name}”`,
-      run: () => run("group_edit", { group: g.n, add: sel }, { toast: true }) }))] : []),
-    ...(outOf.length ? ["-", ...outOf.slice(0, 12).map((g) => ({ label: `Take them out of “${g.name}”`,
-      run: () => run("group_edit", { group: g.n, remove: sel.filter((x) => (g.heads || []).includes(x)) }, { toast: true }) }))] : []),
+    { label: `Make a group of ${sel.length === 1 ? "it" : `these ${n}`}…`, run: makeGroup },
+    ...(few ? [...(add.length ? ["-", { head: "Add to" }, ...add] : []), ...(out.length ? ["-", { head: "Take out of" }, ...out] : [])]
+      : ["-", add.length ? { label: "Add to a group", sub: add } : null, out.length ? { label: "Take out of a group", sub: out } : null]),
   ]);
 }
 
@@ -377,9 +383,9 @@ export function groupMenu(anchor, g) {
   const out = sel.filter((x) => inG.has(x));
   const same = sel.length === g.heads.length && !add.length;
   menu(anchor, [
-    { label: add.length ? `Add the ${add.length} selected light(s)` : "Add the selected lights", hint: sel.length ? (add.length ? "" : "all already in it") : "select lights first",
+    { label: add.length ? `Add the ${count(add.length, "selected light")}` : "Add the selected lights", hint: sel.length ? (add.length ? "" : "all already in it") : "select lights first",
       disabled: !add.length, run: () => run("group_edit", { group: g.n, add: add }, { toast: true }) },
-    { label: out.length ? `Take the ${out.length} selected light(s) out` : "Take the selected lights out", hint: out.length && out.length === g.heads.length ? "that's all of them: delete instead" : (out.length ? "" : "none of the selection is in it"),
+    { label: out.length ? `Take the ${count(out.length, "selected light")} out` : "Take the selected lights out", hint: out.length && out.length === g.heads.length ? "that's all of them: delete instead" : (out.length ? "" : "none of the selection is in it"),
       disabled: !out.length || out.length === g.heads.length, run: () => run("group_edit", { group: g.n, remove: out }, { toast: true }) },
     { label: `Make it exactly the selection${sel.length ? ` (${sel.length})` : ""}`, disabled: !sel.length || same,
       run: () => run("group_edit", { group: g.n, heads: sel }, { toast: true }) },
@@ -446,9 +452,9 @@ function sameSelection(head) {
 // Change the fixture type of patched lights: their number, place,
 // groups, cues and looks stay; the address stays if the new one fits.
 export function openChangeType(heads) {
-  const search = h("input.input", { type: "search", placeholder: "Search your installed fixtures…" });
+  const search = h("input", { type: "search", placeholder: "Find a light in your library…", "aria-label": "Find a light" });
   const list = h("div.ct-list");
-  const note = h("p.muted.small", heads.length > 1 ? `${heads.length} lights will change.` : "");
+  const now = patch().find((x) => x.head_no === heads[0]) || {};
   let close = null, seq = 0;
   const pick = async (r, mode) => {
     const res = await run("change_type", { heads, fixture_id: r.id, mode: mode ? mode.name : undefined }, { toast: true });
@@ -459,15 +465,18 @@ export function openChangeType(heads) {
     const d = await get("/api/fixtures?q=" + encodeURIComponent(search.value.trim())).catch(() => ({}));
     if (my !== seq) return;
     const rows = (d.results || []).slice(0, 40);
-    list.replaceChildren(...(rows.length ? rows.map((r) => h("div.ct-item",
-      h("b", `${r.manufacturer} ${r.model}`),
-      h("div.chip-row", ...((r.modes || []).length ? r.modes : [null]).map((m) => h("button.chip", {
-        onclick: () => pick(r, m) }, m ? `${m.name} · ${m.channel_count} ch` : "Use this")))))
-      : [h("p.muted.small", "Nothing installed matches - add the fixture from + Add first.")]));
+    list.replaceChildren(...(rows.length ? rows.map((r) => h("div.ct-item", lightPic(r),
+      h("div", h("b", `${r.manufacturer} ${r.model}`),
+        h("div.chip-row", ...((r.modes || []).length ? r.modes : [null]).map((m) => h("button.chip", { type: "button", title: "Change to this",
+          onclick: () => pick(r, m) }, m ? `${m.name}${m.name.includes(String(m.channel_count)) ? "" : ` · ${m.channel_count} ch`}` : "Use this"))))))
+      : [h("div.empty-note", h("b", "Not in your library"), h("p", "Add it once with + Add lights, then it is here."),
+        h("button.btn", { type: "button", onclick: () => { close(); import("./addlights.js").then((m) => m.openAddDialog(search.value.trim())); } }, "+ Add lights…"))]));
   };
   let t = 0;
   search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(find, 150); });
-  close = modal({ title: "Change fixture type", body: h("div", note, search, list) });
+  close = modal({ title: heads.length > 1 ? "Change their type" : "Change its type", wide: true, body: h("div.lw", h("aside", lightFace(now, heads.length > 1 ? `and ${heads.length - 1} more: they all change` : "")),
+    h("div.lw-main", h("p.lw-q", "Change to which light, in which mode?"), search, list,
+      h("p.muted.small", "Its number, its groups and its cues stay. Undo brings the old type back."))) });
   find();
   search.focus();
 }
@@ -475,63 +484,64 @@ export function openChangeType(heads) {
 /** Somewhere for a menu to open: where the mouse is. */
 export const atPointer = (e) => ({ getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
 
-/** A light's menu (its ⋯ button, a right-click here or on the stage). */
-// A light's menu: put it (and the lights selected with it) in a group, or
-// take it out of one.
-function groupItems(head) {
-  const groups = userGroups();
-  if (!groups.length) return [];
-  const sel = selected();
-  const heads = sel.includes(head) ? sel : [head];
-  const what = heads.length > 1 ? `these ${heads.length}` : "it";
-  const items = [];
-  for (const g of groups.slice(0, 16)) {
-    const inG = new Set(g.heads);
-    if (heads.some((x) => !inG.has(x))) items.push({ label: `Add ${what} to “${g.name}”`, run: () => run("group_edit", { group: g.n, add: heads }, { toast: true }) });
-  }
-  for (const g of groups) {
-    if (!g.heads.includes(head)) continue;
-    const out = heads.filter((x) => g.heads.includes(x));
-    if (out.length < g.heads.length) items.push({ label: `Take ${out.length > 1 ? `these ${out.length}` : "it"} out of “${g.name}”`, run: () => run("group_edit", { group: g.n, remove: out }, { toast: true }) });
-  }
-  return items.length ? ["-", ...items, "-"] : [];
+// what a light's menu has about groups: join one (or a new one), leave one
+function groupItems(heads, name) {
+  const out = groupOuts(heads);
+  return [
+    { label: "Add to a group", sub: [{ label: "New group…", run: async () => {
+      const said = await promptBox("New group", "Name", name, { ok: "Make group" });
+      if (said && said.trim()) run("group_create", { name: said.trim(), heads }, { toast: true });
+    } }, "-", ...groupAdds(heads)] },
+    out.length ? { label: "Take out of a group", sub: out } : null,
+  ];
 }
 
+/** A light's menu (its ⋯ button, a right-click here or on the stage): what
+ *  is done with it every day; moving it, and its patch, one step in. */
 export function rowMenu(btn, head) {
   const hd = patch().find((x) => x.head_no === head);
   if (!hd) return;
+  const heads = sameSelection(head), o = hd.orient || {};
+  const moving = (hd.map || []).some((r) => r === "pan" || r === "tilt");
+  const limits = { label: "Limits and orientation…", hint: "how far it may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(sameSelection(head))) };
   menu(btn, [
+    { label: "Test this light…", run: () => openLightTest(hd) },
+    { label: "Select all of this type", run: () => run("select_similar", { head }) },
+    { label: "Frame on stage", run: () => window.hazeStage && window.hazeStage.frame([head]) },
+    "-",
+    ...groupItems(heads, (hd.body && hd.body.label) || hd.model || ""),
+    { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(sameSelection(head))) },
+    "-",
+    moving ? { label: "Movement", hint: "match the real light, invert, limits", sub: [
+      { label: "Match with the real light…", hint: hd.match ? "matched" : "so it lands where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(sameSelection(head))) },
+      { label: (o.invert_pan ? "✓ " : "") + "Invert pan", hint: "it pans the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_pan: !o.invert_pan }, { toast: true }) },
+      { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt", hint: "it tilts the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_tilt: !o.invert_tilt }, { toast: true }) },
+      limits,
+      { label: "Calibrate movement speed…", hint: "so the 3D moves as fast as the real one", run: () => openMotionCalibration(hd) },
+    ] } : limits,
+    { label: "Address, type and channels", hint: `DMX ${addr(hd)}, ${count(hd.channels || (hd.map || []).length, "channel")}`, sub: [
+      { label: "Change DMX address…", hint: addr(hd), run: async () => {
+        const v = await promptBox("DMX address", "Universe.address (e.g. 1.101)", `${hd.universe}.${hd.address}`);
+        if (!v) return;
+        const m = /^(\d+)[.:/ ](\d+)$/.exec(v.trim());
+        if (!m) { toast("Use universe.address, e.g. 2.1", "bad"); return; }
+        run("set_address", { head, universe: +m[1], address: +m[2] }, { toast: true });
+      } },
+      { label: "Change type…", hint: "another model or mode; its cues stay", run: () => openChangeType(sameSelection(head)) },
+      "-",
+      { label: "Show DMX channels", hint: "what each one sends now", run: () => openChannels([head]) },
+      { label: "What each channel does…", hint: "put a wrong one right", run: () => openProfileEditor(hd) },
+      hd.photo ? { label: "Light output in the 3D…", hint: `${hd.photo.lm} lm${hd.photo.lm_from === "estimate" ? " (estimated)" : hd.photo.lm_from === "yours" ? " (yours)" : ""}`,
+        run: () => import("./lightdialogs.js").then((m) => m.openLightOutput(hd)) } : null,
+    ] },
+    "-",
     { label: "Rename…", run: async () => {
-      const name = await promptBox("Rename fixture", "Name", hd.name || "", { ok: "Rename" });
+      const name = await promptBox("Rename this light", "Name", hd.name || "", { ok: "Rename" });
       if (name) run("rename_head", { head, name });
     } },
-    { label: "Change DMX address…", run: async () => {
-      const v = await promptBox("DMX address", "Universe.address (e.g. 1.101)", `${hd.universe}.${hd.address}`);
-      if (!v) return;
-      const m = /^(\d+)[.:/ ](\d+)$/.exec(v.trim());
-      if (!m) { toast("Use universe.address, e.g. 2.1", "bad"); return; }
-      run("set_address", { head, universe: +m[1], address: +m[2] }, { toast: true });
-    } },
-    { label: "Test this light…", run: () => openLightTest(hd) },
-    { label: "Show DMX channels", run: () => openChannels([head]) },
-    { label: "Edit fixture profile…", run: () => openProfileEditor(hd) },
-    { label: "Change fixture type…", run: () => openChangeType(sameSelection(head)) },
-    ...(hd.photo ? [{ label: "Light output in the 3D…", hint: `${hd.photo.lm} lm${hd.photo.lm_from === "estimate" ? " (estimated)" : hd.photo.lm_from === "yours" ? " (yours)" : ""}`,
-      run: () => import("./lightdialogs.js").then((m) => m.openLightOutput(hd)) }] : []),
-    ...((hd.map || []).some((r) => r === "pan" || r === "tilt")
-      ? [{ label: "Calibrate movement speed…", run: () => openMotionCalibration(hd) },
-        { label: "Match with the real light…", hint: hd.match ? "matched" : "so it lands where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(sameSelection(head))) },
-        { label: ((hd.orient || {}).invert_pan ? "✓ " : "") + "Invert pan", hint: "it pans the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_pan: !(hd.orient || {}).invert_pan }, { toast: true }) },
-        { label: ((hd.orient || {}).invert_tilt ? "✓ " : "") + "Invert tilt", hint: "it tilts the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_tilt: !(hd.orient || {}).invert_tilt }, { toast: true }) }] : []),
-    { label: "Limits and orientation…", hint: "how far it may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(sameSelection(head))) },
-    { label: "Select all of this type", run: () => run("select_similar", { head }) },
-    { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(sameSelection(head))) },
-    ...groupItems(head),
-    { label: "Frame on stage", run: () => window.hazeStage && window.hazeStage.frame([head]) },
     { label: "Report a problem with this light…", hint: "its file, DMX and 3D go with it", run: () => openBugReport(head) },
-    "-",
-    { label: "Remove from patch", danger: true, run: async () => {
-      if (await confirmBox("Remove fixture", `Remove #${head} ${hd.name || hd.model} from the patch?\nUndo brings it back.`, { ok: "Remove", danger: true })) {
+    { label: "Remove from the patch…", danger: true, run: async () => {
+      if (await confirmBox("Remove this light", `Remove #${head} ${hd.name || hd.model} from the patch?\nUndo brings it back.`, { ok: "Remove", danger: true })) {
         run("remove_heads", { heads: [head] });
       }
     } },
@@ -545,26 +555,27 @@ export function foldMenu(anchor, heads) {
   const moving = (first.map || []).some((r) => r === "pan" || r === "tilt");
   const o = first.orient || {};
   const n = lights(heads.length);
-  const groups = userGroups();
+  const limits = { label: "Limits and orientation…", hint: "how far they may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(heads)) };
   menu(anchor, [
     { label: `Select these ${n}`, run: () => select(heads) },
     { label: "Test them…", run: () => openLightTest(first) },
-    { label: "Show their DMX channels", run: () => openChannels(heads) },
-    { label: "Limits and orientation…", run: () => import("./rigtools.js").then((m) => m.openLimits(heads)) },
-    { label: "Change their fixture type…", run: () => openChangeType(heads) },
-    ...(moving ? [
-      { label: "Match with the real lights…", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(heads)) },
-      { label: (o.invert_pan ? "✓ " : "") + "Invert pan, all of them", run: () => run("set_orient", { heads, invert_pan: !o.invert_pan }, { toast: true }) },
-      { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt, all of them", run: () => run("set_orient", { heads, invert_tilt: !o.invert_tilt }, { toast: true }) }] : []),
-    { label: "Make a group of them…", run: async () => {
-      const name = await promptBox("New group", "Name", `${first.body && first.body.label ? first.body.label : first.model} ×${heads.length}`, { ok: "Make group" });
-      if (name && name.trim()) run("group_create", { name: name.trim(), heads }, { toast: true });
-    } },
-    ...groups.slice(0, 8).map((g) => ({ label: `Add them to “${g.name}”`, run: () => run("group_edit", { group: g.n, add: heads }, { toast: true }) })),
-    { label: "Make a colour row of buttons…", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(heads)) },
     { label: "Frame on stage", run: () => window.hazeStage && window.hazeStage.frame(heads) },
     "-",
-    { label: `Remove ${n} from the patch`, danger: true, run: async () => {
+    ...groupItems(heads, `${first.body && first.body.label ? first.body.label : first.model} ×${heads.length}`),
+    { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(heads)) },
+    "-",
+    moving ? { label: "Movement", hint: "match the real lights, invert, limits", sub: [
+      { label: "Match with the real lights…", hint: "so they land where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(heads)) },
+      { label: (o.invert_pan ? "✓ " : "") + "Invert pan, all of them", run: () => run("set_orient", { heads, invert_pan: !o.invert_pan }, { toast: true }) },
+      { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt, all of them", run: () => run("set_orient", { heads, invert_tilt: !o.invert_tilt }, { toast: true }) },
+      limits,
+    ] } : limits,
+    { label: "Type and channels", hint: [first.model, first.mode].filter(Boolean).join(", "), sub: [
+      { label: "Change their type…", hint: "another model or mode; their cues stay", run: () => openChangeType(heads) },
+      { label: "Show their DMX channels", hint: "what each one sends now", run: () => openChannels(heads) },
+    ] },
+    "-",
+    { label: `Remove ${n} from the patch…`, danger: true, run: async () => {
       if (await confirmBox("Remove from the patch", `Remove ${n} from the patch? Their cues and palettes forget them. Undo brings them back.`, { ok: `Remove ${n}`, danger: true })) run("remove_heads", { heads }, { toast: true });
     } },
   ]);
@@ -574,7 +585,6 @@ export function foldMenu(anchor, heads) {
 // Who owns which channels, universe by universe; clashes in red, each with
 // a one-tap "move to the next free address".
 const clashes = () => (state.snap && state.snap.clashes) || [];
-const hue = (n) => `hsl(${(n * 67) % 360} 55% 42%)`;
 
 function renderClashes() {
   const box = $("#fx-clash");
@@ -593,49 +603,56 @@ function renderClashes() {
   ] : []));
 }
 
+/** A laser, or a machine that makes smoke, sparks, confetti ... */
+export const isFx = (hd) => (hd.map || []).some((r) => r.startsWith("laser_") || r.startsWith("fx_") || r === "fog") || (hd.body || {}).class === "sfx";
+
+// Every channel of every universe: 32 to a row, each light a block across
+// the channels it listens to, its number in it.  Pointing at a light, here
+// or in the list beside it, lights it up in both.
 export function openDmxMap(atUniverse = null) {
+  const COLS = 32;
+  const lenOf = (x) => x.channels || (x.map || []).length || 1;
+  const hold = (n) => { for (const el of body.querySelectorAll("[data-of]")) el.classList.toggle("hot", n !== null && el.dataset.of === String(n)); };
+  const point = (n) => ({ onmouseenter: () => hold(n), onmouseleave: () => hold(null) });
   const draw = () => {
-    const heads = patch();
+    const heads = patch().slice().sort((a, b) => a.universe - b.universe || a.address - b.address);
     const bad = new Set(clashes().flatMap((c) => [c.a, c.b]));
     const unis = [...new Set(heads.map((x) => x.universe))].sort((a, b) => a - b);
     if (!unis.length) unis.push(1);
-    const blocks = unis.map((u) => {
-      const own = new Array(513).fill(null);
-      const clash = new Array(513).fill(false);
-      for (const x of heads.filter((y) => y.universe === u)) {
-        for (let c = x.address; c < x.address + (x.channels || (x.map || []).length || 1) && c <= 512; c++) {
-          if (own[c] !== null) clash[c] = true;
-          own[c] = x.head_no;
+    return unis.map((u) => {
+      const own = heads.filter((x) => x.universe === u), times = new Array(513).fill(0), blocks = [];
+      own.forEach((x, k) => {
+        const from = x.address, to = Math.min(512, x.address + lenOf(x) - 1);
+        for (let c = from; c <= to; c++) times[c]++;
+        const kind = (bad.has(x.head_no) ? ".clash" : isFx(x) ? ".fx" : k % 2 ? ".b" : ".a");
+        // (a light over the end of a row goes on in the next)
+        for (let c = from; c <= to;) {
+          const row = Math.floor((c - 1) / COLS), end = Math.min(to, (row + 1) * COLS), n = end - c + 1;
+          blocks.push(h("i.dmx-of" + kind + (c === from ? ".start" : "") + (end === to ? ".end" : ""), { dataset: { of: x.head_no }, ...point(x.head_no),
+            title: `${x.head_no} ${x.name || x.model}: ${u}.${String(from).padStart(3, "0")} to ${String(to).padStart(3, "0")}`,
+            style: { gridArea: `${row + 1} / ${((c - 1) % COLS) + 1} / span 1 / span ${n}` } }, c === from || (n > 5 && to - from + 1 - n < n) ? String(x.head_no) : ""));
+          c = end + 1;
         }
-      }
-      const used = own.filter((x) => x !== null).length;
-      const cells = [];
-      for (let c = 1; c <= 512; c++) {
-        const n = own[c];
-        const hd = n !== null ? heads.find((y) => y.head_no === n) : null;
-        cells.push(h("i" + (clash[c] ? ".clash" : n !== null ? ".own" : ""), {
-          title: `${u}.${String(c).padStart(3, "0")}` + (hd ? ` · #${n} ${hd.name || hd.model}` : " · free")
-            + (clash[c] ? " · CLASH" : ""),
-          style: n !== null && !clash[c] ? { background: hue(n) } : null,
-        }));
-      }
-      return h("div.dmx-uni", { dataset: { uni: u } }, h("h4", `Universe ${u}`, h("small", ` ${used} of 512 channels used`)), h("div.dmx-grid", ...cells));
+      });
+      const used = times.filter(Boolean).length;
+      const rows = own.map((x) => h("div.dmx-row" + (bad.has(x.head_no) ? ".bad" : ""), { dataset: { of: x.head_no }, ...point(x.head_no) },
+        h("b", String(x.head_no)), lightPic(x), h("span", x.name || x.model),
+        bad.has(x.head_no) ? h("button.btn.small", { title: "To the first free addresses", onclick: () => run("patch_move_free", { head: x.head_no }, { toast: true }) }, "Move to free") : null,
+        h("small", `${String(x.address).padStart(3, "0")}–${String(x.address + lenOf(x) - 1).padStart(3, "0")}`)));
+      return h("section.dmx-uni", { dataset: { uni: u } },
+        h("h4", `Universe ${u}`, h("small", used ? `${used} of 512 channels used` : "nothing on it yet")),
+        h("div.dmx-grid", h("div.dmx-side", ...Array.from({ length: 16 }, (_, i) => h("small", String(i * COLS + 1)))),
+          h("div.dmx-cells", { title: "" }, ...blocks)),
+        h("div.dmx-list", ...rows));
     });
-    const rows = heads.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((x) => {
-      const n = x.channels || (x.map || []).length || 1;
-      return h("div.dmx-row" + (bad.has(x.head_no) ? ".bad" : ""),
-        h("i", { style: { background: bad.has(x.head_no) ? "var(--live)" : hue(x.head_no) } }),
-        h("span.mono", `${x.universe}.${String(x.address).padStart(3, "0")}–${String(x.address + n - 1).padStart(3, "0")}`),
-        h("span", `#${x.head_no} ${x.name || x.model}`), h("span.muted.small", `${n} ch`),
-        bad.has(x.head_no) ? h("button.btn.small", { onclick: () => run("patch_move_free", { head: x.head_no }, { toast: true }) }, "Move to free") : null);
-    });
-    return h("div.dmx-map", ...blocks, h("div.dmx-list", ...rows));
   };
-  const body = h("div", draw());
+  const body = h("div.dmx-map", ...draw());
   const close = modal({ title: "DMX map", wide: true, body,
-    foot: [h("span.muted.small", "Each square is one DMX channel. Red: two lights on the same channels. After moving a light, set the same address on the light itself."),
-      h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
-  const off = on("snapshot", () => { if (!document.body.contains(body)) { off && off(); return; } body.replaceChildren(draw()); });
+    foot: [h("span.dmx-key", h("i.dmx-of.a.start.end"), "a light", h("i.dmx-of.fx.start.end"), "a laser or effect", h("i.dmx-of.clash.start.end"), "two on the same channels"),
+      h("span.grow"), h("span.muted.small", "After moving a light here, set the same address on the light itself."), h("button.btn", { onclick: () => close() }, "Close")] });
+  const off = on("snapshot", () => { if (!document.body.contains(body)) { off && off(); return; }
+    const k = JSON.stringify([state.snap && state.snap.patch_rev, clashes()]);
+    if (k !== body._k) { if (body._k) body.replaceChildren(...draw()); body._k = k; } });
   // (from a universe's strip in Set up: that universe in view)
   if (Number.isInteger(atUniverse)) {             // (an onclick hands it the event: ignored)
     const blk = body.querySelector(`.dmx-uni[data-uni="${atUniverse}"]`);
@@ -646,43 +663,35 @@ export function openDmxMap(atUniverse = null) {
 // RDM: the lights say what they are, where they're addressed and in which
 // mode; the list compares that with the patch (needs an RDM node).
 export async function openRdm() {
-  const body = h("div.rdm", h("p.muted", "Asking the lights… (a few seconds)"));
+  const body = h("div.rdm");
   const close = modal({ title: "Ask the lights (RDM)", wide: true, body });
-  const d = await post("/api/console/rdm", {}).catch((e) => ({ error: e.message }));
-  const r = d.result || {};
-  if (d.error || !r.ok) {
-    body.replaceChildren(h("p.warn", d.error || r.error || "RDM failed"));
-    return;
+  const by = (n) => patch().find((x) => x.head_no === n);
+  const at = (d) => (d.universe && d.address ? `${d.universe}.${String(d.address).padStart(3, "0")}` : "");
+  async function ask() {
+    body.replaceChildren(askingLights("Asking the lights what they are"));
+    const d = await post("/api/console/rdm", {}).catch((e) => ({ error: e.message }));
+    const r = d.result || {}, devs = r.devices || [], bad = d.error || (r.ok ? "" : r.error || "It didn't work");
+    const setAddr = async (dev) => {
+      const v = await promptBox("Set the light's address", `DMX address on universe ${dev.universe} (1-512)`, dev.address ? String(dev.address) : "", { ok: "Send to the light" });
+      if (!v) return;
+      const res = await post("/api/console/rdm", { set_address: { uid: dev.uid, universe: dev.universe, address: +v } }).catch((e) => ({ error: e.message }));
+      const rr = res.result || {};
+      toast(res.error || rr.error || `The light is now at ${dev.universe}.${v}`, res.error || rr.error ? "bad" : "ok");
+    };
+    const row = (dev) => foundRow(dev.status, by(dev.head), dev.name || `Light ${dev.head}`,
+      [[at(dev), dev.footprint ? `${dev.footprint} channels` : "", dev.mode].filter(Boolean).join(" · "), dev.status === "ok" ? "" : dev.note],
+      dev.status === "new" ? h("button.btn.small.primary", { onclick: () => { close(); run("add_heads", { query: dev.name, universe: dev.universe, address: dev.address }, { toast: true }); } }, "Add it") : null,
+      dev.status === "different" ? h("button.btn.small.primary", { onclick: () => { close(); openChangeType([dev.head]); } }, "Change type…") : null,
+      dev.uid ? h("button.btn.small.ghost", { title: dev.uid, onclick: () => setAddr(dev) }, "Set address…") : null);
+    const part = (title, rows) => (rows.length ? [h("h3", title, h("small", rows.length)), h("ul", ...rows.map(row))] : []);
+    const is = (k) => devs.filter((x) => x.status === k);
+    body.replaceChildren(...(devs.length
+      ? [...part("Not as patched", is("different")), ...part("Here, but not in the show", is("new")), ...part("Patched, but no answer", r.silent || []), ...part("As patched", is("ok"))]
+      : [h("div.empty-note", icon("cable"), h("b", bad ? "The lights couldn't be asked" : "No light answered"),
+        h("p", bad || `It needs a node with RDM switched on, and lights that support it${r.tried && r.tried !== "255.255.255.255" ? ` (asked ${r.tried})` : ""}. Many smaller lights don't: they work all the same.`),
+        h("button.btn", { type: "button", onclick: ask }, "Ask again"))]));
   }
-  const ICON = { ok: "✓", different: "!", new: "+", silent: "?" };
-  const setAddr = async (dev) => {
-    const v = await promptBox("Set the light's address", `DMX address on universe ${dev.universe} (1-512)`,
-      dev.address ? String(dev.address) : "", { ok: "Send to the light" });
-    if (!v) return;
-    const res = await post("/api/console/rdm", { set_address: { uid: dev.uid, universe: dev.universe, address: +v } })
-      .catch((e) => ({ error: e.message }));
-    const rr = res.result || {};
-    toast(res.error || rr.error || `The light is now at ${dev.universe}.${v}`, res.error || rr.error ? "bad" : "ok");
-  };
-  const row = (dev) => h("div.rdm-row." + dev.status,
-    h("span.ready-ic", ICON[dev.status] || "·"),
-    h("div", h("b", dev.name || `#${dev.head}`),
-      h("small.muted", [dev.uid, dev.universe && dev.address ? `${dev.universe}.${String(dev.address).padStart(3, "0")}` : "",
-        dev.footprint ? `${dev.footprint} ch` : "", dev.mode || ""].filter(Boolean).join(" · ")),
-      h("div.small", dev.note || "")),
-    h("div.row-btns",
-      dev.status === "new" ? h("button.btn.small", { onclick: () => {
-        close();
-        run("add_heads", { query: dev.name, universe: dev.universe, address: dev.address }, { toast: true });
-      } }, "Add it") : null,
-      dev.status === "different" ? h("button.btn.small", { onclick: () => { close(); openChangeType([dev.head]); } }, "Change type…") : null,
-      dev.uid ? h("button.btn.small.ghost", { onclick: () => setAddr(dev) }, "Set address…") : null));
-  const devs = r.devices || [];
-  body.replaceChildren(
-    devs.length ? h("p.muted.small", r.summary) : null,
-    ...(devs.length ? devs.map(row) : [h("p.muted", "No light answered. RDM needs a node with RDM switched on, and lights that support it"
-      + (r.tried && r.tried !== "255.255.255.255" ? ` (asked ${r.tried}).` : "."))]),
-    ...((r.silent || []).length ? [h("h3", "Patched, but no answer"), ...r.silent.map(row)] : []));
+  await ask();
 }
 
 const parked = () => (state.snap && state.snap.parked) || [];
@@ -751,7 +760,7 @@ export async function scanRig() {
       toast(r.message || r.scan_error || "No Art-Net nodes answered. Check the network cable and that the node is on the same subnet.", "bad", 7000);
       return;
     }
-    toast(`${nodes.length} node(s) found: ${nodes.map((n) => (n.name || n.short_name || n.ip)).join(", ")}`, "ok", 7000);
+    toast(`${count(nodes.length, "node")} found: ${nodes.map((n) => (n.name || n.short_name || n.ip)).join(", ")}`, "ok", 7000);
   } catch (err) {
     toast(err.message, "bad");
   }
@@ -808,8 +817,8 @@ function wireDrag() {
 
 async function makeGroup() {
   const sel = selected();
-  if (!sel.length) { toast("Select fixtures first, then make a group"); return; }
-  const name = await promptBox("New group", `Name for these ${sel.length} fixture(s)`, "", { ok: "Create group", placeholder: "e.g. Back truss spots" });
+  if (!sel.length) { toast("Select lights first, then make a group"); return; }
+  const name = await promptBox("New group", sel.length === 1 ? "Name" : `Name for these ${count(sel.length, "light")}`, "", { ok: "Create group", placeholder: "e.g. Back truss spots" });
   if (name) run("group_create", { name, heads: sel });
 }
 

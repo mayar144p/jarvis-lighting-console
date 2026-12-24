@@ -1,9 +1,14 @@
-// Connect -> Phone or tablet: the remote's address and a QR code to scan.
+// Phones and other computers: who is let in, the address, the code and the
+// QR code to scan (HAZE's window and the Connect page).
 // The code in the QR is the desk's pairing code, so the phone signs in by
 // itself - anyone who scans it can play the show, so it shows only here.
 
 import { get } from "./api.js";
-import { h } from "./ui.js";
+import { confirmBox, h, toast } from "./ui.js";
+import { icon } from "./icons.js";
+import { state } from "./store.js";
+import { nowPic } from "./winparts.js";
+import { phonePic } from "./connectpanes.js";
 
 let loading = null;
 // the QR maker (web/vendor/qrcode, MIT): a plain script, loaded on first use
@@ -47,84 +52,85 @@ export async function qrSvg(text, cell = 5) {
 
 const showCode = (c) => (c && c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c);
 
-/** The Settings section: on, the address and a QR per network; off, how to turn it on. */
-export function remotePanel() {
-  const box = h("div.remote-box", h("p.muted.small", "Looking up this computer's address…"));
-  get("/api/remote").then(async (r) => {
-    if (!r.network) {
-      box.replaceChildren(
-        h("p", "Play the show's buttons, cues and timeline from a phone or tablet: big buttons, Blackout and the master always at the bottom, nothing that edits the show."),
-        h("p.muted.small", window.hazeDesk
-          ? "First let phones in: Desk → Other computers, phones and tablets… (the desk restarts once). Then come back here for the QR code."
-          : "This desk only answers on this computer. To let phones in: in the Haze app, Desk → Other computers, phones and tablets… (a desk started by hand: HOST=0.0.0.0 and a CONSOLE_TOKEN in its settings file, .env)."));
-      return;
-    }
-    const all = r.addresses.length ? r.addresses : [{ address: location.hostname, tailscale: false }];
-    // a VPN's own address (Radmin VPN 26.x, Hamachi 25.x...) is no use to a
-    // phone on the Wi-Fi: only shown when there's nothing else, and said so
-    const addrs = all.some((a) => !a.vpn) ? all.filter((a) => !a.vpn) : all;
-    const vpns = all.filter((a) => a.vpn && !addrs.includes(a));
-    const cards = await Promise.all(addrs.slice(0, 3).map(async (a) => {
-      const url = `http://${a.address}:${r.port}/remote.html`;
-      const svg = await qrSvg(`${url}?code=${encodeURIComponent(r.code)}`).catch(() => null);
-      return h("div.remote-card",
-        svg || h("p.muted.small", "(no QR code - type the address)"),
-        h("div",
-          h("b", a.tailscale ? "From anywhere (Tailscale)" : a.vpn ? "Only over a VPN (not a phone on the Wi-Fi)" : "On this Wi-Fi"),
-          h("code.remote-url", url),
-          h("p.muted.small", "Scan with the phone's camera: it opens signed in.")));
-    }));
-    box.replaceChildren(
-      h("p", "Scan with a phone or tablet on the same Wi-Fi. It opens the remote: your button pages, Cues and Timeline when the show has them, and Blackout, the master and Release all along the bottom. It can't edit the show."),
-      ...cards,
-      vpns.length ? h("p.muted.small", `Not for phones: ${vpns.map((a) => a.address).join(", ")} - a VPN on this computer (Radmin VPN, Hamachi...). A phone on the Wi-Fi can't reach it and just keeps loading.`) : null,
-      h("p.muted.small", `Pairing code: ${showCode(r.code)} (typed on the phone if it can't scan). Anyone with the code can play the desk - "New code" in Desk → Other computers, phones and tablets signs every phone out.`),
-      h("h3", "Full screen, like an app"),
-      h("ul.remote-tips",
-        h("li", h("b", "iPhone / iPad: "), "in Safari tap Share → Add to Home Screen. The Haze icon opens the remote full screen, no browser bars."),
-        h("li", h("b", "Android: "), "in Chrome ⋮ → Add to Home screen, or tap ⋯ → Full screen in the remote."),
-        h("li", "The screen stays on while the remote is open (after the first tap). CO2, confetti, sparks, flames and lasers play as on the desk: they fire only while the desk is armed (ARM FX).")));
-  }).catch((e) => box.replaceChildren(h("p.muted.small", `Couldn't get the address: ${e.message}`)));
-  return box;
+// How others get in: from the desktop app (which can let them in and stop
+// it), else as the engine says.
+const app = () => (window.hazeDesk && window.hazeDesk.others) || null;
+async function standing() {
+  if (app()) return { ...(await app().get()), can: true };
+  const r = await get("/api/remote").catch(() => ({}));
+  return { on: !!r.network, code: r.code || "", port: r.port, firewall: true, addresses: r.addresses || [], can: false };
+}
+const netName = (a) => (a.tailscale ? "From anywhere (Tailscale)" : a.vpn ? "Over the VPN" : "This network");
+
+/** A computer with the desk on it: the lights as they are, and the address
+ *  to open in its bar. */
+function computerPic(where) {
+  return h("div.lap", { "aria-hidden": "true" }, h("div.lap-screen",
+    h("div.lap-bar", h("i"), h("span", where || "")),
+    h("div.lap-desk", h("div.lap-side", ...Array.from({ length: 6 }, () => h("i"))),
+      h("div.lap-main", nowPic(Object.keys(state.looks)), h("div.lap-tiles", ...Array.from({ length: 5 }, () => h("i")))))), h("div.lap-foot"));
 }
 
-/** The phone remote's QR code, big, in its own window (the top bar's phone
- *  button; the desktop app's Desk -> Other computers, phones and tablets):
- *  a phone on the same Wi-Fi scans it and opens the remote signed in -
- *  no address to type, no code. */
-export async function openPhoneQr() {
-  const { modal } = await import("./ui.js");
-  const body = h("div.phone-qr", h("p.muted.small", "Looking up this computer's address…"));
-  const close = modal({ title: "Phone remote", body, foot: [h("button.btn.primary", { onclick: () => close() }, "Done")] });
-  let r;
-  try { r = await get("/api/remote"); } catch (e) { body.replaceChildren(h("p", `Couldn't get the address: ${e.message}`)); return; }
-  if (!r.network) {
-    body.replaceChildren(
-      h("p", "Phones aren't let in yet: this desk only answers on this computer."),
-      window.hazeDesk && window.hazeDesk.win
-        ? h("button.btn.primary", { onclick: () => { close(); window.hazeDesk.win.pick("phones"); } }, "Allow phones and tablets…")
-        : h("p.muted.small", "To let phones in: in the Haze app, Desk → Other computers, phones and tablets… (a desk started by hand: HOST=0.0.0.0 and a CONSOLE_TOKEN in its settings file, .env)."));
-    return;
-  }
-  const all = r.addresses.length ? r.addresses : [{ address: location.hostname, tailscale: false }];
-  const usable = all.some((a) => !a.vpn) ? all.filter((a) => !a.vpn) : all;
-  let pick = usable[0];
-  const qrBox = h("div.phone-qr-code");
-  const urlLine = h("code.remote-url");
-  const draw = async () => {
-    const url = `http://${pick.address}:${r.port}/remote.html`;
-    urlLine.textContent = url;
-    const svg = await qrSvg(`${url}?code=${encodeURIComponent(r.code)}`, 9).catch(() => null);
-    qrBox.replaceChildren(svg || h("p.muted.small", "(no QR code - type the address)"));
+/** Phones and other computers, drawn: whether they are let in, how a phone
+ *  gets in and how another computer does.  In its window (HAZE) and on the
+ *  Connect page. */
+export function othersPane() {
+  const el = h("div.oth", h("p.ow-word", "Looking up this computer's address…"));
+  let pick = 0;
+  // (it starts the engine again: said first, and asked while the lights follow it)
+  const change = async (what, title, word, ok, danger) => {
+    const live = state.snap && state.snap.live;
+    if ((live || danger) && !(await confirmBox(title, live ? `${word} The desk starts again for this, and the lights stop following it for a few seconds.` : word, { ok, danger }))) { draw(); return; }
+    el.replaceChildren(h("p.ow-word", "The desk is starting again. This takes a few seconds…"));
+    await app().do(what);
   };
-  const chips = usable.length > 1 ? h("div.row-btns", ...usable.map((a) => h("button.chip" + (a === pick ? ".on" : ""), {
-    title: a.tailscale ? "From anywhere, with Tailscale on the phone" : "A phone on this network",
-    onclick: (e) => { pick = a; for (const b of e.target.parentNode.children) b.classList.toggle("on", b === e.target); draw(); },
-  }, a.tailscale ? `Tailscale ${a.address}` : a.address))) : null;
-  body.replaceChildren(
-    h("p", h("b", "Scan with the phone's camera"), " - it opens the remote, already signed in."),
-    qrBox, chips,
-    h("p.muted.small", "The phone must be on the same Wi-Fi as this computer. Or type ", urlLine, ` and the code ${showCode(r.code)}.`),
-    h("p.muted.small", "Anyone who scans this can play the show: \"New code\" in Desk → Other computers, phones and tablets signs every phone out."));
+  async function draw() {
+    const s = await standing().catch(() => null);
+    if (!s) { el.replaceChildren(h("p.ow-word", "This computer's address can't be read right now.")); return; }
+    const list = s.addresses.some((a) => !a.vpn) ? s.addresses.filter((a) => !a.vpn) : s.addresses, vpns = s.addresses.filter((a) => a.vpn && !list.includes(a));
+    const at = list[Math.min(pick, list.length - 1)], host = at ? `${at.address}:${s.port}` : "";
+    const toggle = s.can ? h("input", { type: "checkbox", checked: s.on, "aria-label": "Let other devices in", onchange: (e) => (e.target.checked
+      ? change("on", "Let other devices in", "Anyone on this network who has the code can use the desk.", "Let them in")
+      : change("off", "Stop letting others in", "Every phone and computer that is using this desk is signed out.", "Stop letting them in", true)) }) : null;
+    const top = h(s.can ? "label.oth-top" : "div.oth-top", icon(s.on ? "node" : "lock"), h("span", h("b", s.on ? "Other devices are let in" : "Only this computer can use the desk"),
+      h("small", s.on ? "Anyone on this network who has the code can join." : s.can ? "Let others in to play from a phone, or to work from another computer." : "This desk was started by hand: put HOST=0.0.0.0 and a CONSOLE_TOKEN (the code) in its .env file, then start it again.")), toggle);
+    const card = (pic, name, says, ...how) => h("section.oth-card", h("div.oth-pic", pic), h("h3", name), h("p", says), ...how);
+    const PHONE = ["A phone or tablet", "Plays the show: buttons, cues, faders and Blackout. It can't change it."], PC = ["Another computer", "The whole desk, working on the same show at the same time."];
+    if (!s.on) {
+      el.replaceChildren(top, h("div.oth-cards.off", card(phonePic(), ...PHONE), card(computerPic(), ...PC)));
+      return;
+    }
+    if (!at) {
+      el.replaceChildren(top, h("div.empty-note", icon("node"), h("b", "This computer isn't on a network"), h("p", "Join the same Wi-Fi, or plug in the same network, as the other device. Then open this again.")));
+      return;
+    }
+    const url = `http://${host}/remote.html`, code = showCode(s.code);
+    const qr = await qrSvg(`${url}?code=${encodeURIComponent(s.code)}`, 8).catch(() => null);
+    if (qr) { qr.setAttribute("role", "img"); qr.setAttribute("aria-label", "QR code that opens the phone remote"); }
+    const copy = h("button.btn.small", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(`http://${host}`); toast("Address copied", "ok"); } catch { toast("Select the address and copy it", ""); } } }, "Copy");
+    el.replaceChildren(top,
+      list.length > 1 ? h("div.oth-net", h("span", "They come in over"), h("div.seg", ...list.map((a, i) => h("button" + (a === at ? ".on" : ""), { type: "button", title: a.address, onclick: () => { pick = i; draw(); } }, `${netName(a)}${list.filter((b) => netName(b) === netName(a)).length > 1 ? ` ${a.address}` : ""}`)))) : null,
+      s.firewall ? null : h("div.oth-warn", icon("warn"), h("span", h("b", "Windows Firewall is in the way"), h("small", "The page may never load on the other device. Windows asks you once.")),
+        h("button.btn", { type: "button", onclick: async (e) => { e.target.disabled = true; const ok = await app().do("firewall"); toast(ok ? "Windows lets the desk in now" : "Windows wasn't changed: the permission was declined", ok ? "ok" : "bad"); draw(); } }, "Let Haze through…")),
+      h("div.oth-cards", card(qr || h("p.muted.small", "(no QR code: type the address)"), ...PHONE,
+        h("ol.rq-steps", h("li", h("b", "Scan it with the camera"), "it opens signed in, with nothing to type"),
+          h("li", h("b", "Keep it like an app"), "iPhone: Share, then Add to Home Screen. Android: the browser's menu, then Add to Home screen")),
+        h("p.oth-by", "Or type ", h("code.remote-url", `${host}/remote.html`))),
+      card(computerPic(host), ...PC,
+        h("ol.rq-steps", h("li", h("b", "Open this in its browser"), h("div.oth-say", h("code", host), copy)), h("li", h("b", "Type the code, once"), h("div.oth-say.code", h("code", code)))))),
+      vpns.length ? h("p.ow-word", `Not for phones: ${vpns.map((a) => a.address).join(", ")}, which belongs to a VPN on this computer (Radmin VPN, Hamachi…).`) : null,
+      h("div.oth-foot", s.can ? h("button.btn", { type: "button", onclick: () => change("code", "New code", "Every phone and computer that is using this desk is signed out, and joins again with the new code.", "Make a new code", true) }, "New code…") : null,
+        h("small", at.tailscale ? "The other device needs Tailscale too, signed in to the same account." : "The other device must be on the same Wi-Fi or network. From another town, use Tailscale on both.")));
+  }
   draw();
+  return el;
+}
+
+/** HAZE -> Phones and other computers. */
+let openNow = null;
+export async function openOthers() {
+  if (openNow) openNow();
+  const { modal } = await import("./ui.js");
+  const close = modal({ title: "Phones and other computers", wide: true, body: othersPane(), onClose: () => { openNow = null; }, foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")] });
+  openNow = close;
 }

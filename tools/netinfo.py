@@ -51,7 +51,7 @@ def main() -> int:
         return 1
     if config.CONSOLE_DRY_RUN:
         print("  DRY RUN IS ON.  The rig will never light up until you set")
-        print("  CONSOLE_DRY_RUN=false and press GO LIVE.  That is the next")
+        print("  CONSOLE_DRY_RUN=false and press Go live….  That is the next")
         print("  thing to try if everything below looks right.")
         rule()
 

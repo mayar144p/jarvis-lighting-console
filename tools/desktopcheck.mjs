@@ -1,6 +1,6 @@
 // The desktop app (desktop/), end to end: it starts the engine hidden on a
 // private port with a private key, shows the desk, refuses requests without
-// the key, opens Show mode (a window per part of the desk), and stops the
+// the key, puts a part of the desk on each monitor (HAZE -> Screens), and stops the
 // engine cleanly when it closes.  Runs on scratch data, never data/.
 //
 //   cd desktop && npm install && cd .. && node tools/desktopcheck.mjs
@@ -56,13 +56,13 @@ let linked = false;
 for (let i = 0; i < 60 && !linked; i++) { linked = await win.evaluate(() => document.querySelector("#fx-count")?.textContent.trim() === "2"); if (!linked) await sleep(500); }
 check("the window's live link to the engine works (the list shows them)", linked);
 
-// Windows: the Desk menu offers to lock the touch swipes in from the screen's
-// edges (the "Allow Edge swipe" policy; asks for admin, so not pressed here)
+// Windows: Settings -> Screen & 3D offers to turn the touch swipes off (the
+// "Allow Edge swipe" policy; "Always off" asks for admin, so not pressed here)
 if (process.platform === "win32") {
-  const items = await app.evaluate(({ Menu }) =>
-    Menu.getApplicationMenu().items.find((m) => m.label === "Desk").submenu.items.map((i) => i.label));
-  check("touch: the Desk menu offers to lock (or unlock) the edge swipes on this computer",
-    items.some((l) => /^(Lock|Unlock) touch swipes on this computer/.test(l)), items.join(" | "));
+  await win.evaluate(() => import("/app/settings.js").then((m) => m.openSettings("screen")));
+  const cards = await win.waitForSelector(".set-pane .ow-ways.cards button.on", { timeout: 10000 }).then((x) => x.textContent()).catch((e) => String(e));
+  check("touch: Settings says what Windows' swipes do, and offers to change it", /Off while Haze fills|Always off/.test(cards), cards);
+  await win.keyboard.press("Escape");
 }
 
 // a save (photo, export, bug report) lands in Downloads - no Save As box in the middle of the desk
@@ -79,7 +79,7 @@ for (let i = 0; i < 20 && !saved; i++) { saved = existsSync(join(DL, "haze-save-
 check("a save goes straight into Downloads (no Save As box)", saved, DL);
 
 // no system title bar: the desk's own bar has minimise / maximise / close and
-// the Desk menu (its logo)
+// the app's own things under HAZE
 const frame = await win.evaluate(() => ({ frameless: document.documentElement.classList.contains("frameless"),
   btns: [...document.querySelectorAll(".topbar .win-ctl .win-btn")].map((b) => b.getAttribute("aria-label")),
   drag: getComputedStyle(document.querySelector(".topbar")).getPropertyValue("-webkit-app-region") }));
@@ -97,19 +97,35 @@ if (process.platform !== "darwin") {
   if (real) await win.click(".topbar .win-btn.max");
   await sleep(600);
 }
-await win.click(".topbar .brand");
+await win.click("#haze-btn");
 await sleep(600);
-const deskMenu = await win.evaluate(() => document.body.innerText);
-check("the logo opens the Desk menu (Show mode, the 3D window, keep it on top, close)",
-  /Show mode/.test(deskMenu) && /3D view \(its own window\)/.test(deskMenu) && /Keep the 3D view on top/.test(deskMenu) && /Close Haze/.test(deskMenu), deskMenu.slice(0, 300));
-await win.keyboard.press("Escape");
+const hazeMenu = await win.evaluate(() => document.querySelector(".menu").innerText);
+check("HAZE has the app's own things too (Screens, close)", /Screens/.test(hazeMenu) && /Close Haze/.test(hazeMenu), hazeMenu.slice(0, 300));
 
-// Show mode from the menu: the 3D, the programmer and the playbacks each in a window
-await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((m) => m.label === "Desk").submenu.items[0].click());
+// Screens: a part of the desk for each monitor.  (Three monitors are made up
+// here, side by side on the test's one screen, so the choosing and the
+// placing are the real thing.)
+await app.evaluate(({ screen }) => {
+  const d = screen.getPrimaryDisplay(), b = d.bounds;
+  const fake = [0, 1, 2].map((i) => { const r = { x: b.x + i * 1100, y: b.y, width: 1100, height: 700 }; return { ...d, id: i ? 9000 + i : d.id, bounds: r, workArea: r, touchSupport: i === 2 ? "available" : "unavailable" }; });
+  screen.getAllDisplays = () => fake;
+});
+await win.locator(".menu button", { hasText: "Screens" }).click();
+await win.waitForSelector(".scr-mon", { timeout: 10000 });
+check("HAZE -> Screens draws the monitors and what each shows", (await win.locator(".scr-mon").count()) === 3 && /whole desk/i.test(await win.locator(".scr-mon").first().textContent()));
+if (process.env.SHOTS) await win.screenshot({ path: join(process.env.SHOTS, "desktop-screens.png") });
+await win.getByText("Spread it out for me").click();
+check("...spread out: the desk, the 3D on the second, playing on the touch screen",
+  (await win.locator(".scr-what").allTextContents()).join() === "The whole desk,3D view,Playing", (await win.locator(".scr-what").allTextContents()).join());
+await win.locator(".scr-mon").first().click();
+await win.locator(".scr .ow-ways button", { hasText: "Programming" }).click();
+await win.getByText("Use these screens").click();
 await sleep(6000);
 const wins = app.windows();
 const parts = await Promise.all(wins.map(async (w) => new URL(w.url()).searchParams.get("window") || "main"));
-check("Show mode opens a window per part of the desk", ["desk", "playbacks", "stage"].every((p) => parts.includes(p)) && !parts.includes("main"), parts.join(","));
+check("Use these screens opens a window per part of the desk", ["desk", "playbacks", "stage"].every((p) => parts.includes(p)) && !parts.includes("main"), parts.join(","));
+const at = await app.evaluate(({ BrowserWindow }) => Object.fromEntries(BrowserWindow.getAllWindows().map((w) => [new URL(w.webContents.getURL()).searchParams.get("window") || "main", w.getNormalBounds()])));
+check("...each on its own monitor", at.desk.x < 1100 && at.stage.x >= 1100 && at.stage.x < 2200 && at.playbacks.x >= 2200, JSON.stringify(at));
 for (const w of wins) {
   const part = new URL(w.url()).searchParams.get("window");
   await w.waitForSelector("#app", { timeout: 60000 });
@@ -123,7 +139,7 @@ for (const w of wins) {
     playbacks: { stage: false, prog: false, fixtures: false, pb: true } }[part];
   if (want) check(`the ${part} window shows only its part`, Object.entries(want).every(([k, v]) => seen[k] === v), JSON.stringify(seen));
   if (part === "stage" && process.platform !== "darwin") {
-    check("the 3D window has its own minimise / maximise / close and Desk menu",
+    check("the 3D window has its own minimise / maximise / close and menu",
       await w.evaluate(() => document.querySelectorAll("#vis-bar .win-ctl .win-btn").length === 4));
   }
   if (part === "desk" || part === "playbacks") check(`the ${part} window draws no 3D (one per computer)`, !seen.canvas);
@@ -172,21 +188,34 @@ check("closing the app stops the engine", gone);
 void pid;
 try { await app.close(); } catch { /* already closed */ }
 
-// Phones and tablets on (as Desk -> Phones and tablets leaves it): the desk
-// answers the network, locked with the pairing code; a "phone" page that
-// opens the address with the code typed in lower case gets in
-const CODE = "ABCDEFGH23";
-const PORT = 8800 + Math.floor(Math.random() * 150);
-const state = join(UD, "windows.json");
-let prev = {};
-try { prev = JSON.parse(readFileSync(state, "utf8")); } catch { /* none */ }
-writeFileSync(state, JSON.stringify({ ...prev, _desk: { remotes: true, port: PORT, code: CODE }, main: { open: true } }));
+// HAZE -> Phones and other computers, as an operator does it: switched on in
+// its window, the desk starts again and answers the network, locked with the
+// code the window shows; a "phone" page that opens the address with the code
+// typed in lower case gets in; a new code signs it out; off is off
 const app2 = await _electron.launch({ executablePath: exe, args, env, timeout: 90000 });
-const win2 = await app2.firstWindow({ timeout: 90000 });
+let win2 = await app2.firstWindow({ timeout: 90000 });
 await win2.waitForSelector("#app", { timeout: 60000 });
+const shot = async (name) => { if (process.env.SHOTS) await win2.screenshot({ path: join(process.env.SHOTS, `desktop-${name}.png`) }); };
+const othersOpen = () => win2.waitForFunction(() => document.querySelector(".modal .oth-top input"), null, { timeout: 45000 }).then(() => true).catch(() => false);
+await win2.click("#haze-btn");
+await win2.locator(".menu button", { hasText: "Phones and other computers" }).click();
+check("HAZE -> Phones and other computers opens, switched off", await othersOpen() && !(await win2.isChecked(".oth-top input")));
+await shot("others-off");
+const turn = async (on) => {
+  const old = win2.url();
+  await win2.click(".oth-top input");
+  await win2.waitForFunction((o) => location.href !== o, old, { timeout: 45000 }).catch(() => {});
+  return othersOpen();
+};
+const back = await turn(true);
+check("switched on: the desk starts again and the window comes back by itself, switched on", back && await win2.isChecked(".oth-top input"));
+await win2.waitForSelector(".oth-say.code code", { timeout: 15000 }).catch(() => {});
+await shot("others-on");
+const CODE = (await win2.locator(".oth-say.code code").textContent().catch(() => "")).replace(/[^A-Z0-9]/g, "");
+const PORT = Number(new URL(win2.url()).port);
 const lan = Object.values(networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal);
 const where = `http://${lan ? lan.address : "127.0.0.1"}:${PORT}/`;
-check("phones on: the desk answers the network on its fixed port", new URL(win2.url()).port === String(PORT), win2.url());
+check("...with an address to open and a code to type", CODE.length === 10 && PORT > 0, `${CODE.length} ${win2.url()}`);
 const st = async (k) => fetch(where + "api/console", { headers: k ? { "X-Haze-Token": k } : {} })
   .then((r) => r.status).catch((e) => String(e));
 check("from the network, no code is refused", (await st("")) === 401, String(await st("")));
@@ -202,8 +231,16 @@ const phone = await app2.evaluate(async ({ BrowserWindow }, url) => {
   const t = await w.webContents.executeJavaScript("location.href + ' ' + document.body.innerText.slice(0, 200)");
   w.destroy();
   return t;
-}, where + "?code=abcde-fgh23");
+}, `${where}?code=${CODE.slice(0, 5)}-${CODE.slice(5)}`.toLowerCase());
 check("a phone opening the address with the code gets the desk (code taken out of the address)", phone === true, String(phone));
+await win2.locator(".oth-foot button", { hasText: "New code" }).click();
+await win2.locator(".modal button", { hasText: "Make a new code" }).click();
+await win2.waitForFunction((c) => { const e = document.querySelector(".oth-say.code code"); return e && e.textContent.replace(/[^A-Z0-9]/g, "") !== c; }, CODE, { timeout: 45000 }).catch(() => {});
+check("New code: the old code no longer gets in", (await st(CODE)) === 401, String(await st(CODE)));
+await win2.click(".oth-top input");
+await win2.locator(".modal button", { hasText: "Stop letting them in" }).click();
+await win2.waitForFunction(() => { const e = document.querySelector(".modal .oth-top input"); return e && !e.checked; }, null, { timeout: 45000 }).catch(() => {});
+check("switched off: the desk no longer answers the network", (await othersOpen()) && !(await win2.isChecked(".oth-top input")) && (await st("")) !== 401, String(await st("")));
 await app2.evaluate(({ app: a }) => a.quit());
 await sleep(4000);
 try { await app2.close(); } catch { /* already closed */ }

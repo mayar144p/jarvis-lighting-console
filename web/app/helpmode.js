@@ -51,9 +51,9 @@ export function whatsThis() {
 }
 
 // -- Explain this screen: the window open, else the page, else the programmer tab
-const TAB_TOPIC = { FX: "Effects", Looks: "Palettes and looks", SFX: "Lasers and special effects", Laser: "Lasers and special effects",
-  Position: "point the lights at a spot", Saved: "Palettes and looks", Colour: "colour palettes",
-  Dimmer: "cues level", Beam: "gobos beam palettes" };
+const TAB_TOPIC = { "Special FX": "Lasers and special effects", Laser: "Lasers and special effects",
+  Position: "point the lights at a spot", Saved: "Saved looks, colours, positions and beams", Colour: "saved colours",
+  Beam: "gobos saved beams" };
 export function explainScreen() {
   const win = [...document.querySelectorAll(".modal[aria-label]")].pop();
   if (win) return openGuide(`how do I use ${win.getAttribute("aria-label")}`);

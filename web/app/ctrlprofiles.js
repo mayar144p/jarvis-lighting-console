@@ -170,8 +170,8 @@ PROFILES.mackie = {
 };
 
 // --------------------------------------------------- Akai APC40 (mk1 and mkII)
-// From Akai's published protocol (not yet tried on a real unit: Settings ->
-// Controllers -> MIDI monitor shows what it sends).  A SysEx puts it in
+// From Akai's published protocol (not yet tried on a real unit: Connect ->
+// MIDI controllers -> MIDI monitor… shows what it sends).  A SysEx puts it in
 // "Ableton Live" mode, so the desk lights every LED.  A 5 x 8 clip grid,
 // 8 track faders (CC 7 on channels 1-8) and the master (CC 14); under each
 // column TRACK SELECT (note 51 on that column's channel) = GO and CLIP STOP

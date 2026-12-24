@@ -5,7 +5,7 @@
 //     frames out (size, kind, every byte);
 //  2. the desk's pages in a real browser with a stand-in for the desktop
 //     app's NDI link: an LED screen in the 3D shows a source, Paint the rig
-//     takes its frames to the lights, Settings sends the 3D out.
+//     takes its frames to the lights, Connect -> Video (NDI) sends the 3D out.
 // What it can't check: a real NDI runtime and a real network source.
 //
 //   node tools/ndicheck.mjs        (CI runs it with the screen check)
@@ -203,7 +203,7 @@ if (!has3d) {
   check("a 3D view on screen offers to send the 3D out", await p3.evaluate(() => window.__ndi.canSend === true));
 }
 
-// the desk's main window: Paint the rig, Settings
+// the desk's main window: Paint the rig, Connect -> Video (NDI)
 const p = await ctx.newPage();
 p.on("pageerror", (e) => errs.push(e.message));
 await p.goto(BASE);
@@ -216,12 +216,15 @@ const noSrc = await act("media_save", { kind: "ndi" });
 check("...an NDI source needs its name", !!noSrc.error || noSrc.ok === false, JSON.stringify(noSrc).slice(0, 200));
 await p.evaluate(() => import("/app/pixpanel.js").then((x) => x.renderPix(true)));
 await sleep(600);
+// (its tile on Effects opens its settings beside the tiles)
+await p.evaluate(() => { const t = [...document.querySelectorAll("#pix-pane .fx-card")].find((x) => /TEST \(Green\)/.test(x.textContent)); if (t) t.click(); });
+await sleep(300);
 const clicked = await p.evaluate(() => {
-  const b = [...document.querySelectorAll("#pix-pane button")].find((x) => /Use here/.test(x.textContent));
+  const b = [...document.querySelectorAll("#fx-params button")].find((x) => /Use here/.test(x.textContent));
   if (b) b.click();
   return !!b;
 });
-check("...its row has ▶ Use here", clicked);
+check("...its tile's settings have ▶ Use here", clicked);
 await act("select_heads", { heads: [1, 2, 3, 4] });
 await act("set_intensity", { level: 100 });
 await act("run_media", { id: m.id, view: "front" });

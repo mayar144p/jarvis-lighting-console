@@ -5,7 +5,7 @@
 //           them all, Lights, Room and Connect their own)
 //   Play    one slim strip above the buttons, only while something plays by
 //           itself: the song and its part, what comes next, the autopilot.
-import { $, h, confirmBox } from "./ui.js";
+import { count, $, h, confirmBox } from "./ui.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { needs3d } from "./view3d.js";
@@ -45,7 +45,8 @@ on("snapshot", () => {
 
 // ------------------------------------------------------------------ Set up
 // Each step: how it stands (ok: done / to do / null: nothing to judge), its
-// main job as a button, the rest under its ⋯.  `at` is the page it lives on.
+// main job as a button, the rest under its ⋯.  `at` is the page it lives on; `wait`: to do,
+// but only once there are lights.
 const btn = (label, fn) => [label, fn];
 const toPage = (p) => () => import("./workspaces.js").then((m) => m.usePage(p));
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
@@ -81,7 +82,7 @@ function paintSetup() {
       { at: "lights", title: "Add the lights", status: n ? `${n} light${n > 1 ? "s" : ""} patched` : "no lights yet", ok: n > 0,
         buttons: [btn("Add lights…", lazy("./dialogs.js", "openAddDialog")), btn("Import a plot (MVR)…", lazy("./dialogs.js", "importMvr")),
           btn("Import a patch (CSV)…", lazy("./dialogs.js", "openCsvImport")), btn("Open a QLC+ show…", lazy("./dialogs.js", "importQlc"))] },
-      { at: "lights", title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null,
+      { at: "lights", title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null, wait: !n,
         buttons: [btn("DMX map…", lazy("./fixtures.js", "openDmxMap")), btn("Address them all", async () => {
           if (await confirmBox("Auto-address", "Re-address every light from 1.001 with no gaps or overlaps? Undo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });
         })] }] },
@@ -103,16 +104,16 @@ function paintSetup() {
       { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
         buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./runsby.js", "openAuto", "songs"))] },
       { at: "connect", title: hue.paired ? "Smart lamps and a spare desk" : "A spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
-        status: [hue.paired ? `Hue: ${hue.links} lamp(s)` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: a second computer that takes over if this one stops",
+        status: [hue.paired ? `Hue: ${count(hue.links, "lamp")}` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: a second computer that takes over if this one stops",
         buttons: [hue.paired && btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))].filter(Boolean) }] },
     { name: "The show", page: "cues", steps: [
       { title: "Something to play", status: !cues && !keys ? "no cues or buttons yet"
           : [cues ? `${cues} cue${cues === 1 ? "" : "s"}` : "", keys ? `${keys} button${keys === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and "),
-        ok: n ? cues + keys > 0 : null,
+        ok: n ? cues + keys > 0 : null, wait: !n,
         buttons: [...(n && !(s.presets || []).length ? [btn("Starter looks…", lazy("./starters.js", "openStarters"))] : []), btn("Program a look", toPage("program")), btn("Set up the buttons", toPage("buttons")), btn("Cue lists", toPage("cues")),
           btn("Songs…", lazy("./runsby.js", "openAuto", "songs")), btn("Ask the AI for a show…", lazy("./copilot.js", "openCopilot"))] },
       { title: "Saved", status: s.show_file ? `as “${s.show_file}”, and saved again as you work` : "not saved under a name yet",
-        ok: n ? !!s.show_file : null,
+        ok: n ? !!s.show_file : null, wait: !n,
         buttons: [btn(s.show_file ? "Save now" : "Save the show…", () => import("./dialogs.js").then((m) => m.saveShow(s.show_file || ""))),
           btn("Backups…", lazy("./settings.js", "openSettingsAt", "backup"))] }] },
     { name: "On the day", steps: [

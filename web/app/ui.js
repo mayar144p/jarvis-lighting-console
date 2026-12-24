@@ -1,7 +1,8 @@
 // Small DOM helpers: element builder, toasts, modals, menus, faders.
+import { icon } from "./icons.js";
 
 // replaceChildren(a, cond ? b : null) printed the word "null" into the
-// panel (the FX tab showed it on almost every light): skip null /
+// panel (the Effects tab showed it on almost every light): skip null /
 // undefined / false the way h() does, everywhere at once.
 for (const proto of [Element.prototype, DocumentFragment.prototype]) {
   const raw = proto.replaceChildren;
@@ -36,7 +37,7 @@ export function h(tag, attrs, ...children) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === undefined || v === null || v === false) continue;
     if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
-    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) { if (p.startsWith("--")) el.style.setProperty(p, x); else el.style[p] = x; }
     else if (k === "dataset") Object.assign(el.dataset, v);
     else if (k === "html") el.innerHTML = v;
     else if (v === true) el.setAttribute(k, "");
@@ -51,7 +52,10 @@ export function h(tag, attrs, ...children) {
 
 // ------------------------------------------------------------------ toasts
 /** What the desk did, for people: "4 head(s)" reads "4 lights". */
-export const plain = (text) => String(text).replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n, w) => `${n} ${w === "head" ? "light" : w}${n === "1" ? "" : "s"}`);
+export const plain = (text) => String(text).replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n, w) => `${n} ${w === "head" ? "light" : w}${n === "1" ? "" : "s"}`).replace(/([a-z])\(s\)/gi, "$1s");
+
+/** "1 light", "4 lights". */
+export const count = (n, word) => `${n} ${word}${+n === 1 ? "" : "s"}`;
 
 export function toast(text, kind = "", ms = 2600) {
   text = plain(text);
@@ -61,8 +65,15 @@ export function toast(text, kind = "", ms = 2600) {
   if (same) { clearTimeout(same._t); same._t = setTimeout(() => same.remove(), kind === "bad" ? Math.max(ms, 5000) : ms); return; }
   const t = h("div.toast" + (kind ? "." + kind : ""), text);
   box.append(t);
-  while (box.children.length > 4) box.firstChild.remove();
+  while (box.children.length > 3) box.firstChild.remove();
   t._t = setTimeout(() => t.remove(), kind === "bad" ? Math.max(ms, 5000) : ms);
+}
+
+/** The status bar is on screen and shows the last thing done (topbar.js):
+ *  then an everyday "done" is said there and nowhere else. */
+export function barSays() {
+  const el = $("#st-last");
+  return !!el && !stack.length && !document.body.classList.contains("stage-full") && el.clientWidth > 160;
 }
 
 // ------------------------------------------------------------------ bars
@@ -90,7 +101,7 @@ export function hintBar(key, text, actions = [], { detail = "", kind = "", onClo
   if (!$("#hintbars")) return null;
   const close = () => dropBar(key);
   const el = h("div.hintbar" + (kind ? "." + kind : ""), { role: "status", title: `${text} ${detail}`.trim(), dataset: { key } },
-    h("div.hb-text", h("b", text), detail ? h("span.muted", " " + detail) : null),
+    h("div.hb-text", h("b", text), detail ? h("span.muted", detail) : null),
     h("div.hb-btns", ...actions.map((a) => h("button.btn.small" + (a.primary ? ".primary" : ""), {
       onclick: () => { close(); if (a.run) a.run(); } }, a.label)),
       h("button.icon-x", { "aria-label": "Not now", title: "Not now", onclick: close }, "×")));
@@ -149,7 +160,7 @@ export function confirmBox(title, text, { ok = "OK", danger = false } = {}) {
 }
 
 // A question with its own buttons (the desktop app's "Close Haze?" and
-// "Other computers…" boxes come here instead of the system's grey box).
+// questions come here instead of the system's grey box).
 // Resolves with the index of the pressed button; closing it is `cancel`.
 export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1 } = {}) {
   return new Promise((resolve) => {
@@ -170,10 +181,10 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
   });
 }
 
-export function promptBox(title, label, value = "", { ok = "OK", placeholder = "" } = {}) {
+export function promptBox(title, label, value = "", { ok = "OK", placeholder = "", big = false } = {}) {
   return new Promise((resolve) => {
     let done = false;
-    const input = h("input", { type: "text", value, placeholder, style: { width: "100%" } });
+    const input = h("input" + (big ? ".big-code" : ""), { type: "text", value, placeholder, autocomplete: "off", spellcheck: "false", style: { width: "100%" } });
     const finish = (v) => { if (!done) { done = true; resolve(v); close(); } };
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(input.value.trim()); });
     const close = modal({
@@ -190,48 +201,66 @@ export function promptBox(title, label, value = "", { ok = "OK", placeholder = "
 }
 
 // ------------------------------------------------------------------- menus
-let openMenu = null;
+let openMenu = null, openAnchor = null;
 export function menu(anchor, items) {
+  // (its own button pressed again: it closes)
+  const again = openMenu && openAnchor === anchor;
   if (openMenu) openMenu();
+  if (again) return () => {};
   const box = h("div.menu", { role: "menu" });
-  for (const it of items) {
-    if (it === "-") { box.append(h("hr")); continue; }
-    if (!it) continue;
+  const fill = (list) => { box.replaceChildren(); for (const it of list) add(it); box.scrollTop = 0; };
+  function add(it) {
+    if (it === "-") { box.append(h("hr")); return; }
+    if (!it) return;
+    if (it.head) { box.append(h("h3", it.head)); return; }
+    // a menu inside the menu takes its place, with a way back at the top
+    const go = it.sub ? () => {
+      fill([{ label: it.label.replace(/…$/, ""), back: true, keep: true, run: () => { fill(items); place(); } }, "-", ...it.sub]);
+      place(); const first = box.querySelectorAll("button")[1]; if (first) first.focus({ preventScroll: true });
+    } : null;
     // a short hint (a key, a count) sits at the right; a description goes
     // under the item, where the eye already is
     const long = it.hint && String(it.hint).length > 14;
-    box.append(h("button" + (it.danger ? ".danger" : "") + (long ? ".has-desc" : ""), {
-      role: "menuitem", disabled: it.disabled,
+    box.append(h("button" + (it.danger ? ".danger" : "") + (long ? ".has-desc" : "") + (it.back ? ".mi-back" : "") + (it.sub ? ".mi-sub" : ""), {
+      role: "menuitem", disabled: it.disabled, ...(it.id ? { id: it.id } : {}), ...(it.sub ? { "aria-haspopup": "menu" } : {}),
       onclick: () => {
+        if (go) { go(); return; }
         if (it.keep) { it.run(); if (typeof it.keep === "function") it.keep(); return; }   // a toggle: the menu stays
         close(); it.run();
       },
-    }, long ? h("span.mi", h("span.mi-label", it.label), h("small.mi-desc", it.hint)) : it.label,
+    }, it.icon ? icon(it.icon) : null, it.swatch ? h("i.mi-sw", { style: { "--c": it.swatch } }) : null, long ? h("span.mi", h("span.mi-label", it.label), h("small.mi-desc", it.hint)) : h("span.mi-label", it.label),
     !long && it.hint ? h("small", it.hint) : null));
   }
+  fill(items);
   document.body.append(box);
-  const r = anchor.getBoundingClientRect();
-  const w = box.offsetWidth, ht = box.offsetHeight;
-  // (never over the output column - BLACKOUT stays in reach - unless it was opened there)
-  const rail = document.getElementById("rail"), rr = rail && rail.getClientRects()[0];
-  // (a right-click's anchor is a point, not a button)
-  const inRail = rail && anchor instanceof Node && rail.contains(anchor);
-  const right = rr && !inRail && rr.left > innerWidth / 2 ? rr.left : innerWidth;
-  box.style.left = Math.max(8, Math.min(r.left, right - w - 8)) + "px";
-  box.style.top = (r.bottom + ht + 8 > innerHeight ? Math.max(8, r.top - ht - 4) : r.bottom + 4) + "px";
-  const away = (e) => { if (!box.contains(e.target)) close(); };
+  function place() {
+    const r = anchor.getBoundingClientRect();
+    const w = box.offsetWidth, ht = box.offsetHeight;
+    // (never over the output column - BLACKOUT stays in reach - unless it was opened there)
+    const rail = document.getElementById("rail"), rr = rail && rail.getClientRects()[0];
+    // (a right-click's anchor is a point, not a button)
+    const inRail = rail && anchor instanceof Node && rail.contains(anchor);
+    const right = rr && !inRail && rr.left > innerWidth / 2 ? rr.left : innerWidth;
+    box.style.left = Math.max(8, Math.min(r.left, right - w - 8)) + "px";
+    box.style.top = (r.bottom + ht + 8 > innerHeight ? Math.max(8, r.top - ht - 4) : r.bottom + 4) + "px";
+  }
+  place();
+  const key = anchor instanceof HTMLElement ? anchor : null;
+  const away = (e) => { if (!box.contains(e.target) && !(key && key.contains(e.target))) close(); };
   const esc = (e) => { if (e.key === "Escape") close(); };
   function close() {
     box.remove();
     document.removeEventListener("mousedown", away, true);
     document.removeEventListener("keydown", esc, true);
-    openMenu = null;
+    openMenu = openAnchor = null;
+    if (key) key.removeAttribute("aria-expanded");
   }
+  if (key) key.setAttribute("aria-expanded", "true");
   setTimeout(() => {
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", esc, true);
   });
-  openMenu = close;
+  openMenu = close; openAnchor = anchor;
   return close;
 }
 
@@ -367,6 +396,33 @@ if (typeof addEventListener === "function") {
 export const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
 
 export const byTouch = (e) => (e && e.pointerType === "touch") || performance.now() - lastTouch < 1500;
+
+// A finger's tap is a click - but the browser drops it when another finger is
+// down, or when a fader was let go still moving a moment before.  A tap that
+// got no click is given one: no key of the desk misses a finger.
+const fingers = new Map(), served = new Set();      // finger -> the key it went down on; taps given their click here
+window.addEventListener("pointerdown", (e) => {
+  const key = e.pointerType === "touch" && e.target instanceof Element && e.target.closest("button");
+  if (key) fingers.set(e.pointerId, { key, x: e.clientX, y: e.clientY, t: performance.now() });
+}, true);
+window.addEventListener("pointercancel", (e) => fingers.delete(e.pointerId), true);
+window.addEventListener("pointerup", (e) => {
+  const f = fingers.get(e.pointerId);
+  if (!f || performance.now() - f.t > 500 || Math.hypot(e.clientX - f.x, e.clientY - f.y) > 14) { fingers.delete(e.pointerId); return; }
+  setTimeout(() => {
+    if (fingers.get(e.pointerId) !== f) return;     // (its click came)
+    fingers.delete(e.pointerId);
+    if (!f.key.isConnected || f.key.disabled) return;
+    served.add(e.pointerId);
+    if (served.size > 40) served.delete(served.values().next().value);
+    f.key.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, clientX: e.clientX, clientY: e.clientY, view: window }));
+  }, 60);
+}, true);
+window.addEventListener("click", (e) => {
+  if (!e.isTrusted) return;
+  if (served.delete(e.pointerId)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  fingers.delete(e.pointerId);
+}, true);
 
 /**
  * A show key that acts the moment it is touched (GO, BLACKOUT, Clear, a

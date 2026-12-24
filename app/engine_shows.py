@@ -315,7 +315,7 @@ class ShowMixin:
                 "text": "The desk's autosave couldn't be read (a power cut while it was saving, say), so the desk "
                         "started empty. Nothing was deleted: the file was kept as "
                         f"{self.autosave_path.with_suffix('.broken.json').name} in the data folder. "
-                        "Open a saved show (Show ▾) to carry on."}
+                        "Open a saved show (the show's name, top left) to carry on."}
             return False
         return True
 
@@ -653,8 +653,26 @@ class ShowMixin:
 
     # -- the show files themselves (the menu listed only the first 14, and
     # there was no way to rename, copy or delete one from the desk) -------
+    def _show_holds(self, path, stamp):
+        """What a saved show holds, for the list of shows: how many lights,
+        cues and buttons.  Read once per save of it."""
+        kept = self.__dict__.setdefault("_show_holds_kept", {})
+        if kept.get(path.name, (None,))[0] != stamp:
+            try:
+                d = json.loads(path.read_text(encoding="utf-8"))
+                pbs = d.get("playbacks") or []
+                pbs = pbs.values() if isinstance(pbs, dict) else pbs
+                holds = {"lights": len(d.get("patch") or []),
+                         "cues": sum(len(p.get("stack") or []) for p in pbs if isinstance(p, dict)),
+                         "buttons": len(d.get("quick") or [])}
+            except (OSError, ValueError, TypeError, AttributeError):
+                holds = {}                       # (not readable: the list says nothing about it)
+            kept[path.name] = (stamp, holds)
+        return kept[path.name][1]
+
     def _a_show_files(self, **_):
-        """Every saved show: name, when saved, size, how many earlier versions."""
+        """Every saved show: name, when saved, size, what it holds, how many
+        earlier versions."""
         rows = []
         for name in self._show_names():
             p = self.show_dir / f"{name}.json"
@@ -665,7 +683,7 @@ class ShowMixin:
             vdir = self._versions_dir(name)
             rows.append({"name": name, "saved": int(st.st_mtime), "bytes": st.st_size,
                          "versions": len(list(vdir.glob("*.json"))) if vdir.is_dir() else 0,
-                         "open": name == self.show_file})
+                         "open": name == self.show_file, **self._show_holds(p, st.st_mtime_ns)})
         rows.sort(key=lambda r: -r["saved"])
         return {"shows": rows, "summary": f"{len(rows)} saved show(s)"}
 

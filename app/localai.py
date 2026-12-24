@@ -137,7 +137,7 @@ def _checks_off() -> bool:
         return True
     try:
         from app import updates
-        return bool(updates._load().get("off"))      # (Settings -> Screen: no checks online)
+        return bool(updates._load().get("off"))      # (Settings -> Screen & 3D: no checks online)
     except ImportError:
         return False
 

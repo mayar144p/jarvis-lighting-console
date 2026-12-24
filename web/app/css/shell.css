@@ -97,9 +97,10 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .topbar > * { flex: none; }
 .tb-spacer { flex: 1 1 0; min-width: 8px; }
 .tb-sep { width: 1px; height: calc(20px * var(--ctl)); margin: 0 4px; background: var(--line-strong); flex: none; }
-.brand { display: inline-flex; align-items: center; gap: 8px; height: var(--h); padding-right: 4px; font-weight: 700; letter-spacing: .02em; }
+.brand { display: inline-flex; align-items: center; gap: 8px; height: var(--h); margin-left: -6px; padding: 0 8px 0 6px; border: 0; border-radius: var(--r); background: none; color: var(--text); font-weight: 700; letter-spacing: .02em; }
+.brand:is(:hover, [aria-expanded="true"]), .show-btn[aria-expanded="true"] { background: var(--raised); }
 /* the mark: two lights, their beams crossing in the haze (web/icons/icon.svg) */
-.brand svg { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); color: var(--lit); fill: var(--lit); }
+.brand svg:not(.ic) { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); color: var(--lit); fill: var(--lit); }
 /* a key in the bar: the same face as every key on the desk */
 .tb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -120,7 +121,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .show-btn { max-width: calc(300px * var(--ctl)); background: none; font-size: var(--t-l); font-weight: 600; }
 .show-btn:hover:not(:disabled) { background: var(--raised); }
 .show-name { overflow: hidden; text-overflow: ellipsis; }
-.show-btn .chev { color: var(--text-3); }
+:is(.brand, .show-btn) .chev { flex: none; width: calc(14px * var(--ctl)); height: calc(14px * var(--ctl)); color: var(--text-3); }
 
 /* the bar's keys: a finger's height, their icons drawn clearly */
 .topbar { --h: calc(32px * var(--ctl)); }
@@ -226,16 +227,8 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .nav button.on { background: var(--select); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 var(--lit); }
 .nav-show button { flex-basis: calc(56px * var(--ctl)); font-size: var(--t-s); font-weight: 600; color: var(--text); }
 .nav-gap { flex: 1 1 0; min-height: 6px; }
-/* what belongs to the desk: smaller, two by two, their names on hover */
-.nav-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.nav-tools button { min-height: calc(32px * var(--ctl)); margin: 0; color: var(--text-3); }
-.nav-tools button .ic { width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); }
-.nav-tools button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (min-height: 860px) {
-  body:not(.gig) .nav-tools { display: flex; margin: 0; }
-  body:not(.gig) .nav-tools button { flex-basis: calc(42px * var(--ctl)); margin: 0 6px; }
-  body:not(.gig) .nav-tools button span { position: static; width: auto; height: auto; clip-path: none; }
-}
+/* the 3D view: a window beside the pages, not a page */
+.nav-tools { padding-top: 6px; border-top: 1px solid var(--line); }
 
 /* a page's own head: its name, one line on what it is for, its main keys */
 .page-title { font-size: var(--t-l); font-weight: 600; white-space: nowrap; }
@@ -246,8 +239,6 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .frameless .topbar > * { -webkit-app-region: no-drag; }
 .frameless .topbar > :is(.tb-spacer, .tb-sep) { -webkit-app-region: drag; }
 .mac.frameless .topbar { padding-left: 80px; }
-.desk-menu-btn { margin-left: -6px; padding: 0 6px; border-radius: var(--r); cursor: pointer; }
-.desk-menu-btn:hover, .desk-menu-btn:focus-visible { background: var(--raised); outline: none; }
 .win-ctl { display: flex; align-self: stretch; margin-left: 4px; }
 .win-btn { display: grid; place-items: center; width: calc(44px * var(--ctl)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--text-2); }
 .win-btn svg { width: calc(11px * var(--ctl)); height: calc(11px * var(--ctl)); fill: none; stroke: currentColor; stroke-width: 1.1; }
@@ -274,6 +265,8 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .st-item.bad { color: var(--live-ink); }
 .statusbar .st-grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .statusbar .st-grow.warn { color: var(--blind); }
+/* what was just done: bright, then as quiet as the rest */
+.statusbar .st-grow.new { color: var(--text); }
 .st-conn { display: inline-flex; gap: 4px; }
 .st-chip { height: calc(18px * var(--ctl)); padding: 0 6px; border: 0; border-radius: 3px; background: var(--raised); color: var(--text-2); font-size: var(--t-xs); }
 .st-chip:hover { background: var(--hover); color: var(--text); }
@@ -307,6 +300,9 @@ body.dock-max .work > .programmer { display: none; }
 body.dock-max .work > .dock { flex: 1; height: auto; border-top: 0; }
 /* what the bar over it says: the page's name, or what the tray can show */
 .dock-also { color: var(--text-3); font-size: var(--t-s); }
+/* the line stands between the tabs and a tab's own keys: no keys, no line */
+body.dock-fold .dock-bar > .tb-sep, body[data-bottom="groups"]:not([data-mode="live"]) .dock-bar > .tb-sep, body[data-bottom="faders"]:not(.dock-max) .dock-bar > .tb-sep, body[data-bottom="faders"]:not(:has(#pb-pages:not([hidden]) > *)) .dock-bar > .tb-sep { display: none; }
+body[data-bottom="timeline"]:not(.dock-max, .dock-fold, [data-mode="live"]) .dock-also { display: none; }
 .dock-bar > .page-title { min-width: calc(76px * var(--ctl)); }
 body:not(.dock-max) .dock-bar > .page-title, body[data-mode="live"] .dock-bar > .page-title { display: none; }
 body.dock-max .dock-also, body.dock-max:not([data-mode="live"]) #pb-mode, body.dock-max:not([data-mode="live"]) .dock-bar > .tb-sep { display: none; }
@@ -340,6 +336,9 @@ body[data-page="play"] .modehub .mode-hub-body { flex: none; padding: 0; overflo
 body.dock-max .pb-grip { display: none; }
 .dock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; flex: none; min-width: 0; padding: calc(8px * var(--ctl)) var(--pad); }
 .dock-bar > *, .dock-tools > * { flex: none; }
+/* many pages of buttons: a row of their own, under the tools */
+.dock-bar .qb-pages:has(> button:nth-child(9)) { order: 50; flex: 1 0 100%; }
+@container dock (max-width: 1120px) { .dock-bar .qb-pages:has(> button:nth-child(7)) { order: 50; flex: 1 0 100%; } }
 .dock-tools { display: contents; }
 .dock-bar .grow { flex: 1 1 0; min-width: 0; }
 body[data-mode="live"] #pb-mode [data-mode="groups"] { display: none; }
@@ -372,6 +371,16 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
   body[data-mode="live"] .qb-pages { order: 50; flex: 1 0 100%; }
   .qb-quant > span { display: none; }
 }
+/* the timeline in the tray keeps its keys on one row: icons where they say
+   enough (the Timeline page has them all, with their names) */
+@container dock (max-width: 1140px) {
+  body:not(.dock-max) .tl-snap > span, body:not(.dock-max) :is(#tl-audio, #tl-add) > span { display: none; }
+  body:not(.dock-max) .tl-time { min-width: 0; }
+  body:not(.dock-max):not(.dock-fold)[data-bottom="timeline"] .dock-bar { column-gap: 4px; }
+}
+@container dock (max-width: 900px) {
+  body:not(.dock-max) :is(#tl-zoom-out, #tl-fit, #tl-zoom-in, #tl-play > span) { display: none; }
+}
 @container dock (max-width: 840px) {
   .qb-pages { order: 50; flex: 1 0 100%; }
   .tl-snap > span { display: none; }
@@ -390,7 +399,7 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 .grp-dock { display: none; position: relative; min-height: 0; }
 body[data-bottom="groups"]:not([data-mode="live"]) .dock-body { display: none; }
 body[data-bottom="groups"]:not([data-mode="live"]) .grp-dock { display: flex; flex: 1; }
-body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, calc(150px * var(--ctl))); border-top: 1px solid var(--line); }
+body[data-mode="live"] .grp-dock { display: flex; flex: none; height: var(--strip-h, clamp(calc(120px * var(--ctl)), 16.7vh, calc(180px * var(--ctl)))); border-top: 1px solid var(--line); }
 body[data-mode="live"] .grp-dock.none { display: none; }
 body[data-mode="live"] .grp-dock.folded { height: calc(12px * var(--ctl)); }
 .grp-dock.folded .grp-masters { display: none; }
@@ -406,10 +415,9 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 .grp-masters.more-l.more-r { mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent); }
 /* one group: its name on its colour, the fader in its colour, the level and how many lights */
 /* (the cards share the width: up to six are a fader with the group's lights
-   beside it, a dozen a slimmer one, and twenty a desk's channel strips - the
-   name, the fader and the level stay, the picture gives way first.  Only past
-   that does the strip scroll) */
-.master.grp { flex: 1 1 0; min-width: calc(58px * var(--ctl)); max-width: calc(340px * var(--ctl)); container: grp / inline-size; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+   beside it, a dozen a slimmer one with the name on two lines; past that the
+   strip scrolls - the fader always has the whole height to travel) */
+.master.grp { flex: 1 1 0; min-width: calc(116px * var(--ctl)); max-width: calc(340px * var(--ctl)); container: grp / inline-size; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
 .m-card { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); gap: 0 calc(10px * var(--ctl)); height: 100%; padding: 8px; }
 .master.grp .vfader { grid-row: 1 / 3; width: calc(46px * var(--ctl)); height: auto; }
 .master.grp .m-pic { min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--r-s); background: var(--well); }
@@ -427,16 +435,14 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
   .master.grp .m-name { font-size: var(--t); }
   .master.grp .m-num { flex-basis: 100%; }
 }
-/* a dozen and more: a channel strip - the lights as dots, the fader, the
-   level, the name on its colour */
-@container grp (max-width: 124px) {
-  .m-card { display: flex; flex-direction: column; gap: 6px; padding: 5px; }
-  .master.grp .m-pic { order: -1; flex: none; width: 100%; height: calc(24px * var(--ctl)); }
-  .master.grp .vfader { flex: 1; width: min(100%, calc(46px * var(--ctl))); min-height: 0; align-self: center; }
-  .master.grp .m-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 3px; padding: 0; text-align: center; }
-  .master.grp .m-num { order: -1; flex: none; font-size: var(--t-l); }
-  .master.grp .m-num i, .master.grp .m-colour { display: none; }
-  .master.grp .m-name { flex: none; padding-top: 3px; box-shadow: inset 0 2px var(--c); font-size: var(--t-s); }
+/* a dozen and more: the whole name on two lines, no colour square (its fader has it) */
+@container grp (max-width: 150px) {
+  .m-card { gap: 0 7px; padding: 6px; }
+  .master.grp .vfader { width: calc(36px * var(--ctl)); }
+  .master.grp .m-foot { padding-top: 5px; box-shadow: none; }
+  .master.grp .m-colour { display: none; }
+  .master.grp .m-name { flex: 1 0 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: var(--t-s); line-height: 1.15; }
+  .master.grp .m-num { font-size: var(--t-l); }
 }
 
 /* ----------------------------------------------------------- master rail */
@@ -492,14 +498,14 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 /* the dock on the whole window, with the master */
 [data-window="playbacks"] .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
 [data-window="playbacks"] .workspace > .side { display: none; }
-[data-window="playbacks"] .work > :not(.dock) { display: none; }
+html[data-window="playbacks"] body .work > :not(.dock) { display: none; }
 [data-window="playbacks"] .work > .dock { display: flex; flex: 1; height: auto; border-top: 0; }
 [data-window="playbacks"] .pb-grip { display: none; }
 
 :root[data-motion="reduced"] :is(.ws-grip, .pb-grip, .grp-grip)::after { transition: none; }
 
 /* ---------------------------------------------------------- Show dark */
-/* (Settings -> Screen) dims the desk to red - but the controls that say
+/* (Settings -> Screen & 3D) dims the desk to red - but the controls that say
    how things stand keep their own colours (Live red, Blind amber, GO green,
    BLACKOUT, Kill FX): at a show is when they matter.  A filter reaches
    everything inside, so it goes on the parts around them.  The programmer
@@ -509,10 +515,23 @@ body[data-mode="live"] .grp-dock.folded .grp-grip { top: 0; bottom: 0; height: a
 .pb-strip .pb > :not(.pb-btns), .pb-btns > :not(.go), .qb > :not(.pb-mini), .pbm > :not(.pbm-btns) { filter: var(--panel-filter, none); }
 :root[data-theme="showdark"] body { background: var(--black); }
 
-#lock-label { display: none; }
 #out-sub { white-space: nowrap; }
 #err-count { font-weight: 700; font-variant-numeric: tabular-nums; }
-body[data-lock="locked"] :is(#programmer, #fixtures-panel) { position: relative; }
-body[data-lock="locked"] :is(#programmer, #fixtures-panel) > * { opacity: .45; pointer-events: none; }
-body[data-lock="locked"] :is(#programmer, #fixtures-panel)::after { content: "Locked: playing only - GO, faders, buttons and blackout work. The lock at the top → Design to change things."; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(80%, 360px); z-index: 5; text-align: center; padding: 12px 14px; border-radius: var(--r); background: var(--raised); border: 1px solid var(--live); color: var(--text); font-weight: 600; font-size: var(--t); }
+/* the show locked (topbar.js): one quiet strip over the page says so, and
+   what can't be used now is dimmed (its "not-allowed" is also what tells
+   topbar.js to answer a press on it with the strip) */
+.lock-strip { display: flex; align-items: center; gap: 10px; flex: none; min-height: calc(40px * var(--ctl)); padding: 4px 6px 4px var(--pad); border-bottom: 1px solid var(--line); background: var(--base); color: var(--text-2); }
+.lock-strip[hidden] { display: none; }
+.lock-strip b { margin-right: 4px; color: var(--text); font-weight: 600; }
+.lock-strip > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lock-strip > .ic { flex: none; width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); color: var(--blind); }
+.lock-strip[data-lock="locked"] > .ic { color: var(--live-ink); }
+.lock-strip.ask { animation: lock-ask .7s ease-out; }
+@keyframes lock-ask { 0%, 60% { background: var(--hover); box-shadow: inset 3px 0 0 var(--lit); } }
+body[data-lock="locked"] :is(#programmer, #fixtures-panel) { cursor: not-allowed; }
+body[data-lock="locked"] :is(#programmer, #fixtures-panel) > :not(.ws-grip) { opacity: .45; pointer-events: none; }
+body:is([data-lock="locked"], [data-lock="operate"]) :is(#prog-record, #prog-update, #group-btn, #add-btn, #add-btn-2, #sel-group,
+  .pb-rec, .cl-head :is(.btn.primary, .cl-name, .cl-modes button), .cue-name, .cue-secs input, .cue-then select,
+  .qb-newpage, #qb-suggest, #qb-pages-btn, #qb-layout, #qb-colrow, #tl-length, #tl-audio, #tl-add, .tl-way .btn,
+  .su-head > .btn:nth-of-type(-n+3), .rm-side button) { opacity: .45; cursor: not-allowed; }
 .cmd-group { position: relative; }

@@ -8,7 +8,7 @@
 //                     there again (pointed again nearby, the area grows)
 //   Stay in a zone  - these lights' beams stay in the zones picked, whatever
 //                     they play (cues, palettes, effects, roams)
-import { h, modal, toast } from "./ui.js";
+import { count, h, modal, toast } from "./ui.js";
 import { run, select } from "./actions.js";
 import { state, patch, selected, on } from "./store.js";
 import { ZONE_KINDS } from "./venuepanel.js";
@@ -23,7 +23,7 @@ const s = (tag, attrs = {}, ...kids) => { const el = document.createElementNS(NS
 // top, the back of the room at the bottom, left and right as you look at the
 // DJ from the dance floor (the audience's view - the 3D's Front view)
 function roomSides(x0, z0, W, D, M) {
-  const f = Math.max(0.45, Math.max(W, D) * 0.03);
+  const f = Math.max(0.5, Math.max(W, D) * 0.034);
   const t = (x, y, s, rot = 0) => `<text x="${x}" y="${y}" class="side-txt" font-size="${f}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${s}</text>`;
   return t(x0 + W / 2, z0 - M * 0.35, "DJ / stage end") + t(x0 + W / 2, z0 + D + M * 0.7, "back of the room")
     + t(x0 - M * 0.4, z0 + D / 2, "left", -90) + t(x0 + W + M * 0.4, z0 + D / 2, "right", 90);
@@ -64,7 +64,7 @@ export function openRoomTeach(tab = "zone") {
     whereT = setTimeout(async () => {
       const r = await run("beam_spot", { head: light }, { silentError: true });
       spot = r.ok ? { x: r.x, z: r.z, in_room: r.in_room } : null;
-      spotText.textContent = spot ? `The beam lands at ${spot.x}, ${spot.z} m${spot.in_room ? "" : " - outside the room drawn (a wall?)"}` : (r.error || "");
+      spotText.textContent = spot ? spot.in_room ? "The white dot is where the beam lands." : "The beam lands outside the room drawn. On a wall?" : (r.error || "");
       draw();
     }, 250);
   };
@@ -94,6 +94,9 @@ export function openRoomTeach(tab = "zone") {
     g.append(sides);
     for (const z of v.zones || []) {
       g.append(s("polygon", { points: zoneOutline(z, room).map(([a, b]) => `${a},${b}`).join(" "), class: "tp-zone" + (z.kind === "keepout" ? " keepout" : "") }, s("title", {}, z.name || z.kind)));
+      const o = zoneOutline(z, room), t = s("text", { x: o.reduce((n, q) => n + q[0], 0) / o.length, y: o.reduce((n, q) => n + q[1], 0) / o.length, "font-size": u * 1.9, class: "ww-zt" });
+      t.textContent = z.name || z.kind;
+      g.append(t);
     }
     if (corners.length > 1) g.append(s("polygon", { points: corners.map((c) => `${c.x},${c.z}`).join(" "), class: "tp-new" }));
     corners.forEach((c, k) => g.append(s("circle", { cx: c.x, cy: c.z, r: u * 0.9, class: "tp-corner" }), s("text", { x: c.x + u, y: c.z - u, "font-size": u * 2.2, class: "tp-n" }, String(k + 1))));
@@ -111,9 +114,9 @@ export function openRoomTeach(tab = "zone") {
       kindSel.value = kind;
       kindSel.addEventListener("change", () => { kind = kindSel.value; });
       const name = h("input", { type: "text", placeholder: "its name (optional)" });
-      const fit = outside().length ? h("p.small.warn-text", `${outside().length} corner(s) are outside the room drawn - the room is bigger than the desk thinks. `,
+      const fit = outside().length ? h("p.small.warn-text", `${count(outside().length, "corner")} are outside the room drawn - the room is bigger than the desk thinks. `,
         h("button.btn.small", { onclick: async () => { await run("room_fit", { points: corners.map((c) => [c.x, c.z]) }, { toast: true }); corners = corners.map((c) => ({ ...c, in_room: true })); show("zone"); } }, "Make the room fit")) : null;
-      return [h("p.small", "Point the light at each corner of the area in turn (the dance floor, the bar...) and add it. Three corners or more, in order round the edge."),
+      return [h("p.small", "Point the light at each corner of the area and add it: three or more, in order round the edge."),
         h("div.lineup-row", kindSel, name),
         h("div.lineup-big",
           h("button.btn.primary.lineup-go", { onclick: () => {
@@ -131,7 +134,7 @@ export function openRoomTeach(tab = "zone") {
     },
     keepout: () => {
       const list = (venue().zones || []).filter((z) => z.kind === "keepout");
-      return [h("p.small", "Point the light at what a beam must never hit - a wall, a mirror, the bar staff, the DJ's eyes - and press Not here. Pointed again near it, the area grows. Every light keeps off it, whatever it plays."),
+      return [h("p.small", "Point the light at what no beam may hit: a mirror, the bar staff, the DJ's eyes. Then press Not here. Point near it again and the area grows."),
         h("div.lineup-big", h("button.btn.primary.lineup-go.danger-go", { onclick: async () => {
           const r = await run("keep_out_here", { head: light }, { toast: true });
           if (r.ok) setTimeout(() => show("keepout"), 300);
@@ -146,7 +149,7 @@ export function openRoomTeach(tab = "zone") {
       if (!pickL.size) all.forEach((x) => pickL.add(x.head_no));
       const pickZ = new Set([zones[0].id]);
       const chip = (set, key, label, title) => { const b = h("button.chip" + (set.has(key) ? ".on" : ""), { title, onclick: () => { set.has(key) ? set.delete(key) : set.add(key); b.classList.toggle("on", set.has(key)); } }, label); return b; };
-      return [h("p.small", "These lights' beams stay inside the zones picked - cues, palettes, effects and roams included. (The keep-out zones hold for every light anyway.)"),
+      return [h("p.small", "These lights' beams stay inside the zones picked, whatever plays."),
         h("div.small.muted", "Lights"), h("div.lineup-chips", ...all.map((x) => chip(pickL, x.head_no, (x.stay && x.stay.length ? "⌂ " : "") + (x.name || x.head_no), x.stay && x.stay.length ? "stays in a zone now" : ""))),
         h("div.small.muted", "Stay in"), h("div.lineup-chips", ...zones.map((z) => chip(pickZ, z.id, z.name || z.kind))),
         h("div.row-btns",
@@ -160,18 +163,15 @@ export function openRoomTeach(tab = "zone") {
     for (const b of tabs.children) b.classList.toggle("on", b.dataset.k === k);
     pane.replaceChildren(...panes[k]().filter(Boolean));
   };
-  for (const [k, label] of [["zone", "Mark out a zone"], ["keepout", "Not here (keep out)"], ["stay", "Keep lights in a zone"]]) {
+  for (const [k, label] of [["zone", "Mark out a zone"], ["keepout", "Not here"], ["stay", "Keep lights in"]]) {
     tabs.append(h("button", { dataset: { k }, onclick: () => show(k) }, label));
   }
   const off = on("snapshot", () => draw());
   const close = modal({
     title: "Teach the room by pointing", wide: true,
     body: h("div.teach",
-      h("div.lineup-row", h("span.k", "Light"), lightSel, lined),
-      tabs,
-      h("div.teach-cols",
-        h("div.teach-left", pad, spotText, plan),
-        pane)),
+      h("div.teach-map", plan, spotText),
+      h("div.teach-side", h("label.field", h("span", "The light that points"), lightSel), lined, tabs, pane, pad)),
     foot: [h("span.muted.small.grow", "Point a matched light: where its beam lands is where the desk puts it."), h("button.btn", { onclick: () => close() }, "Close")],
     onClose: () => { if (typeof off === "function") off(); run("highlight", { state: false }, { silentError: true }); },
   });

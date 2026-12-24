@@ -4,10 +4,10 @@
 // its colour, a beam its gobo); tap one and the selection takes it; it is
 // lit while the selected lights hold it; right-click to update, rename or
 // delete.  Nothing to arrange: each pool has its place.
-import { rigThumb } from "./rigthumb.js";
+import { lookThumb, rigThumb } from "./rigthumb.js";
 import { state, selected, patch } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, toast, promptBox } from "./ui.js";
+import { $, h, menu, modal, toast, promptBox } from "./ui.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { goboIcon } from "./goboicon.js";
 
@@ -87,7 +87,12 @@ export function paletteSwatch(kind, p) {
  *  is pink beside Magenta, and UV violet beside Blue.  null when it holds
  *  no mix (a colour wheel's step only: its stored colour stands). */
 export function mixedHex(v) {
-  if (!["red", "green", "blue"].some((r) => typeof v[r] === "number")) return null;
+  if (!["red", "green", "blue"].some((r) => typeof v[r] === "number")) {
+    // (cyan, magenta and yellow flags: the colour they leave)
+    const cmy = ["cyan", "magenta", "yellow"];
+    return !cmy.some((r) => typeof v[r] === "number") ? null
+      : "#" + cmy.map((r) => (255 - Math.max(0, Math.min(255, +v[r] || 0))).toString(16).padStart(2, "0")).join("");
+  }
   const n = (r) => Math.max(0, Math.min(255, +v[r] || 0));
   const w = n("white"), a = n("amber"), u = n("uv");
   const rgb = [n("red") + w + a + u * 0.35, n("green") + w + a * 0.7, n("blue") + w + u];
@@ -105,26 +110,38 @@ const noOffer = () => { try { return JSON.parse(localStorage.getItem("haze.dvNoO
 const setNoOffer = (v) => { try { localStorage.setItem("haze.dvNoOffer", JSON.stringify(v)); } catch (e) { /* private window */ } };
 
 function paletteMenu(anchor, kind, p) {
-  menu(anchor, [
-    { label: "Update from the programmer", hint: "the cues that use it follow", run: () => {
+  menu(anchor, [{ head: p.name },
+    { label: "Update to what the lights do now", hint: "the cues that use it follow", run: () => {
       if (!selected().length) { toast("Select the lights and set them first"); return; }
       changeSaved(kind, p.n, p.name, () => run("record_palette", { kind, palette: p.n, name: p.name }, { toast: true }));
     } },
-    { label: "Rename…", run: async () => { const name = await promptBox("Rename palette", "Name", p.name, { ok: "Rename" }); if (name) run("palette_edit", { kind, palette: p.n, name }, { toast: true }); } },
+    { label: "Rename…", run: async () => { const name = await promptBox(`Rename this ${kind}`, "Name", p.name, { ok: "Rename" }); if (name) run("palette_edit", { kind, palette: p.n, name }, { toast: true }); } },
     usedItem(kind, p.n, p.name),
     "-",
     { label: "Delete…", danger: true, run: () => deleteSaved(kind, p.n, p.name, () => run("palette_edit", { kind, palette: p.n, delete: true }, { toast: true })) },
   ]);
 }
 
-/** Save the selection's colour, position or beam as a palette (Save…). */
+/** Save the selection's colour, position or beam by name (Save…). */
 export async function savePalette(kind) {
   if (!selected().length) { toast("Select lights and set them first"); return; }
-  const name = await promptBox(`Save a ${kind} palette`, "Name", "", { ok: "Save" });
-  if (name) run("record_palette", { kind, name }, { toast: true });
+  // what goes in, as it looks now
+  const heads = selected(), rows = heads.map((n) => ({ n, ...(state.looks[n] || {}) }));
+  const pic = kind === "beam" ? null : lookThumb(rows.map((x) => [x.n, 1, kind === "colour" ? x.hex || "#ffffff" : "#ffffff", x.pan, x.tilt]));
+  const name = h("input", { type: "text", placeholder: { colour: "e.g. Deep blue", position: "e.g. On the crowd", beam: "e.g. Tight" }[kind] || "" });
+  const save = async () => {
+    if (!name.value.trim()) { name.focus(); return; }
+    const r = await run("record_palette", { kind, name: name.value.trim() }, { toast: true });
+    if (r.ok) close();
+  };
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  const close = modal({ title: `Save this ${kind}`,
+    body: h("div.svp", pic, h("p.muted.small", `Of the ${heads.length} light${heads.length === 1 ? "" : "s"} selected. Change it later and every cue that uses it follows.`), h("label.field", h("span", "Name"), name)),
+    foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: save }, "Save")] });
+  setTimeout(() => name.focus(), 30);
 }
 
-/** A palette's tile, the same wherever it shows (the Palettes pools, the
+/** A palette's tile, the same wherever it shows (the Saved pools, the
  *  Colour, Position and Beam tabs): its colour or gobo, its number and name;
  *  lit while the selected lights hold it (a tap takes it off), faded when
  *  they can't take it; right-click: update, rename, delete. */
@@ -134,7 +151,7 @@ export function paletteTile(kind, p) {
   const per = p.per ? " (each light keeps its own)" : "";
   return h("button.pool-tile" + (on ? ".on" : "") + (fits === false ? ".na" : ""), {
     type: "button", dataset: { kind, peek: JSON.stringify({ palette: p.n, kind }) }, "aria-pressed": String(on),
-    title: fits === false ? `${p.name}${per}: the selected lights can't take it (${p.per ? "it was recorded on other lights" : "they don't have its channels"}) · right-click for more`
+    title: fits === false ? `${p.name}${per}: the selected lights can't take it (${p.per ? "it was saved on other lights" : "they have nothing it could change"}) · right-click for more`
       : on ? `${p.name}${per}: on the selected lights - tap to take it off · right-click for more`
         : `${p.name}${per}: tap to put it on the selected lights · right-click for more`,
     onclick: () => {

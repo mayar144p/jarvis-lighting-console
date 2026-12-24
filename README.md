@@ -52,12 +52,12 @@ opens its download page. The installer below needs none of it.
 Then:
 
 1. **Set up:** add your lights, shape the room, connect the output.
-   The Set up screen walks you through it in order.
-2. **Program:** select lights, pick palettes, record cues and buttons.
-3. **Live:** press GO, play buttons, ride the faders.
+   The Checklist walks you through it in order.
+2. **Build:** select lights, pick palettes, record cues and buttons.
+3. **Play:** press GO, play buttons, ride the faders.
 
 Haze starts **blind**: everything is worked out and counted, but nothing
-leaves the computer. Press **Go live…** in the top bar when the rig is
+leaves the computer. Press **Go live…** (top right) when the rig is
 connected.
 
 ### Install it on another computer
@@ -105,16 +105,16 @@ common requests with its own offline rules.
 
 ## More screens, more places
 
-**Show mode** (Desk menu, Ctrl+Shift+S) puts each part of the desk in its
-own window: the 3D view full screen on a second monitor, the programmer on
-one screen, the playbacks on a touch screen. Each window remembers where it
-was.
+**HAZE → Screens…** (the desktop app) draws your monitors as they stand:
+press one and choose what it shows, the whole desk, programming, playing
+(good on a touch screen), the 3D view or nothing. **Spread it out for me**
+does it in one press. On one monitor, the 3D can float in front of the desk.
 
-**Phones, tablets and other computers:** Desk → **Other computers, phones
-and tablets…** → **Allow**. Open the address it shows on the other device
-and type the pairing code once. A computer gets the whole desk;
-`/?window=playbacks` gives a phone just the faders and buttons. If the page
-never loads, the same dialog can let Haze through Windows Firewall.
+**Phones, tablets and other computers:** HAZE → **Phones and other
+computers…**, and switch it on. Scan the QR code with a phone or tablet: it
+plays the show, with nothing to type. On another computer, open the address
+shown there and type the code once: it gets the whole desk. If the page never
+loads, press **Let Haze through…** in the same window (Windows Firewall).
 
 **From another country:** run Haze on the computer with the lights and
 open it from yours over **Tailscale** (free). Only your button presses
@@ -122,7 +122,7 @@ travel; fades, effects and the timeline run next to the lights, so the
 light stays smooth. Never open the desk's port on your router to the
 internet.
 
-**USB DMX:** Settings → Output → **A USB DMX box**. Enttec DMX USB Pro and
+**USB DMX:** Connect → Output → **A USB DMX box**. Enttec DMX USB Pro and
 compatible boxes, and Open DMX / FTDI boxes (on Windows, tick "Load VCP" for
 the box in Device Manager so it shows up as a COM port). One box is one
 universe.
@@ -192,20 +192,21 @@ hold your AI key.
 
 ## When something's wrong
 
-- **Lights don't respond:** check the top bar says **LIVE**, then
-  Settings → Output: pick the node's address and read the network check (it
-  says when this computer isn't on the node's network). **Diagnose** in the
-  copilot checks the rest.
-- **A playback does nothing:** Diagnose lists cues that point at lights no
-  longer patched.
+- **Lights don't respond:** check it says **Live** at the top right, then
+  Connect → Output: pick the node's address and read the network check (it
+  says when this computer isn't on the node's network). **Check the
+  show…**, under the show's name, checks the rest.
+- **A playback does nothing:** **Check the show…** lists cues and buttons
+  that point at lights no longer patched.
 - **The copilot says offline:** add an AI in Settings → AI. The offline
   rules still handle common requests.
 - **The offline AI's first answer is slow:** it's loading (up to a
   minute); after 10 idle minutes it unloads to free the graphics card.
 - **"Unauthorised" or "unexpected Host header":** the desk is protected
   with a code, or was opened by a network name. Use the pairing code from
-  Desk → Other computers, or open it as `localhost`.
-- **GDTF Share says "not signed in":** press **Sign in** in Add lights, or
+  HAZE → Phones and other computers, or open it as `localhost`.
+- **GDTF Share says "not signed in":** press **Also search GDTF Share** in Add
+  lights, or
   put `GDTF_SHARE_USER` and `GDTF_SHARE_PASSWORD` in `.env`.
 - **Haze froze:** it writes a report to `freeze_reports` in its data folder.
   Send that with a bug report.
@@ -213,7 +214,7 @@ hold your AI key.
 ## Reporting a bug
 
 The quickest way: right-click the light → **Report a problem with this
-light…**, or **Help → Report a bug**. Haze packs the screenshot, the light's
+light…**, or **HAZE → Report a bug…**. Haze packs the screenshot, the light's
 DMX and the show for you.
 
 Or open **Issues → New issue** and pick **Problem with a light**,

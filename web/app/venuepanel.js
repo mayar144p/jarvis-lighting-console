@@ -1,6 +1,7 @@
 // Arrange: what its side panel holds (arrangepanel.js) - Add, Draw, Room and
 // the settings of whatever is picked - and the floor-plan upload with its
 // two-point scale.  Every change is one engine action, so Undo takes it back.
+import { cards, venuePic } from "./winparts.js";
 import { openRoomDialog } from "./roomdialog.js";
 import { VenueEditor } from "/js/stage/editor.js";
 import { outlineOf } from "/js/stage/venue.js";
@@ -11,7 +12,7 @@ import { pickNdiSource } from "./ndipick.js";
 import { hasExtra } from "./extras.js";
 import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
+import { count, $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
 import { sheet, showTab, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { openPlotCheck, openSetup, openVenueSettings } from "./plotcheck.js";
@@ -1167,7 +1168,7 @@ function venueTools(btn) {
     booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
     truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => showTab("add"),
     rigging: () => import("./rigdialog.js").then((m) => m.openRigShapes()),
-    lights: () => { toPlan(); hint("Drag lights from the fixture list onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
+    lights: () => { toPlan(); hint("Drag lights from the list of lights onto a truss in the plan. Drag them in the plan to move them; arrow keys nudge."); },
     check: () => openPlotCheck(stage, editor), save: saveVenue,
   };
 }
@@ -1197,7 +1198,7 @@ function paintRoom(box) {
     h("h3", "My venues"),
     ...list.map((x) => h("div.arr-venue",
       h("button.arr-link", { type: "button", title: `Open ${x.name}`, onclick: () => openVenue(x) }, h("b", x.name),
-        h("span", `${x.shape === "custom" ? "custom shape" : "rectangle"} · ${x.rigging} rigging · ${x.lights} light${x.lights === 1 ? "" : "s"}`)),
+        h("span", venueSays(x))),
       h("button.icon-x", { type: "button", title: `Delete ${x.name}`, "aria-label": `Delete ${x.name}`, onclick: async () => {
         if (await confirmBox("Delete venue", `Delete the saved venue “${x.name}”? The show you have open is not changed.`, { ok: "Delete", danger: true })) {
           run("venue_delete", { name: x.name }, { toast: true });
@@ -1278,13 +1279,10 @@ export function openWhichWay() {
   const close = sheet({
     title: "Which way round is the room?",
     body: h("div.ww",
-      h("div.ww-left", svg, h("p.muted.small", "The room from above. The dot is the DJ, the line the way the DJ faces (towards the crowd).")),
-      h("div.ww-right",
-        h("p.small", "Where is the DJ? Everything that goes by it turns with it: the 3D floor's DJ / back / left / right, the Position tab's map and spots, left and right when you match the real room."),
-        h("div.field", h("span", "The DJ is at the"), h("div.chip-row", ...[["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"]]
-          .map(([k, l]) => h("button.chip", { onclick: () => side(k) }, `${l} of the plan`)))),
-        h("div.field", h("span", "Or on the plan"), modeRow),
-        h("button.btn.small.ghost", { title: "From the DJ booth, a DJ zone or the stage, and the dance floor", onclick: async () => { await run("venue_orient", { clear: "all" }, { toast: true }); draw(); } }, "Back to what the desk works out"))),
+      h("p.small", "Where is the DJ? Left, right, front and back go by it everywhere: the 3D, the Position tab, matching the real room."),
+      h("div.ww-map", ...[["top", "The DJ is at this end"], ["left", "The DJ is on this side"], ["right", "The DJ is on this side"], ["bottom", "The DJ is at this end"]].map(([k, l]) =>
+        h(`button.ww-side.${k}`, { type: "button", title: `The DJ is at the ${k} of the plan`, onclick: () => side(k) }, l)), svg),
+      h("div.ww-foot", modeRow, h("button.btn.small.ghost", { title: "From the DJ booth, a DJ zone or the stage, and the dance floor", onclick: async () => { await run("venue_orient", { clear: "all" }, { toast: true }); draw(); } }, "Work it out for me"))),
     foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
 }
@@ -1295,22 +1293,24 @@ async function saveVenue() {
   if (!name) return;
   const lights = (state.snap && state.snap.patch || []).length;
   const withLights = lights ? await confirmBox("Save the lights too?",
-    `Keep the ${lights} light(s) hung in ${name} - their addresses and positions - with the venue? (Choose Cancel to save just the room and rigging.)`,
+    `Keep the ${count(lights, "light")} hung in ${name} - their addresses and positions - with the venue? (Choose Cancel to save just the room and rigging.)`,
     { ok: "Save with lights" }) : false;
   run("venue_save", { name, lights: withLights }, { toast: true });
 }
 
-function openVenue(v) {
+const venueSays = (v) => [v.size && v.size[0] ? `${Math.round(v.size[0] * 10) / 10} × ${Math.round(v.size[1] * 10) / 10} m` : "", v.lights ? `${v.lights} light${v.lights === 1 ? "" : "s"}` : "no lights saved"].filter(Boolean).join(" · ");
+
+export function openVenue(v) {
+  let how = "both";
   const close = modal({
     title: `Open ${v.name}`,
-    body: h("p", { style: { margin: 0 } }, v.lights
-      ? `${v.name} was saved with ${v.lights} light(s). Open the room and its lights (replaces your patch), or just the room and rigging?`
-      : `Replace this room, rigging and zones with ${v.name}? Your lights stay as they are.`),
+    body: h("div.small-win", venuePic(v),
+      v.lights ? cards("What to open", [["both", "bulb", "Room and its lights", `The ${v.lights === 1 ? "light" : `${v.lights} lights`} saved with it take the place of yours`],
+        ["room", "plot", "The room only", "Room and trusses; your lights stay as they are"]], how, (k) => { how = k; })
+        : h("p", "It takes the place of this room, its trusses and areas. Your lights stay as they are.")),
     foot: [
       h("button.btn", { onclick: () => close() }, "Cancel"),
-      v.lights ? h("button.btn", { onclick: () => { run("venue_open", { name: v.name, lights: false }, { toast: true }); close(); } }, "Room only") : null,
-      h("button.btn.primary", { onclick: () => { run("venue_open", { name: v.name, lights: true }, { toast: true }); close(); } },
-        v.lights ? "Room and lights" : "Open"),
+      h("button.btn.primary", { onclick: () => { run("venue_open", { name: v.name, lights: how === "both" }, { toast: true }); close(); } }, "Open"),
     ],
   });
 }
@@ -1325,16 +1325,20 @@ function venuePicker() {
     if (sessionStorage.getItem("haze.venuepick")) return true;
     sessionStorage.setItem("haze.venuepick", "1");
   } catch (e) { /* ask anyway */ }
+  venueList();
+  return true;
+}
+/** The saved venues to pick from, each as its plan. */
+export function venueList() {
+  const list = venues();
   const close = modal({
-    title: "Where are you playing tonight?",
+    title: "Where are you playing tonight?", wide: true,
     body: h("div.vp-list",
       ...list.map((v) => h("button.vp-item", { onclick: () => { close(); openVenue(v); } },
-        h("b", v.name),
-        h("small", `${v.shape === "custom" ? "custom shape" : "rectangle"} · ${v.rigging} rigging · ${v.lights} light(s)`)))),
+        venuePic(v), h("b", v.name), h("small", venueSays(v))))),
     foot: [h("button.btn", { onclick: () => { close(); openRoomDialog(); } }, "Make a new room…"), h("span.grow"),
       h("button.btn", { onclick: () => close() }, "Start empty")],
   });
-  return true;
 }
 
 export function setArranging(on) {

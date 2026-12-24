@@ -138,7 +138,7 @@ const STEPS = [
   { t: "The room", d: "Choose a ready-made room by its picture, draw the walls by clicking the corners (type a length for an exact wall, R for rounded corners), trace a floor plan (a picture, PDF or DXF), or bring in a 3D model of the room (SketchUp's .dae, .glb, .obj, .stl)." },
   { t: "Stage and DJ", d: "Put in the stage deck and the DJ booth, then say which way round the room is: where the DJ stands and which way the crowd is." },
   { t: "Rigging", d: "Draw the trusses and pipes (two clicks, at their height), use the rigging library for frames and circles, or drop in a pod you saved." },
-  { t: "Lights", d: "Drag lights from the fixture list onto a truss in the plan: they hang along it 50 cm apart. Drag them in the plan to move them; arrow keys nudge." },
+  { t: "Lights", d: "Drag lights from the list of lights onto a truss in the plan: they hang along it 50 cm apart. Drag them in the plan to move them; arrow keys nudge." },
   { t: "Check", d: "Look for lights outside the room or not hung, trusses too low over the stage, and lights pointing into walls." },
 ];
 

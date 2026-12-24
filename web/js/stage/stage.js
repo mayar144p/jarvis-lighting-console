@@ -1497,7 +1497,7 @@ export class Stage {
       const at = this.proj === "front" ? `x ${lead.x.toFixed(2)}  ·  height ${lead.y.toFixed(2)} m`
         : this.proj === "side" ? `z ${lead.z.toFixed(2)}  ·  height ${lead.y.toFixed(2)} m`
           : `x ${lead.x.toFixed(2)}  ·  z ${lead.z.toFixed(2)} m`;
-      t.textContent = `${n > 1 ? n + " lights" : "#" + d.lead.head}   ${at}`
+      t.textContent = `${n > 1 ? n + " lights" : "Light " + d.lead.head}   ${at}`
         + (d.snap ? `   →  on ${d.snap.rig.name || d.snap.rig.id}` : "");
       t.style.display = "";
       t.style.left = `${ev.clientX - r.left + 14}px`;
@@ -2663,7 +2663,7 @@ export class Stage {
     this._hazeBusy = n > 0 || hazers.some((h) => h.out > 0.01);
   }
 
-  /** The 3D out as NDI (the desktop app, Settings -> Video): the picture
+  /** The 3D out as NDI (the desktop app, Connect -> Video (NDI)): the picture
    *  just drawn, cropped to the output's shape, at its size and rate.  The
    *  labels are on the page, not in the picture, so they don't go out. */
   _ndiSend(now) {
@@ -3486,8 +3486,10 @@ export class Stage {
     const p = this._v2;
     // tags that would sit on top of one another are dropped (the hovered
     // light's always wins): a pile of overlapping names reads as nothing
+    // (on a plot a number that would touch another goes a line lower, or
+    // above its light, before it is left out; the selected ones choose first)
     const placed = [];
-    const order = [...want].sort((a, b) => (b === this.hover) - (a === this.hover) || a - b);
+    const order = [...want].sort((a, b) => (b === this.hover) - (a === this.hover) || this.selected.has(b) - this.selected.has(a) || a - b);
     for (const head of order) {
       const inst = this.fixtures.get(head);
       if (!inst) continue;
@@ -3510,14 +3512,21 @@ export class Stage {
       const full = head === this.hover || want.size === 1;
       const prog = inst.cur && inst.cur.prog ? `  ▶ ${inst.cur.prog}` : "";
       const drawn = !!(this.drawn && this.drawn.has(head));
-      const text = (full ? `#${head}  ${brand}${d.model || ""}`.trim() + (drawn ? "  · placeholder 3D" : "") : plot ? String(head) : `#${head}`) + prog;
+      const text = (full ? `${head}  ${brand}${d.model || ""}`.trim() + (drawn ? "  · standard model" : "") : String(head)) + prog;
       const cls = "stage-tag" + (plot && !full ? " plot" : "") + (this.selected.has(head) ? " sel" : "") + (drawn ? " drawn" : "");
       if (tag.textContent !== text) tag.textContent = text;
       if (tag.className !== cls) tag.className = cls;
-      const sx = (p.x + 1) / 2 * w, sy = (1 - p.y) / 2 * h;
-      const clash = placed.some(([x, y]) => Math.abs(x - sx) < (full ? 90 : plot ? 20 : 34) && Math.abs(y - sy) < (plot ? 12 : 18));
+      const sx = (p.x + 1) / 2 * w;
+      let sy = (1 - p.y) / 2 * h;
+      const half = full ? 90 : plot ? 5 + 3.5 * text.length : 17, tall = plot ? 17 : 18;
+      const taken = (y) => placed.some(([x, yy, r]) => Math.abs(x - sx) < half + r && Math.abs(yy - y) < tall);
+      let clash = taken(sy);
+      if (clash && plot && !full) {
+        const other = [sy + tall, sy - tall - 24, sy + 2 * tall].find((y) => !taken(y));
+        if (other !== undefined) { sy = other; clash = false; }
+      }
       tag.style.display = p.z > 1 || clash ? "none" : "";
-      if (!clash) placed.push([sx, sy]);
+      if (!clash) placed.push([sx, sy, half]);
       tag.style.left = sx.toFixed(1) + "px";
       tag.style.top = sy.toFixed(1) + "px";
     }

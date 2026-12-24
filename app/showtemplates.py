@@ -30,7 +30,7 @@ TEMPLATES: dict[str, dict] = {
         "label": "Wedding", "venue": "ballroom",
         "blurb": "Warm uplighting round the room, a soft wash on the top table, movers for the first dance and the party.",
         "lights": [
-            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 8, None, ""),
+            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 8, None, "walls"),
             ("Wash", "qlc", "Martin/Martin-RUSH-Par-2-RGBW-Zoom.qxf", 4, "r3", "spread"),
             ("Movers", "ofl", "chauvet-dj/intimidator-spot-260.json", 2, "r3", "both ends"),
         ],
@@ -71,7 +71,7 @@ TEMPLATES: dict[str, dict] = {
         "lights": [
             ("Movers", "ofl", "chauvet-dj/intimidator-spot-260.json", 2, "r3", "both ends"),
             ("Wave", "qlc", "Chauvet/Chauvet-Intimidator-Wave-360-IRC.qxf", 1, "r3", "spread"),
-            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 4, None, ""),
+            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 4, None, "walls"),
         ],
         "palettes": [("Red", "#ff0000"), ("Blue", "#0033ff"), ("Magenta", "#ff00cc"), ("Cyan", "#00c8ff"),
                      ("Amber", "#ffb000"), ("Green", "#00ff40"), ("Warm white", "#ffd8a8"), ("White", "#ffffff")],
@@ -83,7 +83,7 @@ TEMPLATES: dict[str, dict] = {
         "lights": [
             ("Stage key", "ofl", "etc/source-four-led-series-2-lustr.json", 4, "r3", "spread"),
             ("Stage wash", "ofl", "etc/colorsource-par.json", 4, "r3", "spread"),
-            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 8, None, ""),
+            ("Uplights", "qlc", "Chauvet/Chauvet-Freedom-Par-Hex-4.qxf", 8, None, "walls"),
             ("Movers", "ofl", "chauvet-dj/intimidator-spot-260.json", 2, "r1", ""),
         ],
         "palettes": [("Neutral", "#fff6e8"), ("Brand blue", "#0057b8"), ("Brand teal", "#00a3ad"), ("Purple", "#6a3fa0"),
@@ -118,6 +118,21 @@ def _install(eng, src: str, key: str) -> int:
     return fid
 
 
+def _round_the_room(eng, heads: list[int]) -> None:
+    """Uplights on the floor along both side walls, two by two from the
+    stage end to the back."""
+    from . import venue as venue_mod
+    room = venue_mod.normalise(eng.venue).get("room") or {}
+    wide, deep = float(room.get("width") or 16), float(room.get("depth") or 20)
+    mid, back = float(room.get("cx") or 0), float(room.get("back") or 0)
+    pairs = max(1, (len(heads) + 1) // 2)
+    for i, n in enumerate(heads):
+        h = eng._head(n)
+        along = (i // 2 + 0.5) / pairs
+        h["x"] = round(mid + (wide / 2 - 0.45) * (1 if i % 2 else -1), 2)
+        h["z"] = round(back + deep * (0.12 + 0.76 * along), 2)
+
+
 def build(eng, name: str, demo: bool = False) -> dict:
     """The template onto the (empty) desk.  Called from inside the
     show_template action: every step is part of its one undo step."""
@@ -146,6 +161,8 @@ def build(eng, name: str, demo: bool = False) -> dict:
             r = aitools.place_lights(eng, heads=heads, on=rig, where=where or "spread")
             if not r.get("ok"):
                 notes.append(f"{gname}: {r.get('error')}")
+        elif where == "walls":
+            _round_the_room(eng, heads)
         groups.setdefault(gname, []).extend(heads)
     if not groups:
         raise ValueError("no light of this template could be installed: " + "; ".join(notes[:3]))

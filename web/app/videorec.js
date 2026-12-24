@@ -3,6 +3,7 @@
 // start, or for as long as you like while you run the show by hand.  The
 // browser makes the file itself (MediaRecorder); nothing leaves the
 // computer and the real lights needn't be connected.
+import { cards } from "./winparts.js";
 import { $, h, modal, toast } from "./ui.js";
 import { state } from "./store.js";
 import { run } from "./actions.js";
@@ -29,26 +30,21 @@ export function openVideoDialog(stage) {
     return;
   }
   const tl = timelineInfo();
-  const mode = h("select", { "aria-label": "What plays" },
-    h("option", { value: "timeline", disabled: !tl.clips }, tl.clips ? `Play the timeline from the start (${clock(tl.length)})` : "Play the timeline (it has nothing on it yet)"),
-    h("option", { value: "live" }, "Record what I do (run the show by hand)"));
-  mode.value = tl.clips ? "timeline" : "live";
-  const secs = h("input", { type: "number", min: 5, max: 600, value: 60, style: { width: "90px" }, "aria-label": "Seconds" });
+  const mode = { value: tl.clips ? "timeline" : "live" }, quality = { value: fmt ? "live" : "best" };
+  const modes = cards("What plays", [["timeline", "music", "The timeline", tl.clips ? `from the start, ${clock(tl.length)}` : "there is nothing on it yet", !tl.clips],
+    ["live", "hand", "What I do", "you run the show by hand"]], mode.value, (k) => { mode.value = k; sync(); });
+  const secs = h("input", { type: "number", min: 5, max: 600, value: 60, "aria-label": "Seconds" });
   const size = h("select", { "aria-label": "Size" }, ...SIZES.map((s) => h("option", { value: s.id }, s.label)));
-  const secsRow = h("label.field", h("span", "Stop after (seconds)"), secs);
+  const secsRow = h("label.field", h("span", "Stop after, in seconds"), secs);
   // as it plays (the screen, filmed), or the best: drawn frame by frame
-  const quality = h("select", { "aria-label": "Quality" },
-    h("option", { value: "live", disabled: !fmt }, "As it plays (films the screen)"),
-    h("option", { value: "best", disabled: !best }, best ? "Best: drawn frame by frame (slower than the show)" : "Best (this browser can't)"));
-  quality.value = fmt ? "live" : "best";
+  const qualities = cards("Quality", [["live", "eye", "As it plays", fmt ? "films the 3D view; ready at once" : "this browser can't", !fmt],
+    ["best", "camera", "Best", best ? "every picture drawn whole; takes longer than the show" : "this browser can't", !best]], quality.value, (k) => { quality.value = k; sync(); });
   const fps = h("select", { "aria-label": "Pictures a second" }, h("option", { value: "30" }, "30 a second"), h("option", { value: "60" }, "60 a second (smoother strobes)"));
   const filmSize = h("select", { "aria-label": "Size" }, ...FILM_SIZES.map((s) => h("option", { value: s.id }, s.label)));
   const liveRows = [h("label.field", h("span", "Size"), size)];
   const bestRows = [h("label.field", h("span", "Size"), filmSize), h("label.field", h("span", "Pictures"), fps),
-    h("p.muted.small", "The show plays once while the desk notes every look and where the camera is; then the 3D draws "
-      + "every picture whole (every beam, every shadow) as long as each takes, and makes the video. "
-      + "Smooth on any computer - a slow one just takes longer. The timeline's music goes in.")];
-  const saved = h("p.muted.small", "");
+    h("p.quiet", "The show plays once while Haze notes every look; then the 3D draws each picture as well as it can. A slow computer only takes longer. The timeline's music goes in.")];
+  const saved = h("p.quiet", "");
   const sync = () => {
     secsRow.hidden = mode.value !== "live";
     for (const r of liveRows) r.hidden = quality.value !== "live";
@@ -57,19 +53,16 @@ export function openVideoDialog(stage) {
       ? "Saved as MP4 where this computer can make one, else WebM. Stop the first pass early with the button on the 3D view."
       : `Saved as ${fmt ? fmt.ext.toUpperCase() : "MP4"}. Stop early with the red button on the 3D view.`;
   };
-  mode.addEventListener("change", sync);
-  quality.addEventListener("change", sync);
   sync();
+  let still = "";
+  try { still = stage.photo(900); } catch (e) { /* no picture: the words do */ }
   const close = modal({
     title: "Record a video",
-    body: h("div",
-      h("p.muted.small", { style: { marginTop: 0 } },
-        "The 3D view becomes a video for the client. Pick the camera first (View ▾, or drag the view); "
-        + "it records just the 3D picture, not the desk around it. The real lights needn't be connected."),
-      h("label.field", h("span", "What plays"), mode),
-      secsRow,
-      h("label.field", h("span", "Quality"), quality),
-      ...liveRows, ...bestRows,
+    body: h("div.small-win",
+      still ? h("img.video-still", { src: still, alt: "The 3D view as it is now" }) : null,
+      h("p", "This picture, as a video. To film from somewhere else, close this and move the camera first."),
+      h("section", h("h3", "What plays"), modes, secsRow),
+      h("section", h("h3", "Quality"), qualities, h("div.two", ...liveRows, ...bestRows.slice(0, 2)), bestRows[2]),
       saved),
     foot: [
       h("button.btn", { onclick: () => close() }, "Cancel"),
@@ -221,7 +214,7 @@ export function stopVideo() {
 
 function save(chunks, fmt) {
   if (!chunks.length) {
-    toast("Nothing was recorded - the 3D view was too slow to film at this size. Try Small, or Settings -> Screen & 3D -> Fast.", "bad", 9000);
+    toast("Nothing was recorded - the 3D view was too slow to film at this size. Try Small, or Quality: Best.", "bad", 9000);
     return;
   }
   const blob = new Blob(chunks, { type: fmt.mime.split(";")[0] });

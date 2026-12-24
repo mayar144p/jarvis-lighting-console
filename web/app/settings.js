@@ -7,18 +7,20 @@
 import { peekOff, setPeek } from "./peek.js";
 import { timecodePanel } from "./timecode.js";
 import { get, post, token } from "./api.js";
-import { aiPanel, trainingBlock } from "./aisettings.js";
-import { connectedControllers } from "./controllers.js";
+import { aiPanel } from "./aisettings.js";
 import { themeNow, setTheme, resetTheme, ACCENTS, ACCENT_NAMES, DENSITIES, TEXT_SCALE } from "./theme.js";
 import { tipsOn, setTips } from "./help.js";
-import { webMidiOn, setWebMidi, webMidiSupported, webMidiInputs, webMidiError } from "./webmidi.js";
-import { openNodeMonitor, openMidiMonitor, virtualNodeOn } from "./monitors.js";
+import { openNodeMonitor, virtualNodeOn } from "./monitors.js";
 import { state } from "./store.js";
 import { HAS_3D, set3d, stagePanel } from "./view3d.js";
 import { run } from "./actions.js";
-import { remotePanel } from "./remotepanel.js";
+import { icon } from "./icons.js";
+import { othersPane } from "./remotepanel.js";
+import { huePane, midiPane, oscPane, songsPane, standbyPane, tempoPane, wire } from "./connectpanes.js";
+import { requestsPane } from "./djreq.js";
+import { songsCard } from "./songs.js";
 import { ndiPanel } from "./ndisettings.js";
-import { h, modal, toast, confirmBox } from "./ui.js";
+import { count, h, modal, toast, confirmBox } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 
 // ============================================================== settings
@@ -28,19 +30,20 @@ import { shortcutsOn } from "./shortcuts.js";
 // one node's IP, or a broadcast address.  Find nodes polls every adapter.
 function outputSection(con) {
   const box = h("div.out-box");
-  const mode = h("select.select",
-    h("option", { value: "auto", title: "Broadcast on this computer's lighting network" }, "Auto (my lighting network)"),
-    h("option", { value: "node" }, "One node: send to its IP"),
-    h("option", { value: "broadcast" }, "Broadcast address I choose"),
-    h("option", { value: "usb" }, "A USB DMX box"));
+  // where the DMX goes: one of four, each saying when it is the right one
+  const WAYS = [["auto", "My lighting network", "reaches every node on it", "cable"], ["node", "One node", "only the one you choose", "node"],
+    ["broadcast", "Another network", "every node there, by its broadcast address", "cable"], ["usb", "A USB DMX box", "one universe, no network", "usb"]];
+  const mode = { value: "auto" };
+  const ways = h("div.ow-ways", { role: "radiogroup", "aria-label": "Send DMX to" }, ...WAYS.map(([k, l, d, ic]) => h("button", { type: "button", role: "radio", dataset: { k },
+    onclick: () => { mode.value = k; ip.value = net0 && net0.target.mode === k ? net0.target.host || "" : ""; syncIp(); changed(); } }, icon(ic), h("b", l), h("small", d))));
   // a USB box shows up as a serial port (COM3, /dev/ttyUSB0): one universe
   const usbPort = h("select.select", { "aria-label": "USB interface port" });
   const usbField = h("label.field", h("span", "USB interface"), usbPort);
   // two kinds of box: one with its own processor (Enttec Pro protocol), or
   // a bare FTDI chip the computer drives itself (the cheap "Open DMX" kind)
   const usbKind = h("select.select", { "aria-label": "Kind of USB box" },
-    h("option", { value: "usbpro" }, "Enttec DMX USB Pro and compatible (DMXking ultraDMX…)"),
-    h("option", { value: "opendmx" }, "Open DMX / cheap FTDI box (~20 EUR)"));
+    h("option", { value: "usbpro" }, "Enttec DMX USB Pro and alike (DMXking ultraDMX…)"),
+    h("option", { value: "opendmx" }, "Open DMX, or a cheap box (~20 EUR)"));
   const kindField = h("label.field", h("span", "Kind of box"), usbKind);
   const usbHint = h("p.muted.small");
   const syncHint = () => {
@@ -49,12 +52,12 @@ function outputSection(con) {
         + "On Windows the box must show up as a COM port: Device Manager -> the USB Serial Converter -> Advanced -> tick Load VCP. "
         + "One box is one universe: universe 1."
       : "Boxes with their own processor: Enttec DMX USB Pro / Mk2, DMXking ultraDMX and clones. One box is one universe: universe 1. "
-        + "Not in the list? Plug it in, then Re-check network.";
+        + "Not in the list? Plug it in, then Check again.";
   };
   usbKind.addEventListener("change", syncHint);
   const ip = h("input", { type: "text", inputmode: "decimal", placeholder: "e.g. 2.0.0.10", spellcheck: "false", autocomplete: "off" });
   const proto = h("select.select",
-    h("option", { value: "" }, `Default (${(con.transport || "artnet") === "sacn" ? "sACN" : "Art-Net"})`),
+    h("option", { value: "" }, `The usual one (${(con.transport || "artnet") === "sacn" ? "sACN" : "Art-Net"})`),
     h("option", { value: "artnet" }, "Art-Net"),
     h("option", { value: "sacn" }, "sACN (E1.31)"));
   const status = h("div.out-status");
@@ -63,9 +66,11 @@ function outputSection(con) {
   const nodes = h("div.out-list");
   const syncIp = () => {
     const usb = mode.value === "usb";
-    ip.disabled = mode.value === "auto";
-    ip.parentElement.style.opacity = ip.disabled ? 0.5 : 1;
-    ip.parentElement.hidden = proto.parentElement.hidden = usb;
+    for (const b of ways.children) { b.classList.toggle("on", b.dataset.k === mode.value); b.setAttribute("aria-checked", String(b.dataset.k === mode.value)); }
+    ip.parentElement.hidden = usb || mode.value === "auto";
+    ip.previousElementSibling.textContent = mode.value === "node" ? "The node's IP address (often on its label)" : "The network's broadcast address";
+    ip.placeholder = mode.value === "node" ? "e.g. 2.0.0.10" : "e.g. 2.255.255.255";
+    proto.parentElement.hidden = usb;
     usbField.hidden = usbHint.hidden = kindField.hidden = !usb;
     syncHint();
     findBtn.hidden = usb;
@@ -78,29 +83,45 @@ function outputSection(con) {
   };
   const target = () => mode.value === "usb" ? { mode: "usb", host: usbPort.value, transport: usbKind.value } :
     { mode: mode.value, host: mode.value === "auto" ? "" : ip.value.trim(), transport: proto.value };
-  mode.addEventListener("change", syncIp);
+  // Use this: only when something here is not what the desk uses now
+  let used = "";
+  const useBtn = h("button.btn.primary", { type: "button", onclick: () => apply(target()) }, "Use this");
+  let net0 = null;                        // the network as it was last asked
+  const changed = () => { if (net0) verdict(net0); useBtn.disabled = JSON.stringify(target()) === used || (["node", "broadcast"].includes(mode.value) && !ip.value.trim()) || (mode.value === "usb" && !usbPort.value); };
+  for (const x of [ip, proto, usbPort, usbKind]) x.addEventListener("input", () => changed());
 
+  // the way it goes, drawn: as it is now, or as the way chosen here would be
   const verdict = (net) => {
-    const r = net.resolved || {};
+    const now = JSON.stringify(target()) === used, how = mode.value;
+    const r = now ? net.resolved || {} : how === "usb" ? { transport: usbKind.value, host: usbPort.value || "none plugged in" }
+      : { transport: proto.value || con.transport || "artnet", host: how === "auto" ? net.env_host || "" : ip.value.trim() };
     const usbOut = r.transport === "usbpro" || r.transport === "opendmx";
-    const lines = [h("div", h("b", "Sending to "), h("span.mono", usbOut ? r.host : `${r.host}:${r.port}`),
-      ` · ${r.transport === "opendmx" ? "Open DMX box, universe 1" : usbOut ? "USB interface, universe 1" : r.transport === "sacn" ? "sACN" : "Art-Net"}`,
-      net.target.mode === "auto" && net.env_host ? " (set in the desk's settings file)" : "",
-      ` · ${con.hz || 40} Hz`)];
-    const c = net.check;
-    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-    if (c) lines.push(h(c.ok ? "div.out-ok" : "div.out-bad", `${c.ok ? "✓" : "⚠"} ${cap(c.message)}`));
-    else if (r.host === "255.255.255.255") lines.push(h("div.out-bad", "⚠ Global broadcast: it leaves by one network only. Pick the node or connect to the lighting network."));
-    status.replaceChildren(...lines);
+    const c = now ? net.check : null, cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const home = /^(127\.|localhost$)/.test(r.host || ""), test = home && virtualNodeOn();
+    const lost = now && !c && r.host === "255.255.255.255", bad = lost || (home && !test) || (c && !c.ok);
+    const where = usbOut ? "The USB box" : home ? "This same computer" : how === "node" ? "The node" : how === "auto" && net.env_host ? "The usual address" : "Every node on the network";
+    const at = usbOut ? `${r.host} · universe 1` : r.host === "multicast" ? "sACN multicast" : r.host === "255.255.255.255" ? "on every network" : r.host || (how === "auto" ? "found by itself" : "type its address");
+    const need = now || how === "auto" ? "" : how === "usb" ? (usbPort.value ? "" : "Plug the box in, press Check again, then Use this.")
+      : ip.value.trim() ? "" : "Type its address, then press Use this.";
+    const word = need ? `Not in use yet. ${need}` : !now ? "Not in use yet: press Use this to send it this way." : test ? "The virtual node on this computer shows everything that is sent."
+      : home ? "Only a program on this computer hears it, no real light. Choose One node, or another way below."
+        : lost ? "It leaves by one network only. Choose the node, or connect to the lighting network." : c ? cap(c.message) : "";
+    const here = (net.interfaces || [])[0], unis = new Set(((state.snap && state.snap.patch) || []).map((x) => x.universe));
+    const stop = (ic, name, more, cls = "") => h("li" + cls, icon(ic), h("b", name), h("small", more));
+    status.replaceChildren(
+      h("ol.ow-path", stop("computer", "This computer", usbOut ? "no network needed" : here ? here.ip : "no network"),
+        h("li.ow-line" + (bad ? ".bad" : now && state.snap && state.snap.live ? ".on" : ""), h("small", usbOut ? "USB" : r.transport === "sacn" ? "sACN" : "Art-Net"), h("i"), h("small", `${con.hz || 40} a second`)),
+        stop(usbOut ? "usb" : home ? "computer" : "node", where, at),
+        h("li.ow-line" + (bad ? ".bad" : now && state.snap && state.snap.live ? ".on" : ""), h("small", "DMX"), h("i"), h("small", "cable")),
+        stop("bulb", `${((state.snap && state.snap.patch) || []).length} lights`, unis.size > 1 ? `${unis.size} universes` : "one universe")),
+      word ? h(bad ? "p.ow-word.bad" : "p.ow-word", bad ? icon("warn") : null, word) : null);
   };
   const showAdapters = (net) => {
     const rows = net.interfaces || [];
-    adapters.replaceChildren(h("div.muted.small", "This computer's networks"),
-      ...(rows.length ? rows.map((i) => h("div.out-row",
-        h("span.mono", `${i.ip}${i.mask ? " / " + i.mask : ""}`),
-        h("span.muted.small", i.name || ""),
-        i.ip.startsWith("2.") ? h("span.out-tag", "Art-Net range") : null))
-        : [h("div.out-bad", "No network found. Plug in the lighting network cable.")]));
+    adapters.replaceChildren(h("h3", "This computer's networks"),
+      ...(rows.length ? rows.map((i) => h("div.out-row", icon("cable"), h("b", i.ip), h("small", [i.name, i.mask].filter(Boolean).join(" · ")),
+        i.ip.startsWith("2.") ? h("span.out-tag", "lighting network") : null))
+        : [h("div.out-bad", "No network found. Plug in the lighting network's cable.")]));
   };
   const refresh = async () => {
     try {
@@ -112,7 +133,15 @@ function outputSection(con) {
       routes = { ...(net.target.routes || {}) };
       priority.value = net.target.priority ?? "";
       priField.hidden = (net.resolved || {}).transport !== "sacn";
-      showPorts(net); syncIp(); verdict(net); showAdapters(net); drawRoutes();
+      // (an address set up for this computer goes before the network it finds
+      // by itself: the first card says so)
+      const first = ways.firstElementChild;
+      first.querySelector("b").textContent = net.env_host ? "The usual address" : WAYS[0][1];
+      first.querySelector("small").textContent = net.env_host ? `${net.env_host}, set up for this computer` : WAYS[0][2];
+      showPorts(net); syncIp(); showAdapters(net); drawRoutes();
+      net0 = net;
+      used = JSON.stringify(target());
+      changed();
       return net;
     } catch (err) {
       status.replaceChildren(h("div.out-bad", err.message));
@@ -125,21 +154,19 @@ function outputSection(con) {
   };
   const find = async (btn) => {
     btn.disabled = true;
-    nodes.replaceChildren(h("div.muted.small", "Asking every network for Art-Net nodes…"));
+    nodes.replaceChildren(h("h3", "Nodes"), h("p.muted.small", "Asking every network…"));
     try {
       const d = await post("/api/console/scan", { import: false });
       const r = d.result || {};
       const found = r.nodes || [];
       if (!found.length) {
-        nodes.replaceChildren(h("div.out-bad", r.message || r.scan_error || "No node answered."),
-          h("div.muted.small", "Some nodes don't answer polls. If you know the node's IP (it is often on a label), type it above and choose \u201cOne node\u201d."));
+        nodes.replaceChildren(h("h3", "Nodes"), h("p", r.message || r.scan_error || "No node answered."),
+          h("p.muted.small", "Some never answer. If you know the node's address (often on its label), choose One node and type it."));
         return;
       }
-      nodes.replaceChildren(h("div.muted.small", `${found.length} node(s) answered`),
-        ...found.map((n) => h("div.out-row",
-          h("span.mono", n.ip),
-          h("span", n.long_name || n.name || "Art-Net node"),
-          h("span.muted.small", (n.output_ports || []).length ? `universes ${n.output_ports.map((pa) => pa + 1).join(", ")}` : ""),
+      nodes.replaceChildren(h("h3", "Nodes"),
+        ...found.map((n) => h("div.out-row", icon("node"), h("b", n.long_name || n.name || "Art-Net node"),
+          h("small", [n.ip, (n.output_ports || []).length ? `universe${n.output_ports.length > 1 ? "s" : ""} ${n.output_ports.map((pa) => pa + 1).join(", ")}` : ""].filter(Boolean).join(" · ")),
           h("button.btn.small", { onclick: () => apply({ mode: "node", host: n.ip }) }, "Use this node"))));
     } catch (err) {
       nodes.replaceChildren(h("div.out-bad", err.message));
@@ -172,25 +199,19 @@ function outputSection(con) {
       })());
   };
   priority.addEventListener("change", () => apply({ priority: priority.value.trim() }));
-  box.append(
-    h("div.form-grid.out-grid",
-      h("label.field", h("span", "Send DMX to"), mode),
-      h("label.field", h("span", "Node / broadcast IP"), ip),
-      h("label.field", h("span", "Protocol"), proto), usbField, kindField),
-    usbHint,
-    h("div.row-btns",
-      h("button.btn.primary", { onclick: () => apply(target()) }, "Apply"),
-      findBtn,
-      h("button.btn", { onclick: refresh }, "Re-check network")),
-    status, nodes, adapters,
+  const tool = (ic, name, says, fn) => h("button.ow-tool", { type: "button", onclick: fn }, icon(ic), h("b", name), h("small", says));
+  box.append(status,
+    h("section", h("h3", "Send DMX to"), ways,
+      h("div.ow-set", h("label.field", h("span", "Address"), ip), h("label.field", h("span", "Protocol"), proto), kindField, usbField, useBtn), usbHint),
+    h("section.ow-found", nodes, adapters, h("div.row-btns", findBtn, h("button.btn", { onclick: refresh }, "Check again"))),
+    h("section", h("h3", "Try it"), h("div.ow-tools",
+      tool("node", virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…", "see everything that is sent, with no lights plugged in", () => openNodeMonitor()),
+      tool("bulb", "Ask the lights (RDM)…", "what each one is, where it is addressed", () => import("./fixtures.js").then((m) => m.openRdm())))),
     h("details.out-more", h("summary.small", "More universes: a node per universe, sACN priority"),
       routesBox, h("div.form-grid", priField)),
-    h("p.muted.small", "Saved with the show, so each venue keeps its own node. Changes apply straight away, no restart."),
-    h("div.row-btns",
-      h("button.btn", { onclick: () => openNodeMonitor() }, virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…"),
-      h("span.muted.small", "test the whole output and RDM with no hardware")));
+    h("p.muted.small", "Kept with the show, so each venue has its own. A change counts straight away."));
   ip.addEventListener("keydown", (e) => { if (e.key === "Enter") apply({ mode: mode.value === "auto" ? "node" : mode.value, host: ip.value.trim(), transport: proto.value }); });
-  status.append(h("div.muted.small", "Checking the network…"));
+  status.append(h("p.muted.small", "Checking the network…"));
   refresh();
   return box;
 }
@@ -207,7 +228,7 @@ export const CONNECT_PAGES = [
   ["output", "Output", "output dmx node art-net sacn usb universe ip network send"],
   ["midi", "MIDI controllers", "midi controller monitor learn launchpad apc pads faders"],
   ["osc", "Stream Deck and OSC", "osc stream deck touchosc companion qlab resolume"],
-  ["phone", "Phone or tablet", "phone tablet remote qr code"],
+  ["phone", "Phones and other computers", "phone tablet remote qr code other computer laptop network pairing"],
   ["video", "Video (NDI)", "ndi video network led screen wall media server resolume obs vmix send out stream camera"],
   ["hue", "Philips Hue", "hue lamps smart bridge"],
   ["timecode", "Timecode", "timecode mtc ltc smpte follow timeline clock"],
@@ -222,19 +243,23 @@ export async function settingsPane(key) {
   const make = {
     output: () => [outputSection(status.console || {})],
     midi: () => midiPane(status.midi || {}),
-    osc: () => [h("h3", "OSC in"), oscRow(), h("h3", "OSC out"), oscOutRow(), h("h3", "Stream Deck"), streamDeckRow()],
-    phone: () => [remotePanel()],
+    decks: () => [tempoPane()],
+    songs: () => [songsPane(songsCard())],
+    osc: () => [oscPane()],
+    phone: () => [othersPane()],
+    requests: requestsPane,
     video: () => [ndiPanel()],
-    hue: () => [huePanel()],
+    hue: () => [huePane()],
     timecode: () => [timecodePanel()],
-    standby: () => [standbyPanel()],
+    standby: () => [standbyPane()],
     library: () => libraryPane(status),
     screen: screenPane,
-    safety: () => [strobeSafetyRow(), safeStartRow(), h("div.field", h("h4", "On this screen"), calmRow())],
+    safety: () => [h("div.out-box", strobeSafetyRow(), safeStartRow(), h("section", h("h3", "On this screen"), calmRow(),
+      h("p.ow-word", "For anyone who mustn't watch flashing light. The real lights strobe as programmed.")))],
     backup: () => [backupPanel()],
-    ai: () => [aiPanel(), trainingBlock()],
+    ai: () => [aiPanel()],
   }[key];
-  return make ? make().filter(Boolean) : [];
+  return make ? (await make()).filter(Boolean) : [];
 }
 
 /** Where a setting lives, opened: a page of Settings, Connect's own, the
@@ -276,6 +301,8 @@ function peekRow() {
 }
 
 function screenPane() {
+  const swipes = h("div");
+  if (window.hazeDesk && window.hazeDesk.swipes) import("./screens.js").then((m) => m.swipesRow()).then((r) => { if (r) swipes.replaceWith(r); });
   const view3d = h("input", { type: "checkbox", checked: HAS_3D });
   view3d.addEventListener("change", () => set3d(view3d.checked));
   const gigBox = h("input", { type: "checkbox" });
@@ -291,29 +318,21 @@ function screenPane() {
     box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
     return h("label.check", box, h("span", "Number keys pick lights 1-9 directly (the old way; normally they start a command: 1 THRU 4 @ 70)"));
   })();
-  return [
-    h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
-    peekRow(),
-    digits,
+  return [h("div.out-box",
     themeRow(),
-    updateRow(),
-    h("h3", "3D view"),
-    window.hazeDesk && window.hazeDesk.win ? h("div.row-btns",
-      h("button.btn.primary", { onclick: () => window.hazeDesk.win.pick("stage") }, "Open the 3D window"),
-      h("button.btn", { onclick: () => window.hazeDesk.win.pick("ontop") }, "Keep it on top / not"),
-      h("span.muted.small", "its own window: put it on a second screen, or full screen")) : null,
-    h("label.check", view3d, h("span", "Also show the 3D in this window (the desk reloads)")),
-    h("p.muted.small", "The 3D always draws at its best, on any computer: beams as light in the haze, 16 lights casting shadows, "
-      + "mirror floors, smooth edges - on the screen, in films and in VR."),
-  ];
-}
-
-function midiPane(midi) {
-  return [
-    h("p.muted.small", "On the desk computer: " + (midi.enabled ? (midi.open ? `listening to ${midi.device}` : (midi.error || "no MIDI device found")) : "MIDI is off (in the desk's settings file, .env).")),
-    webMidiRow(),
-    h("div.row-btns", h("button.btn", { onclick: () => openMidiMonitor() }, "MIDI monitor…"),
-      h("span.muted.small", "see what a controller sends and what it did"))];
+    h("section", h("h3", "While you work"),
+      h("label.check", gigBox, h("span", "Gig mode: big buttons and text everywhere")),
+      peekRow(),
+      digits,
+      updateRow()),
+    h("section", h("h3", "3D view"),
+      h("label.check", view3d, h("span", "Also show the 3D in this window (the desk reloads)")),
+      window.hazeDesk && window.hazeDesk.screens ? h("div.row-btns",
+        h("button.btn", { type: "button", onclick: () => import("./screens.js").then((m) => m.openScreens()) }, "Screens…"),
+        h("span.muted.small", "put the 3D on a second monitor, or in front of the desk")) : null,
+      h("p.ow-word", "The 3D always draws at its best, on any computer: beams as light in the haze, 16 lights casting shadows, "
+        + "mirror floors and smooth edges, on the screen, in films and in VR.")),
+    swipes)];
 }
 
 function libraryPane(status) {
@@ -323,7 +342,7 @@ function libraryPane(status) {
       onclick: async () => {
         const r = await post("/api/fixtures/import", {}).catch((e) => ({ error: e.message }));
         if (r.error) toast(r.error, "bad");
-        else toast(`Imported ${(r.imported || []).length} file(s) from fixtures_inbox/` + ((r.errors || []).length ? ` · ${(r.errors || []).length} failed` : ""), (r.errors || []).length ? "bad" : "ok");
+        else toast(`Imported ${count((r.imported || []).length, "file")} from fixtures_inbox/` + ((r.errors || []).length ? ` · ${(r.errors || []).length} failed` : ""), (r.errors || []).length ? "bad" : "ok");
       },
     }, "Import fixture files from fixtures_inbox/"), h("span.muted.small", ".gdtf, .qxf or OFL .json"))];
 }
@@ -354,132 +373,80 @@ export async function openSettings(at) {
     h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
 }
 
-// Backup: every saved show copied off this computer (a dead laptop at a
-// gig must not take the show with it) - a cloud folder or a USB stick.
 // Strobe safety: nothing the desk sends flashes faster than 3 a second
 // (photosensitive epilepsy guidance) - buttons, the desk strobe, and a
 // light's own strobe channel in a cue.  Kept for this desk.
 function strobeSafetyRow() {
-  const on = !!(state.snap && state.snap.strobe_cap);
-  const box = h("input", { type: "checkbox", checked: on,
-    onchange: () => run("strobe_limit", { safe: box.checked }, { toast: true }) });
-  return h("div.field",
-    h("h4", "Strobe safety"),
-    h("label.check", box, " Strobes at most 3 flashes a second (safe for people with photosensitive epilepsy)"),
-    h("p.muted.small", "Buttons, the desk's strobe and every light's own strobe channel are slowed to it - even a cue that asks for faster. "
-      + "Venues and events with a strobe warning policy often require it."));
+  // one second of a strobe, drawn: every flash of it, or three
+  const pic = h("div.safe-second", { "aria-hidden": "true" }, ...Array.from({ length: 24 }, () => h("i")));
+  const paint = (on) => [...pic.children].forEach((x, i) => x.classList.toggle("on", on ? i % 8 === 0 : i % 2 === 0));
+  const box = h("input", { type: "checkbox", checked: !!(state.snap && state.snap.strobe_cap),
+    onchange: () => { paint(box.checked); run("strobe_limit", { safe: box.checked }, { toast: true }); } });
+  paint(box.checked);
+  return h("section",
+    h("h3", "Strobe safety"),
+    h("div.safe-pic", pic, h("small", "one second of a strobe")),
+    h("label.check", box, h("span", "Strobes at most 3 flashes a second")),
+    h("p.ow-word", "Safer for people with photosensitive epilepsy, and many venues ask for it. Buttons, the desk's strobe and a light's own strobe are all slowed to it, even in a cue that asks for more."));
 }
 
 // Safe start: going live (or opening a show while live) fades the lights up
 // from black instead of putting the whole look on in one frame.
 function safeStartRow() {
-  const now = state.snap && state.snap.safe_start != null ? +state.snap.safe_start : 3;
-  const pick = h("select", { onchange: () => run("safe_start", { seconds: +pick.value }, { toast: true }) },
-    ...[[0, "Off: at once"], [1, "1 second"], [3, "3 seconds"], [5, "5 seconds"], [10, "10 seconds"]]
-      .map(([v, t]) => h("option", { value: v, selected: v === now }, t)));
-  return h("div.field",
-    h("h4", "Safe start"),
-    h("label", "Going live, the lights fade up from black over ", pick),
-    h("p.muted.small", "So the whole rig doesn't slam on at full in front of a waiting room. The same when you open a show while live. Blind is never slowed. Kept for this desk."));
+  let now = state.snap && state.snap.safe_start != null ? +state.snap.safe_start : 3;
+  const NS = "http://www.w3.org/2000/svg", ramp = document.createElementNS(NS, "svg"), shape = document.createElementNS(NS, "path");
+  ramp.setAttribute("viewBox", "0 0 120 30");
+  ramp.setAttribute("preserveAspectRatio", "none");
+  ramp.setAttribute("aria-hidden", "true");
+  ramp.append(shape);
+  const seg = h("div.seg", { role: "radiogroup", "aria-label": "Fade up over" }, ...[[0, "At once"], [1, "1 second"], [3, "3 seconds"], [5, "5 seconds"], [10, "10 seconds"]]
+    .map(([v, t]) => h("button", { type: "button", role: "radio", dataset: { v }, onclick: () => { now = v; paint(); run("safe_start", { seconds: v }, { toast: true }); } }, t)));
+  const paint = () => {
+    for (const b of seg.children) { b.classList.toggle("on", +b.dataset.v === now); b.setAttribute("aria-checked", String(+b.dataset.v === now)); }
+    shape.setAttribute("d", `M0 30H10L${10 + now * 9} 1H120V30Z`);
+  };
+  paint();
+  return h("section",
+    h("h3", "Safe start"),
+    h("div.safe-pic", h("div.safe-ramp", ramp), h("small", "the lights when you go live, over 12 seconds")),
+    h("p.safe-line", "Going live, the lights fade up from black over"), seg,
+    h("p.ow-word", "So the whole rig doesn't slam on in front of a waiting room. The same when you open a show while live."));
 }
 
+// Backup: every saved show copied off this computer (a dead laptop at a
+// gig must not take the show with it) - a cloud folder or a USB stick.
+// a folder by its own name (the whole path is in the box under it)
+const inFolder = (path) => { const name = String(path || "").split(/[\\/]+/).filter(Boolean).pop() || path; return name.length > 34 ? `${name.slice(0, 33)}…` : name; };
 function backupPanel() {
-  const box = h("div.backup-box");
-  const folder = h("input", { type: "text", placeholder: "e.g. C:\\Users\\you\\OneDrive or E:\\", spellcheck: "false", style: { width: "100%" } });
-  const places = h("div.chip-row");
-  const status = h("div.out-status");
+  const folder = h("input", { type: "text", placeholder: "e.g. C:\\Users\\you\\OneDrive or E:\\", spellcheck: "false" });
+  const path = h("div"), places = h("div.ow-tools"), note = h("p.ow-word");
+  const own = h("details.out-more", h("summary.small", "Another folder"),
+    h("div.ow-set.bk-own", h("label.field", h("span", "Where it is"), folder), h("button.btn", { type: "button", onclick: () => set(folder.value.trim()) }, "Use this folder")));
+  const now = h("button.btn", { type: "button", onclick: async () => { const r = await run("backup_now", {}, { toast: true }); if (r.ok) load(); } }, "Back up all shows now");
+  const off = h("button.btn.ghost", { type: "button", onclick: () => set("") }, "Turn off");
   const paint = (r) => {
-    folder.value = r.folder || "";
-    status.replaceChildren(r.on
-      ? h(r.last_error ? "div.out-bad" : "div.out-ok", r.last_error ? `⚠ The last copy failed: ${r.last_error}` : `✓ Every saved show is copied to ${r.where} · last copy ${r.age}`)
-      : h("div.out-bad", "Off: shows live only on this computer."));
-    places.replaceChildren(...(r.places || []).map((p) => h("button.chip", { title: p.path, onclick: () => { folder.value = p.path; } }, p.label)));
+    const n = ((state.snap && state.snap.shows) || []).length, bad = r.on && r.last_error;
+    if (document.activeElement !== folder) folder.value = r.folder || "";
+    path.replaceChildren(wire(["computer", "This computer", count(n, "saved show")], [r.on ? "every save" : "", "", bad ? "bad" : r.on ? "on" : "bad"],
+      [r.on ? "folder" : "none", r.on ? "Haze shows" : "No copy yet", r.on ? `in ${inFolder(r.folder)}` : "a dead laptop takes them with it"]));
+    note.className = "ow-word" + (bad ? " bad" : "");
+    note.replaceChildren(...(bad ? [icon("warn")] : []), bad ? `The last copy failed: ${r.last_error}` : r.on ? `Last copy ${r.age}. Earlier versions of a show are kept too.` : "Choose where the copies go. From then on, every time you save a show it is copied there, with its earlier versions.");
+    const list = r.places || [];
+    places.hidden = !list.length;
+    places.replaceChildren(...list.map((p) => h("button.ow-tool" + (r.on && r.folder === p.path ? ".on" : ""), { type: "button", title: p.path, onclick: () => set(p.path) },
+      icon(/drive|dropbox|cloud/i.test(p.label) ? "upload" : "usb"), h("b", p.label), h("small", r.on && r.folder === p.path ? "copies go here" : /drive|dropbox|cloud/i.test(p.label) ? "goes online by itself" : "a stick or disk that goes home with you"))));
+    if (!list.length) own.open = true;
+    off.hidden = !r.on;
+    now.disabled = !r.on;
   };
   const load = async () => { const r = await run("backup", {}, { silentError: true }); if (r.ok) paint(r); };
   const set = async (value) => { const r = await run("backup", { folder: value }, { toast: true }); if (r.ok) paint(r); };
-  box.append(
-    h("p.muted.small", "Every time a show is saved, it (and its earlier versions) is copied here too, under “Haze shows”. "
-      + "A OneDrive, Dropbox or Google Drive folder syncs it to the cloud by itself; a USB stick goes home with you."),
-    h("label.field", h("span", "Backup folder"), folder),
-    places,
-    h("div.row-btns",
-      h("button.btn.primary", { onclick: () => set(folder.value.trim()) }, "Use this folder"),
-      h("button.btn", { onclick: async () => { const r = await run("backup_now", {}, { toast: true }); if (r.ok) load(); } }, "Back up all shows now"),
-      h("button.btn", { onclick: () => import("./dialogs.js").then((m) => m.openBackupRestore()) }, "Restore from backup…"),
-      h("button.btn.ghost", { onclick: () => set("") }, "Turn off")),
-    status);
   load();
-  return box;
-}
-
-// Philips Hue: smart lamps follow desk lights (a party room, a small bar).
-// Pair once with the bridge's round button; each lamp then picks the desk
-// light it copies.  The bridge's key never comes to this page.
-function huePanel() {
-  const box = h("div.hue-box");
-  const host = h("input", { type: "text", placeholder: "e.g. 192.168.1.20", spellcheck: "false", autocomplete: "off", style: { width: "180px" } });
-  const found = h("div.chip-row");
-  const status = h("div.out-status");
-  const lampsBox = h("div");
-  const heads = () => ((state.snap && state.snap.patch) || []).map((x) => [x.head_no, `${x.head_no} · ${x.name}`]);
-  let st = (state.snap && state.snap.hue) || {};
-  const paint = () => {
-    host.value = host.value || st.host || "";
-    status.replaceChildren(st.paired
-      ? h(st.error ? "div.out-bad" : "div.out-ok", st.error ? `⚠ ${st.error}` : `✓ Paired with the bridge at ${st.host} · ${st.links} lamp(s) follow the desk`)
-      : h("div.out-bad", "Not paired: press the round button on top of the Hue bridge, then Pair within 30 seconds."));
-  };
-  const refresh = async () => { const r = await run("hue", {}, { silentError: true }); if (r.ok) { st = r.hue; paint(); } };
-  const lamps = async () => {
-    const r = await run("hue_lights", {}, { toast: true });
-    if (!r.ok) return;
-    const byLamp = {};
-    for (const [hd, lp] of Object.entries(st.map || {})) byLamp[lp] = hd;
-    lampsBox.replaceChildren(h("table.hue-lamps",
-      h("tr", h("th", "Hue lamp"), h("th", "Follows desk light"), h("th", "")),
-      ...r.lamps.map((lp) => {
-        const pick = h("select", { "aria-label": `Desk light for ${lp.name}` },
-          h("option", { value: "" }, "-"),
-          ...heads().map(([n, label]) => h("option", { value: n, selected: String(byLamp[lp.id]) === String(n) }, label)));
-        pick.addEventListener("change", async () => {
-          const was = byLamp[lp.id];
-          const res = pick.value ? await run("hue_link", { head: +pick.value, lamp: lp.id }, { toast: true })
-            : was ? await run("hue_link", { head: +was, lamp: "" }, { toast: true }) : { ok: true };
-          if (res.ok && res.hue) { st = res.hue; paint(); }
-          lamps();
-        });
-        return h("tr",
-          h("td", lp.name, lp.colour ? "" : h("span.muted.small", " (white only)"), lp.reachable ? "" : h("span.muted.small", " · not reachable")),
-          h("td", pick),
-          h("td", h("button.btn.small", { onclick: () => run("hue_flash", { lamp: lp.id }, { toast: true }) }, "Blink")));
-      })));
-  };
-  box.append(
-    h("p.muted.small", "Hue lamps copy a desk light's colour and brightness, so a room with smart bulbs needs no DMX. "
-      + "The bridge takes about ten changes a second in all: fine for looks and slow fades, too slow for chases and strobes."),
-    h("div.row-btns",
-      h("label.field", h("span", "Bridge address"), host),
-      h("button.btn", { onclick: async () => {
-        const r = await run("hue_find", {}, { toast: true });
-        found.replaceChildren(...((r.ok && r.bridges) || []).map((b) => h("button.chip", { onclick: () => { host.value = b.host; } }, `${b.name} ${b.host}`)));
-      } }, "Find"),
-      h("button.btn.primary", { onclick: async () => {
-        const r = await run("hue_pair", { host: host.value.trim() }, { toast: true });
-        if (r.ok) { st = r.hue; paint(); lamps(); }
-      } }, "Pair")),
-    found,
-    status,
-    h("div.row-btns",
-      h("button.btn", { onclick: lamps }, "Show the lamps"),
-      h("button.btn.ghost", { onclick: async () => {
-        if (!(await confirmBox("Forget the Hue bridge", "Its lamps stop following the desk until you pair again.", { ok: "Forget" }))) return;
-        const r = await run("hue", { forget: true }, { toast: true });
-        if (r.ok) { st = r.hue; paint(); lampsBox.replaceChildren(); }
-      } }, "Forget the bridge")),
-    lampsBox);
-  paint();
-  refresh().then(() => { if (st.paired) lamps(); });
-  return box;
+  return h("div.out-box.backup-box",
+    h("section", path, note),
+    h("section", h("h3", "Where the copies go"), places, own),
+    h("section", h("h3", "Now"), h("div.row-btns", now,
+      h("button.btn", { type: "button", onclick: () => import("./dialogs.js").then((m) => m.openBackupRestore()) }, "Restore from backup…"), h("span.grow"), off)));
 }
 
 // A room from words ("a 12 x 8 m club, bar on the left, DJ booth on a
@@ -529,110 +496,6 @@ export function skyRow(v) {
     file);
 }
 
-// A backup desk: this computer follows the main desk live and takes over
-// the lights if the main one stops.  The main desk's pairing code stays on
-// this computer and never comes back to this page.
-function standbyPanel() {
-  const box = h("div.standby-box");
-  let st = (state.snap && state.snap.standby) || {};
-  const host = h("input", { type: "text", placeholder: "e.g. 192.168.1.20:8787", spellcheck: "false", autocomplete: "off", style: { width: "200px" }, value: st.host || "" });
-  const code = h("input", { type: "password", placeholder: st.has_code ? "(kept)" : "ABCDE-23456", autocomplete: "off", style: { width: "150px" } });
-  const after = h("input", { type: "number", min: 1, max: 30, step: 1, value: st.after || 3, style: { width: "70px" } });
-  const auto = h("input", { type: "checkbox", checked: st.auto !== false });
-  const status = h("div.out-status");
-  const paint = () => {
-    status.replaceChildren(
-      st.took_over ? h("div.out-bad", `⚠ This desk took over the lights (${st.took_over.why}).` + (st.main_back ? " The main desk is back: only one of them should send - stop the other one's output." : ""))
-        : st.following ? h(st.error ? "div.out-bad" : "div.out-ok", st.error ? `⚠ ${st.error}` : `✓ Following ${st.host}${st.show_file ? ` (show “${st.show_file}”)` : ""} · seen ${st.seen_s ?? "?"} s ago · this desk's output is off`)
-          : h("div.muted.small", "Not following a main desk."));
-  };
-  const act = async (name, params) => { const r = await run(name, params, { toast: true }); if (r.ok && r.standby) { st = r.standby; paint(); } return r; };
-  box.append(
-    h("p.muted.small", "Run a second computer as a spare: it copies the main desk's show and what is live (cues, faders, master, programmer, timeline, buttons) "
-      + "twice a second with its own output off. If the main desk stops answering, this one takes over the lights where the main one was. "
-      + "On the main desk, allow other computers (the desktop app: Desk → Other computers, phones and tablets) to see its address and pairing code."),
-    h("div.row-btns",
-      h("label.field", h("span", "Main desk address"), host),
-      h("label.field", h("span", "Its pairing code"), code)),
-    h("div.row-btns",
-      h("label.check", auto, h("span", "Take over by itself when the main desk is quiet for")), after, h("span.muted.small", "seconds")),
-    h("div.row-btns",
-      h("button.btn.primary", { onclick: () => act("standby", { host: host.value.trim(), ...(code.value.trim() ? { code: code.value.trim() } : {}), after: +after.value || 3, auto: auto.checked }) }, "Follow the main desk"),
-      h("button.btn.danger", { onclick: async () => {
-        if (await confirmBox("Take over the lights", "This desk's output goes on and it carries on from the main desk's last state. Stop the main desk's output if it is still running.", { ok: "Take over", danger: true })) act("standby_take", {});
-      } }, "Take over now"),
-      h("button.btn.ghost", { onclick: () => act("standby_stop", {}) }, "Stop following")),
-    status);
-  paint();
-  return box;
-}
-
-// OSC in: TouchOSC, Bitfocus Companion, QLab ... play the show.
-function oscRow() {
-  const o = (state.snap && state.snap.osc) || {};
-  const box = h("input", { type: "checkbox" });
-  box.checked = !!o.on;
-  const port = h("input", { type: "number", min: 1024, max: 65535, value: o.port || 8000, style: { width: "90px" } });
-  const note = h("span.muted.small", o.on ? `listening on UDP ${o.port} · ${o.count} message(s)` + (o.last ? ` · last ${o.last.address}` : "") : (o.error || ""));
-  const apply = async () => {
-    const r = await run("osc", { state: box.checked, port: +port.value || 8000 }, { toast: true });
-    if (!r.ok) box.checked = false;
-  };
-  box.addEventListener("change", apply);
-  port.addEventListener("change", () => { if (box.checked) apply(); });
-  return h("div",
-    h("label.check", box, h("span", "OSC in (TouchOSC, Companion, QLab) on UDP port "), port),
-    note,
-    h("p.muted.small", "/haze/go 1 · /haze/cue 1 3 · /haze/master 0.8 · /haze/blackout 1 · /haze/button/q1-3 1 · /haze/button \"Walk-in\" · /haze/song \"Track A\" · /haze/cmd \"1-4 red\" · /haze/tap · /haze/bpm 128. Anyone on this network can play the show while it is on."));
-}
-
-// The Stream Deck plugin: GO, blackout, buttons and tap on the
-// keys; the grand master and playback faders on the dials (Stream Deck +).
-// It talks OSC, so OSC in has to be on.
-function streamDeckRow() {
-  const o = (state.snap && state.snap.osc) || {};
-  const download = async () => {
-    const t = token();
-    const r = await fetch("/api/console/streamdeck_plugin", { headers: t ? { "X-Haze-Token": t } : {} });
-    if (!r.ok) { toast(`download failed (${r.status})`, "bad"); return; }
-    const name = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "") || [0, "com.haze.desk.streamDeckPlugin"])[1];
-    const url = URL.createObjectURL(await r.blob());
-    const a = h("a", { href: url, download: name });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("Saved. Double-click it to add Haze to the Stream Deck app.");
-  };
-  return h("div",
-    h("div.row-btns", h("button.btn", { onclick: download }, "Get the Stream Deck plugin"),
-      h("span.muted.small", "Stream Deck app 6.4 or newer, on Windows or Mac")),
-    h("p.muted.small", "Double-click the file to install it, then drag GO, Blackout, Desk button, Button by name or Tap tempo onto keys, and Grand master or Playback fader onto the dials. "
-      + (o.on ? `It talks to OSC in on port ${o.port}: if you change the port, change it in a key's settings too.`
-        : "Turn on OSC in above first: the plugin talks to it (port 8000 unless you change it in a key's settings).")
-      + " On another computer, put this desk's address in a key's settings."));
-}
-
-// OSC out: where the desk's OSC goes (QLab, Resolume, a video server), and
-// whether it reports GO, the master, blackout and buttons there.  Saved
-// with the show.  A cue sends its own with Actions -> Send OSC.
-function oscOutRow() {
-  const o = (state.snap && state.snap.osc_out) || {};
-  const host = h("input", { type: "text", value: o.host || "", placeholder: "e.g. 192.168.1.20", spellcheck: "false", autocomplete: "off", style: { width: "160px" } });
-  const port = h("input", { type: "number", min: 1, max: 65535, value: o.port || 53000, style: { width: "90px" } });
-  const fb = h("input", { type: "checkbox", checked: !!o.feedback });
-  const note = h("span.muted.small", o.error || (o.host ? `${o.sent || 0} message(s) sent` : "off"));
-  const apply = () => run("osc_out", { host: host.value.trim(), port: +port.value || 53000, feedback: fb.checked }, { toast: true });
-  host.addEventListener("change", apply);
-  port.addEventListener("change", apply);
-  fb.addEventListener("change", apply);
-  return h("div",
-    h("div.row-btns", h("span", "Send to"), host, h("span", "port"), port,
-      h("button.btn.small", { title: "Sends /haze/hello - see it arrive in QLab / Resolume", onclick: () => run("osc_send", { address: "/haze/hello", value: 1 }, { toast: true }) }, "Test"), note),
-    h("label.check", fb, h("span", "Tell it what the desk does: /haze/go <list> <cue> · /haze/master 0-1 · /haze/blackout · /haze/button <id>")),
-    h("p.muted.small", "A cue sends its own: Cue list → ⋯ → Actions… → Send OSC (QLab: /go, Resolume: /composition/layers/1/clips/2/connect 1). QLab listens on 53000, Resolume on 7000."));
-}
-
 // MIDI on this device: a controller plugged into the computer the
 // browser runs on plays the buttons given its notes.
 // How the screen looks on this computer: density, size, accent, panels'
@@ -647,7 +510,7 @@ function updateRow() {
 }
 
 function themeRow() {
-  const box = h("div");
+  const box = h("section");
   const paint = () => {
     const t = themeNow();
     const seg = (items, now, pick, fits = () => true) => h("div.seg", ...items.map(([k, label]) =>
@@ -669,10 +532,10 @@ function themeRow() {
     tips.addEventListener("change", () => setTips(tips.checked));
     box.replaceChildren(
       h("h3", "Look"),
-      h("p.muted.small", "This computer only. The side panel's width and the dock's height: drag their edges. Each page keeps how you left it."),
+      h("p.ow-word", "For this computer only. The side panel's width and the tray's height: drag their edges, and each page keeps them."),
       h("div.look-rows",
         h("div.look-row", h("span", "Text size"), seg(Object.entries(TEXT_SCALE), t.text, (k) => setTheme({ text: k })),
-          h("span.muted.small", "every text on the desk bigger - buttons and rows grow with it, nothing gets cut off")),
+          h("span.muted.small", "buttons and rows grow with it")),
         h("div.look-row", h("span", "Density"), seg(Object.entries(DENSITIES), t.density, (k) => setTheme({ density: k })),
           h("span.muted.small", "more on screen, or more room around it")),
         h("div.look-row", h("span", "Accent"), sw),
@@ -687,24 +550,3 @@ function themeRow() {
   return box;
 }
 
-function webMidiRow() {
-  const box = h("input", { type: "checkbox" });
-  box.checked = webMidiOn();
-  const note = h("span.muted.small", "");
-  const show = () => {
-    const ins = webMidiInputs();
-    const ctl = connectedControllers();
-    note.textContent = !webMidiSupported() ? "This browser has no MIDI (use Chrome or Edge)."
-      : !box.checked ? "" : webMidiError() || (ins.length ? `Listening to ${ins.join(", ")}` : "No controller plugged in yet.")
-        + (ctl.length ? ` · Ready layout: ${ctl.map((c) => c.layout).join(", ")} - pads play the buttons page, faders the cue lists.` : "");
-  };
-  box.disabled = !webMidiSupported();
-  box.addEventListener("change", async () => {
-    const ok = await setWebMidi(box.checked);
-    if (!ok) box.checked = false;
-    show();
-  });
-  show();
-  return h("div", h("label.check", box, h("span", "MIDI in the browser: a controller plugged into the computer this screen runs on plays the buttons")), note,
-    h("p.muted.small", "Ready layouts with lit pads and moving faders: Akai APC mini / mk2, APC40 / mkII, Novation Launchpad Mini MK3 / X, Behringer X-Touch (Mackie Control mode). Plug one in - it is recognised by name."));
-}

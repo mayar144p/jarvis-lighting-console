@@ -1,30 +1,12 @@
 // A new desk's first minute (backlog A10 item 2): a welcome with the demo
 // show (lights moving in seconds), a show template (a room, real lights,
 // groups, palettes, buttons and cues - the show starts 80 % done) or an
-// empty show; New show… from the Show menu; and a short tour of the desk.
+// empty show; New show… under the show's name; and a short tour of the desk.
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { $, h, modal, toast } from "./ui.js";
 
 const SEEN = "haze.welcomed";
-// 24x24 stroke icons (as the buttons' icons), not emoji
-const ICON = {
-  club: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
-  wedding: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z",
-  band: "M13 2 4 14h7l-1 8 9-12h-7z",
-  theatre: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z",
-  corporate: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
-};
-function tplIcon(id) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("class", "tpl-icon");
-  svg.setAttribute("aria-hidden", "true");
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  p.setAttribute("d", ICON[id] || ICON.band);
-  svg.append(p);
-  return svg;
-}
 const seen = () => { try { return localStorage.getItem(SEEN) === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem(SEEN, "1"); } catch { /* private window */ } };
 
@@ -41,13 +23,14 @@ async function startFrom(id, demo = false) {
   return true;
 }
 
+// each with a photograph of its own room and rig (tools/roompics.mjs takes them)
+const show = (id) => h("img", { src: `/img/rooms/show-${id}.webp`, alt: "", width: 480, height: 300, draggable: false });
 function cards(list, pick) {
   return h("div.tpl-grid", ...list.map((t) => h("button.tpl-card", { type: "button", onclick: () => pick(t.id) },
-    tplIcon(t.id),
-    h("b", t.label), h("span.small.muted", t.blurb), h("span.tpl-meta", `${t.lights} lights · ${t.venue.replace("_", " ")}`))));
+    show(t.id), h("div", h("b", t.label), h("small", `${t.lights} lights in a ${t.venue.replace("_", " ")}`), h("p", t.blurb)))));
 }
 
-/** Show ▾ -> New show…: a template, or empty. */
+/** The show's name -> New show…: a template, or empty. */
 export async function openNewShow() {
   const list = await templates();
   const patched = ((state.snap && state.snap.patch) || []).length;
@@ -56,7 +39,7 @@ export async function openNewShow() {
   close = modal({
     title: "New show", wide: true,
     body: h("div.tpl",
-      h("p.muted.small", patched ? "The show that's open now goes (save it first if you want to keep it - one Undo also brings it back)." : "Pick the kind of show: a room, lights, groups, palettes, buttons and cues, ready to change."),
+      h("p.muted.small", patched ? "Takes the place of the show that is open. Save that first to keep it; one Undo also brings it back." : "The room, the lights, colours, buttons and cues, ready to change."),
       cards(list, pick)),
     foot: [h("button.btn", { onclick: async () => { close(); const r = await run("show_new", {}); if (r.ok) toast("An empty show", "ok"); } }, "Empty show"),
       h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel")],
@@ -72,12 +55,11 @@ function welcome() {
     close = modal({
       title: "Welcome to Haze", wide: true,
       body: h("div.tpl",
-        h("div.tpl-hero",
-          h("button.btn.primary.tpl-demo", { onclick: () => go(() => startFrom("club", true)) }, "▶ Show me the demo"),
-          h("span.muted.small", "A club night already programmed, playing in the 3D view. Nothing leaves this computer.")),
-        h("h3", "Or start a show from a template"),
+        h("button.tpl-hero", { type: "button", onclick: () => go(() => startFrom("club", true)) }, show("club"),
+          h("span", h("b", "▶ Show me the demo"), h("small", "A club night, programmed and playing in the 3D. Nothing leaves this computer."))),
+        h("h3", "Or start from one of these"),
         cards(list, (id) => go(() => startFrom(id))),
-        h("p.muted.small", "Every template is a normal show: change, add or delete anything.")),
+        h("p.muted.small", "Each is a normal show: change, add or delete anything.")),
       foot: [h("button.btn", { onclick: () => { close(); offerTour(); } }, "Start empty"), h("span.grow"),
         h("button.btn.ghost", { onclick: () => { close(); startTour(); } }, "Take the tour first")],
     });
@@ -86,12 +68,13 @@ function welcome() {
 
 function offerTour() {
   try { if (localStorage.getItem("haze.toured") === "1") return; } catch { return; }
-  toast("New here? Help (?) → Take the tour shows you round in a minute.", "", 6000);
+  toast("New here? HAZE (top left) → Take the tour shows you round in a minute.", "", 6000);
 }
 
 // ---------------------------------------------------------------- the tours
 // one per job: what is on screen in Set up, on the Program page and in Play
 const NAV = ["#nav", "The pages", "Set up gets the rig ready, Build makes the show, Play runs it. Each page is one press away."];
+const HAZE = ["#haze-btn", "HAZE", "Your phone as a remote, the settings, and help: this tour is there too."];
 const OUTPUT = ["#output", "Output", "Blind means nothing reaches the real lights. Go live… when the rig is connected. It stands here on every page."];
 const SETUP_STEPS = [
   NAV,
@@ -101,6 +84,7 @@ const SETUP_STEPS = [
   [".su-insp", "The light picked", "Click a light in the patch: its name, mode and address, and which way it is hung."],
   [".rm-plan", "The room", "From above, with every light on it. Move the lights: drag each to where it hangs."],
   OUTPUT,
+  HAZE,
 ];
 const LIVE_STEPS = [
   ["#qb", "Your buttons", "Flashes, colours, moves, effects. The page tabs are above them; a ring in a corner: it works while held. A dot: it stays on."],
@@ -115,8 +99,9 @@ const STEPS = [
   ["#playbacks", "Also show", "The buttons, the cue lists, the timeline or the group faders under the programmer, when you want them."],
   OUTPUT,
   ["#rail", "Master", "The grand master, Release all and BLACKOUT: in the same place on every page."],
-  ["#show-btn", "Shows", "Save, open and start shows here - New show… has the templates, and MVR plots come in here too."],
-  ["#palette-btn", "Ask or find", "Type what you want: a colour, a palette, a light, a setting - or a whole sentence for the Copilot."],
+  ["#show-btn", "Shows", "Open, save and start shows here. New show… has the templates; plots and other computers are under Bring in, send out."],
+  HAZE,
+  ["#palette-btn", "Ask or find", "Type what you want: a colour, a look, a light, a setting - or a whole sentence for the Copilot."],
 ];
 
 /** A short tour of what is on screen (Set up, Build or Play): a
@@ -169,7 +154,7 @@ export function offerModeTour(mode) {
   } catch { return; }
   if (navigator.webdriver) return;
   const name = { setup: "Set up", program: "Build", live: "Play" }[mode] || mode;
-  toast(`First time in ${name}? Help (?) → Take the tour shows it in a minute.`, "", 6000);
+  toast(`First time in ${name}? HAZE (top left) → Take the tour shows it in a minute.`, "", 6000);
 }
 
 /** Called once at boot: the welcome on a desk that's new and empty. */

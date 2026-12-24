@@ -1,14 +1,15 @@
 // The programmer: what the selected heads are being told to do.
+import { nowPic } from "./winparts.js";
 import { get } from "./api.js";
 import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
-import { $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
+import { count, $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
 import { openStarters } from "./starters.js";
 import { mixedHex, paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
 import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
-import { MOVE_FX, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
+import { MOVE_FX, fxName, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
 import { wake } from "./fxpicture.js";
 import { createPicker, hexToRgb, rgbToHex } from "./picker.js";
 import { openCueDialog, openLightTest } from "./dialogs.js";
@@ -16,6 +17,7 @@ import { icon } from "./icons.js";
 import { focusedPlayback } from "./playbacks.js";
 import { renderWheels, initWheels } from "./wheels.js";
 import { goboIcon, goboRef } from "./goboicon.js";
+import { filled, focusPic, frostPic, irisPic, prismPic, zoomPic } from "./beampic.js";
 
 const SWATCHES = [
   ["Red", "#ff2a1f"], ["Orange", "#ff7a00"], ["Amber", "#ffb000"], ["Yellow", "#ffe600"],
@@ -41,7 +43,7 @@ const BEAM_ROLES = ["zoom", "focus", "iris", "gobo", "gobo_rot", "prism", "frost
 
 function capabilities(heads = selectionHeads()) {
   // a laser's or an effect machine's own colour / beam channels are in the
-  // Laser and SFX tabs (colour and level don't reach them): the light tabs
+  // Laser and Special FX tabs (colour and level don't reach them): the light tabs
   // count real lights only.  Moving counts anything that pans or tilts (a
   // CO2 jet that tilts).
   const roles = new Set(), lightRoles = new Set();
@@ -77,7 +79,8 @@ function applyTabVisibility() {
   const show = { intensity: none || light, fx: none || light || cap.position,
     position: none || cap.position, colour: none || cap.colour, beam: none || cap.beam,
     laser: any && [...cap.roles].some((r) => r.startsWith("laser_")),
-    sfx: any && [...cap.roles].some((r) => r.startsWith("fx_") || r === "fog") && ![...cap.roles].some((r) => r.startsWith("laser_")) };
+    // (light by light: a laser has fx_ channels too, a fogger picked with it still gets its tab)
+    sfx: any && selectionHeads().some((x) => { const m = x.map || []; return m.some((r) => r.startsWith("fx_") || r === "fog") && !m.some((r) => r.startsWith("laser_")); }) };
   $$("#prog-tabs button").forEach((b) => {
     const t = b.dataset.tab;
     const visible = show[t] === undefined ? true : show[t];
@@ -105,7 +108,7 @@ function renderHeader() {
     box.title = types.length === 1 ? types[0] : `${types.length} kinds: ${types.join(", ")}`;
     box.classList.add("has");
   }
-  $("#prog-body").classList.toggle("disabled", !heads.length && !["fx", "desk"].includes(tab));
+  $("#prog-body").classList.toggle("disabled", !heads.length && !["fx", "desk", "position", "beam"].includes(tab));
   applyTabVisibility();
   const attrs = new Set(((state.snap && state.snap.programmer) || {}).attrs || []);
   // the same kinds as the "In the programmer" bar (GROUP_OF): a shutter is
@@ -137,12 +140,11 @@ const sendIntensity = throttle((level) => {
 
 // A selected light whose shutter "open" value nobody knows moves and takes
 // its colour but may give no light at Full: said in a line of its own, with
-// the way to put it right.  On the Beam tab the finder itself stands there
-// (renderBeamQuick) - once is enough.
+// the way to put it right (by hand: the Beam tab's Strobe).
 function renderMayStayDark() {
   const line = $("#prog-dark");
   if (!line) return;
-  const bad = tab === "beam" ? [] : selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);
+  const bad = selectionHeads().filter((x) => x.gate && !x.gate.known && !x.tested);
   line.hidden = !bad.length;
   const key = bad.map((x) => x.head_no).join();
   if (line.dataset.key === key) return;
@@ -150,9 +152,9 @@ function renderMayStayDark() {
   if (!bad.length) { line.replaceChildren(); return; }
   const kinds = [...new Set(bad.map((x) => x.model))];
   line.replaceChildren(icon("warn"),
-    h("span", h("b", kinds.length > 2 ? `${kinds.length} kinds of light` : kinds.join(" and ")), " may stay dark at Full: Haze doesn't know what opens the shutter. "
-      + (kinds.length > 1 ? "One test on each kind settles it." : "One test on the real light settles it.")),
-    h("button.btn.small", { type: "button", onclick: () => openLightTest(bad[0]) }, kinds.length > 1 ? `Test the ${bad[0].model}…` : "Find what opens it…"));
+    h("span", h("b", kinds.length > 2 ? `${kinds.length} kinds of light` : kinds.join(" and ")), " may stay dark at Full", h("i", ": Haze doesn't know what opens the shutter. "
+      + (kinds.length > 1 ? "Test each kind once." : "One test on the real light settles it."))),
+    h("button.btn.small", { type: "button", title: "Haze doesn't know what opens its shutter: one test on the real light settles it", onclick: () => openLightTest(bad[0]) }, kinds.length > 1 ? `Test the ${bad[0].model}…` : "Find what opens it…"));
 }
 
 function renderGate() {
@@ -216,7 +218,11 @@ const sendColour = throttle((hex) => run("set_colour", { hex }), 70);
 
 function currentHex() {
   const r = progValue("red"), g = progValue("green"), b = progValue("blue");
-  if (!r.length && !g.length && !b.length) return null;
+  if (!r.length && !g.length && !b.length) {
+    // (a light with cyan, magenta and yellow flags: the colour they leave)
+    const cmy = ["cyan", "magenta", "yellow"].map(progValue);
+    return cmy.every((v) => !v.length) ? null : rgbToHex(...cmy.map((v) => 255 - (v[0] || 0)));
+  }
   return rgbToHex(r[0] || 0, g[0] || 0, b[0] || 0);
 }
 
@@ -438,13 +444,21 @@ function slotLabel(name) {
   return open ? "Open" : n || name;
 }
 
+// a colour slot as the glass it is: its own colour, open, or the two halves
+// of a slot between two ("UV filter + Lavender"); dotted when nobody knows
+function slotDot(s, slots) {
+  const hexOf = (name) => (/^(empty|open|white|no colou?r)\b/i.test(name) ? "#fff" : (slots.find((x) => x.hex && x.name.trim().toLowerCase() === name.toLowerCase()) || {}).hex);
+  const half = String(s.name || "").split(/\s*[+/]\s*/).map((x) => hexOf(x.trim()));
+  const bg = s.hex || (half.length === 1 ? half[0] : half.length === 2 && half[0] && half[1] ? `linear-gradient(90deg, ${half[0]} 50%, ${half[1]} 50%)` : "");
+  return h("i.slot-dot" + (bg ? "" : ".unknown"), bg ? { style: { background: bg } } : {});
+}
+
 function slotButtons(role, entry) {
   const send = (value) => () => run("set_attribute", { attribute: role, value }).then(loadAttributes);
   if (entry && entry.slots && entry.slots.length) {
-    const gobo = role.startsWith("gobo");
-    return entry.slots.map((s) => h("button.chip.slot" + (gobo ? ".gobo" : ""), {
+    return entry.slots.map((s) => h("button.chip.slot", {
       dataset: { from: s.from, to: s.to }, title: `${s.name} - DMX ${s.from}-${s.to}`, onclick: send(s.value),
-    }, gobo ? goboIcon(goboRef(role, s)) : s.hex ? h("i.slot-dot", { style: { background: s.hex } }) : null, slotLabel(s.name)));
+    }, slotDot(s, entry.slots), slotLabel(s.name)));
   }
   const colour = role === "wheel" || role === "wheel2";
   return Array.from({ length: 8 }, (_, i) => h("button.chip", {
@@ -499,152 +513,249 @@ const sendAttr = (attribute, value, heads) => {
   sendAttrs.get(k)(value, heads);
 };
 
-// What a beam needs beside its channels: the strobe (the light's own and
-// the desk's), the value that opens its shutter, the maker's gobos.  A mixed
-// selection gets the one-press values here too, for all its lights at once.
-function renderBeamQuick(mixed) {
-  const box = $("#beam-quick");
-  const attrs = attrState && attrState.pages ? attrState.pages.flatMap((p) => p.attrs || []) : [];
-  const by = Object.fromEntries(attrs.map((a) => [a.role, a]));
+// ------------------------------------------------------------ the Beam tab
+// A block for each thing a beam can do, its choices as pictures: how wide,
+// where it is sharp, iris, frost, the strobe; the light's own gobos and
+// prism; its other channels.  (The exact values are in the bar along the
+// foot, wheels.js.)  Lights of several kinds together: the shape and the
+// strobe go to all of them, each with its own values; what only one kind has
+// is under that kind's name.
+const kindStates = () => (attrKinds && attrKinds.length > 1 ? attrKinds : attrState && attrState.pages ? [{ heads: null, state: attrState }] : []);
+const attrsOf = (st) => (st.pages || []).flatMap((p) => p.attrs || []);
+// one role on every kind that has it: [{heads, a}] (`role` may be a function of the kind's state)
+const eachKind = (role) => kindStates().map((k) => {
+  const r = typeof role === "function" ? role(k.state) : role;
+  return { heads: k.heads, a: r && attrsOf(k.state).find((x) => x.role === r) };
+}).filter((x) => x.a);
+const setEach = (rows, valueOf) => Promise.all(rows.map(({ heads, a }) =>
+  run("set_attribute", { attribute: a.role, value: valueOf(a), ...(heads ? { heads } : {}) }))).then(loadAttributes);
+const clearEach = (rows) => Promise.all(rows.map(({ heads, a }) =>
+  run("set_attr_range", { attribute: a.role, clear: true, ...(heads ? { heads } : {}) }))).then(loadAttributes);
+const holds = (rows, valueOf) => rows.length > 0 && rows.every(({ a }) => a.set && !a.mixed && a.value === valueOf(a));
+const beamTile = (pic, label, on, title, onclick) => h("button.bm-tile" + (on ? ".on" : ""), { type: "button", title, "aria-pressed": String(on), onclick }, pic, h("b", label));
+// a block: its name, what it is now, × takes it back
+function beamBlock(title, rows, now, ...kids) {
+  const set = rows.some(({ a }) => a.set);
+  return h("section.bm", h("header.bm-h", h("h3.col-h", title), now ? h("output", now) : null,
+    set ? h("button.clr", { type: "button", title: `Take the ${title.toLowerCase()} back`, "aria-label": `Clear ${title.toLowerCase()}`, onclick: () => clearEach(rows) }, "×") : null), ...kids);
+}
+const isOpenSlot = (s) => /\bopen\b|\bout\b|\boff\b|\bno (function|prism|gobo)\b/i.test(s.name || "") || s.from === 0;
+const prismOut = (a) => { const s = (a.slots || []).find(isOpenSlot); return s ? s.value : 0; };
+const prismIn = (a) => { const s = (a.slots || []).find((x) => !isOpenSlot(x)); return s ? s.value : 128; };
+const share = (f) => (a) => Math.round((a.full || 255) * f);
+const SHAPE = [
+  ["zoom", "Zoom", [["Narrow", 0], ["Half", 0.5], ["Wide", 1]], zoomPic],
+  ["focus", "Focus", [["Near", 0], ["Half", 0.5], ["Far", 1]], focusPic],
+  ["iris", "Iris", [["Open", 0], ["Half", 0.5], ["Closed", 1]], irisPic],
+  ["frost", "Frost", [["Off", 0], ["Half", 0.5], ["Full", 1]], frostPic]];
+function shapeNow(rows) {
+  const v = [...new Set(rows.filter(({ a }) => a.set).map(({ a }) => (a.mixed ? "several" : `${Math.round(a.value / (a.full || 255) * 100)}%`)))];
+  return v.length > 1 ? "several" : v[0] || "";
+}
+function strobeSteps(a) {
+  const open = a.open ?? 0, lo = Math.max(open + 8, 64);
+  return a.steps || { off: open, slow: lo, medium: Math.round((lo + 255) / 2), fast: 250 };
+}
+
+// how it strobes: the light's own channel, or the desk switching the light
+// on and off - which works on any light, even one whose file is wrong
+function strobeBlock() {
+  const own = eachKind(strobeRole);
+  const seg = (label, title, ...keys) => h("div.bm-line", { title }, h("span.k", label), h("span.seg", ...keys.map(([text, on, onclick, tip]) =>
+    h("button" + (on ? ".on" : ""), { type: "button", title: tip || "", "aria-pressed": String(!!on), onclick }, text))));
   const rows = [];
-  const strobe = by.strobe || by.shutter;
-  const strobeRow = strobe && !mixed ? attrRow(strobe) : null;
-  const line = (label, role) => by[role] && rows.push(h("div.chip-row", h("span.k", label), ...(quickValues(by[role]) || slotButtons(role, by[role]))));
-  if (strobe) {
-    if (strobeRow) rows.push(strobeRow); else line("Strobe", strobe.role);
-    // strobe buttons: the desk's strobe (always works) or, once Slow /
-    // Medium / Fast above are seen strobing the real light, its own
-    if ("own_strobe" in strobe) {
-      const first = selectionHeads()[0];
-      const own = (v) => () => first && run("own_strobe", { head: first.head_no, on: v }, { toast: true }).then(loadAttributes);
-      const top = strobe.own_hz ? `up to ${strobe.own_hz} Hz` : "as fast as it goes";
-      rows.push(h("div.chip-row", { title: "What a Strobe button (and a strobe-speed fader) does on this model - for every light of this model" },
-        h("span.k", "Strobe buttons"),
-        h("button.chip" + (strobe.own_strobe ? "" : ".on"), { title: "The desk switches the light on and off: works on any light, 20 flashes a second at most", onclick: own(false) }, "Desk strobe"),
-        h("button.chip" + (strobe.own_strobe ? ".on" : ""), { title: `Its own strobe channel: even flashes, ${top} - only if Slow / Medium / Fast above really strobe the light`, onclick: own(true) }, `Its own (${top})`)));
+  if (own.length) {
+    const off = own.every(({ a }) => !a.set) || holds(own, (a) => strobeSteps(a).off);
+    rows.push(seg("Its own", "The light's own strobe channel", ...[["off", "Off"], ["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]].map(([k, label]) =>
+      [label, k === "off" ? off : !off && holds(own, (a) => strobeSteps(a)[k]), () => setEach(own, (a) => strobeSteps(a)[k])])));
+  }
+  // (flashes the level, like the Strobe all button)
+  const at = (state.snap && state.snap.desk_strobe) || {};
+  const now = selectionHeads().map((x) => at[String(x.head_no)] || 0);
+  const hz = now.every((v) => v === now[0]) ? now[0] : -1;
+  const from = seg("From Haze", "Haze flashes the light's level: works on any light, also when its own strobe doesn't", ...[[0, "Off"], [3, "Slow"], [8, "Medium"], [14, "Fast"]].map(([v, label]) =>
+    [label, hz === v, () => run("desk_strobe", { hz: v }).then(loadAttributes), v ? `${v} flashes a second` : ""]));
+  if (!own.length) from.querySelector(".k").textContent = "Flashes";
+  rows.push(from);
+  const first = own.length === 1 && "own_strobe" in own[0].a ? own[0].a : null, head = selectionHeads()[0];
+  if (first && head) {
+    const use = (v) => () => run("own_strobe", { head: head.head_no, on: v }, { toast: true }).then(loadAttributes);
+    const top = first.own_hz ? `up to ${first.own_hz} flashes a second` : "as fast as it goes";
+    rows.push(seg("Buttons use", "What a Strobe button (and a strobe-speed fader) uses on every light of this model",
+      ["From Haze", !first.own_strobe, use(false), "Haze switches the light on and off: works on any light, 20 flashes a second at most"],
+      ["Its own", !!first.own_strobe, use(true), `The light's own strobe, ${top}. Pick it only if Slow, Medium and Fast above really strobe the light`]));
+  }
+  if (own.length === 1 && head) rows.push(byHand(own[0].a, head));
+  return beamBlock("Strobe", own, "", ...rows);
+}
+
+// The strobe channel by hand, and the value that opens the shutter: a light
+// that stays dark at Full (the line over the tabs says which) is put right
+// here once, for every light of its model.
+let handOpen = false;
+function byHand(a, head, heads = null) {
+  const row = attrRow(a, heads), bar = row.querySelector(".hbar");
+  return h("details.open-find", { open: handOpen, ontoggle: (e) => { handOpen = e.currentTarget.open; } },
+    h("summary", "Stays dark at Full? Set its shutter by hand"), row,
+    h("p", a.open_known ? `Haze opens it at ${a.open ?? 0}. If the real light stays dark at Full: put the level up, move the slider until the light comes on, then “This is open”.`
+      : "Haze doesn't know what opens its shutter. Put the level up, move the slider until the real light comes on, then “This is open”."),
+    h("div.row-btns", h("button.btn.small", { type: "button", title: "Keep this value: every light of this model opens at it",
+      onclick: () => run("remember_open", { head: head.head_no, value: +bar.getAttribute("aria-valuenow") }, { toast: true }).then(loadAttributes) }, "This is open"),
+    h("button.btn.small", { type: "button", title: "Haze steps through it with you", onclick: () => openLightTest(head) }, "Test this light…")));
+}
+
+function renderBeamQuick() {
+  const box = $("#beam-quick");
+  if (!hasSel()) {
+    box.replaceChildren(h("div.bm-none", h("h3", "Select some lights first"),
+      h("p.muted", "Zoom, focus, gobos, prism and strobe: what the lights you pick can do comes here."),
+      h("div.bm-tiles", { "aria-hidden": "true" }, ...[0.05, 0.35, 0.7, 1].map((f) => h("span.bm-tile", zoomPic(f))))));
+    return;
+  }
+  const blocks = [];
+  for (const [role, label, steps, pic] of SHAPE) {
+    const rows = eachKind(role);
+    if (rows.length) blocks.push(beamBlock(label, rows, shapeNow(rows), h("div.bm-tiles", ...steps.map(([name, f]) =>
+      beamTile(pic(f), name, holds(rows, share(f)), "", () => setEach(rows, share(f)))))));
+  }
+  // a prism: in or out (one kind of light whose file names its facets has them beside its gobos)
+  const prism = eachKind("prism").filter(({ heads, a }) => heads || !(a.slots || []).length);
+  if (prism.length) blocks.push(beamBlock("Prism", prism, "", h("div.bm-tiles",
+    beamTile(prismPic(false), "Out", holds(prism, prismOut), "", () => setEach(prism, prismOut)),
+    beamTile(prismPic(true), "In", holds(prism, prismIn), "", () => setEach(prism, prismIn)))));
+  box.replaceChildren(...(blocks.length ? [h("div.bm-shapes", ...blocks)] : []), strobeBlock());
+}
+
+// a slot's name as a gobo's: "GoboShake Wheel Slot 3" and "Gobo 3 shake" -> "3 shake"
+const goboName = (s) => { const t = slotLabel(s.name).replace(/^gobo\s+(?=\d)/i, ""); return t.length > 24 ? `${t.slice(0, 23)}…` : t; };
+// (the wheel turning by itself: words, not a gobo's picture)
+const TURN_RE = /rotat|continuous|\bstop\b|\bspin|scroll|rainbow/i;
+const GOBO_TITLE = { gobo: "Gobo", gobo2: "Gobo 2", gobo_rot: "Rotating gobo", gobo2_rot: "Rotating gobo 2" };
+// what lights of one kind have of their own: {pics: gobos and prism, rows:
+// the other channels} - `heads` when there are other kinds in the selection
+function kindBlocks(st, heads) {
+  const attrs = placed(st).beam, pics = [], rows = [], one = (a) => [{ heads, a }];
+  const send = (a, v) => () => setEach(one(a), () => v);
+  const at = (a, s) => a.set && !a.mixed && a.value >= s.from && a.value <= s.to;
+  const done = new Set(["zoom", "focus", "iris", "frost", strobeRole(st)]);
+  for (const a of attrs) {
+    const slots = a.slots || [];
+    // (some files put a wheel of turning gobos on the channel that turns them)
+    const wheel = /^gobo2?$/.test(a.role) || (/^gobo2?_rot$/.test(a.role) && slots.filter((s) => /^gobo\s*\d/i.test(s.name || "")).length > 2);
+    if (wheel) {
+      done.add(a.role);
+      const own = a.role, turns = slots.filter((s) => TURN_RE.test(s.name || "")), tiles = slots.length
+        ? slots.filter((s) => !turns.includes(s)).map((s) => beamTile(goboIcon(/_rot$/.test(own) ? s.img || (isOpenSlot(s) ? "" : "-") : goboRef(a.role, s)), goboName(s), at(a, s), `${s.name} - DMX ${s.from}-${s.to}`, send(a, s.value)))
+        : Array.from({ length: 8 }, (_, i) => beamTile(goboIcon(i ? "-" : ""), i ? String(i) : "Open", a.set && a.value === i * 16 + 8, `DMX ${i * 16 + 8}: the file doesn't list this light's gobos, so these are guesses`, send(a, i * 16 + 8)));
+      pics.push(beamBlock(GOBO_TITLE[a.role], one(a), a.mixed ? "several" : "", h("div.bm-tiles.gobos", ...tiles),
+        turns.length ? h("div.chip-row.bm-turns", ...turns.map((s) => h("button.chip" + (at(a, s) ? ".on" : ""), { type: "button", title: `DMX ${s.from}-${s.to}`, onclick: send(a, s.value) }, s.name))) : null,
+        !slots.length && !heads ? h("div.wheel-teach", h("span", "The fixture file doesn't name these gobos."),
+          h("button.linkish", { type: "button", title: "Step through them on the real light and name each one (once for this model)",
+            onclick: () => import("./teachwheel.js").then((m) => m.openTeachWheel(a.role, loadAttributes)) }, "Name them…")) : null));
+      if (a.role === "gobo") pics.push(goboStandin(heads));
+    } else if (a.role === "prism") {
+      done.add(a.role);
+      if (!heads && slots.length) pics.push(beamBlock("Prism", one(a), "", h("div.bm-tiles", ...slots.map((s) => beamTile(prismPic(!isOpenSlot(s)), slotLabel(s.name), at(a, s), `${s.name} - DMX ${s.from}-${s.to}`, send(a, s.value))))));
+    } else if (/^(gobo2?|prism)_rot$/.test(a.role)) {
+      // which way and how fast when its file says; else the bar along the foot has it
+      const r = rotateRow(a, heads);
+      if (r) { done.add(a.role); pics.push(r); } else if (a.role !== "gobo2_rot") done.add(a.role);
     }
   }
-  // The desk's own strobe: flashes the level, like the Strobe all button -
-  // strobes any light, even one whose strobe channel its file gets wrong
-  if (selectionHeads().length) {
-    const on = (state.snap && state.snap.desk_strobe) || {};
-    const now = selectionHeads().map((x) => on[String(x.head_no)] || 0);
-    const hz = now.every((v) => v === now[0]) ? now[0] : -1;
-    const desk = (v) => () => run("desk_strobe", { hz: v }).then(loadAttributes);
-    rows.push(h("div.chip-row", { title: "Flashes the light's level from the desk at a set speed - use it when the light's own strobe doesn't strobe the real light" },
-      h("span.k", strobe ? "Desk strobe" : "Strobe"),
-      ...[[0, "Off"], [3, "Slow"], [8, "Medium"], [14, "Fast"]].map(([v, label]) =>
-        h("button.chip" + (hz === v && (v || now.some(Boolean)) ? ".on" : ""), { title: v ? `${v} flashes a second` : "stop the desk strobe", onclick: desk(v) }, label))));
+  const rest = attrs.filter((a) => !done.has(a.role)), main = rest.filter((a) => !isAdvanced(a)), adv = rest.filter(isAdvanced);
+  if (main.some((a) => /program|auto|macro|show|sound/i.test(a.name || ""))) rows.push(PROGRAM_NOTE());
+  rows.push(...main.map((a) => attrRow(a, heads)));
+  const gate = heads && attrs.find((a) => a.role === strobeRole(st));
+  if (gate && !gate.open_known) rows.push(byHand(gate, patch().find((x) => x.head_no === heads[0]), heads));
+  if (adv.length) rows.push(foldOf(`adv|${(heads || []).join()}`, "details.attr-adv", h("summary", { title: adv.map((a) => a.name || attrName(a.role)).join(", ") }, "Advanced", h("small", count(adv.length, "channel"))), ...adv.map((a) => attrRow(a, heads))));
+  return { pics: pics.filter(Boolean), rows };
+}
+const PROGRAM_NOTE = () => h("p.attr-note", "The light runs its own programs itself: the 3D can't know what they do, so it shows a slow colour cycle and marks the light ▶ with the program's name.");
+
+// its file has no gobo pictures: the 3D draws stand-ins - the maker's own
+// GDTF (GDTF Share) usually has them
+function goboStandin(heads) {
+  const nums = new Set(heads || selected());
+  const drawn = patch().filter((x) => nums.has(x.head_no) && (x.gobos || []).some((g) => g[2] === "-"));
+  return drawn.length ? h("div.wheel-teach.gobo-standin", h("span", { title: `${[...new Set(drawn.map((x) => x.model))].join(", ")}: the 3D draws stand-ins` }, "Its fixture file has no gobo pictures."),
+    h("button.linkish", { type: "button", onclick: () => import("./stagepanel.js").then((m) => m.realBodies()) }, "Get the maker's gobos")) : null;
+}
+
+// Which tab a channel is on: by what it does, not by where the fixture file
+// lists it (a second colour wheel on Colour, how fast it moves on Position)
+const COLOUR_RE = /colou?r|\bct[obc]\b|\bcmy\b|\bhue\b/i, MOVE_RE = /\bpan\b|\btilt\b|\bp\/t\b|movement|move speed/i;
+function placed(st) {
+  const out = { colour: [], position: [], beam: [] };
+  for (const page of st.pages || []) {
+    if (page.page === "intensity") continue;
+    for (const a of page.attrs || []) {
+      if (["red", "green", "blue", "pan", "tilt", "pan_fine", "tilt_fine"].includes(a.role) || /^(laser|fx)_|^fog$/.test(a.role)) continue;
+      const name = a.name || "";
+      const to = /^gobo/.test(a.role) || isAdvanced(a) ? "beam" : page.page === "colour" || ["cto", "wheel2", "macro", "lime"].includes(a.role) ? "colour" : page.page === "position" ? "position"
+        : page.page === "other" && MOVE_RE.test(name) ? "position" : page.page === "other" && COLOUR_RE.test(name) ? "colour" : "beam";
+      out[to].push(a);
+    }
   }
-  // A shutter whose "open" value nobody knows sits at 0 - closed on many
-  // movers - so the light tilts but never lights.  Find it on the real
-  // light, once, and Haze remembers it for every head of that model.
-  if (strobe) {
-    const first = selectionHeads()[0];
-    const openV = strobe.open ?? 0;
-    // (one kind of light: its Strobe slider above finds it; a mixed
-    // selection has a slider of its own here)
-    const start = strobe.value ?? openV;
-    const find = mixed ? h("input", { type: "range", min: 0, max: 255, value: start }) : null;
-    const val = h("span.mono.small", String(start));
-    let tmo = 0;
-    if (find) find.addEventListener("input", () => {
-      val.textContent = find.value;
-      clearTimeout(tmo);
-      tmo = setTimeout(() => run("set_attribute", { attribute: strobe.role, value: +find.value }), 50);
-    });
-    const now = () => (find ? +find.value : +(strobeRow.querySelector(".hbar") || { getAttribute: () => start }).getAttribute("aria-valuenow"));
-    const name = strobe.role === "shutter" ? "Shutter" : "Strobe";
-    const how = find ? "slide until the REAL light comes on" : `slide ${name} above until the REAL light comes on`;
-    const finder = (...kids) => (strobe.open_known
-      ? h("details.open-find", h("summary.small.muted", "Light stays dark on Full? Find its open value"), ...kids)
-      : h("div.open-find.unknown", ...kids));
-    rows.push(finder(
-      h("div.small", strobe.open_known
-        ? `Opens at ${openV}. If the real light stays dark on Full: level up, ${how}, then This is open.`
-        : h("span", h("b", "It may stay dark on Full. "), `The desk doesn't know which value opens its shutter: level up, ${how}, then This is open.`)),
-      find ? h("div.fx-row", h("span.k", name), find, val) : null,
-      h("div.row-btns", h("button.btn.small.primary", {
-        onclick: () => first && run("remember_open", { head: first.head_no, value: now() }, { toast: true }).then(loadAttributes),
-      }, "This is open"),
-      strobe.open_known ? null : h("button.btn.small", { title: "The desk steps through it with you", onclick: () => first && openLightTest(first) }, "Test this light…"))));
-  }
-  if (mixed) for (const [label, role] of [["Gobo", "gobo"], ["Gobo 2", "gobo2"]]) line(label, role);
-  // its file has no gobo pictures: the 3D draws stand-ins - the maker's own
-  // GDTF (GDTF Share) usually has them
-  const sel = new Set(selected());
-  const drawn = by.gobo && patch().filter((x) => sel.has(x.head_no) && (x.gobos || []).some((g) => g[2] === "-"));
-  if (drawn && drawn.length) {
-    const models = [...new Set(drawn.map((x) => x.model))];
-    rows.push(h("div.small.muted.gobo-standin",
-      `${models.join(", ")}: its fixture file has no gobo pictures, so the 3D draws stand-ins. `,
-      h("button.btn.small", { onclick: () => import("./stagepanel.js").then((m) => m.realBodies()) }, "Get the maker's gobos")));
-  }
-  if (mixed) for (const [label, role] of [["Prism", "prism"], ["Zoom", "zoom"], ["Iris", "iris"], ["Frost", "frost"], ["Focus", "focus"]]) line(label, role);
-  box.replaceChildren(...rows);
+  return out;
 }
 
 // While a bar is held, a live update must not rebuild the list: the bar
 // under the pointer would be replaced and the drag would stop mid-way.
 let attrHeld = false;
+let attrKey = "";
+// a fold keeps open or closed while the values under it change
+const folds = new Map();
+const foldOf = (key, tag, summary, ...kids) => h(tag, { open: folds.get(key) ?? false, ontoggle: (e) => folds.set(key, e.currentTarget.open) }, summary, ...kids);
 
 function renderAttributes() {
   if (attrHeld) return;
+  // (each channel's own full: the bar along the foot shows its share of it)
+  state.attrFull = Object.fromEntries(attrState && attrState.pages ? attrsOf(attrState).map((a) => [a.role, a.full || 255]) : []);
   if (tab === "laser" || tab === "sfx") import("./fxpanel.js").then((m) => m.renderFxPane(tab, attrState));
-  const mixed = !!(attrKinds && attrKinds.length > 1);
-  renderBeamQuick(mixed);
   renderWheel();
-  const box = $("#attr-list");
-  if (!attrState || !attrState.pages) {
-    box.replaceChildren(h("p.muted.small", "Select lights to see every channel they have."));
+  const key = JSON.stringify([tab, sel(), attrState, attrKinds, (state.snap && state.snap.desk_strobe) || {}, handOpen,
+    selectionHeads().map((x) => (x.gobos || []).map((g) => g[2])), ((state.snap && state.snap.venue) || {}).zones || []]);
+  if (key === attrKey) return;                     // (the same: the key under the pointer stays)
+  attrKey = key;
+  if (tab === "colour") $("#colour-attrs").replaceChildren(...placeRows("colour"));
+  if (tab === "position") $("#pos-attrs").replaceChildren(...placeRows("position"));
+  if (tab !== "beam") return;
+  renderBeamQuick();
+  const gobos = $("#beam-gobo"), box = $("#attr-list");
+  if (!attrState || !attrState.pages) { gobos.replaceChildren(); box.replaceChildren(); return; }
+  if (!(attrKinds && attrKinds.length > 1)) {
+    const k = kindBlocks(attrState, null);
+    gobos.replaceChildren(...k.pics);
+    box.replaceChildren(...(k.rows.length ? [h("h3.col-h", "More channels"), ...k.rows] : []));
     return;
   }
-  const pageRows = (st0, heads) => {
-    const rows = [];
-    // a gobo shapes the beam, wherever the fixture file lists it
-    const isGobo = (a) => /^gobo/.test(a.role);
-    const gobos = (st0.pages || []).filter((p) => p.page !== "beam").flatMap((p) => (p.attrs || []).filter(isGobo));
-    const rest = (st0.pages || []).map((p) => (p.page === "beam" ? { ...p, attrs: [...gobos, ...(p.attrs || [])] } : { ...p, attrs: (p.attrs || []).filter((a) => !isGobo(a)) }));
-    const st = { pages: gobos.length && !rest.some((p) => p.page === "beam") ? [{ page: "beam", attrs: gobos }, ...rest] : rest };
-    // the beam first, then a light's own extra channels (continuous pan,
-    // built-in programs...): at the bottom of a long list nobody found them
-    const place = (p) => ["beam", "other"].indexOf(p.page) + 1 || 9;
-    const pages = [...(st.pages || [])].sort((x, y) => place(x) - place(y));
-    for (const page of pages) {
-      if (page.page === "intensity") continue;
-      const attrs = (page.attrs || []).filter((a) => !["red", "green", "blue", "pan", "tilt", "pan_fine", "tilt_fine"].includes(a.role)
-        && (heads || !["strobe", "shutter"].includes(a.role) || a.role !== strobeRole(st)));   // (one kind of light: its strobe is drawn above)
-      if (!attrs.length) continue;
-      const main = attrs.filter((a) => !isAdvanced(a)), adv = attrs.filter(isAdvanced);
-      if (main.length) {
-        // (this is the Beam tab: only what isn't the beam has a heading)
-        if (heads || page.page !== "beam") rows.push(h("div.attr-page", page.page === "other" ? "More channels" : page.page));
-        if (page.page === "other" && main.some((a) => /program|auto|macro|show|sound/i.test(a.name || ""))) {
-          rows.push(h("p.muted.small.attr-note", "A program goes to the real light, which runs it itself. The 3D can't know what it does: it shows a slow colour cycle and wander, and tags the light ▶ with the program's name."));
-        }
-        const keep = page.page === "other" ? zoneKeepRow(main, heads) : null;
-        if (keep) rows.push(keep);
-        for (const a of main) rows.push(attrRow(a, heads));
-      }
-      if (adv.length) rows.push(h("details.attr-adv", h("summary", `Advanced · ${adv.map((a) => (a.name || attrName(a.role)).toLowerCase()).join(", ")}`),
-        ...adv.map((a) => attrRow(a, heads))));
-    }
-    return rows;
-  };
-  if (mixed) {
-    const secs = attrKinds.map((k) => {
-      const rows = pageRows(k.state, k.heads);
-      const names = [...new Set(rows.filter((r) => r.classList && r.classList.contains("attr-page")).map((r) => r.textContent.toLowerCase()))];
-      return h("details.attr-kind", { open: true },
-        h("summary", h("b", `${k.heads.length} × ${k.model}`), k.label ? h("span.muted.small", ` ${k.label}`) : null,
-          h("span.muted.small", names.length ? ` · ${names.join(", ")}` : " · nothing on this tab")),
-        ...(rows.length ? rows : [h("p.muted.small", "No beam controls on these.")]));
-    });
-    box.replaceChildren(h("p.muted.small", "Mixed selection: each kind of light has its own controls, sent to those lights only."), ...secs);
-    return;
+  // several kinds of light: each kind's own under its name (its gobos, its other channels)
+  const kinds = attrKinds.map((k) => ({ ...k, ...kindBlocks(k.state, k.heads) })), some = kinds.filter((k) => k.pics.length || k.rows.length), none = kinds.filter((k) => !some.includes(k));
+  gobos.replaceChildren();
+  box.replaceChildren(...(some.length ? [h("h3.col-h", "Only on some of them")] : []), ...some.map((k, i) => {
+    const key2 = `kind|${k.model}`;
+    if (!folds.has(key2)) folds.set(key2, some.length < 3 && !i);
+    return foldOf(key2, "details.attr-kind", h("summary", h("b", `${k.heads.length} × ${k.model}`),
+      h("small", [k.pics.length ? "gobos, prism" : "", k.rows.length ? "channels" : ""].filter(Boolean).join(", "))), ...k.pics, ...k.rows);
+  }), some.length && none.length ? h("p.attr-note", `Nothing more on ${none.map((k) => `${k.heads.length} × ${k.model}`).join(", ")}.`) : "");
+}
+
+// a light's other colour channels (Colour), its own movement channels (Position)
+function placeRows(where) {
+  const out = [], kinds = kindStates();
+  for (const k of kinds) {
+    // (what the tab has already: the added white, amber, UV; the flags in the bar at the foot)
+    const has = new Set(["white", "amber", "uv", "lime", "cyan", "magenta", "yellow"]);
+    const list = placed(k.state)[where].filter((a) => !has.has(a.role) && !/_fine$/.test(a.role));
+    if (!list.length) continue;
+    const keep = where === "position" ? zoneKeepRow(list, k.heads) : null;
+    if (kinds.length > 1) out.push(h("div.attr-page", `${k.heads.length} × ${k.model}`));
+    if (list.some((a) => a.name && /program|auto|macro|show|sound/i.test(a.name))) out.push(PROGRAM_NOTE());
+    if (keep) out.push(keep);
+    out.push(...list.map((a) => attrRow(a, k.heads)));
   }
-  const rows = pageRows(attrState, null);
-  box.replaceChildren(...(rows.length ? rows : [h("p.muted.small", "These lights have no other channels.")]));
+  if (!out.length) return [];
+  return [h("h3.col-h", where === "colour" ? "More colour channels" : "How they move"), ...out];
 }
 
 // A light's own movement program (Built-In Auto Tilt...) moves the head
@@ -673,15 +784,15 @@ function zoneKeepRow(attrs, heads) {
       const across = lights.some((x) => x.map.filter((r) => r === "tilt").length > 1);
       await run("run_fx", { name: "tilt_bounce", heads: nums, across, params: { zone: kind, size: 40, speed: 0.125 } }, { toast: true });
     }
-    toast(`${name}: the desk moves ${nums.length === 1 ? "this light" : "these lights"} there now. Stop it on the Effects tab.`);
+    toast(`${name}: Haze moves ${nums.length === 1 ? "this light" : "these lights"} there now. Stop it on the Effects tab.`);
     loadAttributes();
   };
   return h("div.attr-keep",
-    h("div.mv-row", h("span.k", "Keep it on"), h("span.chip-row", ...zones.map(([k, name]) => h("button.chip", {
-      title: `Turn the light's own ${moving.map((a) => (a.name || "").toLowerCase()).join(" / ")} off and move it inside the ${name} from the desk`,
+    h("div.bm-line", h("span.k", "Keep it on"), h("span.chip-row", ...zones.map(([k, name]) => h("button.chip", {
+      title: `Turn the light's own ${moving.map((a) => (a.name || "").toLowerCase()).join(" / ")} off and let Haze move it inside the ${name}`,
       onclick: () => go(k, name) }, name)))),
-    h("p.muted.small", `${moving.map((a) => a.name).join(", ")} moves the light by itself, so the desk can't keep it on a zone. `
-      + "“Keep it on” hands the movement to the desk: it stays inside the zone you pick, and the light's other programs keep running."));
+    h("p.attr-note", `${moving.map((a) => a.name).join(", ")} moves the light by itself, anywhere. “Keep it on” lets Haze move it instead, `
+      + "inside the zone you pick; its other programs keep running."));
 }
 
 // What an operator calls each role (the raw role name is the tooltip).
@@ -692,7 +803,7 @@ const ATTR_NAMES = {
   white: "White", amber: "Amber", uv: "UV", lime: "Lime", cyan: "Cyan", magenta: "Magenta", yellow: "Yellow",
   control: "Control", fx_mode: "Mode", fx_param: "Setting", macro: "Macro", animation: "Animation",
 };
-const attrName = (role) => ATTR_NAMES[role] || role.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const attrName = (role) => ATTR_NAMES[role] || (/^aux\d+$/.test(role) ? `Unnamed channel ${role.slice(3)}` : "") || role.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const slotAt = (a, v) => (a.slots || []).find((s) => v >= s.from && v <= s.to) || null;
 
 // a wheel of whites (warm, cold, CTO...) is white presets, not a colour wheel
@@ -702,7 +813,7 @@ function whitesOnly(slots) {
 }
 const TEACHABLE = new Set(["wheel", "wheel2", "gobo", "gobo2", "prism"]);
 const ADVANCED_RE = /lamp|reset|fan|maint|display|dimmer ?curve|dim(mer)? mode|control|service|auto ?test|pan\/tilt ?mode|blackout while/i;
-const isAdvanced = (a) => a.role === "control" || ADVANCED_RE.test(a.name || "");
+const isAdvanced = (a) => a.role === "control" || /_fine$/.test(a.role) || ADVANCED_RE.test(a.name || "");
 
 // a rotation channel (gobo / prism spin) as ↺ ■ ↻ and slow -> fast, when
 // its ranges say which way; else null and it stays a plain slider
@@ -722,13 +833,13 @@ function rotateRow(a, heads) {
     d = to;
     const v = to === 0 ? (stop ? stop.value : 0) : inRange(to < 0 ? ccw : cw, +speed.value / 100);
     sendAttrNow(a.role, v, heads);
-    for (const b of row.querySelectorAll(".chip")) b.classList.toggle("on", +b.dataset.d === to);
+    for (const b of row.querySelectorAll(".seg button")) b.classList.toggle("on", +b.dataset.d === to);
   };
   speed.addEventListener("input", () => { if (d) sendAttr(a.role, inRange(d < 0 ? ccw : cw, +speed.value / 100), heads); });
-  const b = (label, to, title) => h("button.chip" + (dir === to ? ".on" : ""), { title, "data-d": to, onclick: () => send(to) }, label);
+  const b = (label, to, title) => h("button" + (dir === to ? ".on" : ""), { type: "button", title, "aria-label": title, "data-d": to, onclick: () => send(to) }, label);
   const row = h("div.attr-rot", h("label", { title: a.role }, a.name || attrName(a.role)),
-    h("span.chip-row", b("↺", -1, "Turn counter-clockwise"), b("■", 0, "Stop"), b("↻", 1, "Turn clockwise")),
-    h("span.muted.small", "slow"), speed, h("span.muted.small", "fast"));
+    h("span.seg", b("↺", -1, "Turn counter-clockwise"), b("■", 0, "Stop"), b("↻", 1, "Turn clockwise")),
+    h("span.attr-speed", h("small", "Slow"), filled(speed), h("small", "Fast")));
   return row;
 }
 
@@ -737,48 +848,30 @@ const strobeRole = (st) => {
   return ["strobe", "shutter"].find((x) => roles.includes(x)) || "";
 };
 
-// A channel's one-press values, under its slider: strobe speeds from the
-// light's own "open" value, gobos by number, the ends of a zoom or an iris
-const ENDS = { zoom: ["Narrow", "Wide"], iris: ["Open", "Closed"], frost: ["Off", "Full"], focus: ["Near", "Far"] };
-function quickValues(a) {
-  const chip = (label, value, title = `DMX ${value}`) => h("button.chip" + (a.set && !a.mixed && a.value === value ? ".on" : ""), { title,
-    onclick: () => run("set_attribute", { attribute: a.role, value }).then(loadAttributes) }, label);
-  if (a.role === "strobe" || a.role === "shutter") {
-    const open = a.open ?? 0;
-    const lo = Math.max(open + 8, 64);
-    const st = a.steps || { off: open, slow: lo, medium: Math.round((lo + 255) / 2), fast: 250 };
-    return [["off", "Off"], ["slow", "Slow"], ["medium", "Medium"], ["fast", "Fast"]].map(([k, label]) => chip(label, st[k]));
-  }
-  if (a.role === "gobo" || a.role === "gobo2") return a.slots && a.slots.length && !a.mixed ? null : slotButtons(a.role, a);
-  if (a.role === "prism") return a.slots && a.slots.length && !a.mixed ? null : [chip("Out", 0), chip("In", 128)];
-  const ends = ENDS[a.role];
-  const full = a.full || 255;
-  return ends ? [chip(ends[0], 0), chip("Half", Math.round(full / 2)), chip(ends[1], full)] : null;
-}
-
+const RANGE_RE = /rotat|speed|slow|fast|index|adjust|%|°|\bto\b|->|→|\d\s*-\s*\d/i;
 function attrRow(a, heads = null) {
   if (/_rot$/.test(a.role) || (/^aux\d+$/.test(a.role) && /rotat/i.test(a.name || ""))) {
     const r = rotateRow(a, heads);
     if (r) return r;
   }
-  const full = a.full || 255;
+  const full = a.full || 255, slots = a.slots || [];
   const val = a.value === null || a.value === undefined ? null : a.value;
   const pct = (v) => (v / full * 100) + "%";
   const fill = h("div.fill", { style: { width: val === null ? "0%" : pct(val) } });
   const knob = h("div.knob", { style: { left: val === null ? "0%" : pct(val) }, hidden: val === null });
   const bar = h("div.hbar", { tabindex: 0, role: "slider", "aria-label": attrName(a.role), "aria-valuemin": 0,
     "aria-valuemax": full, "aria-valuenow": val ?? 0, title: "Drag, or use the arrow keys (Shift = 10). Double-click to clear." }, fill, knob);
-  const show = (v) => {
-    const slot = slotAt(a, v);
-    return slot ? slot.name : String(Math.round(v));
-  };
+  // two or three plain positions (a mode, a prism in or out): a key for each
+  const few = slots.length > 1 && slots.length <= 3 && !slots.some((s) => RANGE_RE.test(s.name || ""));
+  const show = (v) => (slots.length ? (slotAt(a, v) || {}).name || `DMX ${Math.round(v)}` : full > 255 ? `${Math.round(v / full * 100)}%` : String(Math.round(v)));
   const out = h("output", { title: val === null ? "" : `DMX ${Math.round(val)}` },
-    val === null ? "–" : a.mixed ? "mix" : show(val));
+    val === null ? "–" : a.mixed ? "several" : show(val));
   const clear = () => run("set_attr_range", heads ? { attribute: a.role, clear: true, heads } : { attribute: a.role, clear: true }).then(loadAttributes);
   const row = h("div.attr" + (a.set ? ".set" : "") + (a.partial ? ".partial" : ""), { dataset: { role: a.role } },
     h("label", { title: a.partial ? `${a.role}: only ${a.heads} of the selection have it` : a.role },
-      a.role === "wheel" && whitesOnly(a.slots) ? "White presets" : a.name || attrName(a.role)),
-    bar, out,
+      a.role === "wheel" && whitesOnly(a.slots) ? "White presets" : a.name && a.name !== a.role ? a.name : attrName(a.role)),
+    few ? null : bar, few ? h("span.seg.attr-seg", ...slots.map((s) => h("button" + (val !== null && !a.mixed && val >= s.from && val <= s.to ? ".on" : ""), { type: "button",
+      title: `DMX ${s.from}-${s.to}`, onclick: () => { sendAttrNow(a.role, s.value, heads).then(loadAttributes); } }, s.name))) : slots.length ? h("button.attr-pick", { type: "button", title: "Pick what the light does here", onclick: (e) => pickSlot(e.currentTarget) }, out, icon("caret")) : out,
     h("button.clr", { title: "Remove from the programmer", onclick: clear }, "×"));
   let cur = val ?? 0;
   const apply = (v) => {
@@ -829,6 +922,7 @@ function attrRow(a, heads = null) {
     if (!dragging) return;
     dragging = false;
     attrHeld = false;
+    attrKey = "";
     row.classList.remove("drag");
     setTimeout(loadAttributes, 250);
   };
@@ -848,23 +942,19 @@ function attrRow(a, heads = null) {
     clearTimeout(keyT);
     keyT = setTimeout(loadAttributes, 600);
   });
-  // (a mixed selection has them once, for all its lights, at the top)
-  const quick = heads ? null : quickValues(a);
-  const quickRow = quick ? h("div.attr-slots", ...quick) : null;
-  if (TEACHABLE.has(a.role) && (!a.slots || !a.slots.length) && !a.mixed) {
-    return h("div.attr-wrap", row, quickRow, h("div.attr-slots", h("button.linkish.small", {
-      title: "Its file lists no positions: step through it on the real light and name them",
-      onclick: () => import("./teachwheel.js").then((m) => m.openTeachWheel(a.role, loadAttributes)),
-    }, `Teach the ${a.role.startsWith("wheel") ? "colour wheel" : attrName(a.role).toLowerCase()}…`)));
+  // a channel the file names the steps of: pick one by name, or slide through them
+  function pickSlot(anchor) {
+    menu(anchor, slots.map((s) => ({ label: s.name, hint: row.classList.contains("set") && !a.mixed && cur >= s.from && cur <= s.to ? "now" : s.from === s.to ? `${s.from}` : `${s.from}–${s.to}`,
+      run: () => { apply(s.value); attrKey = ""; setTimeout(loadAttributes, 150); } })));
   }
-  if (!a.slots || !a.slots.length || a.mixed) return quickRow ? h("div.attr-wrap", row, quickRow) : row;
-  // a wheel / gobo: its named slots as one-tap chips under the bar
-  const gobo = /^gobo2?$/.test(a.role);
-  const chips = h("div.attr-slots", ...a.slots.map((s) => h("button.chip.slot" + (gobo ? ".gobo" : "") + (val !== null && val >= s.from && val <= s.to ? ".on" : ""), {
-    title: `${s.name} - DMX ${s.from}-${s.to}`,
-    onclick: () => { apply(s.value); setTimeout(loadAttributes, 150); },
-  }, gobo ? goboIcon(goboRef(a.role, s)) : s.hex ? h("i.slot-dot", { style: { background: s.hex } }) : null, s.name)));
-  return h("div.attr-wrap", row, quickRow, chips);
+  if (slots.length) row.classList.add(few ? "choice" : "named");
+  if (TEACHABLE.has(a.role) && !slots.length && !a.mixed) {
+    return h("div.attr-wrap", row, h("div.wheel-teach", h("span", "The fixture file doesn't name its steps."), h("button.linkish", {
+      type: "button", title: "Step through it on the real light and name each one (once for this model)",
+      onclick: () => import("./teachwheel.js").then((m) => m.openTeachWheel(a.role, loadAttributes)),
+    }, "Name them…")));
+  }
+  return row;
 }
 
 // ------------------------------------------------------- multi-head lights
@@ -1023,7 +1113,7 @@ function renderProgIn() {
   }
   const dots = [...seen].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c]) => c);
   const lo = Math.min(...levels), hi = Math.max(...levels);
-  const key = JSON.stringify([counts, otherName, mineFx.map((f) => f.label), dots, lo, hi]);
+  const key = JSON.stringify([counts, otherName, mineFx.map(fxName), dots, lo, hi]);
   if (key === progInKey) return;          // redraw only on change: keeps the x clickable
   progInKey = key;
   const groups = IN_GROUPS.filter(([g]) => g in counts).map(([g, l]) => [g, g === "other" ? otherName : l]);
@@ -1043,10 +1133,11 @@ function renderProgIn() {
       g === "intensity" && levels.length ? `Level ${lo === hi ? hi : `${lo}–${hi}`}%` : label, counts[g] ? lights(counts[g]) : "moving",
       counts[g] ? `You changed the ${label.toLowerCase()} of ${lights(counts[g])}. It goes into what you save next. × takes just that back.` : `${label}: a movement is running`,
       { "aria-label": `Clear ${label.toLowerCase()} only`, title: `Clear ${label.toLowerCase()} only`, onclick: () => run("clear_attrs", { group: g }) })),
-    mineFx.length ? part("fx", icon("wave"), mineFx.length === 1 ? mineFx[0].label : `${mineFx.length} effects`, mineFx.length === 1 ? "effect, running" : "running", mineFx.map((f) => f.label).join(", "),
+    mineFx.length ? part("fx", icon("wave"), mineFx.length === 1 ? fxName(mineFx[0]) : `${mineFx.length} effects`, mineFx.length === 1 ? "effect, running" : "running", mineFx.map(fxName).join(", "),
       { "aria-label": "Stop the effects you started", title: "Stop the effects you started - the lights keep their colour, level and position (cues' and buttons' effects keep playing)",
         onclick: () => run("stop_fx", { programmer: true }, { toast: true }) }) : null].filter(Boolean)
     : [h("span.prog-in-none", "Nothing changed yet. What you set shows here, ready to save.")]));
+  fitProgIn();
   // the actions at the foot of the programmer (Make a button… sits next to
   // Record cue… on every tab): live only when there is something to keep
   const any = some;
@@ -1072,6 +1163,17 @@ function renderProgIn() {
   }
   const w = $("#prog-why");
   if (w) w.textContent = "";
+}
+
+// Never a chip cut in half: with little room (the Copilot open, a small
+// screen) they drop the count, then the words, then Clear and Update theirs.
+function fitProgIn() {
+  const foot = $("#prog-acts"), box = $("#prog-in");
+  for (const t of ["t1", "t2", "t3"]) foot.classList.remove(t);
+  for (const t of ["t1", "t2", "t3"]) {
+    if (box.scrollWidth <= box.clientWidth + 1) return;
+    foot.classList.add(t);
+  }
 }
 
 // the cue that is on in the focused playback (what Update merges into)
@@ -1102,7 +1204,7 @@ on("lite", renderHeld);
 on("snapshot", renderHeld);
 on("selection", renderHeld);
 
-// a button opened in the programmer (Buttons -> Edit -> Open in the
+// a button opened in the programmer (Buttons -> a button -> Open in the
 // programmer): change it on stage, then Update button
 let editKey = "";
 function renderEditing() {
@@ -1173,7 +1275,8 @@ export async function makeHoldButton() {
     { type: "button", onclick: () => { toPage = p; drawWhere(); } }, l)));
   drawWhere();
   const what = h("div.chip-row");
-  const sum = h("p.small");
+  const sum = h("span.qe-note");
+  const row = (label, ...kids) => h("div.qe-row", h("div.qe-label", label), h("div.qe-body", ...kids));
   const draw = () => {
     what.replaceChildren(...KEEP.map(([k, l]) => h("button.chip" + (keep.has(k) ? ".on" : ""), { type: "button",
       disabled: !have.has(k) && have.size > 0, title: have.has(k) ? "" : "The programmer has none of this for these lights",
@@ -1184,12 +1287,11 @@ export async function makeHoldButton() {
   };
   name.addEventListener("input", () => { name.dataset.typed = "1"; });
   draw();
-  const body = h("div.qe",
-    h("p.small", `What ${heads.length === 1 ? "this light shows" : `these ${heads.length} lights show`} now, as a button. It turns on and holds what it keeps - the programmer can't change that until you turn it off.`),
-    h("label.small", "Name ", name),
-    h("div.qe-label", "What goes in"), what, sum,
-    h("div.qe-label", "On the page"), where,
-    h("p.muted.small", "Buttons stack: a Colour-only button pressed over a movement button changes only the colour, and the movement keeps running. Nothing needs to be at full or moving to make a colour button."));
+  const body = h("div.qe", nowPic(heads),
+    row("Name", name),
+    row("What goes in", what, sum),
+    row("On the page", where),
+    h("p.quiet", "Buttons lie on top of each other: a colour button pressed over a moving one changes the colour, and it keeps moving."));
   const ok = await new Promise((resolve) => {
     const close = modal({ title: "Make a button", body, onClose: () => resolve(false), foot: [h("span.grow"),
       h("button.btn", { onclick: () => { resolve(false); close(); } }, "Cancel"),
@@ -1216,16 +1318,19 @@ function renderLooks(force = false) {
   if (!force && key === looksKey) return;  // (same: Record stays put under the pointer)
   looksKey = key;
   const kinds = ["colour", "position", "beam"], have = familiesFor(sel());
-  // each family's own palettes, as tiles at the top of its tab, with a
-  // tile to save the current one
+  // each family's own saved ones, as tiles on its tab, with a tile to
+  // save the current one
   for (const kind of kinds) {
     const strip = $(`.palette-strip[data-kind=${kind}]`);
     if (!strip) continue;
-    // only the palettes the selected lights can take (no gobo wheel: no
-    // gobo palettes); nothing selected: all of them
+    // only what the selected lights can take (no gobo wheel: no saved
+    // gobos); nothing selected: all of them
     const fit = (pals[kind] || []).filter((p) => paletteFits(p) !== false);
-    const save = kind !== "colour" || !have.has("colour") ? null : h("button.pool-tile.pool-add", { type: "button", title: "Keep the colour these lights have now, by name", onclick: () => savePalette(kind) }, "+ Save this one");
-    strip.replaceChildren(...(fit.length ? fit.map((p) => paletteTile(kind, p)) : save ? [] : [noneYet(kind)]), ...(save ? [save] : []));
+    const save = !have.has(kind) ? null : h("button.pool-tile.pool-add", { type: "button", title: `Keep the ${kind} these lights have now, by name`, onclick: () => savePalette(kind) }, "+ Save this one");
+    // (some are kept, but on lights of another kind: said, not just missing)
+    const other = (pals[kind] || []).length;
+    strip.replaceChildren(...(fit.length ? fit.map((p) => paletteTile(kind, p)) : save ? [] : [other && hasSel() ? null : noneYet(kind)].filter(Boolean)), ...(save ? [save] : []),
+      ...(!fit.length && other && hasSel() ? [h("p.muted.small.pool-none", `${other === 1 ? "The one you saved is" : `The ${other} you saved are`} for other kinds of light.`)] : []));
   }
   const presets = (state.snap && state.snap.presets) || [];
   // a search box once there are enough looks to need one
@@ -1260,7 +1365,7 @@ function lookTile(p) {
       ]);
     } }, "⋯");
   return h("div.look", { dataset: { peek: JSON.stringify({ look: p.n }) } },
-    h("button.look-play", { title: `Play ${p.name}${hasSel() ? " on the selected lights" : ` on its ${p.heads} light(s)`}`,
+    h("button.look-play", { title: `Play ${p.name}${hasSel() ? " on the selected lights" : ` on its ${count(p.heads, "light")}`}`,
       onclick: () => run("include_preset", { preset: p.n }, { toast: true }) },
     h("div.look-pic", rigThumb({ look: p.n })),
     h("b", p.name),
@@ -1279,15 +1384,16 @@ async function makeLookButton(p) {
   if (r.ok) toast(`Button 1.${slot}: ${p.name}`, "ok");
 }
 
-async function saveLook() {
+export async function saveLook() {
   const parts = [["intensity", "Level"], ["colour", "Colour"], ["position", "Position"], ["beam", "Beam"],
     ["fx", "Effects & movements"], ["other", "Other"]];
   const on = new Set(parts.map(([k]) => k));
-  const name = h("input", { type: "text", placeholder: "e.g. Opening sweep", maxlength: 32, style: { width: "100%" } });
+  const name = h("input", { type: "text", placeholder: "e.g. Opening sweep", maxlength: 32 });
   const chipsBox = h("div.chip-row");
   const draw = () => chipsBox.replaceChildren(...parts.map(([k, label]) => h("button.chip" + (on.has(k) ? ".on" : ""), {
     type: "button", onclick: () => { if (on.has(k)) on.delete(k); else on.add(k); draw(); } }, label)));
   draw();
+  const held = hasSel() ? sel() : Object.keys(((state.snap && state.snap.programmer) || {}).values || {}).map(Number);
   const go = async () => {
     const r = await run("record_preset", { name: name.value.trim(), include: [...on] }, { toast: true });
     if (r.ok) close();
@@ -1295,12 +1401,12 @@ async function saveLook() {
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
   const close = modal({
     title: "Save look",
-    body: h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-      h("label.field", h("span", "Name"), name),
-      h("div", h("span.muted.small", "Include:"), chipsBox),
-      h("p.muted.small", { style: { margin: 0 } }, hasSel()
-        ? "Saves what the selected lights are doing. Playing it later with nothing selected uses these same lights."
-        : "Saves every light the programmer holds and the effects running on them.")),
+    body: h("div.qe", nowPic(held),
+      h("div.qe-row", h("div.qe-label", "Name"), h("div.qe-body", name)),
+      h("div.qe-row", h("div.qe-label", "What goes in"), h("div.qe-body", chipsBox)),
+      h("p.quiet", hasSel()
+        ? "The selected lights, as they are now. Played later with nothing selected, it goes to these same lights."
+        : "Every light with something in the programmer, and the effects running on them.")),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: go }, "Save look")],
   });
 }
@@ -1320,7 +1426,7 @@ function showTab(name) {
   $$("#prog-body .tab-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
   renderHeader();
   renderProgCells();                               // (the tilt per head shows on Position)
-  if (name === "beam" || name === "colour") loadAttributes();
+  if (["beam", "colour", "position"].includes(name)) loadAttributes();
   renderMayStayDark();
   if (name === "fx") { loadFx(); wake(); }
   if (["colour", "position", "beam"].includes(name)) renderLooks(true);   // (each family's palettes)
@@ -1334,6 +1440,7 @@ function showTab(name) {
 }
 
 function wireActs() {
+  if (window.ResizeObserver) { let w = 0; new ResizeObserver(([e]) => { const now = Math.round(e.contentRect.width); if (now !== w) { w = now; fitProgIn(); } }).observe($("#prog-acts")); }
   // the foot's keys get their icons (icons.js), as on a pro desk
   $("#prog-clear").prepend(icon("clear"));
   const upd = $("#prog-update");
@@ -1349,13 +1456,14 @@ function wireActs() {
   pressNow($("#prog-clear"), () => {
     $("#prog-in").replaceChildren();
     progInKey = "";
+    fitProgIn();
     run("clear_programmer");
   });
   $("#prog-record").addEventListener("click", (e) => saveMenu(e.currentTarget));
 }
 
 // The one Save (the programmer's foot): what is on the lights, as whatever
-// you want back - a button, a cue, a look, a palette, a move.  What can't be
+// you want back - a button, a cue, a look, a saved colour, an effect.  What can't be
 // saved now says why.
 export function saveMenu(anchor) {
   const pb = focusedPlayback() || 1;
@@ -1366,7 +1474,7 @@ export function saveMenu(anchor) {
   const noSel = !hasSel();
   const first = "select the lights first";
   const have = familiesFor(sel());
-  const palette = (kind, label, words) => ({ label, disabled: noSel || !have.has(kind),
+  const saved = (kind, label, words) => ({ label, disabled: noSel || !have.has(kind),
     hint: noSel ? first : have.has(kind) ? words : `no ${kind} set on these lights`, run: () => savePalette(kind) });
   const fx = savable();
   menu(anchor, [
@@ -1377,9 +1485,9 @@ export function saveMenu(anchor) {
     { label: "A cue, with its options…", hint: "which list, where, fade and hold", run: () => openCueDialog(pb) },
     "-",
     { label: "As a look…", hint: "all of it, by name, on the Saved page", run: saveLook },
-    palette("colour", "As a colour palette…", "the colour alone, for any light"),
-    palette("position", "As a position palette…", "where they point"),
-    palette("beam", "As a beam palette…", "gobo, zoom, focus and the rest"),
+    saved("colour", "As a saved colour…", "the colour alone, for any light"),
+    saved("position", "As a saved position…", "where they point"),
+    saved("beam", "As a saved beam…", "gobo, zoom, focus and the rest"),
     { label: "As an effect…", disabled: !fx, hint: fx ? "the effect that runs and its knobs, for any light" : "start one on these lights first",
       run: () => saveEffect() },
   ]);
@@ -1398,7 +1506,7 @@ export function initProgrammer() {
   pressNow($("#int-full"), () => level(100));
   pressNow($("#int-out"), () => level(0));
   // double-click the level bar: full (drag it for the rest)
-  $("#int-fader").addEventListener("dblclick", () => { if (!hasSel()) { toast("Select fixtures first"); return; } sendIntensity(100); });
+  $("#int-fader").addEventListener("dblclick", () => { if (!hasSel()) { toast("Select lights first"); return; } sendIntensity(100); });
   $("#locate-btn").addEventListener("click", () => run("locate"));
   const hl = $("#hl-btn");
   hl.addEventListener("click", (e) => {
@@ -1424,7 +1532,7 @@ export function initProgrammer() {
   const keys = (list) => list.map(([name, hex]) => pressNow(h("button", {
     type: "button", title: name, "aria-label": name, dataset: { hex }, style: { background: hex },
   }), () => {
-    if (!hasSel()) { toast("Select fixtures first"); return; }
+    if (!hasSel()) { toast("Select lights first"); return; }
     picker.set(hex);
     picker.lights([]);
     showColour(hex);
@@ -1473,13 +1581,12 @@ export function initProgrammer() {
   };
   on("snapshot", () => {
     refresh();
-    if (["beam", "colour", "laser", "sfx"].includes(tab)) loadAttributes();
+    if (["beam", "colour", "position", "laser", "sfx"].includes(tab)) loadAttributes();
   });
   on("lite", refresh);
   on("selection", () => {
     refresh();
-    if (["beam", "colour", "laser", "sfx"].includes(tab)) loadAttributes();
-    if (tab === "fx") loadFx();
+    if (["beam", "colour", "position", "laser", "sfx"].includes(tab)) loadAttributes();
   });
   on("looks", () => { renderProgCells(); });
   // heads of a multi-head light picked in the 3D (a second click on the light), in this

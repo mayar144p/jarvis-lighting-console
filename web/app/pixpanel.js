@@ -1,5 +1,6 @@
-// FX tab -> Paint the rig: a gradient of colours across the room, and a
-// picture or a video laid over the lights.  Pixel bars and panels count
+// Effects tab -> Paint the rig: a gradient of colours across the room, pixel
+// patterns, and a picture or a video laid over the lights - each a tile, its
+// settings beside it (effects.js fxSettings).  Pixel bars and panels count
 // cell by cell.  A picture is shrunk here (at most 64 pixels each way) and
 // kept with the show.  A video's file is sent to the desk once and kept
 // there with the show: the desk plays it by itself (with FFmpeg), so no
@@ -7,24 +8,27 @@
 // desk and sends its frames.  An NDI source (live video from the network,
 // the desktop app) is kept by name and sent the same way while this screen
 // uses it.
-import { post, token } from "./api.js";
+import { act, post, token } from "./api.js";
 import { hasExtra } from "./extras.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { $, h, toast, confirmBox, promptBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
-import { matrixBlock, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
+import { fxSettings, fxTile, openFx, renderRunning, runningFx } from "./effects.js";
+import { drawnPicture } from "./fxpicture.js";
+import { speedRow } from "./fxrows.js";
+import { icon } from "./icons.js";
+import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
 
 const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 
 const SPACES = [["left-right", "Left → right"], ["right-left", "Right → left"], ["stage-out", "Stage → out"],
   ["back-in", "Out → stage"], ["up", "Bottom → top"], ["down", "Top → bottom"], ["centre-out", "Centre → out"],
   ["outside-in", "Outside → in"], ["around", "Round the room"]];
-const SCROLL = [["0", "Still"], ["0.1", "Slow"], ["0.3", "Medium"], ["1", "Fast"], ["beat", "On the beat (a bar)"]];
 const MAX_SIDE = 64;
 
-const grad = { colours: ["#ff0040", "#2050ff"], space: "left-right", scroll: "0" };
+const grad = { colours: ["#ff0040", "#2050ff"], space: "left-right", moves: false, speed: 0.3, beats: 0 };
 const players = new Map();      // media id -> {video, url, timer, canvas}
 let key = "";
 
@@ -200,21 +204,42 @@ async function addNdi() {
   if (r.ok) startNdi(r.id, source);
 }
 
-function gradientBlock() {
-  const swatches = grad.colours.map((c, i) => h("input.pix-col", { type: "color", value: c, title: `Colour ${i + 1}`,
-    oninput: (e) => { grad.colours[i] = e.target.value; } }));
-  const more = grad.colours.length < 6 ? h("button.chip", { title: "Another colour", onclick: () => { grad.colours.push("#ffffff"); renderPix(true); } }, "+") : null;
-  const less = grad.colours.length > 2 ? h("button.chip", { title: "One colour fewer", onclick: () => { grad.colours.pop(); renderPix(true); } }, "−") : null;
-  const space = h("select.select", { onchange: (e) => { grad.space = e.target.value; } }, ...SPACES.map(([v, l]) => h("option", { value: v }, l)));
-  space.value = grad.space;
-  const scroll = h("select.select", { onchange: (e) => { grad.scroll = e.target.value; } }, ...SCROLL.map(([v, l]) => h("option", { value: v }, l)));
-  scroll.value = grad.scroll;
-  const go = h("button.btn.small.primary", {
-    title: "Paint the selected lights (pixel bars cell by cell) with these colours across the room",
-    onclick: () => run("run_gradient", { colours: grad.colours, space: grad.space,
-      ...(grad.scroll === "beat" ? { speed: 1, beats: 4 } : { speed: +grad.scroll }) }, { toast: true }),
-  }, "Run gradient");
-  return h("div.pix-row", h("span.k", "Gradient"), ...swatches, more, less, space, scroll, go);
+// where a light sits along the gradient, as the desk works it out (seen from the front)
+const ALONG = { "left-right": (u) => u, "right-left": (u) => 1 - u, up: (u, v) => 1 - v, "back-in": (u, v) => 1 - v, down: (u, v) => v, "stage-out": (u, v) => v,
+  "centre-out": (u) => Math.abs(u - 0.5) * 2, "outside-in": (u) => 1 - Math.abs(u - 0.5) * 2, around: (u, v) => Math.atan2(v - 0.5, u - 0.5) / (2 * Math.PI) + 0.5 };
+const gradientPicture = (on, cls) => cellsPicture((t) => (u, v) => {
+  let f = ALONG[grad.space](u, v);
+  if (grad.moves) { f = (f + t * grad.speed) % 2; if (f > 1) f = 2 - f; }
+  return through(grad.colours, f);
+}, on, cls);
+
+function gradientBlock(playing) {
+  if (playing && playing.id !== grad.from) {               // (what plays, wherever it was set)
+    const p = playing.params || {};
+    Object.assign(grad, { from: playing.id, colours: [...(p.colours || grad.colours)], space: p.space || grad.space, moves: !!p.speed, speed: p.speed || grad.speed, beats: p.beats || 0 });
+  }
+  const start = async () => {
+    const r = await run("run_gradient", { colours: grad.colours, space: grad.space,
+      ...(!grad.moves ? { speed: 0 } : grad.beats ? { speed: 1, beats: grad.beats } : { speed: grad.speed }) }, { toast: true });
+    if (r.ok) grad.from = r.fx;
+  };
+  let t = 0;
+  const changed = () => { clearTimeout(t); if (playing) t = setTimeout(start, 250); }, redraw = () => renderRunning(true);
+  const way = h("select.select", { "aria-label": "Which way the colours run", onchange: () => { grad.space = way.value; changed(); } }, ...SPACES.map(([v, l]) => h("option", { value: v }, l)));
+  way.value = grad.space;
+  return { start, pic: gradientPicture(() => grad.moves, "fxpic live"), body: [
+    colourRow(grad.colours, { min: 2, max: 6, add: "#ffffff", changed, redraw }),
+    h("div.fxr", h("div.fxr-h", h("span.k", "Which way")), way),
+    segRow("The colours", [[false, "Stand still"], [true, "Move along"]], grad.moves, (v) => { grad.moves = v; changed(); redraw(); }),
+    grad.moves ? speedRow({ value: grad.speed, unit: "a second", beats: grad.beats, onSpeed: (v) => { grad.speed = v; if (playing) run("fx_tweak", { id: playing.id, params: { speed: v } }, { silentError: true }); },
+      onBeats: (b) => { grad.beats = b; if (playing) run("fx_beats", { id: playing.id, beats: b }); redraw(); } }) : null] };
+}
+const LEVEL_FIRST = () => h("p.muted.small", (selectedPanels().length ? "Pixel bars and panels count cell by cell. " : "") + "Bring the lights up first: this paints colour, not brightness.");
+function paintBlock(key) {
+  const what = key.split(":")[1], label = what === "gradient" ? "Gradient" : (PATTERNS.find(([v]) => v === what) || [])[1];
+  if (!label) return null;
+  const playing = runningFx(key), s = what === "gradient" ? gradientBlock(playing) : matrixBlock(what, playing, () => renderRunning(true));
+  return { ...s, name: label, body: [...s.body, LEVEL_FIRST()] };
 }
 
 /** Panels side by side, one screen: how many across, then the desk lines them up. */
@@ -232,7 +257,7 @@ async function makeWall() {
 function panelKey() { return selectedPanels().map((p) => `${p.head_no}:${p.cols}x${p.rows}`).join(","); }
 function panelNote() {
   const ps = selectedPanels();
-  const sizes = [...new Set(ps.map((p) => `${p.cols} × ${p.rows}`))];
+  const sizes = [...new Set(ps.map((p) => `${p.cols}\u00a0×\u00a0${p.rows}`))];
   return `${ps.length} with pixels: ${sizes.join(", ")}`;
 }
 
@@ -241,45 +266,80 @@ const fits = new Map();
 const fitOf = (m) => fits.get(m.id) || (m.kind === "image" ? "fit" : "fill");
 const FIT_OPTS = [["fill", "Fill (crop the edges)"], ["fit", "Whole picture"], ["stretch", "Stretch"]];
 
-function mediaRow(m) {
-  const p = players.get(m.id);
-  const runBtn = (view, label) => h("button.btn.small", {
-    title: view === "front" ? "Lay it over the rig as seen from the front" : view === "top" ? "Lay it over the rig as seen from above"
-      : view === "wall" ? "One picture across the selected panels, as they hang side by side (Make a wall… lines them up)"
-      : "Every selected panel shows the whole picture",
-    onclick: () => run("run_media", { id: m.id, view, ...(view === "wall" || view === "panel" ? { fit: fitOf(m) } : {}) }, { toast: true }) }, label);
-  const fitIn = h("select.select", { title: "On the panels or the wall, when its shape is another: fill it (the edges cropped), show the whole picture (black bars) or stretch it",
-    onchange: (e) => fits.set(m.id, e.target.value) }, ...FIT_OPTS.map(([v, l]) => h("option", { value: v }, l)));
-  fitIn.value = fitOf(m);
+const views = new Map();               // how each lies over the lights, as picked
+const VIEWS = [["front", "Front", "Over the rig as seen from the front"], ["top", "From above", "Over the rig as seen from above"]];
+const PANEL_VIEWS = [["wall", "Across the wall", "One picture across the selected panels, as they hang side by side (Make a wall… lines them up)"], ["panel", "On each panel", "Every selected panel shows the whole picture"]];
+
+/** A picture's or a video's settings, beside its tile. */
+function mediaBlock(key) {
+  const m = media().find((x) => `media:${x.id}` === key);
+  if (!m) return null;
+  const p = players.get(m.id), playing = runningFx(key), redraw = () => renderRunning(true);
+  const view = playing ? playing.params.view : views.get(m.id) || (selectedPanels().length ? "wall" : "front");
+  const start = (v = view) => run("run_media", { id: m.id, view: v, ...(v === "wall" || v === "panel" ? { fit: fitOf(m) } : {}) }, { toast: true });
   let play = null;
   if (m.kind === "ndi") {
-    play = p ? h("button.btn.small", { onclick: () => stopVideo(m.id) }, "■ Stop here")
-      : h("button.btn.small", { title: ndiHere ? `Take ${m.source} from the network here; the lights follow it` : NDI_HOWTO,
+    play = p ? h("button.btn", { type: "button", onclick: () => stopVideo(m.id) }, "■ Stop here")
+      : h("button.btn", { type: "button", title: ndiHere ? `Take ${m.source} from the network here; the lights follow it` : NDI_HOWTO,
         disabled: !ndiHere, onclick: () => startNdi(m.id, m.source) }, "▶ Use here");
   } else if (m.kind === "video") {
     if (m.desk) play = null;                               // (the desk plays it: nothing to do here)
-    else if (p) play = h("button.btn.small", { onclick: () => stopVideo(m.id) }, "■ Stop here");
+    else if (p) play = h("button.btn", { type: "button", onclick: () => stopVideo(m.id) }, "■ Stop here");
     else if (m.clip && !/missing/.test(m.desk_why || "")) {
-      play = h("button.btn.small", { title: "Play the desk's copy in this browser; the lights follow it while this window is open",
+      play = h("button.btn", { type: "button", title: "Play the desk's copy in this browser; the lights follow it while this window is open",
         onclick: () => startVideo(m.id, clipUrl(m.clip)) }, "▶ Play here");
     } else {
       const pick = h("input", { type: "file", accept: "video/*", hidden: true,
         onchange: (e) => e.target.files[0] && keepVideo(e.target.files[0], m.id) });
-      play = h("span", pick, h("button.btn.small", { title: "Pick the video file once: the desk keeps it with the show", onclick: () => pick.click() }, "Pick the file…"));
+      play = h("span", pick, h("button.btn", { type: "button", title: "Pick the video file once: the desk keeps it with the show", onclick: () => pick.click() }, "Pick the file…"));
     }
   }
   const vidNote = m.kind !== "video" ? ""
-    : m.desk ? (m.in_use ? "video · the desk plays it" : "video · the desk plays it when an effect runs it")
-    : p ? "video · playing in this window" : (m.playing ? "video · playing in a window" : "video · not playing");
-  return h("div.fx-run",
-    h("b", m.name), h("small", { title: m.desk_why || "" }, m.kind === "ndi" ? `NDI · ${m.playing ? "live" : "not coming in"}`
-      : m.kind === "video" ? vidNote + (m.desk_why ? ` · ${m.desk_why}` : "")
-      : m.frames ? `moving · ${m.w}×${m.h} · ${m.frames} frames` : `picture · ${m.w}×${m.h}`),
-    play, fitIn, runBtn("wall", "Across the wall"), runBtn("panel", "On each panel"), runBtn("front", "Front"), runBtn("top", "From above"),
-    m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn.small", { title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw") : null,
-    h("button.btn.small.ghost", { title: "Delete", onclick: async () => {
-      if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
-    } }, "×"));
+    : m.desk ? (m.in_use ? "Video: the desk plays it" : "Video: the desk plays it when you start it")
+    : p ? "Video: playing in this window" : (m.playing ? "Video: playing in a window" : "Video: not playing");
+  const says = m.kind === "ndi" ? `Live video (NDI): ${m.playing ? "coming in" : "not coming in"}` : m.kind === "video" ? vidNote + (m.desk_why ? `. ${m.desk_why.replace(/^./, (c) => c.toUpperCase())}` : "")
+    : m.frames ? `Moving picture, ${m.w} × ${m.h}, ${m.frames} frames` : `Picture, ${m.w} × ${m.h}`;
+  const pickView = (v) => { views.set(m.id, v); if (playing) start(v); else redraw(); };
+  const fit = h("select.select", { "aria-label": "When its shape is another", title: "Fill it (the edges cropped), show the whole picture (black bars) or stretch it",
+    onchange: () => { fits.set(m.id, fit.value); if (playing) start(); } }, ...FIT_OPTS.map(([v, l]) => h("option", { value: v }, l)));
+  fit.value = fitOf(m);
+  return { name: m.name, start: () => start(), pic: mediaPicture(m, "fxpic live"), body: [
+    h("div.fxr", h("p.muted.small", says), play),
+    segRow("Seen", VIEWS, view, pickView),
+    selectedPanels().length ? segRow("On the panels", PANEL_VIEWS, view, pickView) : null,
+    view === "wall" || view === "panel" ? h("div.fxr", h("div.fxr-h", h("span.k", "When its shape is another")), fit) : null,
+    h("div.row-btns", m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn", { type: "button", title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw on it…") : null,
+      h("button.btn", { type: "button", title: "Take it out of the show", onclick: async () => {
+        if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
+      } }, "Delete…")),
+    LEVEL_FIRST()].filter(Boolean) };
+}
+
+// a kept picture on its tile (its first frame); a video is the frame it is at
+// in this window, else a film strip's sign
+const shots = new Map();
+function mediaPicture(m, cls) {
+  const key = `${m.id}:${m.w}x${m.h}`;
+  if (m.kind === "image" && !shots.has(key)) {
+    shots.set(key, null);
+    act("media_get", { id: m.id }).then((d) => {
+      if (!d.ok) { shots.delete(key); return; }
+      const raw = atob(d.data), hh = Math.round(d.h / (d.frames || 1)), c = h("canvas", { width: d.w, height: hh }), g = c.getContext("2d"), px = g.createImageData(d.w, hh);
+      for (let i = 0; i < d.w * hh; i++) { px.data[i * 4] = raw.charCodeAt(i * 3); px.data[i * 4 + 1] = raw.charCodeAt(i * 3 + 1); px.data[i * 4 + 2] = raw.charCodeAt(i * 3 + 2); px.data[i * 4 + 3] = 255; }
+      g.putImageData(px, 0, 0);
+      shots.set(key, c);
+      renderPix(true); renderRunning(true);
+    });
+  }
+  const p = players.get(m.id);
+  if (m.kind !== "image" && !(p && p.video)) return h("span.fxpic.sign" + (cls && cls.includes("live") ? ".live" : ""), icon(m.kind === "ndi" ? "cable" : "play"));
+  return drawnPicture((g, w, hh) => {
+    const src = m.kind === "image" ? shots.get(key) : p.video, sw = src && (src.videoWidth || src.width), sh = src && (src.videoHeight || src.height);
+    if (!sw || !sh) return;
+    const k = Math.min(w / sw, hh / sh);
+    g.imageSmoothingEnabled = m.kind !== "image" || k < 1;
+    g.drawImage(src, (w - sw * k) / 2, (hh - sh * k) / 2, sw * k, sh * k);
+  }, () => !!p, cls);
 }
 
 /** A video file straight onto the panels: kept with the show (its file on the
@@ -313,29 +373,29 @@ export function renderPix(force = false) {
     if (m.desk && p) stopVideo(m.id);
     else if (!m.desk && !p && m.in_use && m.clip && !/missing/.test(m.desk_why || "")) startVideo(m.id, clipUrl(m.clip));
   }
-  const k = JSON.stringify([media(), [...players.keys()], grad.colours.length, panelKey()]);
+  const k = JSON.stringify([media(), [...players.keys()], panelKey()]);
   if (!force && k === key) return;
   key = k;
   const file = h("input", { type: "file", accept: "image/*,video/*", hidden: true,
     onchange: (e) => { addFile(e.target.files[0]); e.target.value = ""; } });
+  const row = (name, note, tiles, cls = "") => h("div.fx-fam", h("span.k", name, note ? h("small", note) : null), h("div.fx-cards" + cls, ...tiles.filter(Boolean)));
+  const paint = (key, label, pic, title = "") => fxTile(key, label, { pic, title, on: () => !!runningFx(key), tap: () => openFx(key) });
+  const make = (label, title, onclick, sign = "+") => h("button.fx-card.fx-new", { type: "button", title, onclick }, h("span", sign), h("b", label));
   box.replaceChildren(...[
-    gradientBlock(),
-    matrixBlock(() => renderPix(true)),
-    !selectedPanels().length ? null : h("div.pix-row", h("span.k", "Panels"),
-      h("button.btn.small", { title: "Draw a picture (or a few frames) on the LED panels, pixel by pixel", onclick: () => openDraw() }, "✎ Draw on the panels…"),
-      h("button.btn.small", { title: "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play",
-        onclick: () => openDraw(null, { pickPicture: true }) }, "PNG onto the panels…"),
-      videoIn, h("button.btn.small", { title: "Play a video file across the wall the selected panels make (or on each panel), filling it",
-        onclick: () => videoIn.click() }, "Video onto the panels…"),
-      h("button.btn.small", { title: "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all",
-        onclick: makeWall }, "Make a wall…"),
-      h("button.btn.small", { title: "How the selected panel's pixels are wired: across × down, row by row or snaking", onclick: openLayout }, "Panel layout…"),
-      h("span.muted.small", panelNote())),
-    h("div.pix-media", ...media().map(mediaRow)),
-    h("div.row-btns", file, h("button.btn.small", { onclick: () => file.click(),
-      title: "A picture or a video, kept with the show (the desk plays a video by itself)" }, "+ Picture or video…"),
-      hasExtra("video") && h("button.btn.small", { onclick: addNdi, title: ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..."
-        : "NDI works in the Haze desktop app" }, "+ NDI source…")),
-    h("p.muted.small", (selectedPanels().length ? "Pixel bars and panels count cell by cell. " : "") + "Bring the lights up first: this paints colour, not brightness.")].filter(Boolean));
+    row("Paint the rig", "", [paint("paint:gradient", "Gradient", gradientPicture, "Two or more colours across the room"),
+      ...PATTERNS.map(([v, l]) => paint(`paint:${v}`, l, (on) => patternPicture(v, on)))]),
+    row("Pictures and video", "", [...media().map((m) => paint(`media:${m.id}`, m.name, () => mediaPicture(m))),
+      make("Picture or video…", "A picture or a video over the lights, kept with the show (the desk plays a video by itself)", () => file.click()),
+      hasExtra("video") && make("NDI source…", ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..." : "NDI works in the Haze desktop app", addNdi)], ".wide"),
+    !selectedPanels().length ? null : row("Panels", panelNote(), [
+      make("Draw on the panels…", "Draw a picture (or a few frames) on the LED panels, pixel by pixel", () => openDraw(), "✎"),
+      make("PNG onto the panels…", "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play", () => openDraw(null, { pickPicture: true })),
+      make("Video onto the panels…", "Play a video file across the wall the selected panels make (or on each panel), filling it", () => videoIn.click(), icon("play")),
+      make("Make a wall…", "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all", makeWall, icon("all")),
+      make("Panel layout…", "How the selected panel's pixels are wired: across × down, row by row or snaking", openLayout, icon("cable"))], ".wide"),
+    file, videoIn].filter(Boolean));
+  renderRunning();
 }
 
+fxSettings("paint", paintBlock, (key) => [panelKey(), selectedPanels().length, key]);
+fxSettings("media", mediaBlock, () => [media(), [...players.keys()], panelKey()]);

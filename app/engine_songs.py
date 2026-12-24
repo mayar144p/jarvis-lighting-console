@@ -63,7 +63,7 @@ class SongsMixin:
         update that song."""
         doc = copy.deepcopy(self.timeline)
         if not doc.get("tracks"):
-            raise ValueError("the timeline is empty: build its show first (Auto show, or add tracks)")
+            raise ValueError("the timeline is empty: build its show first (Copilot -> Build a show, or add tracks)")
         cues = {}
         for tr in doc["tracks"]:
             if tr.get("kind") == "cue":

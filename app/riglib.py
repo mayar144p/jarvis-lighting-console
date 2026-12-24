@@ -279,7 +279,7 @@ def report(venue: dict, patch: list[dict], phys_of) -> dict:
         if ceiling and trim is not None and trim > ceiling - 0.2:
             warn.append("hangs at the ceiling - no room for motors / chains")
         if guessed:
-            warn.append(f"{guessed} light weight(s) guessed from the kind of light")
+            warn.append(f"the weight of {guessed} light{'' if guessed == 1 else 's'} is guessed from the kind of light")
         arc = len(items) >= 4 and first.get("name", "").startswith("Circle")
         bent = [r for r in items if r.get("bend")]
         if bent and not arc and model:

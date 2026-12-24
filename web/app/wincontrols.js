@@ -1,8 +1,8 @@
 // The desktop app's windows have no system title bar: the desk's own top
 // bar is the bar.  Drag it to move the window (double-click maximises);
 // minimise, maximise and close sit at its right end, in the desk's look;
-// the logo opens the Desk menu (Show mode, the 3D window, the touch locks,
-// close).  On a Mac the three window dots stay, over the bar's left corner.
+// the app's own things (Screens, close)
+// are in the HAZE menu.  On a Mac the three window dots stay, over the bar's left corner.
 // The 3D window (?window=stage) has the same at the end of its toolbar.
 // In a browser none of this shows: the browser has its own.
 import { $, h, menu } from "./ui.js";
@@ -15,14 +15,16 @@ const ICONS = {
   menu: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg>',
 };
 
-export async function openDeskMenu(anchor) {
+/** The desktop app's own menu lines (none in a browser): in the HAZE menu
+ *  (topbar.js), and whole in the 3D window's. */
+export async function deskMenuItems() {
   const w = window.hazeDesk && window.hazeDesk.win;
-  if (!w) return;
-  const items = await w.menu();
-  menu(anchor, items.map((x) => (x === "-" ? "-" : {
-    label: (x.checked === true ? "✓ " : "") + x.label, hint: x.keys || undefined, run: () => w.pick(x.id),
-  })));
+  if (!w) return [];
+  return (await w.menu()).map((x) => (x === "-" ? "-" : {
+    id: x.id, label: (x.checked === true ? "✓ " : "") + x.label, hint: x.keys || undefined, run: () => w.pick(x.id),
+  }));
 }
+const openDeskMenu = async (anchor) => menu(anchor, await deskMenuItems());
 
 export function initWinControls() {
   const w = window.hazeDesk && window.hazeDesk.win;
@@ -33,16 +35,8 @@ export function initWinControls() {
   const bars = [root.dataset.window === "stage" ? $("#vis-bar") : $(".topbar")].filter(Boolean);
   const maxBtns = [];
   for (const bar of bars) {
-    // the logo (or, in the 3D window, a menu button) opens the Desk menu
+    // (the desk's own window has them under HAZE; the 3D window gets a button)
     const brand = bar.querySelector(".brand");
-    if (brand) {
-      brand.setAttribute("role", "button");
-      brand.tabIndex = 0;
-      brand.title = "Desk: the windows, Show mode, close";
-      brand.classList.add("desk-menu-btn");
-      brand.addEventListener("click", () => openDeskMenu(brand));
-      brand.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDeskMenu(brand); } });
-    }
     if (w.platform === "darwin") continue;             // the Mac's own dots
     const btn = (what, label, icon) => {
       const b = h("button.win-btn." + what, { type: "button", title: label, "aria-label": label, onclick: () => w.act(what) });
@@ -53,7 +47,7 @@ export function initWinControls() {
     maxBtns.push(max);
     const extra = [];
     if (!brand) {
-      const m = h("button.win-btn.deskmenu", { type: "button", title: "Desk: the windows, Show mode, close", "aria-label": "Desk menu",
+      const m = h("button.win-btn.deskmenu", { type: "button", title: "Screens, close", "aria-label": "Windows",
         onclick: (e) => openDeskMenu(e.currentTarget) });
       m.innerHTML = ICONS.menu;
       extra.push(m);

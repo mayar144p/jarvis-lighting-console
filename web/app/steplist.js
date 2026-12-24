@@ -13,7 +13,7 @@ const snap = (k) => (state.snap && state.snap[k]) || [];
 const buttons = () => ((state.snap && state.snap.quick) || {}).buttons || [];
 const pageName = (p) => ((((state.snap && state.snap.quick) || {}).names || {})[p] || `Page ${p}`);
 const lists = () => snap("playbacks").filter((p) => (p.stack || []).length);
-const listName = (n) => { const p = snap("playbacks").find((x) => x.n === +n) || {}; return p.name || `Cue list ${n || 1}`; };
+const listName = (n) => { const p = snap("playbacks").find((x) => x.n === +n) || {}; return p.name || ((p.stack || []).length === 1 && p.stack[0].name) || `Cue list ${n || 1}`; };   // (as cuedialogs.js names them)
 const buttonOf = (id) => buttons().find((b) => b.id === id);
 // a button that stays on: the step says whether it goes on or off
 const stays = (b) => b && ["latch", "hold"].includes(b.mode) && !["page", "folder", "label", "go", "release", "preset", "several", "arm", "fxkill", "estop", "tempo", "cuelist"].includes(b.kind);

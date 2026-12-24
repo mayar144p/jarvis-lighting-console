@@ -207,7 +207,7 @@ def position(kind: str, cycles: float, p: dict, centre: tuple[float, float],
             if a == b and not float(p.get(f"full_{axis}", 0) or 0) and not p.get(f"_set_{axis}"):
                 continue                    # not asked to move (a head's own angle is: _set_)
             span = float(span or 0) or DEFAULT_SPAN_DEG[0 if axis == "pan" else 1]
-            # an end past the limits (Stay on the floor, the light's own
+            # an end past the limits (the edge of the dance floor, the light's own
             # range) is moved in to the limit first: the light still travels
             # the part it can reach the whole trip, never waits at the edge
             lo, hi = min(lo, hi), max(lo, hi)

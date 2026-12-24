@@ -6,6 +6,8 @@ import { run } from "./actions.js";
 import { post } from "./api.js";
 import { state } from "./store.js";
 import { h } from "./ui.js";
+import { listName } from "./cuedialogs.js";
+import { rigThumb } from "./rigthumb.js";
 import { openAuto } from "./runsby.js";
 
 const snap = () => state.snap || {};
@@ -44,7 +46,7 @@ export function autopilotCard() {
   const log = h("div.ap-log", { "aria-label": "What the AI did" });
   const ai = h("div.ap-part",
     h("label.field", h("span", "What kind of night"), brief),
-    h("p.muted.small", "Touch the desk - a cue, a button, a fader, the programmer - and you have the lights back at once. "
+    h("p.muted.small", "Touch the desk - a cue, a button, a fader, a light - and you have the lights back at once. "
       + "It never arms or fires effects. With no AI set up, the desk plays your buttons by rules of its own."), log);
 
   const drop = h("input", { type: "checkbox", onchange: () => run("autopilot", { on_drop: drop.checked }) });
@@ -61,7 +63,11 @@ export function autopilotCard() {
   function draw() {
     const a = ap(), isAi = a.by === "ai";
     toggle.textContent = a.on ? "Stop" : "Start";
-    toggle.classList.toggle("primary", !a.on);
+    // your looks: with fewer than two there is nothing to go round
+    const few = !a.on && !isAi && (snap().autopilot_looks || []).length < 2;
+    toggle.classList.toggle("primary", !a.on && !few);
+    toggle.disabled = few;
+    toggle.title = few ? "It needs at least two looks to go round" : "";
     press(by, a.by || "looks");
     press(bars, a.on ? a.bars : isAi ? Math.max(8, a.bars) : a.bars);
     bars.querySelector('[data-k="4"]').disabled = isAi;       // (the AI needs time to think)
@@ -75,7 +81,7 @@ export function autopilotCard() {
     const key = JSON.stringify(pbs.map((p) => [p.n, p.name, (p.stack || []).length]));
     if (key !== lists) {
       lists = key;
-      pb.replaceChildren(...pbs.map((p) => h("option", { value: p.n }, `${p.name || "Cue list " + p.n} · ${(p.stack || []).length} look${(p.stack || []).length === 1 ? "" : "s"}`)));
+      pb.replaceChildren(...pbs.map((p) => h("option", { value: p.n }, `${listName(p)} · ${(p.stack || []).length} look${(p.stack || []).length === 1 ? "" : "s"}`)));
     }
     if (document.activeElement !== pb) pb.value = String(a.playback || 1);
     drawPool(a);
@@ -96,19 +102,22 @@ export function autopilotCard() {
     if (key === pooled) return;
     pooled = key;
     if (list.length < 2) {
-      pool.replaceChildren(h("p.muted.small", "Give it at least two looks: record them as cues of this list. Six or more make a good night."));
+      pool.replaceChildren(h("div.ap-none", h("b", list.length ? "One look is not enough" : "No looks in this list yet"),
+        h("p", "It needs at least two to go round; six or more make a good night. Record them as cues of this list, or choose another list above."),
+        h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("cues")) }, "Open Cues")));
       return;
     }
     pool.replaceChildren(...["low", "mid", "high"].map((t) => h("div.ap-tier" + (a.on && a.room === t ? ".now" : ""),
       h("span", { title: a.room === t ? "How loud the room is now" : null }, TIER[t][0].toUpperCase() + TIER[t].slice(1)),
-      h("div.chip-row", ...list.filter((l) => l.tier === t).map((l) => h("button.chip" + (l.cue === now ? ".on" : ""), { type: "button", title: "Play it now",
-        onclick: () => run("cue_go", { playback: a.playback || 1, cue: l.cue }, { toast: true }) }, l.name))))));
+      h("div.ap-looks", ...list.filter((l) => l.tier === t).map((l) => h("button.ap-look" + (l.cue === now ? ".on" : ""), { type: "button", title: `${l.name}: play it now`,
+        onclick: () => run("cue_go", { playback: a.playback || 1, cue: l.cue }, { toast: true }) },
+      (pbk.stack || [])[l.cue - 1] ? rigThumb({ cue: pbk.stack[l.cue - 1].n, playback: a.playback || 1 }) : null, h("span", l.name)))))));
   }
   async function askLog() {
     let o = null;
     try { o = (await post("/api/console/assistant", { operator: "status" })).operator; } catch { return; }
     if (!o) return;
-    const lines = [...(o.on || !o.stopped ? [] : [["stop", `Stopped: ${o.stopped}.`]]), ...(o.error ? [["stop", o.error]] : []),
+    const lines = [...(o.on || !o.stopped ? [] : [["stop", o.stopped === "stopped" ? "By hand." : `${o.stopped[0].toUpperCase()}${o.stopped.slice(1)}.`]]), ...(o.error ? [["stop", o.error]] : []),
       ...(o.log || []).filter((e) => e.why !== "stop").slice(0, 6).map((e) => [e.why, (e.ok ? "" : "✕ ") + e.text])];
     const key = JSON.stringify(lines);
     if (key === logged) return;

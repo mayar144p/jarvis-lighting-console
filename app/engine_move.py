@@ -160,7 +160,7 @@ class MoveMixin:
         if formation:
             f = str(formation).lower()
             if not all(k in spots for k in ("floor", "left", "right")):
-                raise ValueError("draw a dance floor zone in the venue first (Venue tab)")
+                raise ValueError("draw a dance floor zone first (Room → Arrange the room → Draw)")
             left, right, mid = spots["left"], spots["right"], spots["floor"]
             n = len(movers)
             try:
@@ -186,7 +186,7 @@ class MoveMixin:
         s = spots.get(str(spot or ""))
         if s is None:
             raise ValueError(f"no spot {spot!r} - the venue has: " + ", ".join(spots) if spots
-                             else "the venue has no dance floor or zones yet (Venue tab)")
+                             else "the venue has no dance floor or zones yet (Room → Arrange the room → Draw)")
         r = self._a_aim_at(x=s["x"], y=s["y"], z=s["z"], heads=[h["head_no"] for h in movers], glide=glide)
         r["summary"] = f"{len(r['heads'])} light(s) on {s['label']}" + (
             f" ({len(r['skipped'])} can't move)" if r.get("skipped") else "") + (
@@ -331,7 +331,7 @@ class MoveMixin:
             self.floor_lock = _truthy(everything)
         n = len(self._floor_limits())
         return {"floor_safe": self.floor_safe, "floor_lock": self.floor_lock, "movers": n,
-                "summary": ("no dance floor zone yet - draw one in the Venue tab" if not n else
+                "summary": ("no dance floor zone yet - draw one on the Room page (Arrange the room → Draw)" if not n else
                             f"movement {'stays on' if self.floor_safe else 'may leave'} the dance floor"
                             + ("; cues and aims too" if self.floor_lock else "") + f" ({n} movers)")}
 

@@ -220,8 +220,7 @@ function draw() {
     beam(ctx, px, hd, c, sel.size && !selAny.has(hd.head_no) ? 0.35 : 1);
   }
   ctx.globalCompositeOperation = "source-over";
-  bodies(ctx, px, selAny);
-  if (!hooks.setting()) zoneNames(ctx, px);
+  if (!hooks.setting() && sel.size) zoneNames(ctx, px);
   // the rings of the selected lights, a line from each
   const line = cssVar("--plot-sel") || "#4fd0ee", dark = cssVar("--black") || "#000";
   const list = rings();
@@ -232,12 +231,22 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  for (const r of list) {
-    const b = px(r.at);
-    ctx.beginPath(); ctx.arc(b[0], b[1], 7, 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = dark; ctx.stroke();
+  // (rings that would lie over each other are drawn smaller; on the same spot, one ring)
+  const at = [];
+  for (const r of list) { const b = px(r.at); if (!at.some((o) => Math.hypot(o[0] - b[0], o[1] - b[1]) < 9)) at.push(b); }
+  for (const b of at) {
+    const gap = Math.min(99, ...at.filter((o) => o !== b).map((o) => Math.hypot(o[0] - b[0], o[1] - b[1])));
+    const R = Math.max(3, Math.min(7, gap / 2 - 2));
+    if (R < 5) {
+      ctx.beginPath(); ctx.arc(b[0], b[1], R + 1.5, 0, 7); ctx.fillStyle = dark; ctx.fill();
+      ctx.beginPath(); ctx.arc(b[0], b[1], R, 0, 7); ctx.fillStyle = line; ctx.fill();
+      continue;
+    }
+    ctx.beginPath(); ctx.arc(b[0], b[1], R, 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = dark; ctx.stroke();
     ctx.lineWidth = 2; ctx.strokeStyle = line; ctx.stroke();
     ctx.beginPath(); ctx.arc(b[0], b[1], 1.6, 0, 7); ctx.fillStyle = line; ctx.fill();
   }
+  bodies(ctx, px, selAny, sel);
   if (hooks.setting()) djMarks(ctx, px, hooks.booth());
   if ([...aims.values()].some((x) => x.until > performance.now())) setTimeout(wake, 200);
 }
@@ -290,9 +299,9 @@ function outline(pts) {
   return [...half(p), ...half([...p].reverse())];
 }
 
-// the lights themselves: small, the selected ones with their number
-function bodies(ctx, px, sel) {
-  ctx.font = `600 11px ${cssVar("--font") || "sans-serif"}`;
+// the lights themselves: small, the selected ones brighter, those that move
+// with their number
+function bodies(ctx, px, sel, move) {
   ctx.textAlign = "center";
   const tags = [];
   for (const hd of patch()) {
@@ -301,18 +310,54 @@ function bodies(ctx, px, sel) {
     if (q[2] <= 0.1) continue;
     ctx.beginPath(); ctx.arc(q[0], q[1], mine ? 4 : 3, 0, 7);
     ctx.fillStyle = "#26282b"; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = mine ? "#f1ede2" : "#7a7e85"; ctx.stroke();
-    if (mine) tags.push([hd.head_no, q]);
+    if (move.has(hd.head_no)) tags.push({ n: [hd.head_no], x: q[0], y: q[1], x0: q[0], x1: q[0] });
   }
-  const taken = [];
-  for (const [n, q] of tags) {
-    const w = 8 + String(n).length * 6, x = q[0];
-    // (side by side they don't fit: every other one a row higher)
-    const y = [15, 31].map((up) => q[1] - up).find((yy) => yy > 8 && !taken.some((t) => Math.abs(t[0] - x) < w + 1 && Math.abs(t[1] - yy) < 15));
-    if (y === undefined) continue;
-    taken.push([x, y]);
-    ctx.fillStyle = "#f1ede2"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 7, w, 14, 3); else ctx.rect(x - w / 2, y - 7, w, 14); ctx.fill();
-    ctx.fillStyle = "#17181a"; ctx.fillText(String(n), x, y + 4);
+  numbers(ctx, tags);
+}
+
+// 22, 23, 24, 26 -> "22–24, 26"
+function ranges(list) {
+  const s = [...list].sort((a, b) => a - b), out = [];
+  for (const n of s) { const l = out[out.length - 1]; if (l && n === l[1] + 1) l[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`)).join(", ");
+}
+
+// Every selected light has its number.  Side by side they don't all fit in
+// one row: some go a row or two higher, on a stalk; when that isn't enough
+// the nearest ones share a number ("22–30") with a line over them.
+function numbers(ctx, tags) {
+  ctx.font = `600 11px ${cssVar("--font") || "sans-serif"}`;
+  const width = (t) => ctx.measureText(t.text).width + 8, W = cv.clientWidth;
+  let list = tags.map((t) => ({ ...t, text: String(t.n[0]) })).sort((a, b) => a.x - b.x);
+  for (;;) {
+    const taken = [];
+    let left = null;
+    for (const t of list) {
+      const w = width(t), x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, t.x));
+      // (over its light; under it when that is at the top of the picture)
+      const up = (t.y < 24 ? [-19, -35, -51] : [15, 31, 47]).find((u) => t.y - u > 8 && !taken.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 2 && Math.abs(o.y - (t.y - u)) < 15));
+      if (up === undefined) { left = t; break; }
+      taken.push({ x, y: t.y - up, w, t });
+    }
+    if (!left || list.length < 2) { for (const o of taken) tag(ctx, o); return; }
+    // the one that doesn't fit joins its nearest neighbour (one on the same bar, if there is one)
+    const near = (a, b) => Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1)) + Math.abs(a.y - b.y) * 3;
+    const to = list.filter((o) => o !== left).sort((a, b) => near(a, left) - near(b, left))[0];
+    const n = [...to.n, ...left.n], x0 = Math.min(to.x0, left.x0), x1 = Math.max(to.x1, left.x1);
+    const one = { n, text: ranges(n), x0, x1, x: (x0 + x1) / 2, y: Math.min(to.y, left.y) };
+    if (width(one) > Math.max(84, x1 - x0 + 30)) one.text = `${n.length} lights`;
+    list = [...list.filter((o) => o !== left && o !== to), one].sort((a, b) => a.x - b.x);
   }
+}
+function tag(ctx, { x, y, w, t }) {
+  ctx.strokeStyle = "rgba(241,237,226,.55)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (t.n.length > 1) { ctx.moveTo(t.x0 - 4, t.y - 8); ctx.lineTo(t.x1 + 4, t.y - 8); }
+  if (t.y - y > 20) { ctx.moveTo(x, y + 7); ctx.lineTo(t.x, t.y - (t.n.length > 1 ? 8 : 5)); }
+  if (y - t.y > 22) { ctx.moveTo(x, y - 7); ctx.lineTo(t.x, t.y + 6); }
+  ctx.stroke();
+  ctx.fillStyle = "#f1ede2"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 7, w, 14, 3); else ctx.rect(x - w / 2, y - 7, w, 14); ctx.fill();
+  ctx.fillStyle = "#17181a"; ctx.fillText(t.text, x, y + 4);
 }
 
 // where the DJ stands and faces and the middle of the room, while they are set

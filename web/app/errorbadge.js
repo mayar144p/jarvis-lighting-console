@@ -1,8 +1,8 @@
-// A warning badge in the top bar the moment the desk hits a problem: an
+// A warning badge in the title bar the moment the desk hits a problem: an
 // error in the page, a desk error, a request that got no answer.  They used
 // to be collected quietly for a bug report and nobody knew until a
 // screenshot.  Click: what happened, Report it (attached), or Dismiss.
-import { $, h, menu, modal } from "./ui.js";
+import { count, $, h, menu, modal } from "./ui.js";
 import { act, noteError, recentErrors, clearErrors, onErrors } from "./api.js";
 import { on } from "./store.js";
 import { openBugReport } from "./bugreport.js";
@@ -22,7 +22,7 @@ function paint() {
   const n = recentErrors().length;
   b.hidden = !n;
   $("#err-count").textContent = String(n);
-  b.title = n ? `${n} problem(s) since you looked - click to see them, report or dismiss` : "";
+  b.title = n ? `${count(n, "problem")} since you looked - click to see them, report or dismiss` : "";
 }
 
 // Something the desk found while starting (an autosave it couldn't read):
@@ -33,7 +33,7 @@ function showNotice(n) {
   noticeShown = n.id;
   const close = modal({
     title: n.title || "Note",
-    body: h("p", { style: { margin: 0, maxWidth: "52ch", lineHeight: 1.5 } }, n.text || ""),
+    body: h("div.small-win", h("p", n.text || "")),
     foot: [h("button.btn.primary", { onclick: () => close() }, "OK")],
     onClose: () => act("notice_seen", {}).catch(() => {}),
   });
@@ -44,10 +44,10 @@ const FIXES = [
   [/needs the AI|no AI|AI is not set up|no key/i, "The AI isn't set up, so this can't be done yet.",
     "Set up the AI", () => import("./settings.js").then((m) => m.openSettingsAt("ai"))],
   [/no answer in \d+ s/i, "The desk took too long to answer. It may have been busy with something long - try again.", "", null],
-  [/patch some lights|nothing to design/i, "There are no lights patched yet - add them in Set up first.", "", null],
+  [/patch some lights|nothing to design/i, "There are no lights patched yet - add them on the Lights page first.", "", null],
 ];
 
-function explain(x) {
+export function explain(x) {
   const text = String(x.text || "");
   const m = text.match(/^(page: |\/api\/[\w/]+: |[a-z_]+: )?([\s\S]*)$/);
   const what = m ? m[2] : text;
@@ -55,14 +55,14 @@ function explain(x) {
   const fix = FIXES.find(([re]) => re.test(text));
   const close = modal({
     title: "What happened",
-    body: h("div", { style: { maxWidth: "60ch", display: "grid", gap: "10px", lineHeight: 1.5 } },
-      fix ? h("p", { style: { margin: 0, fontWeight: 700 } }, fix[1]) : null,
-      h("p", { style: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, what),
-      h("p.muted.small", { style: { margin: 0 } }, `${new Date(x.t).toLocaleTimeString()}${where ? " · " + where : ""}`)),
+    body: h("div.small-win",
+      h("p.big", fix ? fix[1] : what),
+      fix ? h("p.quiet", what) : null,
+      h("p.quiet", `${new Date(x.t).toLocaleTimeString()}${where ? " · " + where : ""}`)),
     foot: [
-      fix && fix[2] ? h("button.btn.primary", { onclick: () => { close(); fix[3](); } }, fix[2]) : null,
       h("button.btn", { onclick: () => { close(); openBugReport(); } }, "Report it…"),
       h("button.btn", { onclick: () => close() }, "Close"),
+      fix && fix[2] ? h("button.btn.primary", { onclick: () => { close(); fix[3](); } }, fix[2]) : null,
     ].filter(Boolean),
   });
 }

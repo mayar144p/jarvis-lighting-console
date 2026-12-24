@@ -4,7 +4,7 @@
 import { get, post, act } from "./api.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
-import { $, $$, h, toast, confirmBox, menu } from "./ui.js";
+import { count, $, $$, h, toast, confirmBox, menu } from "./ui.js";
 import { aiModes, setAiMode } from "./aisettings.js";
 import { stagePanel } from "./view3d.js";
 import { currentPage, lastButton } from "./quickbuttons.js";
@@ -154,7 +154,7 @@ function planView(plan, onApply) {
       done("Thrown away - the rig never saw it.");
     });
     bar.replaceChildren(h("span.small.plan-previewing", "Previewing in 3D only - the real lights haven't changed."
-      + (live ? ` (${live} step(s) - cues, blackout, master, timeline - went live anyway.)` : "")), keep, drop);
+      + (live ? ` (${count(live, "step")} - cues, blackout, master, timeline - went live anyway.)` : "")), keep, drop);
   });
   discard.addEventListener("click", () => { still(); bar.replaceChildren(h("span.muted.small", "Discarded.")); });
   return h("div.plan-card", pic, list, bar);

@@ -13,7 +13,7 @@ body:
     id: light
     attributes:
       label: Which light?
-      description: Brand, model and the mode it's patched in (Fixtures list → hover the name).
+      description: Brand, model and the mode it's patched in (Lights page → click the light).
       placeholder: "Chauvet Intimidator Spot 360, 14-channel mode"
     validations:
       required: true
@@ -52,14 +52,14 @@ body:
       label: Steps to make it happen again
       placeholder: |
         1. Select the light
-        2. Dimmer tab → Full
+        2. Level → Full
   - type: textarea
     id: files
     attributes:
       label: Screenshots, the fixture file, or the show
       description: |
         Drag files in here. Most useful: a screenshot, the light's DMX
-        (its row in the Fixtures list → ⋯ → Show DMX channels), and the show file (Show ▾ → Save as…)
+        (right-click the light → Address, type and channels → Show DMX channels), and the show file (the show's name → Bring in, send out → Save everything to a file…)
         so the exact rig can be loaded for testing. Never attach `.env`.
   - type: input
     id: version

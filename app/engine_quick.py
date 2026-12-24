@@ -75,17 +75,26 @@ class QuickMixin:
 
     # how a tile LOOKS (saved with the button; none of it changes what it does)
     QUICK_SHAPES = ("rounded", "square", "pill", "circle")
-    QUICK_FILLS = ("outline", "solid", "glow")
+    # outline: as the page has them; lights: the picture of the lights, always;
+    # solid: its colour and its name, no picture
+    QUICK_FILLS = ("outline", "lights", "solid", "glow")
+    QUICK_FACES = ("lights", "solid")     # how a page's buttons look (quick_layout face)
+    QUICK_ALIGN = ("left", "center", "right")   # a title's words
+    QUICK_WORDS = 160                     # the most a title or note holds
     QUICK_TEXT = ("s", "m", "l", "xl")
-    QUICK_MAX_W, QUICK_MAX_H = 4, 4
+    QUICK_MAX_W, QUICK_MAX_H = 12, 12
     # the named sizes of old shows, as width x height
     SIZE_WH = {"wide": (2, 1), "tall": (1, 2), "big": (2, 2)}
-    STYLE_KEYS = ("tint", "shape", "fill", "text", "plain", "blink", "icon_only", "icon", "w", "h", "size")
+    STYLE_KEYS = ("tint", "shape", "fill", "text", "align", "plain", "blink", "icon_only", "icon", "w", "h", "size")
 
     # a page's grid: buttons across, rows, row height (more across = smaller)
     QUICK_SLOTS = 144                     # the most a page can hold (12 x 12, 8 x 18...)
+    # a button put down freely has a number past the grid's own, and `at`:
+    # its place and size in grid places ([2.5, 0, 1, 1]: halfway between the
+    # third and the fourth across)
+    QUICK_LAST = 288
     QUICK_SUGGEST = 48                    # the most "Suggest buttons" puts on a page
-    QUICK_COLS = (4, 5, 6, 8, 10, 12)
+    QUICK_COLS = tuple(range(2, 13))
     QUICK_HEIGHTS = ("s", "m", "l", "xl", "fit")      # fit: the rows share the space
     LAYOUT_DEFAULT = {"cols": 8, "rows": 3, "height": "fit"}
 
@@ -129,7 +138,7 @@ class QuickMixin:
                 raise ValueError("a pattern is 2-8 of 1 (on) and 0 (off), e.g. 1100")
             clean_t["pattern"] = pat
         btn = {"id": f"q{page}-{slot}", "page": page, "slot": slot,
-               "label": str(raw.get("label") or kind.title())[:24],
+               "label": str(raw.get("label") or kind.title())[:24] if kind != "label" else self._quick_words(raw.get("label")),
                "kind": kind, "mode": mode, "target": clean_t,
                "colour": _hex_or_none(raw.get("colour"))}
         # how the button LOOKS and BEHAVES, for every kind that stays on
@@ -267,6 +276,12 @@ class QuickMixin:
                     btn["turn_on"] = ons
         if kind == "label" and raw.get("sits") == "side":
             btn["sits"] = "side"            # a name at the start of its row, not over the row below
+        if kind == "label" and raw.get("align") not in (None, ""):
+            if raw["align"] not in self.QUICK_ALIGN:
+                raise ValueError(f"align is one of {', '.join(self.QUICK_ALIGN)}")
+            btn["align"] = raw["align"]
+        if slot > self.QUICK_SLOTS:
+            btn["at"] = self._quick_at(raw.get("at"))
         if kind in ("fx", "move", "custom"):
             order = str(raw.get("order") or "forward").lower()
             if order not in self.ORDERS:
@@ -323,7 +338,7 @@ class QuickMixin:
                  "spread": _fclamp(rp.get("spread", 0), 0, 720),
                  "direction": -1.0 if float(rp.get("direction") or 1) < 0 else 1.0}
         elif name.startswith("step:"):
-            # one of the show's step effects (FX tab -> Step effects)
+            # one of the show's step effects (Effects tab -> New step effect…)
             if not any(f["id"] == name[5:] for f in self._steps()):
                 raise ValueError(f"no step effect {name[5:]!r}")
             p = {}
@@ -496,8 +511,36 @@ class QuickMixin:
             out["target"] = {"heads": heads}
         return out
 
+    def _quick_words(self, v) -> str:
+        """A title's words: as typed, its lines kept."""
+        rows = [" ".join(x.split()) for x in str(v or "").replace("\r", "").split("\n")]
+        return "\n".join(rows).strip()[:self.QUICK_WORDS] or "Title"
+
+    @staticmethod
+    def _quick_at(at) -> list[float]:
+        """A free button's place and size, in grid places: [across, down, wide, high]."""
+        try:
+            x, y, w, h = (round(float(v), 3) for v in at)
+        except (TypeError, ValueError):
+            raise ValueError("a free button's place is [across, down, wide, high], in grid places") from None
+        if not all(math.isfinite(v) for v in (x, y, w, h)):
+            raise ValueError("a free button's place is four numbers")
+        w, h = min(12.0, max(0.2, w)), min(12.0, max(0.15, h))
+        return [round(min(12.0 - w, max(0.0, x)), 3), round(min(12.0 - h, max(0.0, y)), 3), w, h]
+
+    def _quick_under_free(self, page: int, cols: int) -> set:
+        """The grid places that lie under a freely placed button."""
+        out = set()
+        for b in self.quick:
+            if b["page"] == page and b.get("at"):
+                x, y, w, h = b["at"]
+                for r in range(int(y + 0.08), int(math.ceil(y + h - 0.08))):
+                    for c in range(int(x + 0.08), min(cols, int(math.ceil(x + w - 0.08)))):
+                        out.add(r * cols + c + 1)
+        return {s for s in out if s <= self.QUICK_SLOTS}
+
     def _quick_clean_style(self, raw: dict, btn: dict) -> None:
-        """How a tile looks: its size in grid cells (1-4 across, 1-4 down;
+        """How a tile looks: its size in grid cells (1-12 across, 1-12 down;
         the old "wide" / "tall" / "big" still work), shape, fill, text
         size, the details line, blinking while on, an icon (or only the
         icon).  Defaults are not stored."""
@@ -510,9 +553,9 @@ class QuickMixin:
                 w = int(raw.get("w") or 1)
                 h = int(raw.get("h") or 1)
             except (TypeError, ValueError):
-                raise ValueError("a tile is 1-4 buttons wide and 1-4 tall") from None
+                raise ValueError("a tile is 1-12 buttons wide and 1-12 tall") from None
             if not (1 <= w <= self.QUICK_MAX_W and 1 <= h <= self.QUICK_MAX_H):
-                raise ValueError("a tile is 1-4 buttons wide and 1-4 tall")
+                raise ValueError("a tile is 1-12 buttons wide and 1-12 tall")
         if (w, h) != (1, 1):
             btn["w"], btn["h"] = w, h
             named = next((k for k, v in self.SIZE_WH.items() if v == (w, h)), None)
@@ -537,7 +580,7 @@ class QuickMixin:
             btn.pop("icon_only")              # nothing to show but the name
 
     def _a_quick_style(self, ids=None, page=None, style=None, **_):
-        """Give buttons the same look (Edit -> Copy look / Paste look):
+        """Give buttons the same look (Buttons -> right-click -> Copy look / Paste look):
         `style` is a button's look (shape, fill, colour, size, text...),
         `ids` the buttons, or `page` for every button on that page.  What
         they DO is not touched."""
@@ -652,7 +695,7 @@ class QuickMixin:
                 taken.add(b["slot"])
                 if int(b.get("w") or 1) > 1 or int(b.get("h") or 1) > 1:
                     taken |= set(self._quick_cells(b, int(cols), self.QUICK_SLOTS))
-        return taken
+        return taken | self._quick_under_free(page, int(cols))
 
     def _quick_free_slot(self, page=None) -> tuple[int, int]:
         """The first empty (page, slot), from `page` on (default page 1)."""
@@ -667,6 +710,7 @@ class QuickMixin:
             for b in self.quick:
                 if b["page"] == p and (int(b.get("w") or 1) > 1 or int(b.get("h") or 1) > 1):
                     covered |= set(self._quick_cells(b, cols, self.QUICK_SLOTS))
+            covered |= self._quick_under_free(p, cols)
             # a place the page shows (one past its last row would be hidden)
             for sl in range(1, cols * rows + 1):
                 if (p, sl) not in used and sl not in covered:
@@ -912,7 +956,7 @@ class QuickMixin:
             r = self._a_fx_arm(state=not self._sfx_armed())
             return {"id": key, "active": self._sfx_armed(), "summary": r["summary"]}
         if kind in ("sfx", "laser") and down and not self._sfx_armed():
-            raise ValueError("ARM the effects first (ARM FX: in the top bar, or beside BLACKOUT in full screen)")
+            raise ValueError("Press Arm FX first (on the right, above the master)")
         if kind in ("sfx", "fog", "laser") and mode == "tap":
             # a timed shot: runs its seconds (or the machine's limit, or
             # until a confetti tank is empty), whatever the finger does
@@ -984,7 +1028,10 @@ class QuickMixin:
             if kind in ("sfx", "fog", "laser") and key not in self.quick_active:
                 raise ValueError(self._sfx_why(btn))     # never a silent "nothing happened"
         else:
+            under = (self.quick_active.get(key) or {}).get("under")
             self._quick_off(key, owner="hand", force=mode == "latch")
+            if mode == "latch":
+                self._quick_uncover(under)
         on = key in self.quick_active
         return {"id": key, "active": on,
                 "summary": f"{btn['label']} {'on' if on else 'off'}"}
@@ -993,16 +1040,16 @@ class QuickMixin:
         """Why an effect button did not fire, in words the operator can act on."""
         kind = {"sfx": "fire", "fog": "fog", "laser": "laser"}[btn["kind"]]
         if kind in ("fire", "laser") and not self._sfx_armed():
-            return "ARM the effects first (ARM FX - in the top bar, or beside BLACKOUT in full screen)"
+            return "Press Arm FX first (on the right, above the master)"
         heads = self._quick_heads(btn)
         targets = self._sfx_heads(heads, kind)
         if not targets:
             names = ", ".join(sorted({self._head(n).get("name") or self._head(n)["model"] for n in heads})[:3]) or "none"
             what = {"fire": "a fire / shot channel", "fog": "a fog output", "laser": "a laser output"}[kind]
             return (f"{btn['label']}: none of its lights has {what} ({names}) - "
-                    "check the light's channels (right-click it -> DMX channels) or the button's lights (Edit)")
+                    "check the light's channels (right-click it -> Address, type and channels -> Show DMX channels) or the button's lights (the Buttons page)")
         if min(self._sfx_limit(h, kind) for h in targets) <= 0:
-            return f"{btn['label']}: the confetti is used up - refill it, then Reload (SFX tab)"
+            return f"{btn['label']}: the confetti is used up - refill it, then Refilled: reload (Special FX tab)"
         return f"{btn['label']} did not fire"
 
     def _quick_on(self, key: str, owner: str = "hand") -> None:
@@ -1019,6 +1066,7 @@ class QuickMixin:
             run.pop("release_from", None)
             fi = float(btn.get("fade_in") or 0)
             run["since"] = now - f * fi
+            run["under"] = self._quick_cover(btn)
         if btn["kind"] in ("sfx", "fog", "laser"):
             heads = self._quick_heads(btn)
             started = self._sfx_start(key, {"sfx": "fire", "fog": "fog", "laser": "laser"}[btn["kind"]],
@@ -1031,32 +1079,10 @@ class QuickMixin:
                 self.quick_active[key]["owners"].add(owner)
             return
         if run is None:
-            if btn.get("exclusive"):
-                # a radio group: turning this one on turns the others off.  A
-                # button for lights (a colour, strobe, flash, effect...) only
-                # turns off the ones on its own lights: rows for several groups
-                # (copied from one row, so one tag) are one at a time per
-                # group, not one on the whole stage
-                scoped = btn["kind"] in self.LIGHT_KINDS
-                mine = set(self._quick_heads(btn)) if scoped else None
-                for other in [b for b in self.quick if b.get("exclusive") == btn["exclusive"]
-                              and b["id"] != key and b["id"] in self.quick_active]:
-                    if scoped and other["kind"] in self.LIGHT_KINDS and not mine & set(self._quick_heads(other)):
-                        continue
-                    self._quick_off(other["id"], force=True)
-            if self._colour_only(btn):
-                # two colour buttons for the SAME lights (pink and blue for one
-                # group): one at a time - this one turns the other off.  A colour
-                # button for other lights stays on underneath (the show's base
-                # look): the newer colour wins where they share lights, and when
-                # it goes off those lights go back to the one underneath
-                mine = set(self._quick_heads(btn))
-                for other in [b for b in self.quick if b["id"] != key and b["id"] in self.quick_active
-                              and self._colour_only(b)]:
-                    if set(self._quick_heads(other)) == mine:
-                        self._quick_off(other["id"], force=True)
+            self._quick_forget(key)
+            under = self._quick_cover(btn)
             run = {"since": time.monotonic(), "heads": self._quick_heads(btn),
-                   "owners": set(), "fx_ids": []}
+                   "owners": set(), "fx_ids": [], "under": under}
             if btn["kind"] == "move":
                 mv = next((m for m in self.moves if m["id"] == btn.get("move")), None)
                 wanted = [{"name": mv["lib"], "params": mv["params"]}] if mv else []
@@ -1103,9 +1129,84 @@ class QuickMixin:
             run["until"] = time.monotonic() + float(btn["seconds"])
         run.setdefault("owners", set()).add(owner)
 
+    def _quick_rivals(self, btn: dict) -> list[dict]:
+        """The buttons that are on and can't be on together with this one."""
+        on = [b for b in self.quick if b["id"] != btn["id"] and b["id"] in self.quick_active
+              and not self.quick_active[b["id"]].get("release_at")]
+        if not on or btn["kind"] in ("sfx", "fog", "laser"):
+            return []
+        mine, out = None, []
+        for other in on:
+            if btn.get("exclusive") and other.get("exclusive") == btn["exclusive"]:
+                # a radio group: turning this one on turns the others off.  A
+                # button for lights (a colour, strobe, flash, effect...) only
+                # turns off the ones on its own lights: rows for several groups
+                # (copied from one row, so one tag) are one at a time per
+                # group, not one on the whole stage
+                if btn["kind"] not in self.LIGHT_KINDS or other["kind"] not in self.LIGHT_KINDS:
+                    out.append(other)
+                    continue
+                mine = set(self._quick_heads(btn)) if mine is None else mine
+                if mine & set(self._quick_heads(other)):
+                    out.append(other)
+                    continue
+            if self._colour_only(btn) and self._colour_only(other):
+                # two colour buttons for the SAME lights (pink and blue for one
+                # group): one at a time - this one turns the other off.  A colour
+                # button for other lights stays on underneath (the show's base
+                # look): the newer colour wins where they share lights, and when
+                # it goes off those lights go back to the one underneath
+                mine = set(self._quick_heads(btn)) if mine is None else mine
+                if set(self._quick_heads(other)) == mine:
+                    out.append(other)
+        return out
+
+    def _quick_cover(self, btn: dict) -> list[dict]:
+        """Turn off what can't be on together with this button.  One that is
+        only held (or a timed shot) lies over them: what it covers is kept, to
+        come back when it goes off (_quick_uncover).  One that stays on takes
+        their place - but one a finger still holds waits under it."""
+        lasts = btn.get("mode") == "latch"
+        keep: list[dict] = []
+        for other in self._quick_rivals(btn):
+            run = self.quick_active[other["id"]]
+            keep += run.get("under") or []
+            if not run.get("fx_layer"):
+                keep.append({"id": other["id"], "owners": set(run.get("owners") or ()), "since": run["since"]})
+            self._quick_off(other["id"], force=True)
+        if lasts:
+            held = {b["id"] for b in self.quick if b.get("mode") == "hold"}
+            keep = [u for u in keep if u["id"] in held]
+        return [u for u in keep if u["id"] != btn["id"] and u["owners"]]
+
+    def _quick_uncover(self, under: list[dict]) -> None:
+        """A button that covered others went off: they are on again, unless
+        they were let go (or pressed) in the meantime."""
+        for u in reversed(under or []):
+            btn = next((b for b in self.quick if b["id"] == u["id"]), None)
+            if btn is None or not u["owners"] or not (self.quick_active.get(u["id"]) or {"release_at": 1}).get("release_at"):
+                continue
+            rivals = self._quick_rivals(btn)
+            if rivals:                              # (something newer is on: it waits under that)
+                run = self.quick_active[rivals[0]["id"]]
+                run["under"] = [u, *(run.get("under") or [])]
+                continue
+            for owner in u["owners"]:
+                self._quick_on(u["id"], owner=owner)
+            if u["id"] in self.quick_active:
+                self.quick_active[u["id"]]["since"] = u["since"]
+
+    def _quick_forget(self, key: str, owner: str | None = None) -> None:
+        """A covered button let go by `owner` (or by all): it won't come back."""
+        for run in self.quick_active.values():
+            if any(u["id"] == key for u in run.get("under") or []):
+                run["under"] = [u for u in ({**u, "owners": u["owners"] - {owner} if owner else set()}
+                                            if u["id"] == key else u for u in run["under"]) if u["owners"]]
+
     def _quick_off(self, key: str, owner: str = "hand", force: bool = False, fade: bool = True) -> None:
         """Let go for `owner`; the button stays on while anyone holds it.
         A button with a fade-out dims away over its time, then lets go."""
+        self._quick_forget(key, None if force else owner)
         run = self.quick_active.get(key)
         if run is None:
             return
@@ -1120,9 +1221,13 @@ class QuickMixin:
             now = time.monotonic()
             run["release_from"] = self._quick_factor(btn, run, now)
             run["release_at"] = now
+            if not force:
+                self._quick_uncover(run.pop("under", None))
             return
         self.quick_active.pop(key, None)
         self._quick_stop_fx(run)
+        if not force:
+            self._quick_uncover(run.get("under"))
         if btn and btn.get("base"):
             # a base look (the show's default): going off, it takes the colour
             # buttons on its lights with it
@@ -1194,6 +1299,7 @@ class QuickMixin:
         for key, run in list(self.quick_active.items()):
             if run.get("until") and now >= run["until"] and not run.get("fx_layer") and not run.get("release_at"):
                 self._quick_off(key, owner="timer", force=True)
+                self._quick_uncover(run.get("under"))
             elif run.get("release_at") and by_id.get(key) and \
                     now - run["release_at"] >= float(by_id[key].get("fade_out") or 0):
                 self.quick_active.pop(key, None)
@@ -1286,7 +1392,7 @@ class QuickMixin:
             plan.append({"kind": "flash", "label": f"Flash {name}", "target": {"type": role}})
             plan.append({"kind": "strobe", "label": f"Strobe {name}", "target": {"type": role}, "hz": 10})
         for hexc, nm in (("#ff0000", "Red"), ("#0033ff", "Blue"), ("#ffffff", "White"),
-                         ("#ff00cc", "Magenta"), ("#00ffaa", "Cyan"), ("#ffb000", "Amber")):
+                         ("#ff00cc", "Magenta"), ("#00c8ff", "Cyan"), ("#ffb000", "Amber")):
             plan.append({"kind": "colour", "label": f"All {nm}", "colour": hexc, "mode": "hold"})
         movers = any("pan" in h["map"] or "tilt" in h["map"] for h in self.patch)
         if focus and count in (None, "", 0):
@@ -1722,7 +1828,7 @@ class QuickMixin:
         if not btn:
             raise ValueError(f"no button {id}")
         if btn["kind"] not in self.EDITABLE:
-            raise ValueError("only a look, colour, flash, effect or move button opens in the programmer")
+            raise ValueError("only a look, colour, flash, effect or move button can be edited in Program")
         self._quick_off(btn["id"], force=True, fade=False)
         nums = self._quick_heads(btn)
         if not nums:
@@ -1764,7 +1870,7 @@ class QuickMixin:
                 pass
         self.quick_editing = btn["id"]
         return {"id": btn["id"], "heads": nums,
-                "summary": f"“{btn['label']}” is in the programmer: change it, then Update button"}
+                "summary": f"“{btn['label']}” is open in Program: change it there, then press Update button"}
 
     def _a_quick_update(self, id=None, cancel=False, **_):
         """Save what the programmer holds for a button's lights back into
@@ -1776,7 +1882,7 @@ class QuickMixin:
             self.quick_editing = None
             return {"summary": "button not changed"}
         if not btn:
-            raise ValueError("no button is open in the programmer")
+            raise ValueError("no button is being edited in Program")
         carry = ("label", "note", "mode", "exclusive", "base", "seconds", "quant", "key", "midi", "rate", "free",
                  "fade_in", "fade_out", "hold", "order", "offset", *self.STYLE_KEYS)
         raw = {k: btn[k] for k in carry if k in btn}

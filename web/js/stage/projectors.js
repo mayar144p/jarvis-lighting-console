@@ -1,6 +1,6 @@
 // Projectors: a video or a picture thrown onto the room.
 //
-// A projector (Arrange -> + More -> Projector) shows what an LED screen can
+// A projector (Arrange -> Add -> Projector) shows what an LED screen can
 // (the rig's colours, a clip or a picture from this computer or a link,
 // NDI) - not on a screen of its own but onto whatever is in front of it: a
 // cyc, a drape, the stage, a building, the crowd.  It is a light like the

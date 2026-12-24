@@ -101,6 +101,13 @@ def test_peek() -> None:
             check("a picture row is short: number, level, colour...", got["pics"]["a"]["heads"][0][:3] == [1, 1, "#ff0000"], str(got["pics"]["a"]["heads"][0]))
             check("how far the moving lights turn comes with them", set(map(int, got["spans"])) == set(movers), str(got["spans"]))
             check("nothing changed: nothing sent", e.look_pics(want, have)["pics"] == {}, "")
+            go = e.look_pics({"g": {"button": ids["GO"]}}, {})["pics"]["g"]
+            check("a GO button's picture is the cue it would play", go["heads"] == got["pics"]["a"]["heads"], str(go)[:200])
+            # one being set up has its picture too, before it is saved
+            draft = {"kind": "colour", "colour": "#00ffff", "target": {"heads": [1, 2]}}
+            d = e.look_pics({"d": {"draft": draft}}, {})["pics"]["d"]
+            check("a button not saved yet has a picture, and none is made", d and [r[2] for r in d["heads"] if r[1] > 0] == ["#00ffff"] * 2 and desk() == was, str(d)[:200])
+            check("...settings that make no button have none", e.look_pics({"d": {"draft": {"kind": "nonsense"}}}, {})["pics"]["d"] is None, "")
             e.act("select_heads", heads=[1, 2, 3, 4])
             e.act("set_intensity", level=100)
             e.act("set_colour", hex="#ffff00")

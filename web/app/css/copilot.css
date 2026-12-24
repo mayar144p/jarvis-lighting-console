@@ -1,20 +1,21 @@
 /* Haze - the desk's look: the command line and Copilot. */
 
-.cmdbar-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--black) 55%, transparent); z-index: 50; display: flex; justify-content: center; padding: 6px 16px 16px; }
-.cmdbar { width: min(680px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-float); box-shadow: var(--shadow); overflow: hidden; align-self: flex-start; }
+.cmdbar-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--black) 55%, transparent); z-index: 50; display: flex; justify-content: center; }
+.cmdbar { position: absolute; top: 4px; width: min(680px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-float); box-shadow: var(--shadow); overflow: hidden; align-self: flex-start; }
 .cmd-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .cmd-input-row input { flex: 1; border: 0; background: transparent; height: calc(32px * var(--ctl)); font-size: var(--t-l); padding: 0; }
-.cmd-mode { font: 700 var(--t-xs) var(--font); padding: 3px 6px; border-radius: 4px; background: var(--hover); color: var(--text-2); }
+.cmd-mode { min-width: calc(58px * var(--ctl)); padding: 4px 8px; border-radius: var(--r-s); background: var(--raised); color: var(--text-2); font-size: var(--t-s); text-align: center; }
 .cmd-mode.ai { background: var(--raised); color: var(--text); }
 .cmd-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r); cursor: pointer; }
 .cmd-item.on, .cmd-item:hover { background: var(--raised); }
-.cmd-item .k { font: 600 var(--t-xs) var(--font); color: var(--text-3); width: calc(52px * var(--ctl)); flex: none; text-transform: uppercase; }
-.cmd-item .t { flex: 1; }
+.cmd-item .i { display: grid; flex: none; place-items: center; width: calc(20px * var(--ctl)); color: var(--text-2); }
+.cmd-item .k { flex: none; min-width: calc(62px * var(--ctl)); color: var(--text-3); font-size: var(--t-s); text-align: right; }
+.cmd-item .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmd-sw { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.cmd-item .d { color: var(--text-3); font-size: var(--t-s); }
+.cmd-item .d { flex: 0 1 auto; min-width: 60px; overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
 .cmd-out { padding: 10px 14px; font: var(--t-s) var(--font); color: var(--text-2); white-space: pre-wrap; border-top: 1px solid var(--line); }
 .cmd-out.bad { color: var(--live-ink); }
-.cmd-foot { padding: 8px 14px; border-top: 1px solid var(--line); }
+.cmd-foot { padding: 9px 16px; color: var(--text-2); border-top: 1px solid var(--line); }
 .drawer { position: fixed; top: var(--bar); right: 0; bottom: var(--status); width: 400px; max-width: 100vw; z-index: 30; background: var(--panel); border-left: 1px solid var(--line-strong); box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .drawer-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { color: var(--text); }
@@ -35,7 +36,6 @@ body.rail-left .djreq { right: 16px; }
 .djreq-who { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--lit); font-weight: 700; }
 .djreq-text { font-size: var(--t); font-weight: 600; }
 .djreq-btns { display: flex; gap: 6px; }
-.djreq-link { display: grid; gap: 10px; max-width: 520px; }
 .ai-mic.on { background: var(--live); border-color: var(--live); color: var(--text); animation: mic-pulse 1s ease-in-out infinite; }
 .ai-mic.busy { opacity: .6; }
 .ai-steps { margin-top: 6px; font-size: var(--t-s); }

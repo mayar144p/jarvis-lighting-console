@@ -12,7 +12,7 @@ import { plotView } from "./plot.js";
 import { HAS_3D, open3d } from "./view3d.js";
 import { connectedControllers } from "./controllers.js";
 import { tempoLine } from "./modehub.js";
-import { foundBox, lookAgain } from "./showcheck.js";
+import { firstBad, foundBox, foundCount, lookAgain, onFound } from "./showcheck.js";
 import { addExtra, hasExtra } from "./extras.js";
 import { timecodeLine, timecodeOn } from "./timecode.js";
 
@@ -27,16 +27,17 @@ export function paintSetupPage(box, page, groups) {
 }
 
 // ------------------------------------------------------------ a step's row
-function mark(ok) {
+// (`wait`: to do once the lights are in; neither: nothing to tick off, a dot)
+function mark(ok, wait = false) {
   return ok === true ? h("i.su-mark.ok", { "aria-label": "done" }, "✓") : ok === false ? h("i.su-mark.todo", { "aria-label": "to do" }, "!")
-    : h("i.su-mark", { "aria-hidden": "true" });
+    : wait ? h("i.su-mark", { role: "img", "aria-label": "after the lights", title: "After the lights" }) : h("i.su-mark.any", { "aria-hidden": "true" });
 }
 /** One step: how it stands, its main key, the rest under ⋯.  `all`: every
  *  key in sight (a page with room for them). */
 function stepRow(st, { next = false, all = false } = {}) {
   const [main, ...rest] = st.buttons.filter(Boolean);
   return h("div.su-step" + (next ? ".next" : "") + (st.optional ? ".opt" : "") + (all ? ".all" : ""),
-    mark(st.ok),
+    mark(st.ok, st.wait),
     h("div.su-step-text", h("b", st.title), h("span", st.status)),
     // (the next step's own key is the big one at the top: not twice)
     next ? h("span.su-tag", "Next") : main ? h("button.btn", { type: "button", onclick: main[1] }, main[0]) : null,
@@ -44,33 +45,44 @@ function stepRow(st, { next = false, all = false } = {}) {
       : rest.length ? h("button.btn.ghost.icon", { type: "button", "aria-label": `${st.title}: more`, title: rest.map(([l]) => l).join(" · "),
         onclick: (e) => menu(e.currentTarget, rest.map(([label, fn]) => ({ label, run: fn }))) }, "⋯") : h("span"));
 }
-const sign = (groups) => JSON.stringify(groups.map((g) => [g.name, g.steps.map((st) => [st.title, st.status, st.ok, st.optional, st.buttons.filter(Boolean).map(([l]) => l)])]));
+const sign = (groups) => JSON.stringify(groups.map((g) => [g.name, g.steps.map((st) => [st.title, st.status, st.ok, st.wait, st.optional, st.buttons.filter(Boolean).map(([l]) => l)])]));
 
 // --------------------------------------------------------------- Checklist
 function paintChecklist(box, groups) {
   // (drawn again only when a step changes: its keys stay under the pointer)
-  const key = sign(groups);
-  if (box.dataset.key === key && box.firstChild) { lookAgain(box.querySelector("#ck-found")); return; }
+  const all = groups.flatMap((g) => g.steps), lights = !!all[0].ok;
+  // what can't work comes first, before any step; and what the desk found
+  // counts as to do like the steps: the number is the marks on the page
+  const bad = lights ? firstBad() : null, left = lights ? foundCount() : 0;
+  const key = sign(groups) + JSON.stringify([bad && [bad.title, bad.detail], left]);
+  onFound(() => { if (box.isConnected && box.dataset.page === "check") paintChecklist(box, groups); });
+  if (box.dataset.key === key && box.querySelector(".ck")) { lookAgain(box.querySelector("#ck-found")); return; }
   box.dataset.key = key;
-  const all = groups.flatMap((g) => g.steps);
-  const judged = all.filter((st) => st.ok !== null && !st.optional);
-  const done = judged.filter((st) => st.ok).length;
-  const next = all.find((st) => st.ok === false);
+  const judged = all.filter((st) => (st.ok !== null || st.wait) && !st.optional);
+  const done = judged.filter((st) => st.ok).length, total = judged.length + left;
+  const next = bad ? null : all.find((st) => st.ok === false);
   const at = box.querySelector(".ck") ? box.scrollTop : 0;
   box.replaceChildren(h("div.ck",
     h("header.ck-head",
       h("div", h("h2.page-title", "Before the show"), h("p", "In the order it is easiest to do. Come back any time: it keeps itself up to date.")),
-      h("div.ck-far", h("span", `${done} of ${judged.length} done`),
-        h("div.ck-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": judged.length, "aria-valuenow": done, "aria-label": "How much is done" },
-          h("i", { style: { width: `${judged.length ? (100 * done) / judged.length : 0}%` } })))),
-    nextStep(next, done === judged.length),
-    all[0].ok ? foundBox() : null,
+      h("div.ck-far", h("span", `${done} of ${total} done`),
+        h("div.ck-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": done, "aria-label": "How much is done" },
+          h("i", { style: { width: `${total ? (100 * done) / total : 0}%` } })))),
+    bad ? nextFound(bad) : nextStep(next, done === total),
+    lights ? foundBox() : null,
     h("div.ck-groups", ...groups.map((g) => h("section.ck-group", { "aria-label": g.name },
       h("div.ck-group-head", h("h3", g.name),
         g.page ? h("button.link", { type: "button", onclick: toPage(g.page) }, `Open ${{ lights: "Lights", room: "Room", connect: "Connect", cues: "Cues" }[g.page]}`) : null),
       ...g.steps.map((st) => stepRow(st, { next: st === next })))))));
   box.scrollTop = at;
   if (box.querySelector("#ck-found")) lookAgain(box.querySelector("#ck-found"), true);
+}
+// something that can't work: said at the top, with its keys, and not again below
+function nextFound(i) {
+  return h("div.ck-next.bad",
+    h("i.su-mark.bad", { role: "img", "aria-label": "won't work" }, "✕"),
+    h("div.ck-next-text", h("span", "Next step"), h("b", i.title), i.detail ? h("small", i.detail) : null),
+    h("div.ck-next-keys", ...i.keys.slice(0, 2).map(([label, fn], k) => h("button.btn" + (k ? "" : ".primary"), { type: "button", onclick: () => fn(i) }, label))));
 }
 // the one thing to do now, and its key
 function nextStep(next, allDone) {
@@ -99,7 +111,7 @@ function paintRoom(box, groups) {
         h("span.grow"),
         h("button.btn", { type: "button", title: "The 3D view, in a window of its own", onclick: () => open3d() }, "Open the 3D view")),
         plot.el,
-        h("div.rm-none", h("b", "Nothing hangs here yet"), h("span.muted", "Add the lights first: they show here, and you drag each to where it really hangs."),
+        h("div.rm-none", h("div", h("b", "No lights in the room yet"), h("span.muted", "Add them and they show here. Then drag each one to where it really hangs.")),
           h("button.btn.primary", { type: "button", onclick: lazy("./dialogs.js", "openAddDialog") }, "Add lights…"))) : null,
       h("aside.rm-side", h("div", { id: "room-steps" }), h("div", { id: "room-look" }), h("div.rm-rules", { id: "room-rules" }), h("div", { id: "room-sky" })));
     box.replaceChildren(page);
@@ -152,24 +164,20 @@ function connections(groups) {
   return [
     ["The lights", [
       { k: "output", lamp: failing ? "live" : s.live ? "go" : "blind", title: "Output", status: failing ? `can't send: ${String(o.last_error || "the network or the node isn't answering").slice(0, 90)}` : out ? out.status : "",
-        about: "How the desk reaches the lights: the network and its nodes, or a USB box.",
-        more: [["Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm")]] }]],
+        about: "How the desk reaches the lights: the network and its nodes, or a USB box." }]],
     ["Music", [
       { k: "decks", lamp: ["prodj", "link", "midi", "sound"].includes(t.source) ? "go" : "", title: "Tempo and DJ decks", status: tempoLine(s) + (t.prodj && !t.decks ? ", listening for CDJs, none heard yet" : t.decks ? `, ${t.decks} deck${t.decks === 1 ? "" : "s"}` : ""),
-        about: "Effects and buttons locked to the beat follow this tempo. Tap it, or let it come from the DJ's decks, another program or the music in the room.",
-        more: [["Where the tempo comes from ▾", (e) => import("./tempo.js").then((m) => m.openMenu(e.currentTarget || e.target))], ["Listen to the music…", lazy("./sounddialog.js", "openSoundDialog")]] },
+        about: "Effects and buttons locked to the beat follow this tempo." },
       { k: "songs", lamp: sg.follow ? "go" : "", title: "Songs", status: (sg.songs || []).length ? `${sg.songs.length} song${sg.songs.length === 1 ? "" : "s"} with a light show${sg.follow ? ", started by the decks" : ""}` : "none yet",
-        about: "A light show for each song. The DJ's decks start it when the track plays, or you do.",
-        more: [["Songs…", lazy("./songs.js", "openSongs")]] }]],
+        about: "A light show for each song. The DJ's decks start it when the track plays, or you do." }]],
     ["Hands on it", [
       { k: "midi", lamp: pads.length ? "go" : "", title: "MIDI controllers", status: pads.length ? pads.map((c) => c.layout || c.name).join(", ") : "none plugged in",
-        about: "Pads play the buttons, faders the cue lists." },
-      { k: "phone", lamp: "", title: "Phone or tablet", status: "play from the dance floor", about: "" },
+        about: "" },
+      { k: "phone", lamp: "", title: "Phones and other computers", status: "play from a phone, work from two", about: "" },
       { k: "requests", lamp: "", title: "Requests from the DJ", status: "a link to ask you for things",
-        about: "The DJ or the host opens a link on their phone and asks: more energy, a speech, a blackout for the intro. It shows here, and you decide.",
-        more: [["Make the link…", lazy("./djreq.js", "openRequestsLink")]] },
+        about: "" },
       { k: "osc", lamp: osc.on ? (osc.error ? "live" : "go") : "", title: "Stream Deck and OSC", status: osc.error || (osc.on ? `listening on port ${osc.port}` : "off"),
-        about: "Stream Deck, Companion, TouchOSC, QLab and Resolume." }]],
+        about: "" }]],
     ["Also", [
       // (most desks have none of these: their lines come with them, or from
       // Something else… - extras.js)
@@ -194,8 +202,7 @@ function pick(box, key) {
   if (pane.dataset.k === picked && pane.firstChild) return;
   pane.dataset.k = picked;
   const body = h("div.set-pane.cn-set");
-  pane.replaceChildren(h("h2.set-title", x.title), x.about ? h("p.cn-about", x.about) : "", body,
-    x.more ? h("div.row-btns.cn-more", ...x.more.map(([label, fn]) => h("button.btn", { type: "button", onclick: fn }, label))) : "");
+  pane.replaceChildren(h("h2.set-title", x.title), x.about ? h("p.cn-about", x.about) : "", body);
   pane.scrollTop = 0;
   import("./settings.js").then((m) => m.settingsPane(x.k)).then((els) => { if (pane.dataset.k === x.k) body.replaceChildren(...els); });
 }

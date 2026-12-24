@@ -2,10 +2,10 @@
 //
 //   Lining up a venue
 //   What it's for, in one line
-//   Set up › Match the real room…                <- the real buttons
+//   Room › Match…                                <- the real buttons
 //   ▓▓▓▓░░░░░░  2 of 5 done
 //   ① Build the room roughly                     <- tap the number: done
-//      Settings › Venue … the text, with **names** as button chips
+//      Room › Choose a room … the text, with **names** as button chips
 //   ② ...                              (4 shown, "Show all 5 steps")
 //   See also: (Fixture library) (The room the lights know)
 //
@@ -82,7 +82,7 @@ export function findOnScreen(name) {
 }
 
 export function pointAt(name) {
-  const el = findOnScreen(name);
+  const el = name instanceof Element ? name : findOnScreen(name);
   if (!el) { toast(`“${name}” isn't on the screen right now: the path at the top says where it is`, "", 4000); return; }
   el.scrollIntoView({ block: "nearest", inline: "nearest" });
   el.classList.remove("gc-pulse");

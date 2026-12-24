@@ -17,7 +17,7 @@ const HELP = {
   kelvin: "White by colour temperature: low warm, high cool.",
   "aim-pan": "Pan in degrees: type one and press Enter.", "aim-tilt": "Tilt in degrees: type one and press Enter.",
  
-  "look-search": "Find a saved look or palette.",
+  "look-search": "Find a saved look.",
   "arr-axis": "Which way Align / Spread / Mirror works.",
   "lim-role": "Which attribute to limit.", "lim-lo": "The lowest it may go.", "lim-hi": "The highest it may go.",
   "lim-set": "Keep this attribute between those values on these lights - every cue and effect too.",

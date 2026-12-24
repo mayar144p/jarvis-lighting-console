@@ -135,7 +135,7 @@ def normalise(raw) -> dict:
           **({"hear": str(m["hear"])[:140]} if m.get("hear") else {})}
          for m in raw.get("markers") or [] if isinstance(m, dict)], key=lambda m: m["t"])[:200]
     # the song in words (from rekordbox: its mood) and the show designed for
-    # it (Auto show keeps it, so one part can be changed later by asking)
+    # it (Design the show keeps it, so one part can be changed later by asking)
     if raw.get("notes"):
         doc["notes"] = str(raw["notes"])[:200]
     des = raw.get("design")

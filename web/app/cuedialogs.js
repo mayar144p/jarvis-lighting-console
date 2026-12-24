@@ -6,89 +6,94 @@ import { state, on, emit } from "./store.js";
 import { run } from "./actions.js";
 import { h, modal, promptBox, menu, toast } from "./ui.js";
 import { icon } from "./icons.js";
-import { rigThumb } from "./rigthumb.js";
+import { lookThumb, rigThumb } from "./rigthumb.js";
 import { stepEditor, stepSays, stepsMissing } from "./steplist.js";
 
-/** What a cue list is called: its own name, else its number. */
-export const listName = (pb) => (pb && pb.name) || `Cue list ${pb ? pb.n : 1}`;
+/** What a cue list is called everywhere: its own name, a single cue's name, else its number. */
+export const listName = (pb) => (pb && (pb.name || ((pb.stack || []).length === 1 && pb.stack[0].name))) || `Cue list ${pb ? pb.n : 1}`;
 
 // ================================================================ cues
+// Record a cue: on the left what goes into it, as your rig shows it; on the
+// right its name and times; under them the list's cues as pictures, to put it
+// at the end, over one of them or before one.
 export function openCueDialog(playback) {
-  const pbs = (state.snap && state.snap.playbacks) || [];
-  const pbSel = h("select.select", ...pbs.map((p) => h("option", { value: p.n },
-    `${listName(p)} (${(p.stack || []).length ? `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}` : "empty"})`)));
-  pbSel.value = String(playback || 1);
-  const name = h("input", { type: "text", placeholder: "e.g. Verse 1" });
-  const fade = h("input", { type: "number", min: 0, step: 0.5, value: 2 });
-  const hold = h("input", { type: "number", min: 0, step: 0.5, placeholder: "none" });
-  // where it goes: a new cue at the end, or over / before an existing one
-  const where = h("select.select");
-  const modeBox = h("div.chip-row");
-  let mode = "replace";
-  const drawWhere = () => {
-    const pb = pbs.find((p) => p.n === +pbSel.value) || { stack: [] };
-    const stack = pb.stack || [];
-    where.replaceChildren(h("option", { value: "" }, `New cue ${stack.length + 1} at the end`),
-      ...stack.map((c) => h("option", { value: c.n }, `Cue ${c.n}: ${c.name || ""}`)));
-    drawMode();
-  };
-  const drawMode = () => {
-    const over = where.value !== "";
-    modeBox.hidden = !over;
-    modeBox.replaceChildren(...[["replace", "Replace", "The cue becomes exactly what the programmer holds"],
-      ["merge", "Merge", "Add the programmer's changes into the cue, keep the rest of it"],
-      ["insert", "Insert before", "A new cue at this number; the later cues move down"]].map(([v, label, title]) =>
-      h("button.chip" + (mode === v ? ".on" : ""), { type: "button", title, onclick: () => { mode = v; drawMode(); } }, label)));
-    fade.placeholder = over ? "keep" : "";
-  };
-  pbSel.addEventListener("change", drawWhere);
-  where.addEventListener("change", drawMode);
-  drawWhere();
-  // Records what the programmer holds (over a cue, its name and times stay
-  // unless new ones are typed); clearing after is the operator's choice
-  // what goes into it: the programmer, at a glance
-  const vals = ((state.snap && state.snap.programmer) || {}).values || {};
-  const lights = Object.keys(vals).length;
-  const FAM = [["Dimmer", /^(dimmer|zone_dimmer|shutter|strobe)$/], ["Colour", /^(red|green|blue|white|amber|uv|cyan|magenta|yellow|wheel)/],
+  const snap = state.snap || {}, pbs = snap.playbacks || [];
+  let n = pbs.some((p) => p.n === +playback) ? +playback : 1, over = null, mode = "replace";
+  const listOf = () => pbs.find((p) => p.n === n) || { n, stack: [] };
+  const vals = (snap.programmer || {}).values || {}, heads = Object.keys(vals);
+  const FAM = [["Level", /^(dimmer|zone_dimmer|shutter|strobe)$/], ["Colour", /^(red|green|blue|white|amber|uv|cyan|magenta|yellow|wheel)/],
     ["Position", /^(pan|tilt)/], ["Beam", /^(gobo|zoom|focus|prism|iris|frost)/]];
-  const fams = FAM.filter(([, re]) => Object.values(vals).some((v) => Object.keys(v || {}).some((k) => re.test(k)))).map(([n]) => n);
-  const holds = h("div.rec-holds" + (lights ? "" : ".empty"),
-    lights ? [h("b", `${lights} light${lights === 1 ? "" : "s"}`), ...fams.map((x) => h("span.chip", x))]
-      : "The programmer is empty: set a look first (or record an empty cue to fill later).");
-  // a fade in one tap
-  const fadeChips = h("div.rec-fades", ...[0, 1, 2, 5, 10].map((v) => h("button.chip", { type: "button",
-    onclick: () => { fade.value = String(v); fadeChips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.textContent === `${v}s`)); } }, `${v}s`)));
+  const fams = FAM.filter(([, re]) => Object.values(vals).some((v) => Object.keys(v || {}).some((k) => re.test(k)))).map(([x]) => x);
+
+  const holds = h("div.rec-holds", lookThumb(heads.map((x) => state.looks[x]).filter(Boolean).map((l) => [l.n, l.a, l.hex, l.pan, l.tilt, (l.beam || {}).zoom])),
+    heads.length ? h("p", h("b", `${heads.length} light${heads.length === 1 ? "" : "s"}`), h("small", fams.map((x, i) => (i ? x.toLowerCase() : x)).join(", ") || "What is set on the lights now"))
+      : h("p", h("b", "Nothing is set yet"), h("small", "Set a look on Program first, or record an empty cue to fill in later")));
+  const name = h("input", { type: "text", placeholder: "e.g. Verse 1", "data-first": "" });
+  const secs = (value, placeholder, label) => h("input.num", { type: "number", min: 0, step: 0.5, value, placeholder, "aria-label": label });
+  const fade = secs(2, "", "Fades in over, seconds"), hold = secs("", "-", "The next cue by itself after, seconds");
+  const fades = h("div.seg", ...[0, 1, 2, 5, 10].map((v) => h("button", { type: "button", onclick: () => { fade.value = String(v); lit(); } }, v ? `${v} s` : "Snap")));
+  const lit = () => [...fades.children].forEach((b, i) => b.classList.toggle("on", fade.value !== "" && +fade.value === [0, 1, 2, 5, 10][i]));
+  fade.addEventListener("input", lit);
+
+  // where it goes
+  const strip = h("ol.cs-cues.rec-strip"), way = h("div.rec-way"), pick = h("button.rec-list", { type: "button", "aria-haspopup": "menu" });
+  pick.addEventListener("click", () => menu(pick, pbs.map((p) => ({ label: `${p.n === n ? "✓ " : ""}${listName(p)}`, hint: (p.stack || []).length ? `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}` : "empty",
+    run: () => { n = p.n; over = null; draw(); } }))));
+  const WAYS = [["replace", "Replace it", "The cue becomes exactly this look"], ["merge", "Add to it", "This look goes into the cue; the rest of the cue stays"],
+    ["insert", "Put it before", "A new cue here; the later ones move down"]];
+  function draw() {
+    const pb = listOf(), stack = pb.stack || [];
+    pick.replaceChildren(h("small", "Into"), h("b", listName(pb)), icon("caret"));
+    strip.replaceChildren(...stack.map((c, i) => h("li" + (over === c.n ? ".here" : ""), h("button", { type: "button", "aria-pressed": String(over === c.n), title: `${c.name || `Cue ${c.n}`}: over it, into it or before it`,
+      onclick: () => { over = over === c.n ? null : c.n; draw(); } }, rigThumb({ cue: c.n, playback: n }), h("span", h("i", String(i + 1)), c.name || `Cue ${c.n}`)))),
+    h("li.cs-add" + (over === null ? ".here" : ""), h("button", { type: "button", "aria-pressed": String(over === null), onclick: () => { over = null; draw(); } }, h("b", String(stack.length + 1)), h("span", "New, at the end"))));
+    const c = stack.find((x) => x.n === over);
+    way.replaceChildren(...(c ? [h("div.seg", ...WAYS.map(([k, l]) => h("button" + (mode === k ? ".on" : ""), { type: "button", onclick: () => { mode = k; draw(); } }, l))),
+      h("small", WAYS.find(([k]) => k === mode)[2] + (mode === "insert" ? "." : ". Its name and times stay unless you set new ones."))] : [h("small", stack.length ? "Or pick a cue to replace it, add to it, or go before it." : "The first cue of this list.")]));
+    const keeps = !!c && mode !== "insert";
+    if (keeps && fade.value === "2") fade.value = ""; else if (!keeps && fade.value === "") fade.value = "2";
+    fade.placeholder = keeps ? String(c.fade_s ?? 0) : "";
+    name.placeholder = keeps ? c.name || `Cue ${c.n}` : "e.g. Verse 1";
+    lit();
+    go.textContent = !c ? `Record cue ${stack.length + 1}` : mode === "replace" ? `Replace cue ${stack.indexOf(c) + 1}` : mode === "merge" ? `Add to cue ${stack.indexOf(c) + 1}` : `Record before cue ${stack.indexOf(c) + 1}`;
+  }
   const clearBox = h("input", { type: "checkbox" });
   try { clearBox.checked = localStorage.getItem("haze.clearAfterRecord") === "1"; } catch (e) { /* fine */ }
+  // Over a cue, its name and times stay unless new ones are typed; clearing
+  // after is the operator's choice.
+  const record = async () => {
+    const params = { playback: n, name: name.value.trim() };
+    if (over !== null) { params.cue = over; params.mode = mode; }
+    if (fade.value !== "") params.fade = +fade.value || 0;
+    // by itself after so long: the list has to be playing by itself for it,
+    // and its other cues go on waiting for GO (as on the Cues page)
+    const pb = listOf();
+    if (+hold.value > 0) {
+      params.follow = +hold.value;
+      if (!(pb.follow || {}).on) {
+        for (const x of pb.stack || []) if (followState(x) !== "wait") await run("edit_cue", { playback: n, cue: x.n, follow: 0 });
+        await run("follow_set", { playback: n, on: true });
+      }
+    }
+    params.keep = !clearBox.checked;
+    try { localStorage.setItem("haze.clearAfterRecord", clearBox.checked ? "1" : "0"); } catch (e) { /* fine */ }
+    const r = await run("record_cue", params, { toast: true });
+    if (r.ok) close();
+  };
+  const go = h("button.btn.primary.rec-go", { type: "button", onclick: record }, "Record");
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); record(); } });
   const close = modal({
-    title: "Record cue",
-    // three tidy rows: where it goes, its name, its times - then what
-    // happens to the programmer
-    body: h("div.rec-cue",
-      holds,
-      h("div.rec-row.two", h("label.field", h("span", "Cue list"), pbSel), h("label.field", h("span", "Where"), where)),
-      h("div.rec-mode", modeBox),
-      h("label.field", h("span", "Name"), name),
-      h("div.rec-row.two",
-        h("label.field", h("span", icon("fadein"), "Fade in"), h("div.rec-unit", fade, h("i", "s")), fadeChips),
-        h("label.field", { title: "With auto-follow on, how long it holds before the next cue starts by itself" },
-          h("span", icon("delay"), "Then next cue after"), h("div.rec-unit", hold, h("i", "s")))),
-      h("label.check.rec-clear", clearBox, h("span", "Clear the programmer after recording", h("small.muted", " - off: build the next cue from this one")))),
-    foot: [h("span.grow"),
-      h("button.btn", { onclick: () => close() }, "Cancel"),
-      h("button.btn.primary", {
-        onclick: async () => {
-          const params = { playback: +pbSel.value, name: name.value.trim() };
-          if (where.value !== "") { params.cue = +where.value; params.mode = mode; }
-          if (fade.value !== "") params.fade = +fade.value || 0;
-          if (hold.value !== "") params.hold = +hold.value;
-          params.keep = !clearBox.checked;
-          try { localStorage.setItem("haze.clearAfterRecord", clearBox.checked ? "1" : "0"); } catch (e) { /* fine */ }
-          const r = await run("record_cue", params, { toast: true });
-          if (r.ok) close();
-        },
-      }, "Record")],
+    title: "Record cue", wide: true,
+    body: h("div.rec-cue", holds,
+      h("div.rec-says", h("label.field", h("span", "Name"), name),
+        h("div.field", h("span", icon("fadein"), "Fades in over"), h("div.rec-fade", fades, h("div.rec-unit", fade, h("i", "s")))),
+        h("label.field", { title: "Counted from the start of this cue. Empty: it waits for GO" }, h("span", icon("delay"), "Then the next cue by itself, after"), h("div.rec-unit", hold, h("i", "s (empty: it waits for GO)")))),
+      h("div.rec-where", h("div.rec-where-head", pick, way), strip)),
+    foot: [h("label.check.rec-clear", clearBox, h("span", "Clear the lights I set after recording")), h("span.grow"),
+      h("button.btn", { type: "button", onclick: () => close() }, "Cancel"), go],
   });
+  draw();
+  strip.scrollLeft = strip.scrollWidth;
 }
 
 // A cue's follow has three states: null goes by the list, 0 waits
@@ -233,16 +238,16 @@ export function cueEditor(n) {
           h("button.btn", { type: "button", title: "Play this cue now", onclick: () => run("cue_go", { playback: n, cue: c.n }) }, "Go"),
           // everything else about the cue in one menu
           h("button.btn.ghost.icon", { type: "button", title: "Change, move, time it, delete…", "aria-label": `Cue ${c.n} options`, onclick: (e) => { const at = e.currentTarget; menu(at, [
-            { label: "Add the programmer to it", hint: "the changes go in, the rest stays", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge" }, { toast: true }) },
-            { label: "Replace it with the programmer", hint: "exactly what the programmer holds", run: () => run("record_cue", { playback: n, cue: c.n, mode: "replace" }, { toast: true }) },
-            { label: "Record a new cue before it", run: () => run("record_cue", { playback: n, cue: c.n, mode: "insert" }, { toast: true }) },
+            { label: "Add the look in Program to it", hint: "what is set there goes in, the rest of the cue stays", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge" }, { toast: true }) },
+            { label: "Replace it with the look in Program", hint: "the cue becomes exactly that look", run: () => run("record_cue", { playback: n, cue: c.n, mode: "replace" }, { toast: true }) },
+            { label: "Record a new cue before it", hint: "the look in Program", run: () => run("record_cue", { playback: n, cue: c.n, mode: "insert" }, { toast: true }) },
             { label: "Edit it unseen…", hint: "in the 3D only: the real lights keep what they have", run: () => run("blind", { playback: n, cue: c.n }, { toast: true }) },
             "-",
             { label: "Fade its parts apart…", hint: "colour at once, movement in 4 s", run: () => menu(at, parts.items) },
             { label: "Start later, or light by light…", hint: "a wait after GO, or a run across the stage", run: () => menu(at, late.items) },
             { label: "Do something else with it…", hint: "press a button, start the timeline, set the tempo", run: () => openCueActions(n, c, refresh) },
             ...(pb.tracking ? [
-              { label: "Add the programmer, this cue only", hint: "the change doesn't carry on into the next cues", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge", cue_only: true }, { toast: true }) },
+              { label: "Add the look to this cue only", hint: "it doesn't carry on into the next cues", run: () => run("record_cue", { playback: n, cue: c.n, mode: "merge", cue_only: true }, { toast: true }) },
               { label: (c.block ? "✓ " : "") + "Start afresh here", hint: "nothing carries on from the cues before", run: () => run("cue_set", { playback: n, cue: c.n, block: !c.block }, { toast: true }).then(refresh) }] : []),
             "-",
             { label: "Move up", disabled: i === 0, run: () => run("move_cue", { playback: n, cue: c.n, to: c.n - 1 }).then(refresh) },
@@ -269,7 +274,7 @@ export function cueEditor(n) {
     // two few lists need: in ⋯, and in sight once they are on
     const track = [ "Carry on from the cues before", pb.tracking, "A cue holds only what it changes, the rest carries on (tracking). Off: each cue is the whole look.", () => set({ tracking: !pb.tracking }) ];
     const dark = [ "Move while dark", pb.mib, "Lights that are dark now and on in the next cue go to their place unseen (move in black)", () => set({ mib: !pb.mib }) ];
-    const own = h("input.cl-name", { type: "text", value: pb.name || "", placeholder: `Cue list ${n}`, maxlength: 40, "aria-label": "The name of this cue list", title: "Its name: click to change it" });
+    const own = h("input.cl-name", { type: "text", value: pb.name || "", placeholder: listName({ ...pb, name: "" }), maxlength: 40, "aria-label": "The name of this cue list", title: "Its name: click to change it" });
     own.addEventListener("change", () => run("playback_mode", { playback: n, name: own.value.trim() }, { toast: true }));
     return h("div.cl",
       h("div.cl-head", own, h("span.cl-count", `${stack.length} cue${stack.length === 1 ? "" : "s"}`),
@@ -279,10 +284,10 @@ export function cueEditor(n) {
           ...[track, dark].filter((x) => x[1]).map((x) => mode(...x)),
           h("button.btn.ghost.icon", { type: "button", title: "More about how it plays", "aria-label": "More about how this list plays", onclick: (e) => menu(e.currentTarget,
             [track, dark].map(([label, on, hint, fn]) => ({ label: (on ? "✓ " : "") + label, hint, run: fn }))) }, "⋯")),
-        h("button.btn.primary", { type: "button", title: "What the programmer holds, as a cue in this list", onclick: () => openCueDialog(n) }, "Record a cue…")),
+        h("button.btn.primary", { type: "button", title: "The look in Program, as a cue in this list", onclick: () => openCueDialog(n) }, "Record a cue…")),
       rows.length ? h("div.cl-table", h("table.chan-table.cue-table", h("thead", h("tr", h("th.cue-grip", "Cue"), h("th.cue-pic", "Look"), h("th", "Name"), h("th", "Fades in"), h("th", "Then"), h("th", ""))),
         h("tbody", ...rows)))
-        : h("div.cl-none", h("b", "No cues in this list yet"),
+        : h("div.cl-none", icon("cues"), h("b", "No cues in this list yet"),
           h("span.muted", "Make a look in Program, then record it here. GO plays the cues one after another."),
           h("div.row-btns", h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("program")) }, "Open Program"))));
   };

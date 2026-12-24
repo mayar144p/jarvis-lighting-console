@@ -342,7 +342,7 @@ How you work:
   buttons by the names it gives.  LAY IT OUT so it reads at a glance (the screen draws
   it): one line saying what it does; then numbered steps (1. 2. 3.), at most 6, one
   short line each, starting with where to tap - screens joined by " → " and the button
-  in **bold**: "1. Set up → **Line up with the real lights…**"; no paragraphs, no
+  in **bold**: "1. Room → **Match…**"; no paragraphs, no
   headings, no tables.  "What is a cue / DMX / a gobo?": how_to gives its `meaning` -
   answer in one or two plain lines.  When how_to says `unsure` (the guide never mentions
   a word of the question), say the app doesn't cover that and give the nearest topic.  Never invent a button, menu or shortcut the guide
@@ -376,7 +376,7 @@ Rules:
   fog / lasers, saving or opening a show or venue, replacing the room, changing a
   light's type, and EVERY delete.  You may `do` these: they are PREPARED, not done -
   the operator gets a button to tap.  Say what you prepared and that they tap to do it.
-* Everything else you do is previewed in 3D first and is one Ctrl+Z.
+* Everything else you do is previewed in 3D first and is one Undo.
 
 ACTIONS (for `do`; most act on the selection):
 {actions}

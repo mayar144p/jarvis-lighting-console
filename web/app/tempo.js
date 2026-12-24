@@ -4,7 +4,7 @@
 // Tap the pill (or T) on the beat; Shift+T says "this is the 1".
 import { run } from "./actions.js";
 import { state, on } from "./store.js";
-import { $, menu, promptBox } from "./ui.js";
+import { count, $, menu, promptBox } from "./ui.js";
 
 const SRC = { manual: "", tap: "tap", midi: "MIDI", prodj: "CDJ", browser: "MIDI", audio: "audio", link: "Link" };
 let recv = { t: 0, beats: 0, bpm: 120 };        // the last word from the desk, in this page's clock
@@ -92,7 +92,7 @@ export function openMenu(anchor) {
       hint: t.prodj && t.deck ? `following ${t.deck.name || "deck " + t.deck.device}${t.deck.master ? " (master)" : ""}` : "tempo + the bar from the master deck",
       run: () => run("tempo_prodj", { state: !t.prodj }, { toast: true }) },
     { label: (t.link ? "✓ " : "") + "Follow Ableton Link",
-      hint: t.link ? (t.link.peers ? `${t.link.peers} app(s) in the session${t.link.synced ? ", in time" : ", measuring…"}` : "no Link app found yet")
+      hint: t.link ? (t.link.peers ? `${count(t.link.peers, "app")} in the session${t.link.synced ? ", in time" : ", measuring…"}` : "no Link app found yet")
         : "tempo + the bar from Live, Traktor, rekordbox, djay… on this network",
       run: () => run("tempo_link", { state: !t.link }, { toast: true }) },
     { label: "MIDI clock", hint: "from the desk's MIDI, or Connect → MIDI controllers", disabled: true },

@@ -3,7 +3,8 @@
 // parts rekordbox found (intro, build, drop, breakdown, outro...) and its
 // beat grid, no music file needed.  Only three small sections of each
 // track's analysis files are sent to the desk (app/rekordbox.py reads them).
-import { h, modal, toast } from "./ui.js";
+import { count, h, modal, toast } from "./ui.js";
+import { icon } from "./icons.js";
 import { post } from "./api.js";
 import { pickTags, pathOf } from "./anlz.js";
 
@@ -34,20 +35,17 @@ export function openRekordboxImport(done) {
   const status = h("p.muted.small", "");
   const add = h("button.btn.primary", { disabled: true }, "Add as songs");
   let found = [];
-  const body = h("div.songs-box",
-    h("p.muted.small", "Pick the DJ's USB stick (or its PIONEER folder). Every track rekordbox analysed with phrases on "
-      + "becomes a song with its parts - intro, build, drop, breakdown, outro - and its tempo, so Make shows for songs can "
-      + "design its show without the music file. Then play the track on the master CDJ and press Tie to deck."),
-    h("div.row-btns", h("button.btn", { onclick: () => pick.click() }, "Pick the USB stick…"), add),
-    status, list, pick);
-  const close = modal({ title: "Songs from a rekordbox USB", wide: true, body });
+  const zone = h("button.dropz", { type: "button", onclick: () => pick.click() }, icon("folder"), h("span", h("b", "Choose the DJ's USB stick"), h("small", "or its PIONEER folder")));
+  const body = h("div.csv", zone, status, list,
+    h("p.muted.small", "Each track rekordbox has analysed with phrases becomes a song with its parts (intro, build, drop, breakdown, outro) and its tempo, with no music file needed. Then play it on the master deck and press Tie to deck."), pick);
+  const close = modal({ title: "Songs from a rekordbox USB", wide: true, body, foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"), add] });
   pick.addEventListener("change", async () => {
     found = tracksIn([...pick.files]);
     if (!found.length) {
       status.textContent = "No rekordbox analysis here: pick the stick itself or its PIONEER folder (PIONEER/USBANLZ holds the analysis).";
       return;
     }
-    status.textContent = `Reading ${found.length} track(s)…`;
+    status.textContent = `Reading ${found.length} tracks…`;
     for (const t of found) {
       try { t.name = nameOf(pathOf(pickTags(await t.dat.arrayBuffer(), ["PPTH"]).PPTH)) || t.dir.split("/").pop(); } catch { t.name = t.dir; }
     }
@@ -56,7 +54,7 @@ export function openRekordboxImport(done) {
     list.replaceChildren(
       h("label.check", h("input", { type: "checkbox", onchange: (e) => list.querySelectorAll("input[data-i]").forEach((c) => { c.checked = e.target.checked; }) }), h("b", "All")),
       ...shown.map((t, i) => h("label.check", h("input", { type: "checkbox", "data-i": i }), h("span", t.name))));
-    status.textContent = `${found.length} analysed track(s)` + (found.length > shown.length ? ` (the first ${shown.length} shown)` : "") + ": tick the ones to add.";
+    status.textContent = `${found.length} track${found.length === 1 ? "" : "s"} found` + (found.length > shown.length ? ` (the first ${shown.length} shown)` : "") + ": tick the ones to add.";
     add.disabled = false;
   });
   add.addEventListener("click", async () => {
@@ -82,8 +80,8 @@ export function openRekordboxImport(done) {
       added += (r.added || []).length + (r.updated || []).length;
       if (r.songs) songs = r.songs;
     }
-    status.textContent = `${added} song(s) added.` + (failed.length ? ` ${failed.length} not: ${failed.slice(0, 3).map((f) => `${f.name} (${f.error})`).join("; ")}` : "");
-    toast(`${added} song(s) from rekordbox - next: Make shows for songs`, added ? "ok" : "bad", 6000);
+    status.textContent = `${added} song${added === 1 ? "" : "s"} added.` + (failed.length ? ` ${failed.length} not: ${failed.slice(0, 3).map((f) => `${f.name} (${f.error})`).join("; ")}` : "");
+    toast(`${count(added, "song")} from rekordbox - next: Make shows for songs`, added ? "ok" : "bad", 6000);
     add.disabled = false;
     if (added && done) { close(); done(songs); }
   });

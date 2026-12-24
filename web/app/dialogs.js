@@ -1,13 +1,17 @@
 // Dialogs: add fixtures, fixture profiles, DMX channels, CSV import, shows
 // and help.  Cues, settings and the one-light dialogs live in their own
 // files and are re-exported here, so `./dialogs.js` still has them all.
+import { cards } from "./winparts.js";
 import { get, post, token } from "./api.js";
 import { openNewShow, startTour } from "./welcome.js";
 import { state, patch, selected } from "./store.js";
 import { run } from "./actions.js";
-import { h, modal, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
+import { h, menu, modal, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
+import { dropZone } from "./dropzone.js";
+import { icon } from "./icons.js";
 import { openAddDialog } from "./addlights.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { lightFace } from "./lightwin.js";
 
 export { openAddDialog };
 export { openCueDialog, openCueList } from "./cuedialogs.js";
@@ -15,17 +19,37 @@ export { openSettings, openSettingsAt } from "./settings.js";
 export { openMotionCalibration, requestFixture, openManualFixture, openFixtureBuilder, openLightTest } from "./lightdialogs.js";
 
 // ========================================================== channels
+// What each light is sent, channel by channel, as it is on the wire now: a
+// channel the desk has no control for says so (that is why "it won't do it").
+const FN = { raw: "Haze can't work this one", unused: "not used", "": "Haze can't work this one" };
+const tidy = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 export async function openChannels(heads) {
-  const d = await get("/api/console/channels?heads=" + heads.join(",")).catch((e) => ({ error: e.message }));
+  const ask = () => get("/api/console/channels?heads=" + heads.join(",")).catch((e) => ({ error: e.message }));
+  const d = await ask();
   if (d.error) { toast(d.error, "bad"); return; }
-  const body = h("div", ...(d.heads || []).map((hd) => h("div", { style: { marginBottom: "18px" } },
-    h("h3", `#${hd.head_no} ${hd.name} · U${hd.universe}.${hd.address} · ${hd.mode}`),
-    h("table.chan-table",
-      h("thead", h("tr", h("th", "Ch"), h("th", "DMX"), h("th", "Label"), h("th", "Role"), h("th", "Value"))),
-      h("tbody", ...(hd.channels || []).map((c) => h("tr",
-        h("td.mono", c.n), h("td.mono", `${hd.universe}.${c.abs}`), h("td", c.label),
-        h("td" + (c.role === "raw" ? ".raw" : ""), c.role), h("td.mono", c.value))))))));
-  modal({ title: "DMX channels", body, wide: true, foot: [h("span.muted.small.grow", d.summary || "")] });
+  const live = new Map();                                 // "light:channel" -> its bar and number
+  const body = h("div.chs", ...(d.heads || []).map((hd) => {
+    const x = patch().find((y) => y.head_no === hd.head_no) || hd, dead = hd.footprint - hd.driven;
+    return h("section", lightFace(x, dead ? `${dead} of ${hd.footprint} channels Haze can't work` : `all ${hd.footprint} channels in hand`),
+      h("ol.chs-list", { style: { gridTemplateRows: `repeat(${Math.ceil(hd.footprint / 2)}, auto)` } }, ...hd.channels.map((c) => {
+        const bar = h("i"), num = h("b.chs-v");
+        live.set(`${hd.head_no}:${c.n}`, { bar, num });
+        const role = FN[c.role] || (tidy(c.role) === tidy(c.label) ? "" : c.role.replace(/_/g, " "));
+        return h("li" + (c.driven ? "" : ".dead"), { title: `DMX address ${hd.universe}.${c.abs}` },
+          h("span.chs-n", c.n), h("span.chs-l", c.label.replace(/_/g, " "), role ? h("small", role) : null), h("span.chs-bar", bar), num);
+      })));
+  }));
+  const paint = (rep) => { for (const hd of rep.heads || []) for (const c of hd.channels) {
+    const el = live.get(`${hd.head_no}:${c.n}`);
+    if (!el) continue;
+    el.bar.style.width = `${(c.value || 0) / 2.55}%`;
+    el.num.textContent = c.value ?? "-";
+    el.num.classList.toggle("on", c.value > 0);
+  } };
+  paint(d);
+  const timer = setInterval(async () => { if (!document.body.contains(body)) { clearInterval(timer); return; } const r = await ask(); if (!r.error) paint(r); }, 400);
+  modal({ title: "DMX channels", body, wide: true, onClose: () => clearInterval(timer),
+    foot: [h("span.muted.small.grow", "What the desk sends each light now, 0 to 255. Point at a channel for its DMX address.")] });
 }
 
 // =================================================== fixture profile
@@ -49,86 +73,124 @@ export async function openProfileEditor(hd) {
       h("td.mono", role.min ?? ""), h("td.mono", role.max ?? ""));
   });
   modal({
-    title: `${prof.manufacturer} ${prof.model} · ${m.name}`, wide: true,
-    body: h("div",
-      h("p.muted.small", "Rename a channel to give it a control - e.g. call a channel “Zoom” and the programmer can drive it. Roles shown in amber have no control yet."),
-      h("table.chan-table", h("thead", h("tr", h("th", "Ch"), h("th", "Label"), h("th", "Role"), h("th", "Min"), h("th", "Max"))), h("tbody", ...rows))),
+    title: `What each channel does: ${prof.model}`, wide: true,
+    body: h("div.lw", h("aside", lightFace(hd, m.name)),
+      h("div.lw-main", h("p.lw-q", "Call a channel what it does, and it gets its control: “Zoom”, “Shutter”, “Colour wheel”."),
+        h("p.muted.small", "Amber: no control for it yet. This is for every light of this model."),
+        h("table.chan-table", h("thead", h("tr", h("th", "Channel"), h("th", "Name"), h("th", "Control"), h("th", "From"), h("th", "To"))), h("tbody", ...rows)))),
   });
 }
 
 // ================================================================ CSV
-export function openCsvImport() {
-  const ta = h("textarea", { rows: 10, placeholder: "head,name,manufacturer,model,mode,universe,address\n1,Spot 1,Chauvet,Rogue R2 Spot,16ch,1,1", spellcheck: "false" });
-  const file = h("input", { type: "file", accept: ".csv,text/csv" });
-  file.addEventListener("change", async () => { if (file.files[0]) ta.value = await file.files[0].text(); });
-  const close = modal({
-    title: "Import patch from CSV", wide: true,
-    body: h("div", h("p.muted.small", "Replaces the patch with the rows below (Undo takes it back). Columns follow the exported patch sheet."), file, h("div", { style: { height: "8px" } }), ta),
-    foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", {
-      onclick: async () => {
-        const d = await post("/api/console/patch", { action: "from_csv", csv: ta.value }).catch((e) => ({ error: e.message }));
-        const r = d.result || {};
-        if (d.error || !r.ok) toast(d.error || r.error || "import failed", "bad");
-        else { toast(r.summary || "Patch imported", "ok"); close(); }
-      },
-    }, "Import")],
+// The first line names the columns; the table under the box shows what the
+// rows would patch before anything changes.
+const CSV_COLS = [["head", "No."], ["name", "Name"], ["manufacturer", "Maker"], ["model", "Model"], ["mode", "Mode"], ["universe", "Universe"], ["address", "Address"]];
+function csvRows(text) {
+  const rows = String(text).split(/\r?\n/).filter((l) => l.trim()).map((line) => {
+    const out = []; let cell = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true; else if (c === ",") { out.push(cell); cell = ""; } else cell += c;
+    }
+    return [...out, cell].map((x) => x.trim());
   });
+  const head = (rows.shift() || []).map((x) => x.toLowerCase());
+  return { missing: ["manufacturer", "model", "universe", "address"].filter((k) => !head.includes(k)), rows: rows.map((r) => Object.fromEntries(head.map((k, i) => [k, r[i] || ""]))) };
+}
+export function openCsvImport() {
+  const ta = h("textarea", { rows: 5, placeholder: "Or paste the rows here:\nhead,name,manufacturer,model,mode,universe,address\n1,Spot 1,Chauvet,Rogue R2 Spot,16ch,1,1", spellcheck: "false" });
+  const file = dropZone({ accept: ".csv,.txt", title: "Drop the patch sheet here", hint: "a .csv file, as the desk exports it", onFile: async (f) => { ta.value = await f.text(); show(); return ""; } });
+  const out = h("div.csv-out"), go = h("button.btn.primary", { disabled: true }, "Import");
+  const now = ((state.snap && state.snap.patch) || []).length;
+  function show() {
+    const { rows, missing } = ta.value.trim() ? csvRows(ta.value) : { rows: [], missing: [] };
+    const bad = ta.value.trim() && missing.length;
+    go.disabled = !rows.length || !!bad;
+    go.textContent = rows.length && !bad ? `Import ${rows.length} light${rows.length === 1 ? "" : "s"}` : "Import";
+    const cols = CSV_COLS.filter(([k]) => rows.some((r) => r[k]));
+    out.replaceChildren(bad ? h("p.out-bad", `The first line has to name the columns. Missing: ${missing.join(", ")}.`)
+      : rows.length ? h("table.chan-table", h("thead", h("tr", ...cols.map(([, l]) => h("th", l)))),
+        h("tbody", ...rows.slice(0, 200).map((r) => h("tr", ...cols.map(([k]) => h("td", r[k]))))))
+        : h("div.empty-note", h("b", "What it will patch"), h("p", "Shows here before anything changes.")));
+  }
+  ta.addEventListener("input", show);
+  go.addEventListener("click", async () => {
+    const d = await post("/api/console/patch", { action: "from_csv", csv: ta.value }).catch((e) => ({ error: e.message }));
+    const r = d.result || {};
+    if (d.error || !r.ok) toast(d.error || r.error || "Nothing could be imported", "bad");
+    else { toast(r.summary || "Patch imported", "ok"); close(); }
+  });
+  const close = modal({
+    title: "Import patch from CSV", wide: true, body: h("div.csv", file, ta, out),
+    foot: [h("span.muted.small.grow", now ? `Takes the place of the ${now} light${now === 1 ? "" : "s"} in the show now. Undo brings them back.` : ""), h("button.btn", { onclick: () => close() }, "Cancel"), go],
+  });
+  show();
 }
 
 
 // ================================================================ shows
 export async function openShowMenu(anchor, menuFn) {
-  const shows = (state.snap && state.snap.shows) || [];
+  const n = ((state.snap && state.snap.shows) || []).length;
   const current = (state.snap && state.snap.show_file) || "";
   menuFn(anchor, [
-    { label: "New show…", hint: "a template (club, wedding, band, theatre, corporate) or empty", run: openNewShow },
-    { label: "Save", run: () => saveShow(current) },
-    { label: "Save as…", run: () => saveShow("") },
-    { label: "Save everything to a file…", hint: "to move it to another computer: the show, its fixtures, per-light settings and files", run: saveEverything },
-    { label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one) from another computer", run: openEverything },
-    { label: "Paperwork…", hint: "light plot, patch sheet, rigging - print / PDF", run: () => window.open("/plot.html", "_blank") },
-    { label: "Import MVR plot…", hint: "Vectorworks, Capture, grandMA3: lights patched and placed", run: importMvr },
-    { label: "Export as MVR", hint: "the patch and the rigging, for other programs", run: exportMvr },
-    { label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
+    { icon: "folder", label: "Open a show…", hint: n ? count(n, "saved show") : "none saved yet", disabled: !n, run: openShowFiles },
+    { icon: "plus", label: "New show…", hint: "club, wedding, band, theatre, corporate or empty", run: openNewShow },
     "-",
-    ...shows.slice(0, 8).map((name) => ({
-      label: "Open " + name + (name === current ? "  (open)" : ""),
-      run: () => openShowFile(name),
-    })),
-    shows.length ? { label: `All shows… (${shows.length})`, hint: "find, open, rename, copy, delete", run: openShowFiles }
-      : { label: "No saved shows yet", disabled: true, run() {} },
+    { icon: "save", label: "Save", run: () => saveShow(current) },
+    { icon: "copy", label: "Save as…", run: () => saveShow("") },
+    current ? { icon: "undo", label: "Earlier versions…", run: () => openVersions(current) } : null,
     "-",
-    { label: "Check the show…", hint: "what is wrong, and the key that fixes it", run: () => import("./showcheck.js").then((m) => m.openShowCheck()) },
-    current ? { label: "Earlier versions…", run: () => openVersions(current) } : null,
-    current ? { label: "Export (download)", run: () => exportShow(current) } : null,
+    { icon: "warn", label: "Check the show…", hint: "what is wrong, and the key that fixes it", run: () => import("./showcheck.js").then((m) => m.openShowCheck()) },
+    { icon: "plot", label: "Paperwork…", hint: "light plot, patch sheet, rigging, to print", run: () => window.open("/plot.html", "_blank") },
     "-",
-    { label: "Restore from backup…", hint: "a show from the USB stick / cloud folder", run: openBackupRestore },
-    { label: "Backup settings…", hint: "where every saved show is copied", run: () => import("./settings.js").then((m) => m.openSettingsAt("backup")) },
+    { icon: "upload", label: "Bring in, send out", hint: "another computer, plots, other desks", sub: [
+      { head: "Another computer" },
+      { label: "Save everything to a file…", hint: "the show, its fixtures, each light's settings and its files", run: saveEverything },
+      { label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one)", run: openEverything },
+      current ? { label: "Export (download)", hint: "the show alone", run: () => exportShow(current) } : null,
+      { head: "Plots and other desks" },
+      { label: "Import MVR plot…", hint: "Vectorworks, Capture, grandMA3: lights patched and placed", run: importMvr },
+      { label: "Export as MVR", hint: "the patch and the rigging, for other programs", run: exportMvr },
+      { label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
+    ] },
+    { icon: "usb", label: "Backup", hint: "a USB stick or a cloud folder", sub: [
+      { label: "Restore from backup…", hint: "bring a show back from it", run: openBackupRestore },
+      { label: "Backup settings…", hint: "where every saved show is copied", run: () => import("./settings.js").then((m) => m.openSettingsAt("backup")) },
+    ] },
   ]);
 }
 
-// Shows copied off this computer (Settings -> Backup): pick one to bring back.
+// when it was saved, as you would say it
+function whenSaid(ms) {
+  const d = new Date(ms), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(new Date()) - day(d)) / 864e5), time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return ago <= 0 ? `today, ${time}` : ago === 1 ? `yesterday, ${time}` : ago < 7 ? `${d.toLocaleDateString([], { weekday: "long" })}, ${time}`
+    : d.toLocaleDateString([], { day: "numeric", month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+}
+const count = (n, one, more = `${one}s`) => (n ? `${n} ${n === 1 ? one : more}` : "");
+
+// Shows copied off this computer (Settings -> Show backups): pick one to bring back.
 export async function openBackupRestore() {
   const r = await run("backup_shows", {}, { silentError: true });
   if (!r.ok) return;
   if (!r.on) {
-    if (await confirmBox("No backup folder yet", "Choose where every saved show is copied - a OneDrive or Dropbox folder, or a USB stick - in Settings -> Backup.", { ok: "Open Settings" })) {
+    if (await confirmBox("No backup folder yet", "Choose where every saved show is copied - a OneDrive or Dropbox folder, or a USB stick - in Settings → Show backups.", { ok: "Open Settings" })) {
       import("./settings.js").then((m) => m.openSettingsAt("backup"));
     }
     return;
   }
-  const when = (x) => (x.saved ? new Date(x.saved).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
   let close = null;
   const body = h("div",
-    h("p.muted.small", `From ${r.where}. Restoring opens the show; a show of the same name on this computer is kept as an earlier version first.`),
     r.shows.length ? h("div.show-files", ...r.shows.map((x) => h("div.show-file",
-      h("div.sf-name", h("b", x.name), h("small.muted", `${when(x)}${x.versions ? ` · ${x.versions} earlier version${x.versions > 1 ? "s" : ""}` : ""}`)),
-      h("div.sf-acts", h("button.btn.small.primary", { onclick: async () => {
+      h("div.sf-name", h("b", x.name), h("small", [x.saved ? `Saved ${whenSaid(x.saved)}` : "", count(x.versions, "earlier version")].filter(Boolean).join(" · "))),
+      h("button.btn", { onclick: async () => {
         if (!(await confirmBox("Restore show", `Restore “${x.name}” from the backup and open it?`, { ok: "Restore" }))) return;
         const res = await run("backup_restore", { name: x.name }, { toast: true });
         if (res.ok && close) close();
-      } }, "Restore")))))
-      : h("p.muted", "The backup folder has no shows yet - they appear after the next save."));
+      } }, "Restore"))))
+      : h("div.empty-note", h("b", "Nothing in the backup yet"), h("p", "Every show you save from now on is copied there.")),
+    h("p.muted.small", `From ${r.where}. A show of the same name on this computer is kept as an earlier version first.`));
   close = modal({ title: "Restore from backup", wide: true, body });
 }
 
@@ -141,14 +203,12 @@ async function openShowFile(name) {
   return true;
 }
 
-// Every saved show (the menu shows the latest 8): find, open, rename, copy,
+// Every saved show: find, open, rename, copy,
 // delete.  Deleting keeps the file in the shows folder's .bin.
 export async function openShowFiles() {
-  const search = h("input", { type: "search", placeholder: "Find a show…", "aria-label": "Find a show", style: { width: "100%" } });
+  const search = h("input", { type: "search", placeholder: "Find a show…", "aria-label": "Find a show" });
   const list = h("div.show-files");
   let rows = [];
-  const when = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-  const kb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
   async function load() {
     const r = await run("show_files", {}, { silentError: true });
     rows = r.shows || [];
@@ -158,27 +218,30 @@ export async function openShowFiles() {
     const q = search.value.trim().toLowerCase();
     const shown = rows.filter((x) => !q || x.name.toLowerCase().includes(q));
     list.replaceChildren(...(shown.length ? shown.map((x) => h("div.show-file" + (x.open ? ".open" : ""),
-      h("div.sf-name", h("b", x.name), x.open ? h("span.chip.on", "open") : null,
-        h("small.muted", `${when(x.saved)} · ${kb(x.bytes)}${x.versions ? ` · ${x.versions} earlier version${x.versions > 1 ? "s" : ""}` : ""}`)),
-      h("div.sf-acts",
-        h("button.btn.small.primary", { disabled: x.open, onclick: async () => { if (await openShowFile(x.name)) close(); } }, "Open"),
-        h("button.btn.small", { onclick: async () => {
+      h("button.sf-name", { type: "button", disabled: x.open, title: x.open ? "Open now" : `Open ${x.name}`, onclick: async () => { if (await openShowFile(x.name)) close(); } },
+        h("b", x.name), h("small", [count(x.lights, "light"), count(x.cues, "cue"), count(x.buttons, "button"), count(x.versions, "earlier version")].filter(Boolean).join(" · ") || "Empty")),
+      h("small.sf-when", x.open ? h("span.sf-now", "Open now") : null, `Saved ${whenSaid(x.saved * 1000)}`),
+      h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, title: "Rename, copy, earlier versions, delete", onclick: (e) => menu(e.currentTarget, [
+        { label: "Rename…", run: async () => {
           const nn = await promptBox("Rename show", "New name", x.name, { ok: "Rename" });
           if (nn && nn !== x.name) { const r = await run("show_rename", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
-        } }, "Rename"),
-        h("button.btn.small", { onclick: async () => {
+        } },
+        { label: "Copy…", hint: "the same show under a new name", run: async () => {
           const nn = await promptBox("Copy show", "Name of the copy", `${x.name} copy`.slice(0, 40), { ok: "Copy" });
           if (nn) { const r = await run("show_copy", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
-        } }, "Copy"),
-        h("button.btn.small.danger", { disabled: x.open, title: x.open ? "Open another show first" : "Moves it to the shows folder's .bin", onclick: async () => {
+        } },
+        x.versions ? { label: "Earlier versions…", run: () => openVersions(x.name) } : null,
+        "-",
+        { label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "it goes to the shows folder's .bin", run: async () => {
           if (await confirmBox("Delete show", `Delete “${x.name}”? It goes to the shows folder's .bin, where it can still be found.`, { ok: "Delete", danger: true })) {
             const r = await run("show_delete", { name: x.name }, { toast: true }); if (r.ok) load();
           }
-        } }, "Delete"))))
-      : [h("p.muted", rows.length ? "No show matches." : "No saved shows yet - Save as… keeps the one you're working on.")]));
+        } },
+      ].filter(Boolean)) }, "⋯")))
+      : [h("div.empty-note", h("b", rows.length ? "No show has that in its name" : "No saved shows yet"), rows.length ? null : h("p", "Save as… keeps the one you are working on."))]));
   }
   search.addEventListener("input", paint);
-  const close = modal({ title: "Shows", wide: true, body: h("div", search, list),
+  const close = modal({ title: "Shows", wide: true, body: h("div.shows", search, list),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")] });
   load();
 }
@@ -187,18 +250,33 @@ async function openVersions(name) {
   const r = await run("show_versions", { name });
   if (!r.ok) return;
   let close = null;
-  const when = (v) => (v.saved ? new Date(v.saved).toLocaleString() : v.id);
+  const when = (v) => (v.saved ? whenSaid(v.saved) : v.id);
   const body = h("div",
-    h("p.muted.small", "Every save that changed the show keeps the one before (the last 20). Opening one keeps the current show as a version too."),
-    r.versions.length ? h("div.ver-list", ...r.versions.map((v) => h("div.ver-row",
-      h("span", when(v)), h("small.muted", `${Math.max(1, Math.round(v.bytes / 1024))} KB`),
+    r.versions.length ? h("ol.vers", ...r.versions.map((v, i) => h("li",
+      h("span", h("b", when(v).replace(/^./, (c) => c.toUpperCase())), h("small", i ? "" : "the one before the last save")),
       h("button.btn.small", { onclick: async () => {
         if (!(await confirmBox("Open this version", `Open the version saved ${when(v)}? The show as it is now is kept as a version.`, { ok: "Open" }))) return;
         const res = await run("restore_version", { name, id: v.id }, { toast: true });
         if (res.ok && close) close();
       } }, "Open"))))
-      : h("p.muted", "No earlier versions yet: they appear after the next save that changes something."));
+      : h("div.empty-note", h("b", "No earlier versions yet"), h("p", "They appear after the next save that changes something.")),
+    h("p.muted.small", "Every save that changed the show keeps the one before, the last 20 of them. Opening one keeps the show as it is now too."));
   close = modal({ title: `Versions of “${name}”`, body });
+}
+
+// a file with lights in it, opened over a show that has some already
+export function addOrStart(file, lights, add, fresh) {
+  return new Promise((done) => {
+    let how = "add";
+    const close = modal({
+      title: `Open ${file}`,
+      body: h("div.small-win", h("p", `This show has ${lights === 1 ? "one light" : `${lights} lights`} already.`),
+        cards("What to do with them", [["add", "plus", "Add to this show", add], ["new", "update", "Start again from the file", fresh]], how, (k) => { how = k; }),
+        h("p.quiet", "One Undo takes it all back.")),
+      foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: () => { done(how); close(); } }, "Open")],
+      onClose: () => done(null),
+    });
+  });
 }
 
 // MVR: a plot from Vectorworks, Capture, grandMA3, Depence... comes in
@@ -214,15 +292,7 @@ export function importMvr() {
     const patched = ((state.snap && state.snap.patch) || []).length;
     let replace = false;
     if (patched) {
-      const choice = await new Promise((done) => {
-        const close = modal({
-          title: `Import ${file.name}`,
-          body: h("p", `There are ${patched} light(s) in this show already. Add the plot to them, or start over from the plot (the lights and the trusses go, the room is sized to the plot)? One Undo takes either back.`),
-          foot: [h("button.btn", { onclick: () => { close(); done(null); } }, "Cancel"), h("span.grow"),
-            h("button.btn", { onclick: () => { close(); done("add"); } }, "Add to this show"),
-            h("button.btn.primary", { onclick: () => { close(); done("new"); } }, "Start from the plot")],
-        });
-      });
+      const choice = await addOrStart(file.name, patched, "Its lights join yours", "Your lights and trusses go; the room is sized to the plot");
       if (!choice) return;
       replace = choice === "new";
     }
@@ -234,12 +304,12 @@ export function importMvr() {
     });
     const d = await r.json().catch(() => ({ error: `import failed (${r.status})` }));
     if (!d.ok) { toast(d.error || "Nothing could be imported", "bad"); if (!(d.problems || []).length) return; }
-    const list = (title, items) => (items && items.length ? h("div", h("b", title), h("ul.small", ...items.map((x) => h("li", x)))) : null);
+    const list = (title, items) => (items && items.length ? h("section", h("h3", title), h("ul", ...items.map((x) => h("li", x)))) : null);
     modal({
-      title: d.ok ? "MVR imported" : "MVR not imported",
-      body: h("div",
-        h("p", d.summary || d.error || ""),
-        d.ok ? h("p.muted.small", "Each light has its own GDTF (with its 3D body when the file has one), its mode and its address from the plot. Undo takes the whole import back.") : null,
+      title: d.ok ? "The plot is in" : "The plot couldn't be opened",
+      body: h("div.small-win.came-in",
+        h("p.big", d.summary || d.error || ""),
+        d.ok ? h("p.quiet", "Every light came with its own file, mode and address from the plot. Undo takes it all back.") : null,
         list("Changed on the way", d.notes), list("Not imported", d.problems)),
     });
   });
@@ -258,17 +328,7 @@ export function importQlc() {
     const patched = ((state.snap && state.snap.patch) || []).length;
     let replace = false;
     if (patched) {
-      const choice = await new Promise((done) => {
-        const close = modal({
-          title: `Open ${file.name}`,
-          body: h("div",
-            h("p", `There are ${patched} light(s) in this show already.`),
-            h("p.muted.small", "Add to this show: the QLC+ lights join yours (a QLC+ light at the same address as one of yours is taken to be that light) and its cue lists go on free faders. Start over: your lights and cue lists go, the QLC+ show takes their place. One Undo takes either back.")),
-          foot: [h("button.btn", { onclick: () => { close(); done(null); } }, "Cancel"), h("span.grow"),
-            h("button.btn", { onclick: () => { close(); done("add"); } }, "Add to this show"),
-            h("button.btn.primary", { onclick: () => { close(); done("new"); } }, "Start over")],
-        });
-      });
+      const choice = await addOrStart(file.name, patched, "Its lights join yours and its cue lists go on free faders. A light at the same address counts as the one you have", "Your lights and cue lists go; the QLC+ show takes their place");
       if (!choice) return;
       replace = choice === "new";
     }
@@ -278,12 +338,12 @@ export function importQlc() {
     const lists = r.lists || [];
     const notes = r.notes || [];
     modal({
-      title: "QLC+ show opened",
-      body: h("div",
-        h("p", (r.summary || "").replace(/^from QLC\+: /, "From QLC+: ") + "."),
-        lists.length ? h("div", h("b", "Cue lists"), h("ul.small", ...lists.map((x) => h("li", `${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
-        notes.length ? h("div", h("b", "Good to know"), h("ul.small", ...notes.map((x) => h("li", x)))) : null,
-        h("p.muted.small", "QLC+ keeps no positions, so the lights stand in a row on a truss: drag them where they hang in Set up. Chasers step by themselves, with the QLC+ step times. Undo takes the whole import back.")),
+      title: "The QLC+ show is in",
+      body: h("div.small-win.came-in",
+        h("p.big", (r.summary || "").replace(/^from QLC\+: /, "From QLC+: ") + "."),
+        lists.length ? h("section", h("h3", "Cue lists"), h("ul", ...lists.map((x) => h("li", `${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
+        notes.length ? h("section", h("h3", "Good to know"), h("ul", ...notes.map((x) => h("li", x)))) : null,
+        h("p.quiet", "QLC+ doesn't keep where lights hang, so they are in a row on a truss: drag them to their places on Room. Undo takes it all back.")),
     });
   });
   pick.click();
@@ -328,7 +388,7 @@ export async function saveShow(name) {
   return r.file || n;
 }
 
-// Show menu -> Save everything to a file: the show saved, then it with its
+// The show's name -> Bring in, send out -> Save everything to a file: the show saved, then it with its
 // fixtures, per-light settings and files as one .haze file, where the
 // operator picks (the desktop app asks; a browser that can, asks too)
 async function saveEverything() {
@@ -373,7 +433,7 @@ async function saveEverything() {
   toast(`${file} is in your Downloads`, "ok", 8000);
 }
 
-// Show menu -> Open everything from a file: a .haze file from another
+// The show's name -> Bring in, send out -> Open everything from a file: a .haze file from another
 // computer - its fixtures, settings and files come in, the show opens
 async function openEverything() {
   const pick = h("input", { type: "file", accept: ".haze,.jarvis,.zip", style: { display: "none" } });
@@ -409,7 +469,7 @@ const KEY_GROUPS = [
   ["Selecting", [["A / Shift+A", "select all / none"], ["G", "make a group of the selection"], ["H / Shift+H", "highlight / solo the selection"],
     ["[ / ]", "previous / next light, one at a time"], ["{ or }", "all of them again"], ["F", "frame the selection in the 3D"], ["0 … 9", "start a command: 1 THRU 4 @ 70 (Enter runs it)"]]],
   ["The desk", [["/ or Ctrl+K", "the command bar"], ["Ctrl+Z / Ctrl+Shift+Z", "undo / redo"], ["Ctrl+S", "save the show"],
-    ["F1 / F2 / F3", "Set up / Program / Live"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
+    ["F1 / F2 / F3", "Set up / Build / Play"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
 ];
 const KEYS = KEY_GROUPS.flatMap(([, rows]) => rows);
 const SYNTAX = [
@@ -421,19 +481,26 @@ let helpTab = "start";
 
 export function openHelp() {
   const rows = (list) => h("div.help-rows", ...list.map(([k, v]) => h("div.help-row", h("kbd", k), h("span", v))));
+  const go = (page) => () => { closeTopModal(); import("./workspaces.js").then((m) => m.usePage(page)); };
   const steps = [
-    ["Set up", "Add your lights (Set up → Add lights), make the room (pick one by its picture, give the sizes, or point a light at its corners), put each light where it hangs, then Match the real room so the beams land where the 3D shows."],
-    ["Mark the room", "Teach the room by pointing: the dance floor, the bar, and Not here on walls and the DJ - no beam goes there."],
-    ["Program", "Select lights, set level, colour, position, beam; save palettes; Save… records them as a cue, a look or a button."],
-    ["Play", "GO on the cue lists, the buttons for hits, tap the tempo. Lock the desk (top bar) so nothing gets changed by mistake."],
-    ["Go live", "Everything so far is BLIND - nothing reaches the lights. When the rig is connected: Go live. Hold to stop."],
+    ["Set up", "Add the lights, make the room, hang each light where it hangs, then match the real room so the beams land where the 3D shows.", "setup", [["Lights", go("lights")], ["Room", go("room")]]],
+    ["Program", "Select lights; set their level, colour, position and beam. Save… keeps it as a cue, a look or a button.", "sliders", [["Program", go("program")]]],
+    ["Play", "GO on the cue lists, the buttons for hits, tap the tempo. The lock in the title bar stops changes by mistake.", "play", [["Play", go("play")]]],
+    ["Go live", "Until then everything is Blind: it shows in the 3D and nothing reaches the lights. Go live… is top right on every page; hold it to stop.", "bulb", [["Connect", go("connect")]]],
+  ];
+  const doing = [
+    ["eye", "What's this?", "press it, then anything on the screen", () => { closeTopModal(); import("./helpmode.js").then((m) => m.whatsThis()); }],
+    ["book", "Explain this screen", "what the page you are on is for", () => { closeTopModal(); import("./helpmode.js").then((m) => m.explainScreen()); }],
+    ["play", "Take the tour", `a minute round ${{ setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Build"}`, () => { closeTopModal(); startTour(); }],
+    ["warn", "Report a bug…", "or right-click a light to report that one", () => import("./bugreport.js").then((m) => m.openBugReport())],
   ];
   const panes = {
-    start: () => h("ol.help-steps", ...steps.map(([t, d]) => h("li", h("b", t), h("span", d)))),
+    start: () => h("div", h("div.help-do", ...doing.map(([ic, name, says, fn]) => h("button", { type: "button", onclick: fn }, icon(ic), h("b", name), h("small", says)))),
+      h("ol.help-steps", ...steps.map(([t, d, ic, links]) => h("li", icon(ic), h("div", h("b", t), h("span", d)), h("div.row-btns", ...links.map(([l, fn]) => h("button.btn.small", { type: "button", onclick: fn }, l))))))),
     keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
-    cmd: () => h("div", h("p.small", "Type in the command bar (Ask, or type a command… in the title bar): console syntax runs straight away."),
+    cmd: () => h("div", h("p.small", "Type in the command bar (Ask, or type a command… in the title bar): a command runs straight away."),
       h("section.help-card", rows(SYNTAX)),
-      h("p.muted.small", "Anything that is not console syntax - “slow blue wash on the movers” - goes to the copilot, which shows you the plan before it touches the rig.")),
+      h("p.muted.small", "Anything else, such as “slow blue wash on the movers”, goes to the Copilot. It shows what it would do before it touches a light.")),
   };
   const tabs = h("div.seg.help-tabs");
   const pane = h("div.help-pane");
@@ -449,12 +516,6 @@ export function openHelp() {
   modal({
     title: "Help", wide: true,
     body: h("div.help", tabs, pane),
-    foot: [h("span.muted.small", "A light doing the wrong thing? Right-click it → Report a problem with this light."),
-      h("button.btn", { title: "Then click anything on the screen to see what it is", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.whatsThis()); } }, "What's this?"),
-      h("button.btn", { title: "What the screen you're on is for, and how to use it", onclick: () => { closeTopModal(); import("./helpmode.js").then((m) => m.explainScreen()); } }, "Explain this screen"),
-      h("button.btn", { title: "A minute round what is on the screen", onclick: () => { closeTopModal(); startTour(); } },
-        `Take the tour (${{ setup: "Set up", live: "Play" }[document.body.dataset.mode] || "Build"})`),
-      h("button.btn", { onclick: () => import("./bugreport.js").then((m) => m.openBugReport()) }, "Report a bug…")],
   });
 }
 

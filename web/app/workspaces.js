@@ -122,9 +122,9 @@ export function useMode(m) {
 function playOpened() {
   if (document.documentElement.dataset.window === "stage") return;
   if (outputState() === "live") { offerLock(); return; }
-  hintBar("blind-play", "The lights don't see this yet: the output is " + (outputState() === "blind" ? "Blind." : "stopped."), [
+  hintBar("blind-play", outputState() === "blind" ? "Blind: the real lights don't react yet." : "The output is stopped: the real lights don't react.", [
     { label: "Go live…", primary: true, run: () => import("./topbar.js").then((m) => m.goLive()) },
-  ], { kind: "warn", detail: "The buttons work, but only here on the screen." });
+  ], { kind: "warn" });
 }
 let wasLive = false;
 on("snapshot", () => {
@@ -159,7 +159,7 @@ async function offerLock() {
   try { if (localStorage.getItem("haze.noLockAsk") === "1") return; } catch (e) { /* private window */ }
   lockAsked = true;
   // (a bar, not a dialog: the show can be played while it asks)
-  const lock = (st) => import("./actions.js").then(({ run }) => run("set_lock", { state: st }, { toast: true }));
+  const lock = (st) => import("./actions.js").then(({ run }) => run("set_lock", { state: st }, { quiet: true }));
   hintBar("lock", "Lock the show for tonight?", [
     { label: "Lock", primary: true, run: () => lock("operate") },
     { label: "Playing only", run: () => lock("locked") },
@@ -199,7 +199,18 @@ function wireGrip(panel, cssVar, sign) {
 }
 
 export function initWorkspaces() {
-  if (document.documentElement.dataset.window) return;   // a second window keeps its own fixed layout
+  const win = document.documentElement.dataset.window;
+  if (win) {                                        // a second window keeps its own fixed layout
+    // (what is played: Play's own frame, its cue lists over the buttons and
+    // the group faders under them)
+    if (win === "playbacks") {
+      document.body.dataset.page = "play";
+      document.body.dataset.mode = "live";
+      document.body.classList.add("dock-max");
+      if (document.body.dataset.bottom === "groups") $('#pb-mode [data-mode="buttons"]').click();
+    }
+    return;
+  }
   load();
   wireGrip($("#fixtures-panel"), "--side-w", 1);
   if (HAS_3D) wireGrip($("#work"), "--work-w", -1);

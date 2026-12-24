@@ -5,7 +5,9 @@
 // (fxrows.js).  Another shape of the same thing takes over where the last
 // one was, at its speed and spread.
 //
-// The Position row and a movement's own knobs are movepanel.js's.
+// The Position row and a movement's own knobs are movepanel.js's.  What needs
+// setting before it starts (roaming, painting the rig: pixpanel.js) has the
+// same tiles; a tap opens its settings in the same place, with its Start.
 import { state, selected, selectionHeads } from "./store.js";
 import { run } from "./actions.js";
 import { $, h } from "./ui.js";
@@ -30,10 +32,11 @@ export const fxBeats = (f) => (f.params && f.params.beats) || f.beats || 0;
 const fxSpace = (f) => (f.params && f.params.space) || "";
 const fxSpeed = (f) => +((f.params && f.params.speed) ?? f.speed ?? 1);
 const fxSpread = (f) => +((f.params && f.params.spread) ?? f.spread ?? 0);
+const plural = (n) => `${n} light${n === 1 ? "" : "s"}`;
 const lights = (f) => `${(f.heads || []).length} light${(f.heads || []).length === 1 ? "" : "s"}`;
 const roleWord = (r) => (["dimmer", "intensity"].includes(r) ? "level" : r === "uv" ? "UV" : r.replace(/_/g, " ").replace(/\brot\b/, "spin"));
 const WAVES = [["sine", "Smooth"], ["triangle", "Straight"], ["saw", "Ramp"], ["square", "On and off"], ["random", "At random"]];
-export const fxName = (f) => MOVE_NAMES[f.lib] || f.label || `${(WAVES.find(([k]) => k === f.kind) || [0, f.kind || "Wave"])[1]} · ${roleWord(f.role || "")}`;
+export const fxName = (f) => MOVE_NAMES[f.lib] || (settingsOf(keyOf(f)) || {}).name || f.label || `${(WAVES.find(([k]) => k === f.kind) || [0, f.kind || "Wave"])[1]} · ${roleWord(f.role || "")}`;
 const nameOf = (f) => (f.role ? `wave:${f.kind}` : f.lib === "shape" ? `shape:${(f.params || {}).shape}` : f.lib);
 
 const ROWS = [["colour", "Colour"], ["dimmer", "Level"], ["beam", "Beam"]];
@@ -43,12 +46,25 @@ let attr = "";                        // the one value a wave runs on
 let gridKey = "", runKey = "";
 let picked = null;                    // the effect whose knobs show, tapped in Running
 
+// kind -> what the side shows for it: (key) => { name, note, body, foot }
+const SETTINGS = {};
+let opened = null;                    // the tile whose settings are open, started or not
+export function fxSettings(kind, fn, stamp = () => 0) { SETTINGS[kind] = { fn, stamp }; }
+export function openFx(key) { opened = key; picked = null; renderRunning(true); }
+export const openedFx = () => opened;
+const settingsOf = (key) => { const s = key && SETTINGS[key.split(":")[0]]; return s ? s.fn(key) : null; };
+const keyOf = (f) => (f.pix === "gradient" ? "paint:gradient" : f.pix === "matrix" ? `paint:${(f.params || {}).effect}` : f.pix ? `media:${(f.params || {}).media}` : f.lib === "roam" ? "roam" : null);
+/** The one of this kind that runs on the selected lights. */
+export const runningFx = (key) => mineHere().filter((f) => keyOf(f) === key).pop() || null;
+
 /** The programmer's own effects on the selected lights. */
 export const mineHere = () => { const s = new Set(sel()); return all().filter((f) => isMine(f) && (f.heads || []).some((n) => s.has(n))); };
 const family = (f) => (isMove(f) || f.lib === "roam" ? "position" : f.role ? `role:${f.role}`
   : (((available && available.available) || []).find((x) => x.name === f.lib) || {}).group || f.lib);
 
+let askedFor = "";                    // the selection `available` is for
 export async function loadFx() {
+  askedFor = sel().join();
   if (!sel().length) { available = null; renderFx(); return; }
   const r = await run("fx_available", { heads: sel() }, { silentError: true });
   available = r.ok ? r : null;
@@ -66,14 +82,14 @@ function rolesHere() {
   for (const hd of selectionHeads()) for (const r of hd.map || []) if (!["raw", "unused"].includes(r) && !/_fine$|^fx_|^laser_on$/.test(r)) roles.add(r);
   return [...roles].sort((a, b) => (b === "dimmer") - (a === "dimmer") || a.localeCompare(b));
 }
-const hereOn = (name) => mineHere().some((f) => nameOf(f) === name && (!f.role || f.role === attr));
+const hereOn = (name) => !!runningFx(name) || mineHere().some((f) => nameOf(f) === name && (!f.role || f.role === attr));
 
 export function renderFx() {
   const grid = $("#fx-grid");
   if (!grid) return;
   if (!available) {
     gridKey = "";
-    grid.replaceChildren(h("p.muted.small", "Select lights to see the effects they can run."));
+    grid.replaceChildren(...(sel().length ? [] : [h("p.muted", "Select some lights first: the effects they can run come here.")]));
     renderRunning();
     return;
   }
@@ -112,7 +128,7 @@ async function tapFx(name) {
   const fam = wave ? `role:${attr}` : spec.group;
   const was = here.find((f) => family(f) === fam);
   const keep = was ? { spread: fxSpread(was), beats: fxBeats(was), space: fxSpace(was) } : {};
-  picked = null;
+  picked = opened = null;
   let r;
   if (wave) {
     r = await run("run_fx", { attribute: attr, wave, speed: was ? fxSpeed(was) : 0.5, spread: keep.spread || 0, heads: sel(), replace: true,
@@ -211,9 +227,10 @@ function knobs(f) {
 
 /** Whose knobs show: "move" (movepanel.js draws them) or "fx".  Called when
  *  a movement is started. */
-export function fxSide(id = null) { picked = id; renderRunning(true); }
+export function fxSide(id = null) { picked = id; opened = null; renderRunning(true); }
 
 function current() {
+  if (opened) return runningFx(opened);
   const list = all().filter(isMine);
   const kept = picked !== null && list.find((f) => f.id === picked);
   if (kept) return kept;
@@ -226,25 +243,36 @@ export const currentMove = () => { const f = current(); return f && isMove(f) ? 
 export function renderRunning(force = false) {
   const box = $("#fx-running");
   if (!box) return;
+  // (selected on a phone, in the 3D's window...: their effects, not the last ones')
+  if (sel().join() !== askedFor && !$("#fxp").closest("[hidden]")) loadFx();
   const list = all(), cur = current();
   for (const t of document.querySelectorAll("#fxp .fx-card[data-fx]")) {
     const on = hereOn(t.dataset.fx);
     if (t.classList.contains("on") !== on) { t.classList.toggle("on", on); t.setAttribute("aria-pressed", String(on)); wake(400); }
   }
+  // settings open for a tile, or for one of those running here
+  if (opened && !settingsOf(opened)) opened = null;
+  const at = opened || (cur && keyOf(cur)), set = settingsOf(at);
+  for (const t of document.querySelectorAll("#fxp .fx-card[data-fx]")) t.classList.toggle("open", t.dataset.fx === at);
   // (speeds and spreads aren't in the key: the knobs follow them in place,
   // so a drag is never rebuilt under the finger)
-  const key = JSON.stringify([cur && cur.id, sel().length > 0, list.map((f) => [f.id, fxName(f), f.from, (f.heads || []).length, fxBeats(f), fxSpace(f)]), !!available]);
+  const key = JSON.stringify([at, at && set ? SETTINGS[at.split(":")[0]].stamp(at) : 0, cur && cur.id, sel().length, list.map((f) => [f.id, fxName(f), f.from, (f.heads || []).length, fxBeats(f), fxSpace(f)]), !!available]);
   if (!force && key === runKey) return;
   runKey = key;
-  const pick = !cur ? "none" : isMove(cur) ? "move" : "fx";
+  const pick = set ? "set" : !cur ? "none" : isMove(cur) ? "move" : "fx";
   $("#fxp").dataset.pick = pick;
-  $("#fx-now").replaceChildren(...(cur ? [
+  $("#fx-now").replaceChildren(...(set ? [
+    h("header.fx-now-h", h("div", h("h3", set.name), h("small.muted", cur ? lights(cur) : set.note || (sel().length ? plural(sel().length) : ""))),
+      cur ? h("button.btn.small", { type: "button", "aria-label": `Stop ${set.name}`, onclick: () => run("stop_fx", { id: cur.id }) }, "Stop") : null),
+    cur ? livePicture(() => (all().find((f) => f.id === cur.id) || cur).heads || [], cur.lib === "roam") : set.pic || null].filter(Boolean)
+    : cur ? [
     h("header.fx-now-h", h("div", h("h3", fxName(cur)), h("small.muted", lights(cur))),
       h("button.btn.small", { type: "button", "aria-label": `Stop ${fxName(cur)}`, onclick: () => run("stop_fx", { id: cur.id }) }, "Stop")),
     livePicture(() => (all().find((f) => f.id === cur.id) || cur).heads || [], isMove(cur) || cur.lib === "roam" || ["pan", "tilt"].includes(cur.role))]
-    : [h("h3", sel().length ? "Tap an effect to start it" : "No lights selected"),
-      h("p.muted.small", "Its speed and how it spreads over the lights are set here, the same way for every effect.")]));
-  $("#fx-params").replaceChildren(...(pick === "fx" ? knobs(cur) : []));
+    : sel().length ? [h("h3", "Tap an effect to start it"), h("p.muted.small", "Its speed and how it spreads over the lights are set here, the same way for every effect.")]
+      : [h("h3", "Select some lights first"), h("p.muted.small", "Then tap an effect: it starts on them, and its settings come here.")]));
+  $("#fx-params").replaceChildren(...(set ? [...set.body, set.start && !cur ? h("button.btn.primary.fx-start", { type: "button", disabled: !sel().length, title: sel().length ? "" : "Select some lights first", onclick: set.start }, sel().length ? "Start" : "Select some lights first") : null].filter(Boolean)
+    : pick === "fx" ? knobs(cur) : []));
   import("./movepanel.js").then((m) => m.renderMoveKnobs());
   $("#fx-stops").replaceChildren(...[
     list.some(isMine) && list.some((f) => !isMine(f))
@@ -262,7 +290,7 @@ export function renderRunning(force = false) {
 }
 
 /** The one that would be saved by name: the last effect started here. */
-export const savable = () => { const f = current(); return f && f.lib && f.lib !== "roam" && f.lib !== "shape" ? f : null; };
+export const savable = () => { const f = opened ? mineHere().filter((x) => !x.pix).pop() : current(); return f && f.lib && f.lib !== "roam" && f.lib !== "shape" ? f : null; };
 
 export function initEffects() {
   const el = $("#fxp");

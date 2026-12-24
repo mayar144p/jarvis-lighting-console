@@ -55,8 +55,8 @@ SYNONYMS: dict[str, str] = {
     "room": "venue room", "venue": "venue", "stage": "venue stage", "truss": "truss arrange venue",
     "trusses": "truss arrange", "zone": "zones room teach", "zones": "zones room teach", "vip": "zones",
     "keepout": "keep-out zones", "3d": "visualiser", "visualizer": "visualiser", "visualiser": "visualiser",
-    "colour": "colour palettes", "color": "colour palettes", "colours": "colour palettes", "colors": "colour palettes",
-    "palette": "palettes", "palettes": "palettes", "group": "groups", "groups": "groups",
+    "colour": "colour saved", "color": "colour saved", "colours": "colours saved", "colors": "colours saved",
+    "palette": "palette saved colours", "palettes": "palette saved colours", "group": "groups", "groups": "groups",
     "move": "movement move", "movement": "move movement", "roam": "roam room teach", "shape": "shapes painting",
     "gradient": "painting gradient", "pixel": "pixels painting", "video": "video client", "picture": "painting pictures",
     "laser": "lasers special effects", "lasers": "lasers special effects", "fog": "fog haze special effects",
@@ -120,7 +120,7 @@ def sections() -> tuple[dict, ...]:
             cur["lines"].append(line)
     for s in out:
         body = "\n".join(s.pop("lines")).strip()
-        # "*Where:* Set up → Line up with the real lights…" - where it is on screen
+        # "*Where:* Room → Match…" - where it is on screen
         m = re.match(r"^\*Where:\*\s*(.+)$", body, re.M)
         s["where"] = [x.strip() for x in m.group(1).split("→") if x.strip()] if m else []
         s["body"] = re.sub(r"^\*Where:\*.*\n?", "", body, flags=re.M).strip()
@@ -173,7 +173,7 @@ PHRASES: dict[str, str] = {
     "hide the 3d": "workspaces no 3d", "earlier version": "shows versions", "acts weird": "report problem light",
     "problem report": "report bug", "tips off": "look help tips", "circle movement": "effects movement circle",
     "colour chase": "effects chase", "color chase": "effects chase", "dimmer chase": "effects chase dimmer",
-    "stop everything": "safety blackout kill", "a stage": "venue stage deck arrange room walls", "cue follows": "palettes looks saved update programmer",
+    "stop everything": "safety blackout kill", "a stage": "venue stage deck arrange room walls", "cue follows": "palette looks saved update",
     "at once": "kill blackout", "fire co2": "co2 special effects",
 }
 
@@ -360,7 +360,7 @@ def reply(text: str) -> str:
     a = answer(text, 3500)
     if not a["found"]:
         return ("I couldn't find that in the guide. Topics it covers: " + ", ".join(a["also"][:8])
-                + ". Help (?) in the top bar has the whole guide.")
+                + ". HAZE (top left) → Help… has the first steps.")
     more = f"\n\nSee also: {', '.join(a['also'])}." if a["also"] else ""
     return f"From the guide - {a['topic']}:\n\n{a['steps']}{more}"
 

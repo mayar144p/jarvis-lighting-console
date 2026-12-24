@@ -125,8 +125,10 @@ class PeekMixin:
             entry = s._by_number_or_name(s.presets, what["look"]) or {}
             touched |= set(entry.get("head_list") or []) if not s.selected else set(s.selected)
             name = r["name"]
-        elif what.get("button"):
-            btn = next((b for b in s.quick if b["id"] == what["button"]), None)
+        elif what.get("button") or what.get("draft"):
+            btn = self._pic_button(what)
+            if what.get("draft"):
+                s.quick = [*s.quick, btn]
             if btn is not None and btn["kind"] == "preset":
                 return self._peek_apply(s, {"look": btn["preset"]})
             if btn is not None and btn["kind"] == "go":
@@ -239,7 +241,7 @@ class PeekMixin:
         dark = {r["n"] for r in s._looks(time.monotonic()) if r["a"] <= 0}
         lit = []
         cue = what.get("cue") is not None
-        btn = next((b for b in s.quick if b["id"] == what.get("button")), None)
+        btn = self._pic_button(what)
         if btn is not None and (btn["kind"] == "kill" or btn.get("kill")):
             return lit
         for h in s.patch:
@@ -409,6 +411,13 @@ class PeekMixin:
     # ------------------------------------------------------------------
     # the small pictures
     # ------------------------------------------------------------------
+    def _pic_button(self, what: dict) -> dict | None:
+        """The button a picture is of: one of the show's (`button`: its id),
+        or one being set up (`draft`: its settings, not saved yet)."""
+        if isinstance(what.get("draft"), dict):
+            return {**self._quick_clean(what["draft"], 1, 1), "id": "draft"}
+        return next((b for b in self.quick if b["id"] == what.get("button")), None)
+
     def _pic_source(self, what: dict):
         """What a picture is drawn from (a change to it is a new picture)."""
         if what.get("cue") is not None:
@@ -422,8 +431,16 @@ class PeekMixin:
             return (str(what["starter"]), self.venue)
         if what.get("steps") or what.get("ask"):
             return (what.get("steps") or what["ask"], self.selected, self.venue)
-        if what.get("button"):
-            b = next((b for b in self.quick if b["id"] == what["button"]), None)
+        if what.get("button") or what.get("draft"):
+            b = self._pic_button(what)
+            if b and b["kind"] == "preset":
+                return self._pic_source({"look": b["preset"]})
+            if b and b["kind"] == "go":                 # the cue it would play now
+                pb = self._playback(b["playback"])
+                i = (b["cue"] - 1 if b.get("cue") else self._next_go_index(pb)[0]) % len(pb["stack"]) if pb["stack"] else 0
+                return self._pic_source({"cue": pb["stack"][i]["n"], "playback": pb["n"]}) if pb["stack"] else None
+            if b and b["kind"] == "several":
+                return (b, self.quick, [p.get("values") for p in self.presets], [pb["stack"] for pb in self.playbacks if pb["stack"]])
             return b if b and b["kind"] in self.LIGHT_KINDS else None
         if what.get("palette") is not None:
             return self._by_number_or_name(self.palettes.get(str(what.get("kind"))) or [], what["palette"])

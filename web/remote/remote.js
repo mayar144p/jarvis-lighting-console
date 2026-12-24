@@ -9,6 +9,9 @@
 
 import { groupColour } from "../app/groupcolour.js";
 import { matchView } from "./match.js";
+import { picturesFrom, rigThumb } from "../app/rigthumb.js";
+import { solidColour, solidTile } from "../app/solid.js";
+import { applySnapDiff, setSnapshot, state } from "../app/store.js";
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -45,6 +48,18 @@ try {
     history.replaceState(null, "", u.pathname + u.search + u.hash);
   }
 } catch (e) { /* ignore */ }
+// The pictures (rigthumb.js) bring the desk's api.js along, and imports run
+// before this file: it has already taken the link's code out of the address
+// and put it in its own place.  Taken over from there, not copied: left
+// behind, an old one would win over a code typed here later.
+try {
+  const t = sessionStorage.getItem("haze.token");
+  if (t) {
+    code = clean(t);
+    try { localStorage.setItem(KEY, code); } catch (e) { /* this visit only */ }
+    sessionStorage.removeItem("haze.token");
+  }
+} catch (e) { /* no storage: the code was still in the address, above */ }
 // moved here from the desk's address (see moveToName): this phone's layout,
 // hidden tabs and switches come along in the link, once
 try {
@@ -67,6 +82,14 @@ async function act(action, params = {}) {
   if (!r.ok || res.ok === false || res.error) note(res.error || d.error || `the desk said no (${r.status})`);
   return res;
 }
+
+// the pictures on the buttons and the cues: the rig as it looks with each,
+// as on the desk
+picturesFrom(async (path, body) => {
+  const r = await fetch(path, { method: "POST", headers: headers(true), body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+});
 
 // --------------------------------------------------------------- live state
 let snap = null, lite = {};
@@ -120,8 +143,8 @@ function stream() {
 }
 
 function onEvent(ev, d) {
-  if (ev === "snapshot") snap = d;
-  else if (ev === "snapdiff" && snap) { snap = { ...snap, ...(d.set || {}) }; for (const k of d.del || []) delete snap[k]; }
+  if (ev === "snapshot") { setSnapshot(d); snap = state.snap; }
+  else if (ev === "snapdiff" && snap) { applySnapDiff(d); snap = state.snap; }
   else if (ev === "lite") { lite = d; if (!connected) setLink(true); live(); return; }
   else return;
   if (!connected) setLink(true);
@@ -136,7 +159,7 @@ function setLink(on) {
   document.body.classList.toggle("offline", !on);
   banner(on ? "" : "Not connected to the desk - trying again… (same Wi-Fi as the desk?)");
 }
-function banner(text) { const b = $("#rm-banner"); b.textContent = text; b.hidden = !text; }
+function banner(text) { const b = $("#rm-banner"); b.classList.remove("tip"); b.textContent = text; b.hidden = !text; }
 let noteTimer = 0;
 function note(text) {
   banner(text);
@@ -311,12 +334,18 @@ const lift = (e) => {
 window.addEventListener("pointerup", lift, true);
 window.addEventListener("pointercancel", lift, true);
 
+// what lights a button plays shows as a picture of them
+const PLAYS = new Set(["several", "preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
+// solid colours instead of pictures, where the desk's page (or the button) says so
+const isSolid = (b) => { const lay = quick().layout || {}; return (["lights", "solid"].includes(b.fill) ? b.fill : (lay[b.page] || {}).face || (lay["0"] || {}).face) === "solid"; };
 function tile(b) {
-  const risky = RISKY.has(b.kind);
-  const el = h("button.rm-btn" + (risky ? ".risky" : "") + (b.kind === "blackout" || b.kind === "estop" ? ".danger" : ""),
+  const solid = isSolid(b), [hex, lit] = solid ? solidColour(b) : ["", false];
+  const risky = RISKY.has(b.kind), pic = PLAYS.has(b.kind) && !b.kill && (!solid || lit);
+  const el = h("button.rm-btn" + (solid ? ".solid" : pic ? ".pic" : "") + (risky ? ".risky" : "") + (b.kind === "blackout" || b.kind === "estop" ? ".danger" : ""),
     { type: "button", "aria-label": b.label, dataset: { id: b.id } },
-    h("b", b.label || "·"), modeText(b) ? h("small", modeText(b)) : null);
+    pic ? rigThumb({ button: b.id, hz: b.hz }) : null, h("b", b.label || "·"), modeText(b) ? h("small", modeText(b)) : null);
   paint(el, tint(b));
+  if (solid) { solidTile(el, hex); if (lit) el.dataset.lit = "1"; }
   let finger = null;
   el.addEventListener("pointerdown", (e) => {
     if (finger !== null || !connected || arranging) return;      // (arranging: tiles move, they don't play)
@@ -345,6 +374,10 @@ function tile(b) {
   return el;
 }
 
+// a fader is a bar filled to where it stands
+const fill = (inp) => inp.style.setProperty("--at", `calc(4px + (100% - 8px) * ${inp.value / 100})`);
+document.addEventListener("input", (e) => { if (e.target.type === "range") fill(e.target); }, true);
+
 const snapOr = (k, dflt) => (lite[k] !== undefined ? lite[k] : snap && snap[k] !== undefined ? snap[k] : dflt);
 function faderValue(b) {
   const c = b.control || { what: "master" };
@@ -368,6 +401,7 @@ function control(b) {
     inp.addEventListener("input", () => { out.textContent = `${inp.value}%`; inp.dataset.busy = "1"; send(+inp.value); });
     inp.addEventListener("change", () => setTimeout(() => { delete inp.dataset.busy; }, 400));
     el.classList.add("fader");
+    fill(inp);
     el.append(h("span.rm-ctl-top", h("b", b.label), out), inp);
   } else if (b.kind === "xy") {
     const dot = h("i.rm-xy-dot"), pad = h("div.rm-xy", dot);
@@ -393,11 +427,14 @@ function control(b) {
 
 // --------------------------------------------------------------- the page
 // The tiles of one page in the desk's order: by row, then column.  A big
-// tile keeps its size; the cells it covers on the desk are skipped.
+// tile keeps its size; the cells it covers on the desk are skipped.  One
+// that stands free of the grid there comes in where it is.
 function pageItems(p) {
   const q = quick();
   const lay = { cols: 8, rows: 3, ...(q.layout_default || {}), ...((q.layout || {})[p] || {}) };
-  const bs = q.buttons.filter((b) => b.page === p && b.slot <= lay.cols * lay.rows).sort((a, b) => a.slot - b.slot);
+  const near = (b) => (b.at ? { ...b, w: Math.max(1, Math.round(b.at[2])), h: Math.max(1, Math.round(b.at[3])),
+    slot: Math.min(lay.rows - 1, Math.round(b.at[1])) * lay.cols + Math.min(lay.cols - 1, Math.round(b.at[0])) + 1 } : b);
+  const bs = q.buttons.filter((b) => b.page === p && (b.at || b.slot <= lay.cols * lay.rows)).map(near).sort((a, b) => a.slot - b.slot);
   return { lay, bs };
 }
 
@@ -417,7 +454,7 @@ function render(force = false) {
   renderTabs();
   const w = grid.clientWidth || innerWidth;
   const { lay, bs } = pageItems(page);
-  const key = JSON.stringify([page, w, bs, quick().names, arranging, pageLayout(page)]);
+  const key = JSON.stringify([page, w, bs, (quick().layout || {})["0"], (quick().layout || {})[page], quick().names, arranging, pageLayout(page)]);
   if (!force && key === grid.dataset.key) { live(); return; }
   grid.dataset.key = key;
   const fits = !arranging && !pageLayout(page) && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w - 20 && innerHeight >= 600;
@@ -434,13 +471,21 @@ function deskGrid(lay, bs) {
   const used = new Set();
   let lastRow = 0;
   for (const b of bs) {
-    if (used.has(b.slot)) continue;
+    if (!b.at && used.has(b.slot)) continue;
     const col = (b.slot - 1) % lay.cols, row = Math.floor((b.slot - 1) / lay.cols);
     const [ww, hh] = spanOf(b);
     const w = Math.max(1, Math.min(ww, lay.cols - col)), t = Math.max(1, Math.min(hh, lay.rows - row));
-    for (let r = 0; r < t; r++) for (let c = 0; c < w; c++) used.add(b.slot + r * lay.cols + c);
-    const el = b.kind === "label" ? h("div.rm-label", h("b", b.label)) : CONTROL.has(b.kind) ? control(b) : tile(b);
+    for (let r = 0; r < t; r++) for (let c = 0; c < w && !b.at; c++) used.add(b.slot + r * lay.cols + c);
+    const el = b.kind === "label" ? h("div.rm-label" + (b.align ? `.al-${b.align}` : "") + (b.text ? `.tx-${b.text}` : ""), h("b", b.label)) : CONTROL.has(b.kind) ? control(b) : tile(b);
     if (b.kind === "label") paint(el, tint(b));
+    if (b.at) {
+      // (free: where it stands on the desk, in places of this grid)
+      el.classList.add("free");
+      ["--fx", "--fy", "--fw", "--fh"].forEach((k, i) => el.style.setProperty(k, b.at[i]));
+      lastRow = Math.max(lastRow, Math.min(lay.rows, Math.ceil(b.at[1] + b.at[3] - 0.01)));
+      box.append(el);
+      continue;
+    }
     el.style.gridColumn = `${col + 1} / span ${w}`;
     el.style.gridRow = `${row + 1} / span ${t}`;
     lastRow = Math.max(lastRow, row + t);
@@ -735,26 +780,36 @@ function renderCues(grid) {
     const send = throttle((x) => act("playback_level", { playback: p.n, level: x }).catch(() => {}), 60);
     lvl.addEventListener("input", () => { lvl.dataset.busy = "1"; send(+lvl.value); });
     lvl.addEventListener("change", () => setTimeout(() => { delete lvl.dataset.busy; }, 400));
+    fill(lvl);
     return h("section.rm-pb", { dataset: { n: p.n } },
-      h("div.rm-pb-top", h("b", p.name || `Cue list ${p.n}`), h("span.rm-pb-cue", "")),
-      h("small.rm-pb-next", ""),
-      lvl,
+      h("div.rm-pb-top", h("b", p.name || ((p.stack || []).length === 1 && p.stack[0].name) || `Cue list ${p.n}`), h("span.rm-pb-cue", "")),
+      h("div.rm-pb-pics", h("div.rm-pb-now"), h("div.rm-pb-next")),
       h("div.rm-pb-btns",
         h("button.rm-go", { type: "button", onclick: () => act("cue_go", { playback: p.n }).catch(() => {}) }, "GO"),
-        h("button", { type: "button", onclick: () => act("cue_back", { playback: p.n }).catch(() => {}) }, "◀ Back"),
-        h("button", { type: "button", onclick: () => act("playback_release", { playback: p.n }).catch(() => {}) }, "Release")));
+        h("button", { type: "button", onclick: () => act("cue_back", { playback: p.n }).catch(() => {}) }, "Back"),
+        h("button", { type: "button", onclick: () => act("playback_release", { playback: p.n }).catch(() => {}) }, "Release")),
+      lvl);
   }));
+}
+// the cue on stage and the one GO plays next, each a picture of the rig in it
+function cuePic(box, p, c, says) {
+  const key = c ? `${says}|${c.n}|${c.name || ""}` : says;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.classList.toggle("none", !c);
+  box.replaceChildren(...(c ? [rigThumb({ cue: c.n, playback: p.n }), h("span", h("small", says), h("b", `${c.n}  ${c.name || ""}`.trim()))] : [h("span", h("small", says))]));
 }
 function liveCues() {
   for (const el of document.querySelectorAll(".rm-pb[data-n]")) {
     const p = ((snap && snap.playbacks) || []).find((x) => x.n === +el.dataset.n);
     if (!p) continue;
-    const cur = p.index >= 0 ? p.stack[p.index] : null, nxt = p.stack[(p.index ?? -1) + 1];
+    const cur = p.active && p.index >= 0 ? p.stack[p.index] : null, nxt = p.stack[(p.index ?? -1) + 1];
     el.classList.toggle("on", !!p.active);
-    el.querySelector(".rm-pb-cue").textContent = cur && p.active ? `${cur.n} · ${cur.name || ""}` : "ready";
-    el.querySelector(".rm-pb-next").textContent = nxt ? `next: ${nxt.n} · ${nxt.name || ""}` : "last cue";
+    el.querySelector(".rm-pb-cue").textContent = p.active ? "On" : "";
+    cuePic(el.querySelector(".rm-pb-now"), p, cur, cur ? "Now" : "Not playing");
+    cuePic(el.querySelector(".rm-pb-next"), p, nxt, nxt ? "Next" : "That was the last cue");
     const lvl = el.querySelector("input");
-    if (!lvl.dataset.busy) lvl.value = p.level ?? 100;
+    if (!lvl.dataset.busy) { lvl.value = p.level ?? 100; fill(lvl); }
   }
 }
 
@@ -767,11 +822,12 @@ function faderRow({ key, name, value, send, colour }) {
   const out = h("output", `${value}%`);
   const inp = h("input", { type: "range", min: 0, max: 100, value, "aria-label": `${name} level` });
   const go = throttle((x) => send(x), 60);
-  const set = (x) => { inp.value = x; out.textContent = `${x}%`; inp.dataset.busy = "1"; go(x); setTimeout(() => { delete inp.dataset.busy; }, 500); };
+  const set = (x) => { inp.value = x; fill(inp); out.textContent = `${x}%`; inp.dataset.busy = "1"; go(x); setTimeout(() => { delete inp.dataset.busy; }, 500); };
   inp.addEventListener("input", () => { out.textContent = `${inp.value}%`; inp.dataset.busy = "1"; go(+inp.value); });
   inp.addEventListener("change", () => setTimeout(() => { delete inp.dataset.busy; }, 400));
   const row = h("section.rm-fader", { dataset: { key } }, h("div.rm-ctl-top", h("b", name), out), inp);
   paint(row, colour);
+  fill(inp);
   // double tap on the name or the number: back to 100 % (phones have no dblclick on a slider)
   let last = 0;
   row.querySelector(".rm-ctl-top").addEventListener("pointerup", () => {
@@ -785,7 +841,7 @@ function renderFaders(grid) {
   if (grid.dataset.faders === key && grid.querySelector(".rm-fader")) return;
   grid.dataset.faders = key;
   grid.replaceChildren(
-    h("p.rm-hint", "Each group at a share of what it's doing · double-tap a name for 100%"),
+    h("p.rm-hint", "Each group, as a share of what it is doing. Tap a name twice for 100%."),
     faderRow({ key: "master", name: "Grand master", value: snapOr("master", 100), colour: ink("--lit", "#f1ede2"),
       send: (x) => act("master", { level: x }).catch(() => {}) }),
     ...groupsThere().map((g, i) => faderRow({ key: `g${g.n}`, name: g.name || `Group ${g.n}`, value: groupLevel(g), colour: groupColour(g, i),
@@ -800,6 +856,7 @@ function liveFaders() {
     const v = k === "master" ? snapOr("master", 100) : g ? groupLevel(g) : null;
     if (v === null || +inp.value === v) continue;
     inp.value = v;
+    fill(inp);
     row.querySelector("output").textContent = `${v}%`;
   }
 }
@@ -871,13 +928,14 @@ function live() {
     if (!b) continue;
     const v = faderValue(b);
     inp.value = v;
+    fill(inp);
     el.querySelector("output").textContent = `${v}%`;
   }
   const bo = !!snapOr("blackout", false);
   $("#rm-bo").classList.toggle("on", bo);
   $("#rm-bo").textContent = bo ? "Blackout ON" : "Blackout";
   const m = $("#rm-master");
-  if (!m.dataset.busy) { m.value = snapOr("master", 100); $("#rm-master-val").textContent = `${m.value}%`; }
+  if (!m.dataset.busy) { m.value = snapOr("master", 100); fill(m); $("#rm-master-val").textContent = `${m.value}%`; }
 }
 
 // ------------------------------------------------------- swipe between pages
@@ -1080,7 +1138,7 @@ function firstTip() {
   if (standalone()) return;
   let seen = false;
   try { seen = localStorage.getItem("haze.remote.tip") === "1"; localStorage.setItem("haze.remote.tip", "1"); } catch (e) { /* ignore */ }
-  if (!seen) setTimeout(() => note(installTip()), 1500);
+  if (!seen) setTimeout(() => { note(installTip()); $("#rm-banner").classList.add("tip"); }, 1500);
 }
 
 // ----------------------------------------------- one icon for every venue

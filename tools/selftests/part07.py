@@ -623,7 +623,7 @@ def test_look_types() -> None:
         finally:
             e.shutdown()
     pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("the Looks tab has a search and 'Play on every …'", "#look-search" in pj and 'on: "types"' in pj, "")
+    check("the Saved tab has a search and 'Play on every …'", "#look-search" in pj and 'on: "types"' in pj, "")
 
 
 def test_more_models() -> None:
@@ -984,7 +984,7 @@ def test_cue_list_modes() -> None:
             e.shutdown()
     dj = dialogs_js()
     check("the cue list drags to reorder, Update offers merge / replace, the record dialog says where",
-          '"dragstart"' in dj and 'mode: "merge"' in dj and "Insert before" in dj and "New cue" in dj, "")
+          '"dragstart"' in dj and 'mode: "merge"' in dj and "Put it before" in dj and "New, at the end" in dj, "")
 
 
 def test_multi_head() -> None:
@@ -1149,7 +1149,7 @@ def test_my_venues() -> None:
     stj = stage_js()
     tbj = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
     check("less clutter: every executor in its place (an empty one a quiet Record here), short 3D labels, a plain-words status bar",
-          "Record here" in pbj and "firstEmpty" not in pbj and "const clash = placed.some" in stj
+          "Record here" in pbj and "firstEmpty" not in pbj and "placed.some(" in stj and "let clash = taken(sy)" in stj
           and "Safe to program: nothing reaches the lights" in tbj, "")
     fxj = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
     check("SFX: CO2 hold + 0.5 / 1 / 3 s shots, confetti only after a 1 s hold, haze levels",
@@ -1286,7 +1286,7 @@ def test_looks() -> None:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    check("the Looks tab shows named look tiles with Save look",
+    check("the Saved tab shows named look tiles with Save look",
           "As a look…" in js and 'id="preset-list"' in html and "lookTile" in js and '"rename_preset"' in js, "")
 
 
@@ -1341,7 +1341,7 @@ def test_my_moves() -> None:
             e.act("load_show", name="mv")
             check("My moves are saved with the show", [m["name"] for m in e.moves] == ["Half turn", "Wide sweep"],
                   str([m["name"] for m in e.moves]))
-            check("the Move tab gets them in the snapshot", len(e.snapshot().get("moves") or []) == 2, "")
+            check("the Position tab gets them in the snapshot", len(e.snapshot().get("moves") or []) == 2, "")
         finally:
             e.shutdown()
     js = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")

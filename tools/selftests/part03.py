@@ -865,7 +865,7 @@ def test_limits_and_lock(tmp: Path) -> None:
 
         r, steps = attempt("set_lock", state="operate")
         check("the lock can be set", r.get("ok")
-              and "OPERATE" in r["summary"], r.get("summary"))
+              and "Operate" in r["summary"], r.get("summary"))
         check("and setting it costs NO undo step - it is a mode change, not "
               "an edit", steps == 0, "%d steps" % steps)
         r, steps = attempt("cue_go")
@@ -875,21 +875,21 @@ def test_limits_and_lock(tmp: Path) -> None:
         r, steps = attempt("add_heads", query="LED PAR", mode="4ch RGBW",
                            qty=1, universe=1, address=60)
         check("but the patch is refused", not r.get("ok")
-              and "OPERATE" in r["error"], r.get("error"))
-        check("and says what to press to change that", "DESIGN" in r["error"],
+              and "Operate" in r["error"], r.get("error"))
+        check("and says what to press to change that", "Design" in r["error"],
               r.get("error"))
         check("a refusal costs NO undo step either", steps == 0,
               "%d steps" % steps)
         r, _ = attempt("record_cue", name="x")
         check("recording a cue is refused in OPERATE", not r.get("ok")
-              and "OPERATE" in r["error"], r.get("error"))
+              and "Operate" in r["error"], r.get("error"))
 
         r, steps = attempt("set_lock", state="locked")
         check("LOCKED is a third state, not a stronger OPERATE",
-              r.get("ok") and "LOCKED" in r["summary"], r.get("summary"))
+              r.get("ok") and "Locked" in r["summary"], r.get("summary"))
         r, _ = attempt("set_address", head=par, universe=1, address=99)
         check("in LOCKED the address is refused with a LOCKED-specific "
-              "reason", "LOCKED" in r.get("error", ""), r.get("error"))
+              "reason", "Locked" in r.get("error", ""), r.get("error"))
         check("and it says the patch is what is frozen",
               "patch" in r.get("error", ""), r.get("error"))
         r, _ = attempt("cue_go")
@@ -917,6 +917,10 @@ def test_limits_and_lock(tmp: Path) -> None:
         r = e.act("unlock", password="hunter2")
         check("the right one unlocks - to OPERATE, not to DESIGN",
               r.get("ok") and e.lock_state == "operate", r.get("summary"))
+        r = e.act("unlock", password="wrong", to="design")
+        check("...and on to DESIGN it is asked again: the wrong one doesn't open it", not r.get("ok") and e.lock_state == "operate", r.get("error"))
+        r = e.act("unlock", password="hunter2", to="design")
+        check("...the right one does", r.get("ok") and e.lock_state == "design", r.get("error"))
         check("the hash comparison is length-safe, not a bare ==",
               "_secrets_equal" in engine_source(), "")
         e.act("set_lock", state="design")
@@ -963,7 +967,7 @@ def test_dry_run_button(tmp: Path) -> None:
         check("and it says what that means now", "LIVE" in r["summary"],
               r["summary"])
         check("including that the output is not running yet",
-              "GO LIVE" in r["summary"], r["summary"])
+              "press Go live…" in r["summary"], r["summary"])
 
         # ---- the sender has to be told, not replaced ---------------------
         # Through the ACTION, not `_start_output`: only the action sets
@@ -999,8 +1003,8 @@ def test_dry_run_button(tmp: Path) -> None:
         check("and the sender followed", e._sender.dry_run is False,
               str(e._sender.dry_run))
         check("with the output running, the summary does NOT tell you to "
-              "press GO LIVE - it is already on",
-              "GO LIVE" not in r["summary"], r["summary"])
+              "press Go live - it is already on",
+              "Go live" not in r["summary"], r["summary"])
         check("turning it back ON never asks", e.act(
             "set_dry_run", state=True).get("ok"), "")
         check("even with no confirm and the output running",

@@ -67,7 +67,7 @@
   --text-3: #8b8985;
 
   /* lit: what is selected or switched on (theme.js sets these three from
-     the colour picked in Settings -> Screen; this is how the desk comes) */
+     the colour picked in Settings -> Screen & 3D; this is how the desk comes) */
   --lit: #f1ede2;
   --lit-2: #d9d5ca;
   --lit-ink: #141516;
@@ -121,7 +121,7 @@
   --shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
 
   /* how big: the screen's size class (below) times this computer's Text
-     size and Density (Settings -> Screen), times Gig mode */
+     size and Density (Settings -> Screen & 3D), times Gig mode */
   --ts-base: 1; --ts-user: 1; --ts-gig: 1;
   --ctl-base: 1; --ctl-user: 1; --ctl-gig: 1;
   --ts: calc(var(--ts-base) * var(--ts-user) * var(--ts-gig));
@@ -151,7 +151,7 @@
   --ease: cubic-bezier(.2, .7, .3, 1);
 }
 
-/* Text size (Settings -> Screen): text and the controls round it grow
+/* Text size (Settings -> Screen & 3D): text and the controls round it grow
    together, so nothing is cut off */
 :root[data-textsize="large"] { --ts-user: 1.15; --ctl-user: 1.08; }
 :root[data-textsize="xl"] { --ts-user: 1.32; --ctl-user: 1.16; }

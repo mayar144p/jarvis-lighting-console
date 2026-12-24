@@ -8,7 +8,7 @@ last 50 lines, which is about four minutes of a busy night, so this keeps
 its own small tally from the moment the output goes live until it stops.
 
 When the output stops the night is written to data/recaps/ (the last 30
-are kept) and the screen offers it.  Desk -> The night's recap… shows the
+are kept) and the screen offers it.  The output's menu -> The night's recap… shows the
 night still running, or the last one.
 
 Part of the Engine class (see app/engine.py): a mixin, so `self` is the
@@ -122,6 +122,7 @@ class RecapMixin:
                "top": {k: sorted(v.items(), key=lambda kv: -kv[1])[:8]
                        for k, v in night["labels"].items()}}
         if night["hours"]:
+            rec["hours"] = dict(night["hours"])
             rec["busiest"] = max(night["hours"].items(), key=lambda kv: kv[1])[0]
         if end:
             rec["end"] = datetime.now().isoformat(timespec="seconds")

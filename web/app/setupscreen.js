@@ -6,7 +6,7 @@ import { h, menu, toast, confirmBox } from "./ui.js";
 import { state, on, selected } from "./store.js";
 import { run } from "./actions.js";
 import { get } from "./api.js";
-import { rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup } from "./fixtures.js";
+import { rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup, isFx } from "./fixtures.js";
 import { groupColour } from "./groupcolour.js";
 import { lightPic } from "./lightpics.js";
 import { rigScene, drawRoom, drawLights } from "./rigpic.js";
@@ -20,7 +20,6 @@ const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args))
 const maker = (hd) => { const b = hd.body || {}; return b.brand_name && b.brand_name !== "Generic" ? b.brand_name : hd.manufacturer || ""; };
 const kindOf = (hd) => (hd.body && hd.body.label) || "";
 const moving = (hd) => (hd.map || []).includes("pan") || (hd.map || []).includes("tilt");
-const isFx = (hd) => (hd.map || []).some((r) => r.startsWith("laser_") || r.startsWith("fx_") || r === "fog") || (hd.body || {}).class === "sfx";
 
 /** Draw the Lights page (again whenever the show changes). */
 export function paintSetupScreen(box) {
@@ -122,7 +121,7 @@ function paintRows(grid) {
         h("td.c-addr", addr(hd)),
         h("td.c-ch", String(hd.channels || "")),
         h("td.c-groups", { title: gs.map(([g]) => g.name).join(", ") },
-          ...gs.slice(0, 2).map(([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), g.name)),
+          ...gs.slice(0, 2).map(([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), h("span", g.name))),
           gs.length > 2 ? h("span.su-more", "…") : null));
     }));
     grid.querySelector("#su-kindlist").replaceChildren(...kindsOf(list).map(kindCard));
@@ -146,7 +145,7 @@ const nameOf = (of) => {
   for (const x of of) n.set(shortName(x), (n.get(shortName(x)) || 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1])[0][0];
 };
-const groupTag = ([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), g.name);
+const groupTag = ([g, i]) => h("span.su-grp", h("i", { style: `--c:${groupColour(g, i)}` }), h("span", g.name));
 
 function kindCard(of) {
   const x = of[0], name = nameOf(of), mk = maker(x), all = of.map((y) => y.head_no);
@@ -158,7 +157,8 @@ function kindCard(of) {
       oncontextmenu: (e) => { e.preventDefault(); foldMenu(atPointer(e), all); } },
     lightPic(x, "big"),
     h("span.su-card-text", h("b", name), h("small", [...new Set(facts)].join(" · ")),
-      shared.length ? h("span.su-card-groups", ...shared.slice(0, 3).map(groupTag)) : null),
+      shared.length ? h("span.su-card-groups", { title: shared.map(([g]) => g.name).join(", ") }, ...shared.slice(0, 2).map(groupTag),
+        shared.length > 2 ? h("span.su-more", `+${shared.length - 2}`) : null) : null),
     of.length > 1 ? h("span.su-count", `×${of.length}`) : null),
     h("div.su-keys", ...of.map((y, i) => {
       const own = shortName(y) !== name, gs = each[i].filter(([g]) => !shared.some(([q]) => q === g));
@@ -233,7 +233,7 @@ function paintUniverses(box) {
     const blocks = on.map((x) => h("i" + (s.has(x.head_no) ? ".sel" : "") + (clashHeads.has(x.head_no) ? ".clash" : isFx(x) ? ".fx" : ""), {
       dataset: { head: x.head_no },
       style: `left:${((x.address - 1) / 512) * 100}%;width:${(Math.max(1, x.channels || 1) / 512) * 100}%${tint.has(x.head_no) ? `;--c:${tint.get(x.head_no)}` : ""}`,
-      title: `#${x.head_no} ${x.name || x.model}: ${addr(x)}-${lastAddr(x).split(".")[1]}`,
+      title: `${x.head_no} ${x.name || x.model}: ${addr(x)}-${lastAddr(x).split(".")[1]}`,
       onclick: (e) => pick([x.head_no], e.ctrlKey || e.metaKey) },
     (x.channels || 1) > 11 ? h("b", String(x.head_no)) : null));
     return h("div.su-uni",
@@ -295,7 +295,7 @@ function paintInspector(box) {
     mode.onchange = async () => {
       const want = mode.value;
       if (want === hd.mode) return;
-      const ok = await confirmBox("Change mode", `Patch #${n} in the “${want}” mode? Set the real light to the same mode in its own menu - the address may move.`, { ok: "Change mode" });
+      const ok = await confirmBox("Change mode", `Patch light ${n} in the “${want}” mode? Set the real light to the same mode in its own menu - the address may move.`, { ok: "Change mode" });
       if (ok) run("change_type", { heads: [n], fixture_id: found.id, mode: want }, { toast: true });
       else mode.value = hd.mode;
     };

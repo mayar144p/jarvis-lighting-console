@@ -108,8 +108,43 @@ _UNDO_WORDS = {
     "attach_heads": "Hang lights", "set_orient": "Turn a light", "match_here": "Match a light", "match_forget": "Forget a match", "fader": "Fader", "master": "Master",
     "blackout": "Blackout", "quick_press": "Button", "command": "Command", "load_show": "Open a show",
     "spread": "Spread", "nudge": "A setting",
+    "group_create": "Make a group", "aim_spot": "Aim", "set_attribute": "A setting", "clear_heads": "Clear these lights", "clear_attrs": "Clear a setting",
+    "record_preset": "Save a look", "delete_preset": "Delete a look", "rename_preset": "Rename a look", "include_preset": "Put a look on", "include_palette": "Use a palette",
+    "palette_defaults": "Ready-made palettes", "starter_keep": "Keep starter looks",
+    "edit_cue": "Change a cue", "cue_set": "Change a cue", "insert_cue": "Insert a cue", "move_cue": "Move a cue", "rename_cue": "Rename a cue",
+    "playback_mode": "Change a cue list", "playback_bind": "Change a cue list",
+    "set_address": "Change an address", "auto_patch": "Auto-address", "patch_clear": "Clear the patch", "patch_from_csv": "Import a patch",
+    "patch_move_free": "Move to free addresses", "change_type": "Change the light's type", "rename_head": "Rename a light", "duplicate_heads": "Copy lights",
+    "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", "import_show": "Bring in a show",
+    "backup_restore": "Restore from backup", "restore_version": "An earlier version", "save_show": "Save the show", "show_new": "New show", "show_template": "A ready-made show",
+    "set_limits": "Limits", "clear_limits": "Clear the limits", "mirror_pan": "Mirror the pan", "park": "Park", "unpark": "Unpark",
+    "keep_facing": "Keep facing", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
+    "align": "Line up", "distribute": "Space evenly", "mirror": "Mirror", "select_step": "Selection",
+    "run_fx_named": "Start an effect", "run_gradient": "Start a colour effect", "run_matrix": "Start an effect", "run_media": "Play a video on the lights",
+    "run_shape": "Start a movement", "chase_colours": "Start a colour chase", "roam": "Start a movement", "move_range": "How far it moves",
+    "move_play": "Play a movement", "move_save": "Save a movement", "move_rename": "Rename a movement", "move_delete": "Delete a movement",
+    "shape_save": "Save a shape", "shape_delete": "Delete a shape", "step_fx_save": "Save an effect", "step_fx_delete": "Delete an effect",
+    "media_save": "Save a video", "media_delete": "Delete a video", "sound_link": "Follow the music", "sound_trigger": "Follow the music",
+    "quick_colour_row": "A colour row", "quick_defaults": "Ready-made buttons", "quick_fx_defaults": "Ready-made buttons", "quick_group_controls": "Buttons for a group",
+    "quick_from_programmer": "Make a button", "quick_from_laser": "Make a button", "quick_layout": "The buttons' grid", "quick_move": "Move a button",
+    "quick_page": "Button pages", "quick_place": "Place a button", "quick_profile": "Button sets", "quick_quant": "Buttons on the beat", "quick_style": "How buttons look",
+    "schedule": "Run by the clock", "song_save": "Save a song", "song_delete": "Delete a song", "song_rename": "Rename a song", "song_link": "Link a song",
+    "song_load": "Load a song", "songs_import": "Import songs",
+    "timeline_build": "Build a timeline", "timeline_clip": "Change the timeline", "timeline_from_playback": "A timeline from cues", "timeline_set": "Change the timeline",
+    "timeline_track": "Change the timeline",
+    **{k: "Change the room" for k in ("set_venue", "set_grid", "fix_floating", "panel_wall", "room_fit", "rig_trim", "venue_align", "venue_array", "venue_build",
+                                      "venue_camera", "venue_ceiling", "venue_crowd", "venue_describe", "venue_orient", "venue_rig", "venue_room", "venue_set",
+                                      "venue_set_apart", "venue_set_move", "venue_shape", "venue_shell", "venue_stage", "venue_underlay")},
+    "rig_add": "Add truss", "pod_insert": "Add truss", "venue_add": "Add to the room", "venue_remove": "Remove from the room", "venue_duplicate": "Copy in the room",
+    "venue_open": "Open a room", "venue_save": "Save the room", "venue_delete": "Delete a room", "venue_reset": "Clear the room",
     "design_show": "AI: design a show", "restyle_show": "AI: restyle a show", "timeline_edit": "Change the timeline",
 }
+
+
+# steps done to lights: the Undo list says how many ("Colour · 4 lights")
+_UNDO_LIGHTS = frozenset({"set_colour", "set_intensity", "set_position", "aim_at", "aim_spot", "set_attr_range", "set_attr",
+                          "run_fx", "run_fx_named", "run_gradient", "run_matrix", "run_shape", "chase_colours", "roam",
+                          "set_attribute", "spread", "fan", "nudge", "include_palette", "clear_heads", "clear_attrs", "park", "unpark"})
 
 
 def undo_words(label: str) -> str:
@@ -447,7 +482,8 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             "redo": self._redo_label,
             "depth": len(self._undo),
             # the last steps in words, newest first (the Undo button's list)
-            "steps": [{"label": undo_words(e.get("label") or e["action"]),
+            "steps": [{"label": undo_words(e.get("label") or e["action"])
+                       + (f" · {e['lights']} light{'' if e['lights'] == 1 else 's'}" if e.get("lights") else ""),
                        "ago": max(0, round(now - float(e.get("at") or now)))}
                       for e in reversed(self._undo[-12:])],
         }
@@ -474,8 +510,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         self._redo_label = entry.get("label") or entry["action"]
         return {"undone": True, "label": entry.get("label") or entry["action"],
                 "can_redo": True, "can_undo": bool(self._undo),
-                "summary": "undid " + (entry.get("label")
-                                        or entry["action"].replace("_", " "))}
+                "summary": "Undone: " + undo_words(entry.get("label") or entry["action"])}
 
     def _a_redo(self, **_):
         if not self._redo:
@@ -491,8 +526,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         self._undo_label = entry.get("label") or entry["action"]
         return {"redone": True, "label": entry.get("label") or entry["action"],
                 "can_undo": True, "can_redo": bool(self._redo),
-                "summary": "redid " + (entry.get("label")
-                                        or entry["action"].replace("_", " "))}
+                "summary": "Done again: " + undo_words(entry.get("label") or entry["action"])}
 
 
     def act(self, action: str, **params) -> dict:
@@ -558,6 +592,9 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 self._undo.pop()
                 if self._undo:
                     self._undo_label = self._undo[-1]["action"]
+            elif pushed and self._undo and name in _UNDO_LIGHTS:
+                given = params.get("heads")
+                self._undo[-1]["lights"] = len(given if isinstance(given, (list, tuple)) and given else self.selected)
             res = self._result(name, True, None)
             if isinstance(extra, dict):
                 res.update(extra)
@@ -1421,7 +1458,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                                for k, v in self.programmer.items()},
                     "attrs": self._touched_attrs(),
                 },
-                "patch": [dict(h, yaw=self._head_yaw(h), body=fixture_kind.describe(h), gate=self._gate_info(h), tested=self._tested(h), gobos=self._gobo_images(h), gobos2=self._gobo2_images(h), better_mode=self._better_mode(h), photo=self._photo_of(h), pixgrid=pix_mod.grid_of(h) if pix_mod.cells(h) > 1 else None,
+                "patch": [dict(h, yaw=self._head_yaw(h), body=fixture_kind.describe(h), gate=self._gate_info(h), tested=self._tested(h), laser_unlocked=self._laser_unlocked(h), gobos=self._gobo_images(h), gobos2=self._gobo2_images(h), better_mode=self._better_mode(h), photo=self._photo_of(h), pixgrid=pix_mod.grid_of(h) if pix_mod.cells(h) > 1 else None,
                                 span=list(self._move_span(h)) if ("pan" in h["map"] or "tilt" in h["map"]) else None)
                           for h in self.patch],
                 "patch_rev": self.patch_rev,

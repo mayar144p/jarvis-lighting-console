@@ -22,8 +22,11 @@
 .qb-grid {
   --qb-rowh: 72px;
   flex: 1; min-width: 0; display: grid; gap: 4px; padding: 4px var(--pad) var(--pad);
-  grid-template-columns: repeat(var(--qb-cols, 8), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--qb-rows, 3), var(--qb-rowh)); grid-auto-rows: var(--qb-rowh);
+  /* (a row that only holds titles is as low as its words, a column of names a
+     narrow one: quickbuttons.js gives those tracks) */
+  --qb-row: var(--qb-rowh); position: relative;
+  grid-template-columns: var(--qb-coltracks, repeat(var(--qb-cols, 8), minmax(0, 1fr)));
+  grid-template-rows: var(--qb-rowtracks, repeat(var(--qb-rows, 3), var(--qb-row))); grid-auto-rows: var(--qb-row);
   align-content: start; overflow-y: auto; overscroll-behavior: contain;
 }
 /* the row height picked in Grid… (Small to Extra large) */
@@ -34,12 +37,14 @@
 /* Fill - and always in Live, where the page is the screen: the rows share
    the height there is, never smaller than a finger */
 .qb-grid[data-height="fit"], body.dock-max .qb-grid {
-  grid-template-rows: repeat(var(--qb-rows, 3), minmax(calc(40px * var(--ctl)), 1fr));
-  grid-auto-rows: minmax(calc(40px * var(--ctl)), 1fr); align-content: stretch;
+  --qb-row: minmax(calc(40px * var(--ctl)), 1fr); align-content: stretch;
 }
 /* an empty page: one calm invitation, not a wall of empty boxes */
 .qb-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--text-2); }
 .qb-empty b { color: var(--text); font-size: var(--t-l); }
+
+/* put down where it is, free of the page's places (its box: layFree) */
+.qbtn.qfree { position: absolute; z-index: 1; }
 
 /* -------------------------------------------------------------- a button */
 .qbtn {
@@ -57,18 +62,13 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .qbtn small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: max(9px, min(var(--t-xs), 24cqh, 16cqi)); font-weight: 500; }
 .qbtn.qwide b, .qbtn.qbig b { font-size: max(11px, min(var(--t-l), 30cqh, 19cqi)); }
-/* the picture of what it does: its lights as beams across the top, the name under them */
-.qpic { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; gap: 2%; height: 46%; padding: 0 9%; pointer-events: none; --pic-own: color-mix(in srgb, var(--lit) 62%, var(--raised)); }
-.qpic i { position: relative; flex: 1 1 0; max-width: 16%; height: 100%; transform: rotate(var(--lean, 0deg)); transform-origin: 50% 0;
-  background: linear-gradient(var(--b), color-mix(in srgb, var(--b) 45%, transparent) 45%, transparent); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
-.qpic i.out { height: 4px; background: var(--line-strong); clip-path: none; border-radius: 2px; }
-.qpic.strobe i { mask-image: repeating-linear-gradient(var(--black) 0 3px, transparent 3px 6px); }
-.qpic + .qline { margin-top: 38cqh; }
-.qbtn:has(> .qpic).on::before { top: 0; right: 0; padding: 5px 6px 4px 5px; border-bottom-left-radius: var(--r); background: inherit; }
-.qbtn.on > .qpic { --pic-own: var(--lit-ink); }
-.qbtn.on > .qpic.moves i { animation: qb-sway 2s ease-in-out var(--at, 0s) infinite alternate; }
-@keyframes qb-sway { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
-@container (max-height: 40px) { .qpic { height: 30%; } }
+/* no lights to show: a drawn sign of what it is, over the name (which sits
+   where it does under a picture); a low tile has room for the name alone */
+.qface { position: absolute; inset: 0 0 calc(30px * var(--ctl)); display: grid; place-items: center; opacity: .55; pointer-events: none; }
+.qface .qicon { width: auto; height: min(calc(40px * var(--ctl)), 60%); stroke-width: 1.5; }
+.qbtn:is(:hover, .on) > .qface { opacity: .9; }
+.qface + .qline { margin-top: auto; padding-bottom: 2px; }
+@container (max-height: 62px) { .qface { display: none; } .qface + .qline { margin-block: auto; padding: 0; } }
 .qline { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
 .qbtn.qbig .qline { flex-direction: column; gap: 4px; }
 .qicon { flex: none; width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -80,7 +80,8 @@
 .qbtn:not(.qctl).down { transform: scale(.975); }
 .qbtn.on { background: var(--lit); color: var(--lit-ink); }
 .qbtn.on small { color: inherit; opacity: .7; }
-/* how it plays, in its corner: a ring works while it is held, a dot is one
+/* how it plays, in its corner (over a picture, on a dark tab of its own, so
+   no lamp is mistaken for it): a ring works while it is held, a dot is one
    that stays on; and whatever is on says ON (not on a button set to show
    its name only, nor on one too low to hold two lines) */
 .qbtn:is([data-mode="hold"], [data-mode="latch"])::before { content: ""; position: absolute; z-index: 1; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; color: var(--text-3); font: 700 var(--t-xs) / 1 var(--font); letter-spacing: .04em; }
@@ -125,23 +126,31 @@
 .qbtn:is([data-kind="page"], [data-kind="folder"]) { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); font-weight: 500; }
 .qbtn:is([data-kind="page"], [data-kind="folder"]):hover { background: var(--raised); color: var(--text); }
 
-/* a heading: words on the grid, nothing to press */
-.qbtn.qlabel { background: none; justify-content: flex-end; align-items: flex-start; padding: 2px 4px 6px; color: var(--text-2); text-align: left; cursor: default; }
+/* words on the page: a title over some buttons, a note - nothing to press.
+   The size picked for them is the size they are */
+.qbtn.qlabel { background: none; justify-content: center; align-items: stretch; padding: 2px 6px; color: var(--text); text-align: left; cursor: default; }
 .qbtn.qlabel:hover { background: none; }
-.qbtn.qlabel b { font-size: min(var(--t-s), 40cqh); }
+.qbtn.qlabel b { font-size: var(--t-l); line-height: 1.22; white-space: pre-line; -webkit-line-clamp: 12; }
+.qbtn.qlabel.qt-s b { font-size: var(--t); font-weight: 500; }
+.qbtn.qlabel.qt-l b { font-size: calc(var(--t-xl) * 1.18); }
+.qbtn.qlabel.qt-xl b { font-size: calc(var(--t-xl) * 1.75); }
+.qbtn.qlabel.fits b { font-size: var(--fs); }
+.page-map .qbtn.qlabel b { font-size: min(var(--t-xs), 72cqh); -webkit-line-clamp: 2; }
+.qbtn.qlabel.ql-center { text-align: center; }
+.qbtn.qlabel.ql-right { text-align: right; }
 .qbtn.qlabel.tinted { color: color-mix(in srgb, var(--c) 72%, var(--text)); }
 .qbtn.qlabel::after { display: none; }
+.qbtn.qlabel.qf-solid { padding-inline: 12px; background: var(--c, var(--pressed)); color: var(--ink, var(--text)); }
 /* beside its row: at the start of the row, with a rule in its colour */
 .qbtn.qlabel.qside { justify-content: center; padding: 4px 10px; color: var(--text); box-shadow: inset 2px 0 var(--c, var(--line-strong)); }
-.qbtn.qlabel.qside b { font-size: min(var(--t), 34cqh, 19cqi); }
-.qbtn.qlabel:is(.qwide, .qbig) { justify-content: center; align-items: center; text-align: center; }
+.qbtn.qlabel.qside:not(.qt-l, .qt-xl) b { font-size: max(11px, min(var(--t), 34cqh, 19cqi)); }
 .qbtn.qlabel.qside:is(.qwide, .qbig) { box-shadow: inset 0 -2px var(--c, var(--line-strong)); }
 
 /* the operator's look: fill, shape, text size, name only, blink */
-.qbtn:is(.qf-solid, .qf-glow).tinted { background: color-mix(in srgb, var(--c) 38%, var(--base)); }
-.qbtn:is(.qf-solid, .qf-glow).tinted::after { display: none; }
+.qbtn.qf-glow.tinted { background: color-mix(in srgb, var(--c) 38%, var(--base)); }
+.qbtn.qf-glow.tinted::after { display: none; }
 .qbtn.qf-glow.tinted { box-shadow: inset 0 0 0 1px var(--c); }
-.qbtn:is(.qf-solid, .qf-glow).tinted.on { background: var(--c); color: var(--ink, var(--lit-ink)); box-shadow: inset 0 0 0 2px var(--lit); }
+.qbtn.qf-glow.tinted.on { background: var(--c); color: var(--ink, var(--lit-ink)); box-shadow: inset 0 0 0 2px var(--lit); }
 .qbtn.qs-square { border-radius: 1px; }
 .qbtn.qs-pill { border-radius: 999px; padding-inline: 14px; }
 .qbtn.qs-circle { border-radius: 50%; aspect-ratio: 1 / 1; width: auto; height: 100%; max-width: 100%; justify-self: center; align-self: center; padding: 8px; }
@@ -154,17 +163,45 @@
 .qbtn.qblink.on { animation: qb-blink 1.2s ease-in-out infinite; }
 @keyframes qb-blink { 50% { opacity: .55; } }
 
+/* one solid colour with its name (solid.js gives the colour, off and on, and
+   the ink that reads on each): off it is held back, on it is all there, in a
+   white edge */
+.qbtn.qsolid.qsolid.qsolid { justify-content: center; padding: 6px 8px; background: var(--s-off); color: var(--s-off-ink); box-shadow: none; }
+.qbtn.qsolid.qsolid.qsolid:not(.on):hover { background: color-mix(in srgb, var(--s) 22%, var(--s-off)); }
+.qbtn.qsolid.qsolid.qsolid.down { background: color-mix(in srgb, var(--s) 60%, var(--s-off)); }
+.qbtn.qsolid.qsolid.qsolid:is(.on, .active) { background: var(--s); color: var(--s-ink); box-shadow: inset 0 0 0 3px var(--lit), inset 0 0 0 5px color-mix(in srgb, var(--black) 55%, transparent); }
+.qbtn.qsolid.qsolid > .qline { position: static; width: auto; padding: 0; background: none; color: inherit; }
+.qbtn.qsolid b { font-size: max(12px, min(var(--t-xl), 32cqh, 17cqi)); font-weight: 700; line-height: 1.14; }
+.qbtn.qsolid.qt-s b { font-size: max(11px, min(var(--t), 26cqh, 14cqi)); }
+.qbtn.qsolid.qt-l b { font-size: max(12px, min(calc(var(--t-xl) * 1.25), 38cqh, 21cqi)); }
+.qbtn.qsolid.qt-xl b { font-size: max(12px, min(calc(var(--t-xl) * 1.7), 46cqh, 26cqi)); }
+.qbtn.qsolid.qsolid > small { width: auto; padding: 0; background: none; color: inherit; opacity: .8; }
+.qbtn.qsolid.qsolid::after { display: none; }
+.qbtn.qsolid.qsolid[data-secs].on::after { display: block; background: var(--s-ink); }
+.qbtn.qsolid.qsolid.qsolid[data-mode]::before { top: 8px; right: 8px; background: none; color: inherit; }
+.qbtn.qsolid.qsolid.qsolid[data-mode]:not(.on)::before { width: 8px; height: 8px; border-radius: 50%; opacity: .6; }
+.qbtn.qsolid.qsolid.qsolid[data-mode="hold"]:not(.on)::before { box-shadow: inset 0 0 0 1.5px currentColor; }
+.qbtn.qsolid.qsolid.qsolid[data-mode="latch"]:not(.on)::before { background: currentColor; }
+.qbtn.qsolid.qsolid.qsolid[data-mode].on::before { top: 9px; right: 10px; padding: 0; border-radius: 0; color: inherit; }
+/* (its picture, unseen: it brings the colour of the light it makes) */
+.qbtn.qsolid > .qrig { inset: auto auto 0 0; width: 16px; height: 9px; opacity: 0; }
+.qbtn.qsolid.qcuelist > .qcl-shots { display: none; }
+.qbtn.qsolid.qcuelist.qcuelist :is(.qval, .qsub) { display: block; color: inherit; }
+.qbtn.qsolid.qcuelist.qcuelist > .qline { position: static; }
+
 /* corner marks: its key, its speed, a warning (Edit) */
 .qkey { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, currentColor 14%, transparent); font: 500 var(--t-xs) var(--code); opacity: .8; }
 .qrate { position: absolute; right: 5px; bottom: 4px; font-size: var(--t-xs); font-weight: 600; opacity: .75; cursor: pointer; }
 .qrate.one { display: none; }
-body.gig .qrate { display: inline-block; padding: 6px 8px; border-radius: var(--r); background: color-mix(in srgb, currentColor 12%, transparent); }
+body.gig .qrate { left: 4px; right: auto; top: 4px; bottom: auto; display: inline-block; padding: 6px 8px; border-radius: var(--r); background: color-mix(in srgb, currentColor 12%, transparent); }
 .qwarn { position: absolute; left: 3px; right: 3px; bottom: 3px; overflow: hidden; padding: 1px 4px; border-radius: 3px; background: var(--blind); color: var(--lit-ink); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap; }
 
-/* an empty place: nothing while playing, a "+" to fill in Edit */
+/* an empty place: nothing while playing, a "+" to fill on the Buttons page */
 .qbtn.empty { background: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; color: var(--text-3); font-size: var(--t-l); font-weight: 400; }
 .qbtn.empty:hover { color: var(--text); outline-color: var(--text-3); }
 .qbtn.empty.blank { outline: 0; cursor: default; }
+/* (one lies over it) */
+.qbtn.empty.under { opacity: .3; font-size: 0; }
 
 /* ------------------------------------------------- tiles that are controls */
 /* a fader, an XY pad, the tempo and a cue list sit on the page as tiles */
@@ -172,157 +209,141 @@ body.gig .qrate { display: inline-block; padding: 6px 8px; border-radius: var(--
 .qbtn.qctl:hover { background: var(--raised); }
 .qctl .qval { font-size: var(--t-xl); font-weight: 600; }
 .qctl .qsub { color: var(--text-3); font-size: var(--t-xs); }
+.qtempo > *, .qcuelist > :is(.qline, .qval, .qsub) { text-align: center; }
 .qtempo, .qcuelist { cursor: pointer; }
 .qbtn.qtempo:hover, .qbtn.qcuelist:hover { background: var(--hover); }
 .qcuelist .qback { position: absolute; top: 6px; right: 6px; }
 .qbtn.qcuelist .qval { color: var(--go); }
-.qxy { position: relative; flex: 1; min-height: calc(60px * var(--ctl)); border-radius: 3px; background: var(--well); touch-action: none; cursor: crosshair; }
-.qxy-dot { position: absolute; left: 50%; top: 50%; width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); margin: calc(-8px * var(--ctl)) 0 0 calc(-8px * var(--ctl)); border-radius: 50%; background: var(--lit); }
-/* a fader: the name and its keys, the value beside the slider */
-.qctl.qfader { gap: 2px; padding: 5px 10px; }
+/* now and next: the pictures fill it, its own name in the corner; too low for
+   pictures, the words alone */
+.qcl-shots { display: none; }
+.qbtn.qcuelist:has(.qcl-shots .pb-shot) { padding: 5px; }
+@container (min-height: 104px) and (min-width: 104px) {
+  .qcl-shots:has(.pb-shot) { display: block; position: absolute; inset: 5px; }
+  .qcl-shots:has(.pb-shot) ~ :is(.qval, .qsub) { display: none; }
+  .qcl-shots:has(.pb-shot) ~ .qline { position: absolute; z-index: 1; left: 5px; top: 5px; max-width: calc(100% - 46px * var(--ctl)); padding: 3px 9px; border-radius: var(--r-s) 0 var(--r-s) 0; background: var(--scrim); color: var(--text); font-size: var(--t-s); }
+  .qcl-shots ~ .qline b { font-size: var(--t-s); -webkit-line-clamp: 1; }
+  .qcl-shots ~ .qback { top: 9px; right: 9px; }
+}
+.qbtn.qcuelist.active { box-shadow: inset 0 3px var(--go); }
+.qbtn.qcuelist.down { background: var(--go-face); box-shadow: inset 0 0 0 2px var(--go); }
+.qxy:not(.qbtn) { --x: .5; --y: .5; position: relative; flex: 1; min-height: calc(60px * var(--ctl)); border-radius: 4px; background:
+    linear-gradient(var(--line-strong) 0 0) center / 100% 1px no-repeat, linear-gradient(var(--line-strong) 0 0) center / 1px 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--line) calc(12.5% - 1px) 12.5%), repeating-linear-gradient(transparent 0 calc(12.5% - 1px), var(--line) calc(12.5% - 1px) 12.5%), var(--well);
+  box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: crosshair; overflow: hidden; }
+.qxy-dot { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); margin: calc(-12px * var(--ctl)) 0 0 calc(-12px * var(--ctl)); border-radius: 50%; background: radial-gradient(var(--lit) 28%, transparent 32%); box-shadow: inset 0 0 0 2px var(--lit), 0 0 16px color-mix(in srgb, var(--lit) 35%, transparent); }
+/* its two hairs, edge to edge: where it aims reads from across the booth */
+.qxy-x, .qxy-y { position: absolute; background: color-mix(in srgb, var(--lit) 45%, transparent); }
+.qxy-x { left: 0; right: 0; top: calc(var(--y) * 100%); height: 1px; }
+.qxy-y { top: 0; bottom: 0; left: calc(var(--x) * 100%); width: 1px; }
+/* a fader (qbslide.js): the whole tile is the fader - its name and level, and
+   a desk's fader under them: a slot with its scale, lit up to where it
+   stands, and a cap.  It lies down; a tile taller than wide stands it up */
+.qctl.qfader { gap: calc(5px * var(--ctl)); padding: 6px 8px 7px; cursor: grab; }
+.qfader.held { cursor: grabbing; background: var(--hover); }
 .qfader-top { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
-.qfader-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--t-s); font-weight: 600; }
-.qfader-top .qval { flex: none; font-size: var(--t-l); white-space: nowrap; }
+.qbtn .qfader-name { flex: 1 1 auto; min-width: 0; text-align: left; font-size: max(11px, min(var(--t), 26cqh, 15cqi)); -webkit-line-clamp: 1; }
+.qfader-top .qval { flex: none; font-size: max(12px, min(var(--t-l), 26cqh, 17cqi)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qminis { display: flex; flex: none; gap: 2px; }
 .qmini { min-width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); padding: 0 4px; border: 0; border-radius: var(--r); background: none; color: var(--text-3); }
 .qmini:hover { background: var(--hover); color: var(--text); }
-@container (max-width: 150px) { .qfader-top .qminis { display: none; } }
-/* one cell: the name and its keys on top, the value beside the slider */
-.qctl.qfader:not(.qbig):not(.qwide) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "name name minis" "val slider slider"; align-content: space-between; align-items: center; column-gap: 6px; }
-.qctl.qfader:not(.qbig):not(.qwide) .qfader-top { display: contents; }
-.qctl.qfader:not(.qbig):not(.qwide) .qfader-name { grid-area: name; }
-.qctl.qfader:not(.qbig):not(.qwide) .qval { grid-area: val; font-size: var(--t); }
-.qctl.qfader:not(.qbig):not(.qwide) .qminis { grid-area: minis; }
-.qctl.qfader:not(.qbig):not(.qwide) input.qfader-in { grid-area: slider; margin: 0; min-width: 0; }
-/* the smallest rows: all on one line */
-.qb-grid[data-height="s"] .qctl.qfader:not(.qbig) { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; }
-.qb-grid[data-height="s"] .qctl.qfader:not(.qbig) .qfader-top { display: contents; }
-.qb-grid[data-height="s"] .qctl.qfader:not(.qbig) input.qfader-in { flex: 1 1 40px; min-width: calc(40px * var(--ctl)); margin: 0; order: 1; }
-.qb-grid[data-height="s"] .qctl.qfader:not(.qbig) .qval { order: 2; font-size: var(--t); }
-.qb-grid[data-height="s"] .qctl.qfader:not(.qbig) .qminis { display: none; }
-/* tall: the name over two lines, the fader standing up */
-.qctl.qfader.qbig { align-items: center; }
-.qctl.qfader.qbig .qfader-top { flex-wrap: wrap; justify-content: center; row-gap: 3px; width: 100%; }
-.qctl.qfader.qbig .qfader-name { flex-basis: 100%; text-align: center; white-space: normal; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
-.qctl.qfader.qbig .qval { text-align: center; }
-/* the slider: a wide track that fills to the level (the --v quickbuttons.js
-   keeps), a broad flat cap a finger can catch */
-input.qfader-in { --fill: var(--c, var(--text-2)); -webkit-appearance: none; appearance: none; flex: none; width: 100%; height: calc(28px * var(--ctl)); margin: auto 0 0; background: transparent; cursor: pointer; touch-action: none; }
-input.qfader-in::-webkit-slider-runnable-track { height: calc(14px * var(--ctl)); border-radius: 3px;
-  background: linear-gradient(to right, color-mix(in srgb, var(--fill) 75%, transparent) var(--v, 100%), var(--well) var(--v, 100%)); }
-input.qfader-in::-webkit-slider-thumb { -webkit-appearance: none; width: calc(16px * var(--ctl)); height: calc(30px * var(--ctl)); margin-top: calc(-8px * var(--ctl));
-  border: 0; border-radius: 3px; background: var(--lit-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
-input.qfader-in::-moz-range-track { height: calc(14px * var(--ctl)); border-radius: 3px; background: var(--well); }
-input.qfader-in::-moz-range-progress { height: calc(14px * var(--ctl)); border-radius: 3px; background: color-mix(in srgb, var(--fill) 75%, transparent); }
-input.qfader-in::-moz-range-thumb { width: calc(16px * var(--ctl)); height: calc(30px * var(--ctl)); border: 0; border-radius: 3px; background: var(--lit-2); }
-.qctl.qfader.qbig input.qfader-in { writing-mode: vertical-lr; direction: rtl; flex: 1; width: calc(52px * var(--ctl)); height: auto; min-height: calc(80px * var(--ctl)); margin: 4px auto; }
-.qctl.qfader.qbig input.qfader-in::-webkit-slider-runnable-track { width: calc(14px * var(--ctl)); height: 100%;
-  background: linear-gradient(to top, color-mix(in srgb, var(--fill) 75%, transparent) var(--v, 100%), var(--well) var(--v, 100%)); }
-.qctl.qfader.qbig input.qfader-in::-webkit-slider-thumb { width: calc(40px * var(--ctl)); height: calc(16px * var(--ctl)); margin-top: 0; margin-left: calc(-13px * var(--ctl)); }
+@container (max-width: 190px) { .qfader-top .qminis { display: none; } }
+.qbtn.qfader { --k: var(--c, var(--text-2)); }
+.qslide { --tall: 0; --v: 0; --cap-l: calc(18px * var(--ctl)); position: relative; flex: 1 1 0; width: 100%; min-width: 0; min-height: calc(12px * var(--ctl)); max-height: calc(60px * var(--ctl)); margin-block: auto; border-radius: 4px; background: var(--well); touch-action: none; }
+.qslide:focus-visible { outline: 2px solid var(--focus, var(--lit)); outline-offset: 1px; }
+.qslide::before { content: ""; position: absolute; left: calc(var(--cap-l) / 2 - 4px); right: calc(var(--cap-l) / 2 - 4px); top: calc(50% - 3px); height: 6px; border-radius: 3px; background: var(--black); box-shadow: 0 0 0 1px var(--line); }
+.qslide::after { content: ""; position: absolute; left: calc(var(--cap-l) / 2); right: calc(var(--cap-l) / 2 - 1px); top: 3px; bottom: 3px; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px calc((100% - 1px) / 2)) top / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px calc((100% - 1px) / 2)) bottom / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) top / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) bottom / 100% 3px no-repeat; }
+.qs-fill { position: absolute; left: calc(var(--cap-l) / 2 - 3px); width: calc((100% - var(--cap-l)) * var(--v) + 3px); top: calc(50% - 2px); height: 4px; border-radius: 2px; background: var(--k); box-shadow: 0 0 10px color-mix(in srgb, var(--k) 45%, transparent); pointer-events: none; }
+.qs-cap { position: absolute; z-index: 1; left: calc((100% - var(--cap-l)) * var(--v)); width: var(--cap-l); top: 1px; bottom: 1px; border-radius: 4px; pointer-events: none;
+  background: linear-gradient(90deg, var(--lit), var(--lit-2) 42%, color-mix(in srgb, var(--lit-2) 78%, var(--black)) 50%, var(--lit-2) 58%, color-mix(in srgb, var(--lit-2) 72%, var(--black)));
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--black) 60%, transparent), 0 0 0 1px color-mix(in srgb, var(--black) 50%, transparent); }
+.qs-cap::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--black); }
+/* a low row: all of it on one line */
+@container (max-height: 54px) {
+  .qfader-top { display: contents; }
+  .qfader-top .qfader-name { order: 0; flex: 0 1 40%; align-self: center; }
+  .qslide { order: 1; }
+  .qfader-top .qval { order: 2; align-self: center; font-size: var(--t); }
+  .qfader-top .qminis { display: none; }
+}
+.qb-grid[data-height="s"]:not(body.dock-max *) .qctl.qfader { flex-direction: row; align-items: center; }
+/* standing up: the name (two lines), the fader, its level at the foot */
+@container (max-aspect-ratio: 1/1) and (min-height: 112px) {
+  .qfader-top { flex: 1; flex-direction: column; justify-content: space-between; }
+  .qfader-top .qfader-name { flex: none; width: 100%; text-align: center; -webkit-line-clamp: 2; font-size: max(11px, min(var(--t), 17cqi)); }
+  .qfader-top .qval { font-size: max(13px, min(var(--t-xl), 26cqi)); }
+  .qfader-top .qminis { display: none; }
+  .qslide { --tall: 1; --cap-l: calc(22px * var(--ctl)); position: absolute; flex: none; left: 50%; width: min(calc(58px * var(--ctl)), 76cqi); max-height: none; margin: 0; transform: translateX(-50%);
+    top: calc(max(28px, min(2.5 * var(--t), 44cqi)) + 6px); bottom: calc(max(13px, min(var(--t-xl), 26cqi)) * 1.3 + 12px); }
+  .qslide::before { top: calc(var(--cap-l) / 2 - 4px); bottom: calc(var(--cap-l) / 2 - 4px); left: calc(50% - 3px); right: auto; width: 6px; height: auto; }
+  .qslide::after { top: calc(var(--cap-l) / 2); bottom: calc(var(--cap-l) / 2 - 1px); left: 3px; right: 3px;
+    background:
+      repeating-linear-gradient(var(--line-strong) 0 1px, transparent 1px calc((100% - 1px) / 2)) left / 8px 100% no-repeat,
+      repeating-linear-gradient(var(--line-strong) 0 1px, transparent 1px calc((100% - 1px) / 2)) right / 8px 100% no-repeat,
+      repeating-linear-gradient(var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) left / 5px 100% no-repeat,
+      repeating-linear-gradient(var(--line) 0 1px, transparent 1px calc((100% - 1px) / 10)) right / 5px 100% no-repeat; }
+  .qs-fill { left: calc(50% - 2px); width: 4px; top: auto; bottom: calc(var(--cap-l) / 2 - 3px); height: calc((100% - var(--cap-l)) * var(--v) + 3px); }
+  .qs-cap { left: 2px; right: 2px; width: auto; top: auto; bottom: calc((100% - var(--cap-l)) * var(--v)); height: var(--cap-l);
+    background: linear-gradient(var(--lit), var(--lit-2) 42%, color-mix(in srgb, var(--lit-2) 78%, var(--black)) 50%, var(--lit-2) 58%, color-mix(in srgb, var(--lit-2) 72%, var(--black))); }
+  .qs-cap::after { left: 0; right: 0; width: auto; top: calc(50% - 1px); bottom: auto; height: 2px; }
+}
 
-/* -------------------------------------------- the page's cue lists (Play) */
-/* one large - now, next, the time left and GO - and the others beside it */
-.pb-mini { --pbm-h: clamp(calc(92px * var(--ctl)), 14.5vh, calc(190px * var(--ctl))); display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 6px; padding: 8px var(--pad) 6px; }
-.pb-mini.alone { grid-template-columns: minmax(0, 1fr); }
-.pb-mini.alone .pbm-rest { display: none; }
-body:not([data-mode="live"]) .pb-mini { display: none; }
-.pbm { container: pbm / inline-size; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--raised); }
-.pbm.active { box-shadow: inset 0 2px var(--go); }
-.pbm-n { color: var(--text-3); }
-.pbm-btns { display: grid; gap: 4px; }
-.pbm-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0; border: 0; border-radius: var(--r); background: var(--pressed); font-weight: 600; font-size: var(--t-s); }
-.pbm-btns button:hover { background: var(--line-strong); }
-.pbm-btns .pbm-go { background: var(--go-face); color: var(--go); font-size: var(--t-l); font-weight: 700; }
-.pbm-btns .pbm-go:hover { background: color-mix(in srgb, var(--go) 22%, var(--go-face)); }
-.pbm-btns .pbm-go:active, .pbm-btns .pbm-go.down { background: var(--go); color: var(--go-ink); }
-.pbm-btns .pbm-flash.on { background: var(--lit); color: var(--lit-ink); }
-/* the large one: the cue on and the next one as pictures, their names big */
-.pbm.big { display: grid; grid-template-columns: minmax(0, 1fr) clamp(calc(120px * var(--ctl)), 15cqi, calc(200px * var(--ctl))); gap: 6px; height: var(--pbm-h); padding: 6px; }
-.pbm.big.active { box-shadow: inset 0 3px var(--go); }
-.pbm-shots { container: shots / inline-size; min-width: 0; min-height: 0; }
-.pbm-shots .pb-shots { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 6px; }
-.pbm-shots .pb-shots.one { grid-template-columns: minmax(0, 1fr); }
-.pbm-shots .pb-shot { background: var(--black); }
-.pbm-shots .pb-cap { padding: 26px 12px 10px; line-height: 1.1; }
-.pbm-shots .pb-cap small { font-size: var(--t-s); }
-.pbm-shots .pb-shot.now .pb-cap b, .pbm-shots .pb-shots.one .pb-cap b { font-size: clamp(20px, 4.6cqi, 40px); }
-.pbm-shots .pb-shot.next .pb-cap b { font-size: clamp(16px, 3.1cqi, 28px); color: var(--text-2); }
-.pbm.big.active .pb-shot.now small { color: var(--go); }
-.pbm-shots .pb-left { top: auto; bottom: 14px; right: 12px; padding: 0; background: none; font-size: clamp(15px, 2.4cqi, 24px); }
-.pbm-shots .pb-shot.now:has(.pb-left:not(:empty)) .pb-cap { padding-right: clamp(96px, 15cqi, 160px); }
-.pbm-shots .pb-time { height: 5px; }
-.pbm-tag { position: absolute; left: 6px; top: 6px; display: flex; align-items: baseline; gap: 6px; max-width: 40%; padding: 3px 9px; border-radius: var(--r-s) 0 var(--r-s) 0; background: var(--scrim); font-size: var(--t-s); pointer-events: none; }
-.pbm-tag b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.pbm-level { flex: none; color: var(--blind); }
-.pbm-level:empty { display: none; }
-.pbm.big .pbm-btns { grid-template: minmax(0, 2fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
-.pbm.big .pbm-go { grid-column: 1 / 3; font-size: clamp(20px, 2.6vh, 34px); }
-.pbm.big .pbm-go .ic { width: 1em; height: 1em; }
-/* the others: two rows of small ones, a picture of what GO brings */
-.pbm-rest { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(var(--pbm-cols, 1), minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; min-width: 0; height: var(--pbm-h); }
-.pbm-rest:has(> .pbm:not([hidden]):only-of-type), .pbm-rest:not(:has(> .pbm:not([hidden]) ~ .pbm:not([hidden]))) { grid-template-rows: minmax(0, 1fr); }
-.pbm-in { position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / calc(86px * var(--ctl)) minmax(0, 1fr) auto; gap: 0 9px; height: 100%; padding: 4px; }
-.pbm-pic { grid-row: 1 / 4; min-height: 0; overflow: hidden; border-radius: var(--r-s); background: var(--well); }
-.pbm-top { display: flex; align-items: baseline; gap: 5px; min-width: 0; padding-top: 1px; font-size: var(--t-s); }
-.pbm-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t); font-weight: 600; }
-.pbm-in small { grid-column: 2; min-width: 0; min-height: 0; overflow: hidden; color: var(--text-3); font-size: var(--t-s); line-height: 1.2; }
-.pbm-in small > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pbm-in small b { color: var(--text); font-weight: 600; }
-.pbm.active small b { color: var(--go); }
-.pbm-bar { grid-column: 2; height: 3px; overflow: hidden; border-radius: 2px; background: var(--well); }
-.pbm-lvl { display: block; height: 100%; background: var(--text-2); }
-.pbm-pick { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: pointer; }
-.pbm-pick:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
-.pbm-in .pbm-btns { position: relative; grid-column: 3; grid-row: 1 / 4; grid-template-columns: calc(62px * var(--ctl)) calc(50px * var(--ctl)); }
-/* many lists: the picture behind the name, GO alone beside it */
-@container pbm (max-width: 290px) {
-  .pbm-in { grid-template-columns: minmax(0, 1fr) auto; }
-  .pbm-pic { position: absolute; inset: 0; border-radius: 0; }
-  .pbm-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--scrim) 35%, transparent); }
-  .pbm-pic .rig-thumb { opacity: .75; }
-  .pbm-top, .pbm-in small, .pbm-bar { position: relative; grid-column: 1; margin-left: 5px; }
-  .pbm-in .pbm-btns { grid-column: 2; grid-template-columns: calc(54px * var(--ctl)); }
-  .pbm-in .pbm-go { font-size: var(--t); }
-  .pbm-in .pbm-flash { display: none; }
-}
-@container pbm (max-width: 170px) {
-  .pbm-in small { display: none; }
-  .pbm-in .pbm-btns { grid-template-columns: calc(42px * var(--ctl)); }
-  .pbm-in .pbm-go .ic { display: none; }
-}
 /* -------------------------------------------------------- the Edit page */
 /* the page stays on screen: a tile is clicked to set it up beside the grid,
    dragged to move it, and its corner dragged to size it */
-.qb.editing .qb-grid { background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 12px 12px; }
 .qbtn.qsel { outline: 2px solid var(--lit); outline-offset: 1px; z-index: 1; }
 .qbtn.drop { outline: 2px solid var(--lit); outline-offset: -2px; }
 .qb.editing .qbtn:not(.empty) { cursor: grab; }
-.qb-ghost { position: fixed; z-index: 80; pointer-events: none; opacity: .85; box-shadow: var(--shadow); }
-.qresize { position: absolute; right: 0; bottom: 0; z-index: 2; width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); cursor: nwse-resize; touch-action: none; }
-.qresize::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .7; }
-.qb-sizing { position: absolute; z-index: 3; pointer-events: none; border-radius: var(--r); outline: 2px dashed var(--lit); outline-offset: -1px; }
+.qb.editing .qb-grid .qbtn.qlabel:not(.qf-solid) { background: color-mix(in srgb, var(--raised) 45%, transparent); }
+/* carried under the finger: the one it was fades, a dashed frame says where it
+   lands */
+.qbtn.qb-ghost { position: fixed; left: 0; top: 0; z-index: 80; margin: 0; pointer-events: none; opacity: .96; transition: scale .14s ease-out, opacity .12s; will-change: translate; }
+.qbtn.qb-ghost.up { scale: 1.05; outline: 2px solid var(--lit); outline-offset: -1px; filter: drop-shadow(0 16px 26px color-mix(in srgb, var(--black) 70%, transparent)); }
+.qbtn.qb-ghost.off { opacity: .45; }
+.qbtn.qb-ghost.small { scale: .3; }
+.qbtn.qb-ghost.landing { transition: translate .13s cubic-bezier(.2, .8, .2, 1), width .13s, height .13s, scale .13s, opacity .13s; }
+.qbtn.lifted { opacity: .22; }
+/* the one it would change places with, on its way there */
+.qbtn.aside { z-index: 2; transform-origin: 0 0; opacity: .9; }
+.qb.editing .qb-grid > .qbtn { transition: transform .18s cubic-bezier(.2, .8, .2, 1), opacity .12s; }
+.qb-sizing { position: fixed; z-index: 82; pointer-events: none; border-radius: var(--r); outline: 2px solid var(--lit); outline-offset: -1px; background: color-mix(in srgb, var(--lit) 10%, transparent); transition: left .09s ease-out, top .09s ease-out, width .09s ease-out, height .09s ease-out; }
+/* (anywhere: dashed, it isn't on the page's places) */
+.qb-sizing.free { outline-style: dashed; transition: none; }
+.qb-sizing.row { border-radius: 2px; outline: 0; background: var(--lit); }
+.qb-sizing:is(.trade, .row)::after { content: attr(data-says); position: absolute; left: 50%; bottom: calc(100% + 6px); padding: 5px 10px; border-radius: var(--r); background: var(--lit); color: var(--lit-ink); font-size: var(--t-s); font-weight: 600; white-space: nowrap; transform: translateX(-50%); }
+.qb-sizing.trade { background: none; }
+.qb-sizing.trade::after { bottom: auto; top: 10px; }
+.qb-guide { position: fixed; z-index: 59; pointer-events: none; background: var(--lit); opacity: .55; }
+.qb-guide[hidden] { display: none; }
+.qb-sizing[hidden] { display: none; }
+body.qb-carry, body.qb-carry * { cursor: grabbing; }
+.qbtn.landed { animation: qb-landed .7s ease-out; }
+@keyframes qb-landed { from { box-shadow: inset 0 0 0 3px var(--lit); } to { box-shadow: inset 0 0 0 0 transparent; } }
+.qresize { position: absolute; right: 0; bottom: 0; z-index: 2; width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); cursor: nwse-resize; touch-action: none; }
+/* (its corner shows under the pointer, and on the one that is picked) */
+.qresize::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 36%; height: 36%; border-right: 2px solid var(--lit); border-bottom: 2px solid var(--lit); opacity: 0; transition: opacity .12s; }
+:is(.qbtn:hover, .qbtn.qsel) > .qresize::after { opacity: .9; }
 /* the button's settings, beside the page */
 .qb-inspector { display: flex; flex-direction: column; flex: none; width: clamp(calc(320px * var(--ctl)), 30%, calc(440px * var(--ctl))); min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
 .qb-inspector-head { display: flex; align-items: center; gap: 8px; flex: none; min-height: calc(40px * var(--ctl)); padding: 0 8px 0 var(--pad); border-bottom: 1px solid var(--line); }
 .qb-inspector-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t); }
 .qb-inspector-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--pad); }
-.qb-inspector-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; padding: 8px var(--pad); border-top: 1px solid var(--line); }
-/* what else it can do on one line, Cancel and Save together on the next */
-.qb-inspector-foot > .grow { flex: 1 0 100%; height: 0; }
-.qb-inspector-foot > .grow + * { margin-left: auto; }
-/* (the keys before Cancel / Save: Clear, Duplicate, Try it... - smaller, so the settings keep the room) */
-.qb-inspector-foot > .btn:not(.grow ~ *) { height: var(--h-s); padding: 0 9px; font-size: var(--t-s); }
-.qb-inspector .qe-tabs { position: sticky; top: calc(-1 * var(--pad)); z-index: 1; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 12px; padding: 8px var(--pad); background: var(--panel); border-radius: 0; display: flex; }
+.qb-inspector-foot { display: flex; align-items: center; gap: 6px; flex: none; padding: 8px var(--pad); border-top: 1px solid var(--line); }
+.qb-inspector-foot > .grow { flex: 1; }
+.qb-inspector .qe-tabs { position: sticky; top: calc(-1 * var(--pad)); z-index: 1; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) -6px; padding: 8px var(--pad); background: var(--panel); border-radius: 0; display: flex; }
 .qb-inspector .qe-tabs button { flex: 1; }
-/* the look's preview in the editor: the tile off and on */
+/* the look's preview in the editor: the button as it is on the page, off and on */
 .qe-preview { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 16px; min-height: calc(60px * var(--ctl)); padding: 6px 0 2px; }
-.qe-preview .qbtn { pointer-events: none; }
+:is(.qe-preview, .crow, .page-map) .qbtn { pointer-events: none; }
 .qe-preview .qbtn.qs-circle { height: auto; }
 
 /* ------------------------------------------------ a button's settings */
-/* beside the page in Edit, or in a window of their own: each field's name
+/* beside the page on Buttons, or in a window of their own: each field's name
    over its control, a choice of a few as one row of keys, a choice of
    many as a list */
 .qe { display: flex; flex-direction: column; gap: 16px; }
@@ -355,8 +376,9 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .qe-out { min-width: calc(64px * var(--ctl)); font-size: var(--t-s); text-align: right; }
 /* colours: swatches, Auto, and any colour */
 .qe-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.qe-sw { width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); padding: 0; border: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
-.qe-sw.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--lit); }
+.qe-sw { flex: 1 1 calc(22px * var(--ctl)); max-width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); padding: 0; border: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+/* (picked: the ring is inside it, so two side by side stay two) */
+.qe-sw.on { box-shadow: inset 0 0 0 2px var(--lit), inset 0 0 0 5px var(--panel); }
 .qe-custom { width: calc(36px * var(--ctl)); height: calc(28px * var(--ctl)); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r); background: none; cursor: pointer; }
 .qe-sw-custom { position: relative; display: inline-grid; place-items: center; width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); overflow: hidden; border-radius: var(--r); outline: 1px dashed var(--line-strong); outline-offset: -1px; }
 .qe-sw-custom.on { outline: 2px solid var(--lit); }
@@ -375,6 +397,12 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .qe-tabs button { flex: 1; }
 .modal .qe-tabs { position: sticky; top: 0; z-index: 2; }
 .qe-try { touch-action: none; }
+.qe-try .qicon { width: calc(13px * var(--ctl)); height: calc(13px * var(--ctl)); fill: currentColor; }
+/* its lights and values, on the stage instead of here */
+.qe-stage { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--raised); }
+.qe-stage > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.qe-stage small { color: var(--text-2); font-size: var(--t-xs); line-height: 1.35; }
+.qe-stage .btn { flex: none; background: var(--pressed); }
 /* what it does: the one it does now (a key to change it), and the kinds
    in their groups, each with a line saying what it is */
 .qe-kind { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r); background: var(--raised); text-align: left; }
@@ -402,10 +430,8 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .qe-fx-head .qe-select { flex: 1; }
 /* Pages…: a page per line - its number, name, how many buttons, its keys */
 .pages-list { display: flex; flex-direction: column; gap: 2px; }
-.page-row { display: grid; grid-template-columns: calc(24px * var(--ctl)) minmax(0, 1fr) calc(84px * var(--ctl)) repeat(4, auto); align-items: center; gap: 6px; padding: 2px 0; }
 .page-row.on .page-n { color: var(--text); font-weight: 700; }
 .page-n { color: var(--text-3); text-align: right; }
-.page-row small { color: var(--text-3); }
 .pages-tidy { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--blind-face); }
 
 .qb-back { font-weight: 700; color: var(--lit); }
@@ -459,3 +485,19 @@ body:not([data-mode="live"]) .pb-mini { display: none; }
 .qe .st-row.wait { grid-template-columns: calc(32px * var(--ctl)) auto minmax(0, 1fr) auto; }
 .qe .st-row.wait .st-ctl { grid-area: 1 / 3; padding: 0; }
 .qe .st-add-list { grid-template-columns: repeat(auto-fill, minmax(calc(140px * var(--ctl)), 1fr)); }
+
+/* Snap: lit while it is on */
+#qb-snap::before { content: ""; width: 7px; height: 7px; margin-right: 2px; border-radius: 50%; background: var(--text-3); }
+#qb-snap.on { background: var(--raised); color: var(--text); }
+#qb-snap.on::before { background: var(--go); }
+
+/* the window for words */
+.qt-words { width: 100%; min-height: calc(76px * var(--ctl)); resize: vertical; font-size: var(--t-l); line-height: 1.35; }
+.qt-pic { display: grid; align-items: center; min-height: calc(84px * var(--ctl)); max-height: 30vh; padding: 10px; overflow: hidden; border-radius: var(--r); background: var(--base); }
+.qt-pic > .qbtn { height: auto; min-height: calc(40px * var(--ctl)); container-type: inline-size; }
+/* a colour picked from the foot: a small board of them */
+.menu.qc-pick { padding: 10px; }
+.qc-pick .qe-swatches { display: grid; grid-template-columns: repeat(6, calc(38px * var(--ctl))); gap: 8px; }
+.qc-pick .qe-swatches > :is(.qe-sw, .qe-custom) { width: auto; height: calc(38px * var(--ctl)); }
+.qc-pick .qe-swatches > .chip { grid-column: 1 / -1; justify-content: center; height: calc(34px * var(--ctl)); }
+.qe-swatches > .chip { height: calc(28px * var(--ctl)); min-height: 0; border-radius: var(--r); }

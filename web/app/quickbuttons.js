@@ -5,7 +5,7 @@
 // is, or a saved look) and carries a small picture of it; the others are cue
 // lists, faders, pages, special effects and the stops.  How it behaves (hold, on/off, a timed shot,
 // turn off after N seconds, one-at-a-time with its radio group) and how it
-// looks (its name and tile colour).  Pages have names; in Edit, drag a
+// looks (its name and tile colour).  Pages have names; on the Buttons page, drag a
 // button onto another slot to move it.  Pressing is live (never an undo
 // step); setting a button up is an edit, saved with the show.
 import { hasLaser } from "./extras.js";
@@ -13,11 +13,18 @@ import { state, on, emit, patch } from "./store.js";
 import { run } from "./actions.js";
 import { post } from "./api.js";
 import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } from "./webmidi.js";
-import { $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
+import { count, $, $$, h, modal, toast, promptBox, confirmBox, menu, throttle, byTouch, grab } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
-import { lookPic } from "./lookpic.js";
-import { playThumb, rigThumb } from "./rigthumb.js";
+import { lookThumb, playThumb, rigThumb, showThumbs } from "./rigthumb.js";
+import { solidColour, solidTile } from "./solid.js";
 import { stepEditor, stepSays, stepsMissing } from "./steplist.js";
+import { slide } from "./qbslide.js";
+import { cueShots } from "./playbacks.js";
+import { groupColour } from "./groupcolour.js";
+import { carry, gridAt, madeRoom, setSnap, sizeBy, snapOn } from "./qbdrag.js";
+import { isTitle, slim } from "./qbplace.js";
+import { adding, openAdd, openNewPage, refreshAdd } from "./qbadd.js";
+import { initSurface } from "./surface.js";
 
 // What a button is, as the editor offers it: ten kinds.  "look" is every
 // button that does something to lights: the desk keeps it as the simplest of
@@ -33,20 +40,20 @@ const BUTTONS = [
   ["xy", "XY pad", "Drag to point lights", "target"],
   ["tempo", "Tempo", "Shows the BPM and the beat; tap it on the beat", "music"],
   ["page", "Page", "Opens another page of buttons, or a folder with a way back", "diamond"],
-  ["label", "Heading", "A name for a row of buttons", "star"],
+  ["label", "Title or text", "A title over some buttons, a name beside a row, or a note", "list"],
 ];
 // which of the desk's kinds each one covers, the first one to start with
 const COVERS = {
   look: [["look"], ["preset"]],
   cues: [["go", "GO", "The next cue, or one you choose"], ["release", "Release", "Lets the cue list go"], ["cuelist", "Now and next", "Shows the cue now and next; tap = GO"]],
-  special: [["sfx", "Fire", "Confetti, CO2, flames, sparks (needs ARM)"], ["fog", "Fog", "Fog or haze"], ["laser", "Laser", "Laser output (needs ARM)"], ["arm", "ARM", "Arms fire and lasers"]],
+  special: [["sfx", "Fire", "Confetti, CO2, flames, sparks (needs Arm FX)"], ["fog", "Fog", "Fog or haze"], ["laser", "Laser", "Laser output (needs Arm FX)"], ["arm", "ARM", "Arms fire and lasers"]],
   stop: [["blackout", "Everything dark", "The whole rig off while held"], ["estop", "Effects and lasers", "Stops every special effect and laser at once, and disarms"]],
   page: [["page", "Go to page", "Shows that page"], ["folder", "Folder", "Opens it with a ◂ Back to this one"]],
 };
 // (KILL FX of old shows is the same button as Stop: effects and lasers)
 const typeOf = (does) => (does === "fxkill" ? "stop" : (Object.entries(COVERS).find(([, ks]) => ks.some(([k]) => k === does)) || [does])[0]);
 const KIND_NAME = { sfx: "Fire", fog: "Fog", laser: "Laser", arm: "ARM", go: "GO", release: "Release", cuelist: "Cue list", blackout: "BLACKOUT",
-  estop: "STOP FX", fxkill: "KILL FX", fader: "Fader", xy: "XY pad", tempo: "Tempo", page: "Page", folder: "Folder", label: "Heading", several: "Several" };
+  estop: "STOP FX", fxkill: "KILL FX", fader: "Fader", xy: "XY pad", tempo: "Tempo", page: "Page", folder: "Folder", label: "Text", several: "Several" };
 const KIND_COLOUR = { flash: "#f8fafc", strobe: "#fde047", colour: null, kill: "#64748b", fx: "#a78bfa",
   custom: "#38bdf8", move: "#a78bfa", go: "#22c55e", release: "#f97316", preset: "#38bdf8", blackout: "#ef4444",
   sfx: "#f97316", fog: "#cbd5e1", laser: "#22d3ee", arm: "#ef4444", fxkill: "#ef4444",
@@ -61,7 +68,7 @@ const FX_TYPES = [["confetti", "Confetti"], ["co2", "CO2"], ["flame", "Flames"],
   ["sfx", "Other effects"], ["atmos", "Fog / haze"], ["laser", "Lasers"]];
 const SWATCH = ["#ffffff", "#ff0000", "#ff5a00", "#ffb000", "#ffe600", "#00ff40", "#00ffcc", "#00c8ff",
   "#0033ff", "#7a00ff", "#ff00cc", "#ff3c8c"];
-const TINTS = ["#38bdf8", "#22c55e", "#f59e0b", "#ef4444", "#a78bfa", "#ec4899", "#f8fafc", "#64748b"];
+const TINTS = ["#ef4444", "#f97316", "#f59e0b", "#facc15", "#84cc16", "#22c55e", "#14b8a6", "#22d3ee", "#38bdf8", "#3b82f6", "#6366f1", "#a78bfa", "#d946ef", "#ec4899", "#f8fafc", "#64748b"];
 const SPLITS = [["", "All of them"], ["odd", "Odd"], ["even", "Even"], ["left", "Left half"], ["right", "Right half"]];
 const FX_KINDS = new Set(["sfx", "fog", "laser", "arm", "fxkill"]);
 // a button that can be the show's base look (Going off: its lights' colour buttons too)
@@ -69,7 +76,7 @@ const BASE_KINDS = new Set(["custom", "fx", "move", "colour", "flash", "strobe"]
 const NO_TARGET = new Set(["several", "go", "release", "preset", "blackout", "arm", "fxkill", "fader", "tempo", "cuelist", "estop", "label", "page", "folder"]);
 // page tiles: a heading, a jump to a page, a folder (a page with a way back)
 const PAGE_TILES = new Set(["label", "page", "folder"]);
-// buttons that open in the programmer (Edit -> Open in the programmer)
+// buttons whose lights and values can be changed on stage (a button -> Edit in Program)
 const EDITABLE = new Set(["flash", "colour", "custom", "fx", "move"]);
 // the lights in a pattern (2 on, 2 off...) and the order an effect runs through them
 const PATTERNS = [["", "Every light"], ["1100", "2 on, 2 off"], ["0011", "2 off, 2 on"], ["100", "1 in 3"], ["1000", "1 in 4"], ["1110", "3 on, 1 off"]];
@@ -118,22 +125,24 @@ const ICONS = {
   list: "M4 5h.01M4 12h.01M4 19h.01M9 5h11M9 12h11M9 19h11",
   party: "M3 21l5-14 9 9zM14 3l1 2M19 5l-2 2M21 10l-2-.5M11 4.5c1 1 1 2.5 0 3.5M16.5 9c1-1 2.5-1 3.5 0",
 };
+// What a button without lights to show has on its face instead of a picture.
+const FACES = {
+  dark: "M9 18h6M10 21h4M8 4.5A6 6 0 0 1 16.6 12M14.5 14.6c-.1.4 0 .9 0 1.4h-5c0-.9-.4-1.6-1-2.1A6 6 0 0 1 6.2 7.8M3 3l18 18",
+  halt: "M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9l6 6M15 9l-6 6",
+  letgo: "M12 14V4M8 8l4-4 4 4M5 19h14",
+  key: "M7.5 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10.5 12 19 3.5M15.5 7l3 3",
+  into: "M5 12h13M12 6l6 6-6 6",
+  folder: "M3 18V6h6l2 2.5h10V18z",
+};
+const FACE_OF = { kill: "dark", blackout: "dark", estop: "halt", fxkill: "halt", release: "letgo", arm: "key", sfx: "fire", fog: "smoke",
+  laser: "laser", go: "play", page: "into", folder: "folder", several: "list", preset: "bulb" };
 const SVGNS = "http://www.w3.org/2000/svg";
-// a slider's level as a fill up its track (the --v the CSS draws), set
-// whenever its value is set from the desk; a finger's moves set it here
-export function faderFill(inp) {
-  const lo = +inp.min || 0, hi = +inp.max || 100;
-  inp.style.setProperty("--v", `${((+inp.value - lo) / ((hi - lo) || 1)) * 100}%`);
-  return inp;
-}
-document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("qfader-in")) faderFill(e.target); }, true);
-
 function icon(name) {
   const svg = document.createElementNS(SVGNS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("class", "qicon");
   const p = document.createElementNS(SVGNS, "path");
-  p.setAttribute("d", ICONS[name] || "");
+  p.setAttribute("d", ICONS[name] || FACES[name] || "");
   svg.append(p);
   return svg;
 }
@@ -164,6 +173,7 @@ function setSetup(on, tryNow = false) {
   // a new page left empty isn't a page yet: back to the first
   if (!on && page > 4 && !pagesThere().has(page)) { folderBack.length = 0; page = 1; emit("qbpage", page); }
   render(true);
+  emit("qbsetup", on);
 }
 /** Set up the buttons (the Buttons page, on the page of buttons on screen). */
 export function editButtons() {
@@ -178,7 +188,7 @@ export const currentPage = () => page;
 export function setPage(p) {
   const n = Math.max(1, Math.min((quick().pages || 32), Math.round(p)));
   if (n === page) return;
-  leavePanel();
+  leavePanel(false);                       // (Add stays open: a new one goes on the page that is up)
   page = n;
   render(true);
   emit("qbpage", page);
@@ -271,7 +281,7 @@ window.addEventListener("pointercancel", liftFinger, true);
 
 // Edit: a button whose lights aren't its row's - a Spot colour slipped into
 // the row headed "COBRA 100'S".  The row's heading names a group; a button
-// in that row for lights outside the group gets a warning (only in Edit).
+// in that row for lights outside the group gets a warning (only on the Buttons page).
 const targetHeads = (t, everyone = ((state.snap && state.snap.patch) || []).map((x) => x.head_no)) => (t.all ? everyone
   : t.group !== undefined ? (groups().find((x) => x.n === t.group) || {}).heads
     : t.auto ? (autoGroups().find((x) => x.key === t.auto) || {}).heads : t.heads) || [];
@@ -354,11 +364,11 @@ function renderPages() {
     const spare = p > 4 && !used.has(p) && p !== page;
     pages.push(h("button" + (p === page ? ".on" : "") + (spare ? ".qb-newpage" : ""), {
       dataset: { page: p },
-      title: spare ? "A new page: add a button (or drop one here); it stays once it has a button or a name"
+      title: spare ? "New page: empty, or made for this rig (or drop a button here)"
         : editing ? "Click to open · double-click to rename" : names[p] || `Page ${p}`,
-      // (Edit: a button dragged onto a page's tab moves there - wireEditDrag)
-      onclick: () => { leavePanel(); folderBack.length = 0; page = p; render(true); emit("qbpage", page); },
-      ondblclick: () => renamePage(p),
+      // (Edit: a button dragged onto a page's tab moves there - qbdrag.js)
+      onclick: () => { if (spare) { openNewPage(); return; } folderBack.length = 0; if (p !== page) setPage(p); },
+      ondblclick: () => { if (!spare) renamePage(p); },
     }, spare ? "+" : names[p] || String(p)));
   }
   box.replaceChildren(...pages);
@@ -366,15 +376,19 @@ function renderPages() {
 
 // The ⋯ beside the buttons: set them up, let go of them all, another set of
 // pages, the lock
-function moreMenu(anchor) {
+const moreMenu = (anchor) => menu(anchor, moreItems(anchor));
+function moreItems(anchor, onPage = true) {
   const q = quick();
   const now = +(q.quant || 0);
   const opts = [...$("#qb-quant").options].map((o) => [+o.value, o.textContent]);
   const playing = document.body.dataset.mode === "live";
-  menu(anchor, [
-    !setup && !locked && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
-    setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
+  return [
+    onPage && !setup && !locked && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
+    onPage && setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
     { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
+    "-", { head: "The buttons show" },
+    ...SHOWS.map(([k, name, hint]) => ({ label: (k === showFace() ? "✓ " : "  ") + name, hint, run: () => setFace(k) })),
+    "-",
     !playing && { label: "On the beat…", hint: (opts.find(([v]) => v === now) || [0, "Off"])[1],
       run: () => menu(anchor, opts.map(([v, l]) => ({ label: (v === now ? "✓ " : "  ") + l,
         run: () => run("quick_quant", { beats: v }, { toast: true }) }))) },
@@ -382,7 +396,7 @@ function moreMenu(anchor) {
     { label: `Button set: ${q.profile || "Default"}…`, hint: "another set of pages, for another kind of night", run: () => profileMenu(anchor) },
     { label: locked ? "Unlock the layout" : "Lock the layout on this device", hint: locked ? "" : "the buttons play, nothing moves",
       run: () => $("#qb-lock").click() },
-  ]);
+  ];
 }
 
 // Button sets: a whole set of pages per kind of show ("Default",
@@ -420,12 +434,17 @@ async function renamePage(p) {
   if (name !== null) run("quick_page", { page: p, name });
 }
 
-// A page's grid (Edit -> Layout): buttons across, rows, row height.
+// A page's grid (Buttons -> Grid…): buttons across, rows, row height.
 function layoutOf(p) {
   const q = quick();
   return { cols: 8, rows: 3, height: "m", ...(q.layout_default || {}), ...((q.layout || {})[p] || {}) };
 }
 const pageSlots = (p) => { const l = layoutOf(p); return l.cols * l.rows; };
+// how a page's buttons look: a picture of what the lights do, or one solid
+// colour and the name - the page's own choice, else the one for every page
+const showFace = () => (((quick().layout || {})["0"] || {}).face || "lights");
+const pageFace = (p) => (((quick().layout || {})[p] || {}).face || showFace());
+const faceOf = (b) => (["lights", "solid"].includes(b.fill) ? b.fill : pageFace(b.page || page));
 // a tile's size in grid cells: w x h (old shows: wide / tall / big)
 const SIZE_WH = { wide: [2, 1], tall: [1, 2], big: [2, 2] };
 const spanOf = (b) => (b.w || b.h ? [b.w || 1, b.h || 1] : SIZE_WH[b.size] || [1, 1]);
@@ -446,7 +465,7 @@ function tileFit(slot, [wantW, wantH], cols, total, used) {
 // How a tile looks, from the button: shape, fill, text size, details,
 // blinking while on, icon only (the classes are in app.css)
 function lookClasses(b) {
-  return [b.shape && b.shape !== "rounded" ? "qs-" + b.shape : "", b.fill && b.fill !== "outline" ? "qf-" + b.fill : "",
+  return [b.shape && b.shape !== "rounded" ? "qs-" + b.shape : "", b.fill && b.fill !== "outline" ? "qf-" + b.fill : "", b.kind === "label" && b.align ? "ql-" + b.align : "",
     b.text && b.text !== "m" ? "qt-" + b.text : "", b.plain ? "qplain" : "", b.blink ? "qblink" : "",
     b.icon_only && b.icon ? "qicononly" : ""].filter(Boolean);
 }
@@ -469,10 +488,18 @@ function paintTile(el, b) {
     el.style.setProperty("--c", c);
     el.style.setProperty("--ink", lum(c) > 0.3 ? "var(--lit-ink)" : "var(--text)");
   }
-  el.classList.toggle("tinted", !!c && b.kind !== "colour");
+  // (a bar in its colour: the operator's own; a picture shows the lights' colour itself)
+  el.classList.toggle("tinted", !!(playsLights(b) ? b.tint : c) && b.kind !== "colour");
   const secs = !ONE_SHOT.has(b.kind) && +b.seconds > 0 ? +b.seconds : 0;
   if (secs) { el.dataset.secs = String(secs); el.style.setProperty("--secs", `${secs}s`); }
   el.classList.add(...lookClasses(b));
+  // one solid colour (not the controls: a fader, a pad, the tempo - nor words)
+  if (faceOf(b) === "solid" && b.kind !== "label" && (!CONTROL.has(b.kind) || b.kind === "cuelist")) {
+    const [hex, lit] = solidColour(b);
+    el.classList.add("qsolid");
+    if (lit) el.dataset.lit = "1";
+    solidTile(el, hex);
+  }
   return el;
 }
 // fire and lasers wait for Arm FX: until then their tiles say so
@@ -482,18 +509,89 @@ const fxArmed = () => !!(((state.lite && state.lite.sfx) || (state.snap && state
 // the tile: its name, and under it only a description the operator wrote
 // (what it reaches and how it plays are in its tooltip - "1 light · hold"
 // under CONFETTI FIRE read as if it were a light)
-// the rig as it looks with the button on (rigthumb.js); while it is being
-// set up, or with nothing for the lights in it, the drawn beams of lookpic.js
-const PLAYS = new Set(["several", "preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
+// the rig as it looks with the button on (rigthumb.js) - also while it is
+// being set up (no id yet: its settings as they are now); one with nothing
+// for the lights to show has a drawn sign of what it is
+const PLAYS = new Set(["several", "preset", "fx", "move", "colour", "flash", "strobe", "custom", "go"]);
+const FACE_ONLY = new Set(["label", "id", "page", "slot", "tint", "note", "shape", "fill", "text", "plain", "blink", "icon", "icon_only", "w", "h", "pic", "key", "midi", "mode", "seconds", "exclusive", "quant"]);
+const playsLights = (b) => PLAYS.has(b.kind) && !b.kill && !(b.kind === "several" && !(b.steps || []).length);
 function buttonPic(b) {
-  if (!b.id || b.id === "preview" || !PLAYS.has(b.kind) || b.kill) return lookPic(b);
-  return h("span.qrig", rigThumb({ button: b.id }));
+  if (playsLights(b) && (faceOf(b) !== "solid" || solidColour(b)[1])) {
+    // (only what the lights do is asked for: a new name isn't a new picture)
+    return h("span.qrig", b.now ? lookThumb(b.now) : rigThumb(b.id ? { button: b.id } : { draft: Object.fromEntries(Object.entries(b).filter(([k]) => !FACE_ONLY.has(k))), hz: b.hz }));
+  }
+  if (faceOf(b) === "solid") return null;
+  const face = FACE_OF[b.kill ? "kill" : b.kind];
+  return face && !b.icon ? h("span.qface", icon(face)) : null;
 }
 function tileContent(b) {
   const name = b.icon_only && b.icon ? null : h("b", b.label);
   return [b.icon_only && b.icon ? null : buttonPic(b), h("span.qline", b.icon ? icon(b.icon) : null, name),
     b.plain || (b.icon_only && b.icon) || !(b.note || b.kind === "several") ? null : h("small", b.note || b.steps.filter((x) => x.action !== "wait").map(stepSays).join(", "))];
 }
+
+// Words on the page: a title, a name beside its row, a note.
+const labelTile = (b, says = {}) => h("div.qbtn.qlabel" + (b.sits === "side" ? ".qside" : ""), says, h("b", b.label));
+// What is on the page now, and where: {b, r: [across, down, wide, high], at: free of the grid}
+let places = [];
+// Words that don't fit where they stand get smaller, down to what can be read
+function fitWords(els) {
+  for (const el of els) { el.classList.remove("fits"); el.style.removeProperty("--fs"); }
+  for (const el of els) {
+    const b = el.querySelector("b"), room = el.clientHeight - 4;
+    if (!b || room < 8) continue;
+    let fs = parseFloat(getComputedStyle(b).fontSize);
+    while (fs > 11 && b.scrollHeight > room) { fs = Math.max(11, fs * 0.92); el.classList.add("fits"); el.style.setProperty("--fs", `${fs}px`); }
+  }
+}
+// The buttons that stand free of the grid: their places are measured from it
+function layFree() {
+  const box = $("#qb-grid"), els = $$(".qfree", box);
+  // (a finger on the gap between two never scrolls the page away from the ones that are held)
+  box.classList.toggle("scrolls", box.scrollHeight > box.clientHeight + 2);
+  fitWords($$(".qlabel", box));
+  if (!els.length || !box.clientWidth) return;
+  const g = gridAt(), by = new Map(places.map((p) => [p.b.id, p.r]));
+  for (const el of els) {
+    const r = by.get(el.dataset.id);
+    if (!r) continue;
+    const [x, y, w, t] = g.box(r);
+    Object.assign(el.style, { left: `${x - g.rect.left + box.scrollLeft}px`, top: `${y - g.rect.top + box.scrollTop}px`, width: `${w}px`, height: `${t}px` });
+  }
+}
+// The page drawn again while it is set up: what moved glides to its new
+// place (a button is known by what it is: its number is its place)
+const sigOf = (b) => JSON.stringify({ ...b, id: 0, page: 0, slot: 0, at: 0, w: 0, h: 0, size: 0 });
+let drawnPage = 0, hush = "";
+const waiting = [];
+function glideTo(box, cells) {
+  const was = new Map(), same = drawnPage === page && editing;
+  if (same) for (const el of box.children) if (el.sig) was.set(el.sig, [...(was.get(el.sig) || []), { id: el.dataset.id, r: el.getBoundingClientRect() }]);
+  box.replaceChildren(...cells);
+  drawnPage = page;
+  if (!same) { showThumbs(box); return; }
+  layFree();
+  const moved = [], calm = still.matches;
+  for (const el of cells) {
+    const from = el.sig && was.get(el.sig);
+    if (!from || !from.length) continue;
+    const i = Math.max(0, from.findIndex((x) => x.id === el.dataset.id)), [{ id, r }] = from.splice(i, 1), t = el.getBoundingClientRect();
+    if (id !== el.dataset.id) moved.push([id, el.dataset.id]);
+    if (calm || el.sig === hush || !t.width || (Math.abs(r.left - t.left) < 1 && Math.abs(r.top - t.top) < 1 && Math.abs(r.width - t.width) < 1 && Math.abs(r.height - t.height) < 1)) continue;
+    el.animate([{ transformOrigin: "0 0", transform: `translate(${r.left - t.left}px, ${r.top - t.top}px) scale(${r.width / t.width}, ${r.height / t.height})` }, { transformOrigin: "0 0", transform: "none" }],
+      { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  }
+  showThumbs(box, moved);
+}
+// A wide fingertip can reach the screen as two touches a few pixels apart,
+// one on each side of a gap: the second is the same finger, not a press.
+// (Two real fingers are never this near each other: their middles are at
+// least a finger's width apart.)
+const TIP = 26;
+const tips = new Map();                   // finger -> where it is (the first one down: no other is, whatever got lost)
+const sameTip = (e) => e.pointerType === "touch" && [...tips].some(([id, t]) => id !== e.pointerId && Math.hypot(t.x - e.clientX, t.y - e.clientY) < TIP);
+for (const k of ["pointerdown", "pointermove"]) window.addEventListener(k, (e) => { if (k === "pointerdown" && e.pointerType === "touch" && e.isPrimary) tips.clear(); if (e.pointerType === "touch" && (k === "pointerdown" || tips.has(e.pointerId))) tips.set(e.pointerId, { x: e.clientX, y: e.clientY }); }, { capture: true, passive: true });
+for (const k of ["pointerup", "pointercancel"]) window.addEventListener(k, (e) => tips.delete(e.pointerId), true);
 
 function render(force = false) {
   const box = $("#qb-grid");
@@ -504,7 +602,8 @@ function render(force = false) {
   if (!force && key === lastKey) return;        // only redraw on a change: a click needs the same element
   lastKey = key;
   const active = activeIds();
-  const byslot = new Map(q.buttons.filter((b) => b.page === page).map((b) => [b.slot, b]));
+  const byslot = new Map(q.buttons.filter((b) => b.page === page && !b.at).map((b) => [b.slot, b]));
+  const free = q.buttons.filter((b) => b.page === page && b.at);      // (these stand where they were put, not on a place)
   const cells = [];
   // this page's grid: buttons past its last row are kept, not shown
   const lay = layoutOf(page), COLS = lay.cols;
@@ -525,29 +624,40 @@ function render(force = false) {
   if (!editing) {
     let last = 0;
     for (const [slot] of byslot) last = Math.max(last, Math.floor((slot - 1) / COLS) + (span.get(slot) || [1, 1])[1]);
+    for (const b of free) last = Math.max(last, Math.ceil(b.at[1] + b.at[3] - 0.05));
     // (never fewer than two rows: two buttons don't fill the screen)
     shown = Math.min(total, Math.max(Math.min(2, lay.rows), last) * COLS);
   }
   const rowWarn = editing ? rowChecker(byslot, COLS) : () => null;
   box.style.setProperty("--qb-rows", String(Math.ceil(shown / COLS)));
   box.style.setProperty("--qb-cols", String(COLS));
+  places = [...byslot].map(([slot, b]) => ({ b, r: [(slot - 1) % COLS, Math.floor((slot - 1) / COLS), ...(span.get(slot) || [1, 1])] })).concat(free.map((b) => ({ b, r: b.at, at: true })));
+  // a row of titles is as low as its words, a column of names a narrow one
+  const [low, narrow] = slim(places, COLS, Math.ceil(shown / COLS));
+  for (const [k, on2, v] of [["--qb-rowtracks", low.some(Boolean), low.map((x) => (x ? `calc(${x}px * var(--ctl))` : "var(--qb-row)")).join(" ")],
+    ["--qb-coltracks", narrow.some(Boolean), narrow.map((x) => `minmax(0, ${x ? 0.62 : 1}fr)`).join(" ")]]) on2 ? box.style.setProperty(k, v) : box.style.removeProperty(k);
+  const under = (slot) => free.some(({ at: [x, y, w, hh] }) => { const c = (slot - 1) % COLS, r = Math.floor((slot - 1) / COLS); return x < c + 0.92 && x + w > c + 0.08 && y < r + 0.92 && y + hh > r + 0.08; });
   box.dataset.height = lay.height;
   const place = (el, slot) => {
+    const b = byslot.get(slot) || free.find((x) => x.slot === slot);
+    el.sig = sigOf(b);
+    if (b.at) { el.classList.add("qfree", ...(b.at[3] >= 1.5 ? ["qbig"] : b.at[2] >= 1.5 ? ["qwide"] : [])); return; }
     const sp = span.get(slot);
     if (!sp) return;
     el.style.gridColumn = `${(slot - 1) % COLS + 1} / span ${sp[0]}`;
     el.style.gridRow = `${Math.floor((slot - 1) / COLS) + 1} / span ${sp[1]}`;
     el.classList.add(sp[1] > 1 ? "qbig" : "qwide");
   };
-  for (let slot = 1; slot <= shown; slot++) {
+  for (const slot of [...Array.from({ length: shown }, (_, i) => i + 1), ...free.map((b) => b.slot)]) {
     if (covered.has(slot)) continue;
-    const b = byslot.get(slot);
+    const b = byslot.get(slot) || free.find((x) => x.slot === slot);
     if (!b) {
       // (playing: an empty cell is just space - no outline, nothing to read)
-      const el = h("button.qbtn.empty" + (editing ? "" : ".blank"), {
-        title: editing ? "Set up a button here (or drag one here)" : null, dataset: { slot },
-        "aria-label": editing ? `Empty place ${slot}: set up a button` : null,
-        onclick: () => { if (editing) openEditor(slot, null); },
+      const el = h("button.qbtn.empty" + (editing ? "" : ".blank") + (free.length && under(slot) ? ".under" : ""), {
+        title: editing ? "Add a button here (or drag one here)" : null, dataset: { slot },
+        "aria-label": editing ? `Empty place ${slot}: add a button` : null,
+        onclick: () => { if (editing) picked(null, slot); },
+        style: { gridColumn: String((slot - 1) % COLS + 1), gridRow: String(Math.floor((slot - 1) / COLS) + 1) },
       }, editing ? "+" : "");
       if (editing && slot === selSlot) el.classList.add("qsel");
       cells.push(el);
@@ -555,7 +665,7 @@ function render(force = false) {
     }
     if (b.kind === "label" && !editing) {
       // a heading: words on the grid, nothing to press
-      const el = paintTile(h("div.qbtn.qlabel" + (b.sits === "side" ? ".qside" : ""), { title: b.label, dataset: { id: b.id, slot } }, h("b", b.label)), b);
+      const el = paintTile(labelTile(b, { title: b.label, dataset: { id: b.id, slot } }), b);
       place(el, slot);
       cells.push(el);
       continue;
@@ -567,28 +677,38 @@ function render(force = false) {
       cells.push(el);
       continue;
     }
-    const el = h("button.qbtn" + (b.kind === "estop" ? ".qestop" : "") + (active.has(b.id) ? ".on" : ""), {
-      title: `${b.label} · ${targetText(b.target)} · ${modeText(b)}${b.keeps ? " · " + b.keeps : ""}${editing ? " (click to set it up, drag to move - Alt: a copy - and its corner to size it; right-click: copy / paste the look)" : ""}`,
+    const says = {
+      title: `${b.label} · ${targetText(b.target)} · ${modeText(b)}${b.keeps ? " · " + b.keeps : ""}${editing ? " (click to set it up, drag to move - Alt: a copy - and its corner to size it; right-click for more)" : ""}`,
       "aria-label": b.label,
-      dataset: { id: b.id, slot, ...((PLAYS.has(b.kind) || b.kind === "go") ? { peek: JSON.stringify({ button: b.id }) } : {}) },
-    }, ...tileContent(b),
+      dataset: { id: b.id, slot, ...(PLAYS.has(b.kind) ? { peek: JSON.stringify({ button: b.id }) } : {}) },
+    };
+    // (being set up, a control and a heading are drawn as they play, but only to look at)
+    const drawn = CONTROL.has(b.kind) || b.kind === "label";
+    const el = drawn ? asTile(tileOf(b).cloneNode(true), says) : h("button.qbtn" + (b.kind === "estop" ? ".qestop" : "") + (active.has(b.id) ? ".on" : ""), says, ...tileContent(b),
     NEEDS_ARM.has(b.kind) ? h("small.qarm", "Arm FX first") : null,
     b.key || b.midi !== undefined ? h("kbd.qkey", [b.key ? b.key.toUpperCase() : "", b.midi !== undefined ? `♪${b.midi}` : ""].filter(Boolean).join(" ")) : null,
     PACED.has(b.kind) ? h("span.qrate" + (b.rate || b.free ? "" : ".one"), { title: "Speed (tap to change)" },
       (b.rate ? rateText(b.rate) : "1×") + (b.free ? " ⏵" : "")) : null);
     paintTile(el, b);
     if (NEEDS_ARM.has(b.kind)) el.classList.toggle("needs-arm", !fxArmed());
-    const warn = rowWarn(b, slot);
+    if (b.kind === "cuelist") { el.shots = cueShots(b.playback); el.querySelector(".qcl-shots").replaceChildren(el.shots.el); }   // (its pictures: a copy's are blank)
+    const warn = b.at ? null : rowWarn(b, slot);
     if (warn) el.append(h("span.qwarn", { title: warn.title }, "⚠ " + warn.text));
     place(el, slot);
     if (editing) {
       if (slot === selSlot) el.classList.add("qsel");
-      wireEditDrag(el, b, slot);
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest(".qresize")) return;
+        e.preventDefault();
+        const sp = b.at ? b.at.slice(2) : span.get(slot) || [1, 1];
+        carry(e, { el, w: sp[0], h: sp[1], from: { page, slot, b }, tap: () => picked(b, slot) });
+      });
       // (the keyboard: Enter / Space open it)
-      el.addEventListener("click", (e) => { if (e.detail === 0) openEditor(slot, b); });
-      el.addEventListener("contextmenu", (e) => { e.preventDefault(); lookMenu(el, b); });
+      el.addEventListener(drawn ? "keydown" : "click", (e) => { if (drawn ? e.key === "Enter" || e.key === " " : e.detail === 0) { e.preventDefault(); openEditor(slot, b); } });
+      // (a finger held still is Windows' right-click: it is about to carry it)
+      el.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!byTouch(e)) lookMenu(el, b); });
       const grip = h("span.qresize", { title: "Drag to size it: buttons across and down", "aria-hidden": "true" });
-      wireResize(grip, el, b, slot);
+      grip.addEventListener("pointerdown", (e) => { if (e.button === 0) sizeBy(e, el, b); });
       el.append(grip);
     } else {
       if (PACED.has(b.kind)) {
@@ -608,7 +728,7 @@ function render(force = false) {
       el.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;             // right-click is the speed menu
         e.preventDefault();
-        if (finger !== null) return;
+        if (finger !== null || sameTip(e)) return;
         if (b.kind === "page" || b.kind === "folder") {
           // the screen turns the page (a folder remembers the way back)
           if (b.kind === "folder") folderBack.push(page); else folderBack.length = 0;
@@ -637,7 +757,7 @@ function render(force = false) {
     }
     cells.push(el);
   }
-  if (!editing && !byslot.size) {
+  if (!editing && !byslot.size && !free.length) {
     // an empty page: one calm invitation, not a wall of empty boxes
     box.style.setProperty("--qb-rows", "1");
     box.replaceChildren(h("div.qb-empty",
@@ -646,7 +766,9 @@ function render(force = false) {
       h("div.row-btns",
         h("button.btn.primary", { onclick: () => $("#qb-suggest").click() }, "Suggest buttons for this rig"),
         h("button.btn", { onclick: () => (setup ? setSetup(true) : editButtons()) }, setup ? "Back to editing" : "Make my own"))));
-  } else box.replaceChildren(...cells);
+  } else glideTo(box, cells);
+  layFree();
+  for (const go of waiting.splice(0)) go();
   renderPages();
   $("#qb").classList.toggle("editing", editing);
   const te = $("#qb-edit");
@@ -654,7 +776,7 @@ function render(force = false) {
   te.setAttribute("aria-pressed", String(trying));
   te.textContent = trying ? "Back to editing" : "Try it";
   te.hidden = locked;
-  for (const id of ["#qb-layout", "#qb-pages-btn", "#qb-colrow"]) $(id).hidden = !editing;
+  for (const id of ["#qb-add", "#qb-snap", "#qb-layout", "#qb-pages-btn", "#qb-colrow"]) $(id).hidden = !editing;
   $("#qb-lock").classList.toggle("on", locked);
   $("#qb-lock").setAttribute("aria-pressed", String(locked));
   $("#qb-lock").title = locked ? "The layout is locked on this device: the buttons play, nothing can be moved or edited. Click to unlock"
@@ -695,36 +817,38 @@ function controlTile(b) {
     const c = b.control || { what: "master" };
     const v = faderValue(c, b);
     const out = h("output.qval", faderText(c, v));
-    const inp = faderFill(h("input.qfader-in", { type: "range", min: 0, max: 100, value: v, "aria-label": b.label }));
     const send = throttle((x) => run("quick_fader", { id: b.id, level: x }, { silentError: true }), 60);
-    const to = (x) => { inp.value = x; faderFill(inp); out.textContent = faderText(c, x); inp.dataset.busy = "1"; send(x);
-      setTimeout(() => { delete inp.dataset.busy; }, 400); };
-    inp.addEventListener("input", () => { out.textContent = faderText(c, +inp.value); inp.dataset.busy = "1"; send(+inp.value); });
-    inp.addEventListener("change", () => { setTimeout(() => { delete inp.dataset.busy; }, 400); });
-    inp.addEventListener("dblclick", () => to(faderHome(c, b)));
+    let quiet = 0;                               // (the desk's own word is a moment behind the finger)
+    const go = (x) => { out.textContent = faderText(c, x); quiet = performance.now() + 400; send(x); };
+    // (a group's fader in the group's colour, as in the strip under the buttons)
+    const gi = c.what === "group" ? groups().findIndex((g) => g.n === c.n) : -1;
+    if (gi >= 0) el.style.setProperty("--k", groupColour(groups()[gi], gi));
+    const fader = slide(el, { label: b.label, value: v, onInput: go, onHome: () => to(faderHome(c, b)) });
+    const to = (x) => { fader.set(x); go(x); };
+    el.fromDesk = (x) => { if (fader.busy() || performance.now() < quiet) return; fader.set(x); out.textContent = faderText(c, x); };
     // ↺ back to its default; ◉ makes where it is now the default
-    const home = h("button.qmini", { title: `Back to ${faderText(c, faderHome(c, b))} (its default) - double-click the fader does it too`,
+    const home = h("button.qmini", { title: `Back to ${faderText(c, faderHome(c, b))} (its default) - twice quickly on the fader does it too`,
       onclick: (e) => { e.stopPropagation(); to(faderHome(c, b)); } }, "↺");
     const pin = h("button.qmini", { title: "Make where it is now its default",
       onclick: async (e) => {
         e.stopPropagation();
-        const x = +inp.value;
+        const x = fader.get();
         const r = await run("quick_set", { page: b.page, slot: b.slot, button: { ...b, default: x } }, { silentError: true });
         if (r && r.ok !== false) toast(`${b.label}: ↺ now goes back to ${faderText(c, x)}`, "ok");
       } }, "◉");
     // the name on the value's line: a one-row tile has room for two lines, not three
-    el.append(h("span.qfader-top", h("b.qfader-name", { title: b.label }, b.label), out, h("span.qminis", home, pin)), inp);
+    el.append(h("span.qfader-top", h("b.qfader-name", { title: b.label }, b.label), out, h("span.qminis", home, pin)), fader.el);
     void head;
   } else if (b.kind === "xy") {
     const dot = h("i.qxy-dot");
-    const pad = h("div.qxy", dot);
+    const pad = h("div.qxy", h("i.qxy-x"), h("i.qxy-y"), dot);
     const send = throttle((pan, tilt) => run("quick_xy", { id: b.id, pan, tilt }, { silentError: true }), 70);
     let down = null;                             // the finger on the pad
     const at = (e) => {
       const r = pad.getBoundingClientRect();
       const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-      dot.style.left = x * 100 + "%";
-      dot.style.top = y * 100 + "%";
+      pad.style.setProperty("--x", x);
+      pad.style.setProperty("--y", y);
       send(Math.round(x * 255), Math.round((1 - y) * 255));
     };
     pad.addEventListener("pointerdown", (e) => { if (down !== null) return; down = e.pointerId; grab(pad, e.pointerId); at(e); });
@@ -736,7 +860,10 @@ function controlTile(b) {
     el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.classList.add("down"); press(b, true); setTimeout(() => el.classList.remove("down"), 90); });
   } else if (b.kind === "cuelist") {
     const back = h("button.chip.qback", { title: "Back a cue", onclick: (e) => { e.stopPropagation(); run("cue_back", { playback: b.playback }); } }, "◀");
-    el.append(head, h("output.qval.qcue", "–"), h("small.qsub.qnext", ""), back);
+    // what is on and what GO brings, as pictures; a low one says it in words
+    const shots = cueShots(b.playback);
+    el.shots = shots;
+    el.append(h("div.qcl-shots.pbm-shots", shots.el), head, h("output.qval.qcue", "–"), h("small.qsub.qnext", ""), back);
     el.addEventListener("pointerdown", (e) => {
       if (e.target.closest(".qback")) return;
       e.preventDefault(); el.classList.add("down"); press(b, true); setTimeout(() => el.classList.remove("down"), 120);
@@ -750,18 +877,19 @@ function updateControls() {
     const b = quick().buttons.find((x) => x.id === el.dataset.id);
     if (!b) continue;
     if (b.kind === "fader") {
-      const inp = el.querySelector(".qfader-in");
-      if (inp.dataset.busy) continue;
-      const v = faderValue(b.control || { what: "master" }, b);
-      inp.value = v;
-      faderFill(inp);
-      el.querySelector(".qval").textContent = faderText(b.control || { what: "master" }, v);
+      const c = b.control || { what: "master" }, v = faderValue(c, b);
+      if (el.fromDesk) { el.fromDesk(v); continue; }
+      // (being set up it is only a picture of itself)
+      el.querySelector(".qslide").style.setProperty("--v", v / 100);
+      el.querySelector(".qval").textContent = faderText(c, v);
     } else if (b.kind === "tempo") {
       const t = snapOrLite("tempo") || {};
       el.querySelector(".qbpm").textContent = t.bpm ? `${t.bpm.toFixed(t.bpm % 1 ? 1 : 0)} BPM` : "–";
     } else if (b.kind === "cuelist") {
       const pb = ((state.snap && state.snap.playbacks) || []).find((x) => x.n === b.playback) || { stack: [] };
       const cur = pb.index >= 0 ? pb.stack[pb.index] : null, nxt = pb.stack[(pb.index ?? -1) + 1];
+      if (el.shots && pb.stack.length) el.shots.set(pb);
+      el.classList.toggle("active", !!pb.active);
       el.querySelector(".qcue").textContent = cur && pb.active ? `${cur.n} · ${cur.name}` : pb.stack.length ? "ready" : "no cues";
       el.querySelector(".qnext").textContent = nxt ? `next: ${nxt.n} · ${nxt.name}` : pb.stack.length ? "last cue" : "";
     }
@@ -834,6 +962,7 @@ function kindPicker(s, draw, existing) {
     h("div.qe-kind-list", ...BUTTONS.map(([k, name, what, pic]) => h("button.qe-kind-opt" + (existing && k === cur[0] ? ".on" : "") + (k === "look" ? ".main" : ""), {
       type: "button", "aria-pressed": String(existing && k === cur[0]),
       onclick: () => {
+        if (k === "label" && !existing) { s.asText(); return; }
         if (k !== typeOf(s.does)) s.does = COVERS[k] ? COVERS[k][0][0] : k;
         s.pickKind = false;
         draw();
@@ -993,30 +1122,40 @@ function toButton(s) {
   return b;
 }
 
+// A button as it will look, from the editor's settings: no id, so its
+// picture is worked out from them (what the stage shows now, when that is
+// what it will take).
+function drawnAs(s) {
+  const b = toButton(s);
+  if (s.from === "stage" && s.recapture && b.capture) {
+    b.now = targetHeads(s.target).map((n) => state.looks[n]).filter(Boolean).map((l) => [l.n, l.a, l.hex, l.pan, l.tilt, (l.beam || {}).zoom]);
+    b.kind = "custom";
+  }
+  return b;
+}
 // The Look part of the editor: a live preview of the tile, then its
 // colour, size, shape, fill, text, details, blinking and icon.
 const SHAPES = [["rounded", "Rounded"], ["square", "Square"], ["pill", "Pill"], ["circle", "Circle"]];
-const FILLS = [["outline", "Outline", "Dark with a coloured edge; fills when on"], ["solid", "Solid", "Always filled with its colour"],
-  ["glow", "Glow", "A soft glow in its colour all the time"]];
+const FILLS = [["outline", "Like the page", "As the other buttons of this page (View, or Grid…)"], ["lights", "The lights", "A picture of what the lights do"],
+  ["solid", "Solid colour", "Its colour and its name, no picture"], ["glow", "Glow", "A soft glow in its colour all the time"]];
 const TEXTS = [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]];
 function lookSection(s, slot, btn, draw) {
   const lay = layoutOf(page);
-  const b = { ...toButton(s), id: "preview" };
-  // its picture as it will be (the desk works out the real one when it is saved)
-  if (LOOKS.has(b.kind) && b.kind !== "preset") {
-    const same = btn && btn.pic && s.from === "stage" && !s.recapture;
-    const n = same ? 0 : Math.max(1, Math.min(9, targetHeads(s.target).length));
-    b.pic = { lights: same ? btn.pic.lights : Array.from({ length: n }, () => s.tone || ""), fx: s.fxList.map((x) => (x.startsWith("move:") ? (saved("moves").find((m) => `move:${m.id}` === x) || {}).lib || "circle" : x)) };
-  }
+  const b = drawnAs(s);
+  // the shape it has on the page, at a size the panel has room for (two side by side)
+  const cell = $("#qb-grid .qbtn:not(.qwide):not(.qbig)"), at = cell && cell.getBoundingClientRect();
+  const cw = at && at.width ? at.width : 120, ch = at && at.height ? at.height : 90;
+  const w = s.w * cw + (s.w - 1) * 4, t = s.h * ch + (s.h - 1) * 4, fits = Math.min(1, 148 / w, 132 / t);
   const prev = (on) => {
-    const el = paintTile(h("div.qbtn" + (on ? ".on" : ""), { "aria-hidden": "true" }, ...tileContent(b)), b);
+    const el = CONTROL.has(b.kind) ? paintTile(controlTile({ ...b, id: "draft" }), b)
+      : paintTile(h("div.qbtn" + (b.kind === "label" ? ".qlabel" + (b.sits === "side" ? ".qside" : "") : b.kind === "estop" ? ".qestop" : "") + (on ? ".on" : ""), { "aria-hidden": "true" }, ...(b.kind === "label" ? [h("b", b.label)] : tileContent(b))), { ...b, page });
     el.classList.add(...(s.h > 1 ? ["qbig"] : s.w > 1 ? ["qwide"] : []));
-    // its shape at a size the panel has room for (two side by side)
-    const cw = 64, ch = Math.min(56, { s: 48, m: 72, l: 104, xl: 140 }[lay.height] || 56);
-    el.style.width = `${Math.min(s.w, 4) * cw + (Math.min(s.w, 4) - 1) * 4}px`;
-    el.style.height = `${Math.min(s.h, 4) * ch + (Math.min(s.h, 4) - 1) * 4}px`;
+    el.style.width = `${Math.round(w * fits)}px`;
+    el.style.height = `${Math.round(t * fits)}px`;
     return el;
   };
+  // (a heading, a fader, a tap that is over at once: nothing to show on or off)
+  const both = !ONE_SHOT.has(b.kind) || b.kind === "preset";
   const used = (x) => quick().buttons.some((o) => o.page === page && o.slot === x && !(btn && o.id === btn.id));
   const fit = tileFit(slot, [s.w, s.h], lay.cols, lay.cols * lay.rows, used);
   const warn = (s.w > 1 || s.h > 1) && (!fit || fit.w < s.w || fit.t < s.h)
@@ -1026,14 +1165,14 @@ function lookSection(s, slot, btn, draw) {
   const toggle = (k, label, title) => h("button.chip" + (s[k] ? ".on" : ""), { type: "button", title,
     "aria-pressed": String(!!s[k]), onclick: () => { s[k] = !s[k]; draw(); } }, label);
   return h("div.qe-look",
-    h("div.qe-preview", h("div.qe-prev-pair", prev(false), h("span.muted.small", "off")),
-      h("div.qe-prev-pair", prev(true), h("span.muted.small", "on"))),
+    h("div.qe-preview", h("div.qe-prev-pair", prev(false), both ? h("span.muted.small", "off") : null),
+      both ? h("div.qe-prev-pair", prev(true), h("span.muted.small", "on")) : null),
     row("Colour", swatches(TINTS, s.tint, (c) => { s.tint = c; draw(); }, { none: "Auto" })),
     row("Size", pair("Across", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], s.w, (v) => { s.w = v; draw(); })),
       pair("Down", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], s.h, (v) => { s.h = v; draw(); })),
       warn),
     row("Shape", seg(SHAPES, s.shape, (v) => { s.shape = v; draw(); })),
-    row("Fill", seg(FILLS, s.fill, (v) => { s.fill = v; draw(); })),
+    row("Shows", seg(FILLS, s.fill, (v) => { s.fill = v; draw(); })),
     row("Text", seg(TEXTS, s.text, (v) => { s.text = v; draw(); }),
       h("div.qe-line", toggle("plain", "Name only", "Hide the small line under the name (what it does, to which lights)"),
         toggle("blink", "Blink while on", "Blinks slowly while it is on, so it can't be missed"))),
@@ -1045,16 +1184,44 @@ function lookSection(s, slot, btn, draw) {
       s.icon ? h("div.chip-row", toggle("iconOnly", "Icon only", "Show the icon big, without the name (the name shows on hover)")) : null)));
 }
 
+// What a button can have done to it - in its right-click menu and in the ⋯
+// beside its settings (`done`: they close)
+const duplicate = async (b) => {
+  if (b.at) {                               // beside it, else under it
+    const l = layoutOf(b.page), [x, y, w, t] = b.at, at = x + 2 * w <= l.cols ? [x + w, y, w, t] : [x, Math.min(l.rows - t, y + t), w, t];
+    return run("quick_move", { page: b.page, slot: b.slot, at, copy: true });
+  }
+  const taken = new Set(quick().buttons.filter((x) => x.page === b.page).map((x) => x.slot));
+  let to = 1;
+  while (taken.has(to) && to <= pageSlots(b.page)) to++;
+  if (to > pageSlots(b.page)) { toast("This page is full", "bad"); return { ok: false }; }
+  return run("quick_move", { page: b.page, slot: b.slot, to_slot: to, copy: true });
+};
+const editInProgram = async (b) => {
+  if (!(await run("quick_edit", { id: b.id }, { toast: true })).ok) return false;
+  leavePanel();
+  if (document.documentElement.dataset.window) setSetup(false);
+  emit("openprogrammer");
+  return true;
+};
+const clearButton = async (b) => (await run("quick_set", { page: b.page, slot: b.slot, clear: true, ...(isTitle(b) ? { row: true } : {}) })).ok;
+const andThen = (act, done) => async () => { if (await act() && done) done(); };
+
 // Edit: right-click a button to copy its look onto others
 let lookClip = null;
 const lookOf = (b) => Object.fromEntries(["tint", "shape", "fill", "text", "plain", "blink", "icon_only", "icon", "w", "h", "size"]
   .map((k) => [k, b[k] ?? null]));
 function lookMenu(el, b) {
   menu(el, [
+    EDITABLE.has(b.kind) && { label: "Edit in Program", hint: "change its lights and values on stage", run: () => editInProgram(b) },
+    { label: "Duplicate", hint: "a copy in the next empty place", run: () => duplicate(b) },
+    "-",
     { label: "Copy look", run: () => { lookClip = lookOf(b); toast(`Look of “${b.label}” copied`, "ok"); } },
     { label: "Paste look", disabled: !lookClip, run: () => run("quick_style", { ids: [b.id], style: lookClip }) },
     { label: "Paste look on every button of this page", disabled: !lookClip,
       run: () => run("quick_style", { page, style: lookClip }) },
+    "-",
+    { label: "Clear", danger: true, run: () => clearButton(b) },
   ]);
 }
 
@@ -1068,16 +1235,19 @@ export function makeColourRow(heads = null) {
   const draw = () => {
     body.replaceChildren(
       row("Which lights", pickList([[null, [["sel", `The selected lights (${sel.length})`]]], ["Groups", groups().map((g) => ["g" + g.n, g.name])]], s.who, (v) => { s.who = v; draw(); }, "Which lights")),
-      row("Colours", h("div.chip-row", ...SWATCH.map((c) => h("button.qe-sw" + (s.colours.includes(c) ? ".on" : ""), {
+      row("Colours", h("div.qe-swatches", ...SWATCH.map((c) => h("button.qe-sw" + (s.colours.includes(c) ? ".on" : ""), {
         type: "button", title: c, style: { background: c }, "aria-pressed": String(s.colours.includes(c)),
         onclick: () => { s.colours = s.colours.includes(c) ? s.colours.filter((x) => x !== c) : [...s.colours, c]; draw(); } })))),
-      row("One at a time", h("input.qe-tag", { type: "text", maxlength: 20, value: s.name, placeholder: "radio group name (optional)",
-        oninput: (e) => { s.name = e.target.value; } })),
-      h("div.qe-note", `${s.colours.length} buttons on ${pageName(page)}, side by side. Pressing one turns the others in the row off; press it again for none.`));
+      row(`They come on ${pageName(page)}`, h("div.crow", ...s.colours.map((c) => tileOf({ kind: "colour", mode: "latch", colour: c, label: "",
+        target: s.who === "sel" ? (sel.length ? { heads: sel } : { all: true }) : { group: +s.who.slice(1) } }))),
+        h("span.qe-note", s.colours.length ? "One is on at a time: press another colour to change, the same one again for none." : "Pick at least one colour.")),
+      row("Name of the row", h("input.qe-tag", { type: "text", maxlength: 20, value: s.name, placeholder: "only needed when a page has more than one row",
+        oninput: (e) => { s.name = e.target.value; } })));
   };
   draw();
   const close = modal({ title: "Make a colour row", body, foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
     h("button.btn.primary", { onclick: async () => {
+      if (!s.colours.length) { toast("Pick at least one colour", "bad"); return; }
       if (s.who === "sel" && !sel.length) { toast("Select the lights first, or pick a group", "bad"); return; }
       const r = await run("quick_colour_row", { colours: s.colours, page, name: s.name.trim(),
         ...(s.who === "sel" ? { heads: sel } : { group: +s.who.slice(1) }) }, { toast: true });
@@ -1097,7 +1267,7 @@ function arrow(dir) {
   return svg;
 }
 
-// Edit -> Pages: every page in one list - name it, open it, move it up or
+// Buttons -> Pages…: every page in one list - name it, open it, move it up or
 // down (its buttons, grid and name go with it; go-to-page buttons, timeline
 // clips and sound triggers follow), empty it, add the next one
 function editPages() {
@@ -1112,7 +1282,7 @@ function editPages() {
       const name = h("input.qe-name", { type: "text", maxlength: 16, value: (q.names || {})[p] || "", placeholder: `Page ${p}`,
         onchange: (e) => run("quick_page", { page: p, name: e.target.value.trim() }) });
       rows.push(h("div.page-row" + (p === page ? ".on" : ""),
-        h("span.page-n", String(p)), name, h("small.muted", `${n} button${n === 1 ? "" : "s"}`),
+        h("span.page-n", String(p)), pagePic(q.buttons.filter((b) => b.page === p), layoutOf(p)), h("div.page-says", name, h("small", n ? `${n} button${n === 1 ? "" : "s"}` : "empty")),
         h("button.btn.small.ghost", { title: "Open this page", onclick: () => { close(); folderBack.length = 0; setPage(p); } }, "Open"),
         h("button.btn.small.ghost.icon", { title: "Move up (swap with the page above)", "aria-label": "Move up", disabled: p === 1,
           onclick: async () => { await run("quick_page", { page: p, swap: p - 1 }); if (page === p) page = p - 1; else if (page === p - 1) page = p; draw(); render(true); } }, arrow("up")),
@@ -1121,7 +1291,7 @@ function editPages() {
         // any page that is there can go; an empty one without asking
         h("button.btn.small.ghost.danger", { title: "Delete this page's buttons, name and grid (Undo brings them back)", disabled: !used.has(p),
           onclick: async () => {
-            if (n && !(await confirmBox("Delete page", `Delete the ${n} button(s) on ${pageName(p)}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+            if (n && !(await confirmBox("Delete page", `Delete the ${count(n, "button")} on ${pageName(p)}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
             await run("quick_page", { page: p, delete: true }); draw(); render(true);
           } }, "Delete")));
     }
@@ -1131,45 +1301,88 @@ function editPages() {
         h("button.btn.small", { onclick: async () => { await run("quick_page", { tidy: true }, { toast: true }); if (!quick().buttons.some((b) => b.page === page)) page = 1; draw(); render(true); } },
           `Remove the empty page${empty === 1 ? "" : "s"}`)) : null,
       ...rows,
-      last < (q.pages || 32) ? h("button.btn.small", { onclick: async () => {
-        const name = await promptBox("New page", "Name", "", { ok: "Add", placeholder: "e.g. Show" });
-        if (name === null || name === undefined) return;
-        await run("quick_page", { page: last + 1, name: name.trim() || "" });
-        page = last + 1; render(true); draw();
-      } }, "+ Add a page") : null,
-      h("p.qe-note", "A heading tile names a row; a Go to page or Folder tile jumps between pages and can turn the old page's buttons off on the way."));
+      last < (q.pages || 32) ? h("button.btn.small", { onclick: () => { close(); openNewPage(); } }, "Add a page…") : null);
   };
   draw();
   const close = modal({ title: "Pages", body, wide: true, foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")] });
 }
 
-// Edit -> Layout: this page's grid
+// (a control's own tile, to press as a whole: its parts don't answer)
+function asTile(el, says) {
+  Object.assign(el, { title: says.title, tabIndex: 0 });
+  Object.assign(el.dataset, says.dataset);
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", says["aria-label"]);
+  for (const x of el.children) x.inert = true;
+  return el;
+}
+// A button as it is on its page, only to look at.
+function tileOf(b) {
+  if (b.kind === "label") return paintTile(labelTile(b), b);
+  return paintTile(CONTROL.has(b.kind) ? controlTile(b) : h("div.qbtn" + (b.kind === "estop" ? ".qestop" : ""), ...tileContent(b)), b);
+}
+// A page in small: its buttons as they are, each in its place.  `big`: with
+// room for their names.
+function pagePic(buttons, { cols, rows }, big = false) {
+  const box = h("div.page-map" + (big ? ".named" : ""), { "aria-hidden": "true", inert: true, style: { "--cols": cols, "--rows": rows } });
+  const total = cols * rows, used = new Set(), at = new Set(buttons.map((b) => b.slot)), list = [];
+  for (const b of [...buttons].sort((a, c) => a.slot - c.slot)) {
+    if (b.slot > total || used.has(b.slot)) continue;
+    const fit = tileFit(b.slot, spanOf(b), cols, total, (x) => at.has(x) || used.has(x)) || { w: 1, t: 1, take: [] };
+    [b.slot, ...fit.take].forEach((x) => used.add(x));
+    const el = tileOf(b);
+    el.classList.add(...(fit.t > 1 ? ["qbig"] : fit.w > 1 ? ["qwide"] : []));
+    el.style.gridColumn = `${(b.slot - 1) % cols + 1} / span ${fit.w}`;
+    el.style.gridRow = `${Math.floor((b.slot - 1) / cols) + 1} / span ${fit.t}`;
+    list.push({ b, r: [(b.slot - 1) % cols, Math.floor((b.slot - 1) / cols), fit.w, fit.t] });
+    box.append(el);
+  }
+  for (const b of buttons.filter((x) => x.at)) {
+    const el = tileOf(b), [x, y, w, t] = b.at;
+    el.classList.add("qfree");
+    Object.assign(el.style, { left: `${x / cols * 100}%`, top: `${y / rows * 100}%`, width: `${w / cols * 100}%`, height: `${t / rows * 100}%` });
+    list.push({ b, r: b.at, at: true });
+    box.append(el);
+  }
+  const [low, narrow] = slim(list, cols, rows);
+  if (low.some(Boolean)) box.style.gridTemplateRows = low.map((x) => `minmax(0, ${x ? 0.45 : 1}fr)`).join(" ");
+  if (narrow.some(Boolean)) box.style.gridTemplateColumns = narrow.map((x) => `minmax(0, ${x ? 0.62 : 1}fr)`).join(" ");
+  for (let i = 1; i <= total; i++) if (!used.has(i)) box.append(h("i", { style: { gridColumn: String((i - 1) % cols + 1), gridRow: String(Math.floor((i - 1) / cols) + 1) } }));
+  return box;
+}
+
+// Buttons -> Grid…: this page's grid
+const SHOWS = [["lights", "The lights", "A small picture of what the lights do"], ["solid", "Solid colour", "One colour and the name, no picture"]];
+const setFace = (face, every = true) => run("quick_layout", { page, face, all_pages: every }, { toast: true });
 function editLayout() {
   const cur = layoutOf(page);
   const s = { ...cur, all: false };
   const body = h("div.qe");
   const q = quick();
   const draw = () => {
+    const mine = q.buttons.filter((b) => b.page === page);
     const maxRows = Math.floor((q.slots || 144) / s.cols);
     if (s.rows > maxRows) s.rows = maxRows;
-    const past = q.buttons.filter((b) => b.page === page && b.slot > s.cols * s.rows).length;
+    const past = mine.filter((b) => !b.at && b.slot > s.cols * s.rows).length;
     body.replaceChildren(
+      pagePic(mine.map((b) => (b.kind === "label" ? b : { ...b, fill: ["lights", "solid", "glow"].includes(b.fill) ? b.fill : s.face || showFace() })), s, true),
       row("Buttons across", seg([4, 5, 6, 8, 10, 12].map((n) => [n, String(n)]), s.cols, (v) => { s.cols = v; draw(); })),
       row("Rows", seg(Array.from({ length: Math.min(12, maxRows) }, (_, i) => [i + 1, String(i + 1)]), s.rows, (v) => { s.rows = v; draw(); })),
       row("Row height", seg([["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Extra large"],
         ["fit", "Fill", "The rows share the space there is (a full screen gets tall buttons)"]], s.height, (v) => { s.height = v; draw(); }),
-        h("span.qe-note", "In Live the page always fits the screen; this is the height in Program's dock.")),
-      row("", h("label.check", h("input", { type: "checkbox", checked: s.all, onchange: (e) => { s.all = e.target.checked; } }), h("span", "The same grid on every page"))),
-      h("div.qe-note", `${s.cols * s.rows} buttons on the page. Fewer across = bigger buttons. Buttons keep their numbers and flow into the new grid in order.`),
-      past ? h("div.qe-note.warn", `${past} button(s) past the last row are kept but not shown - add a row to see them.`) : null);
+        h("span.qe-note", "On Play the page always fills the screen; this is for the strip under Program.")),
+      row("Buttons show", seg(SHOWS, s.face || showFace(), (v) => { s.face = v; draw(); })),
+      row("", h("label.check", h("input", { type: "checkbox", checked: s.all, onchange: (e) => { s.all = e.target.checked; } }), h("span", "The same on every page"))),
+      past ? h("div.qe-note.warn", `${past} button${past === 1 ? " doesn't" : "s don't"} fit and will be hidden, not deleted. Add a row to see ${past === 1 ? "it" : "them"}.`) : null);
   };
   draw();
   const close = modal({
-    title: `Layout of page ${(q.names || {})[page] || page}`,
-    body,
+    title: `Size of the grid: ${pageName(page)}`,
+    body, wide: true,
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: async () => {
         const r = await run("quick_layout", { page, cols: s.cols, rows: s.rows, height: s.height, all_pages: s.all });
+        if (r.ok && s.face && (s.all || s.face !== pageFace(page))) await run("quick_layout", { page, face: s.face, all_pages: s.all });
         if (r.ok) close();
       } }, "Save")],
   });
@@ -1182,22 +1395,26 @@ function editLayout() {
 // and its corner dragged to size it.  Works with a finger as with a mouse.
 let panel = null;                      // the settings open beside the page: {close, dirty, title}
 let selSlot = 0;                       // the place they are for (lit on the grid)
-function dockPanel({ title, body, foot, dirty = () => false }) {
+function dockPanel({ title, body, foot, dirty = () => false, onClose = null, cls = "", stays = false }) {
   const box = $("#qb-inspector");
   if (!box) return modal({ title, body, foot, wide: true });
-  const me = { title, dirty, close: () => {
+  if (panel) panel.close();
+  const me = { title, dirty, stays, close: () => {
     if (panel !== me) return;
     panel = null;
     selSlot = 0;
     box.hidden = true;
+    box.className = "qb-inspector";
     box.replaceChildren();
     $$("#qb-grid .qsel").forEach((x) => x.classList.remove("qsel"));
+    if (onClose) onClose();
   } };
+  box.className = "qb-inspector" + (cls ? " " + cls : "");
   box.replaceChildren(
     h("div.qb-inspector-head", h("h2", title),
-      h("button.icon-x", { type: "button", "aria-label": "Close", title: "Close (nothing is saved)", onclick: () => me.close() }, "×")),
+      h("button.icon-x", { type: "button", "aria-label": "Close", title: foot.length ? "Close (nothing is saved)" : "Close", onclick: () => me.close() }, "×")),
     h("div.qb-inspector-body", body),
-    h("div.qb-inspector-foot", ...foot.filter(Boolean)));
+    ...(foot.length ? [h("div.qb-inspector-foot", ...foot.filter(Boolean))] : []));
   box.hidden = false;
   panel = me;
   return me.close;
@@ -1212,126 +1429,79 @@ export async function newButton(does) {
   while (taken.has(slot)) slot++;
   openEditor(slot, null, does);
 }
-function leavePanel() {
-  if (!panel) return;
+function leavePanel(all = true) {
+  if (!panel || (panel.stays && !all)) return;
   const p = panel;
   if (p.dirty()) toast(`${p.title}: closed without saving`);
   p.close();
 }
 async function openEditor(slot, b, does = "") {
-  if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return;
+  if (b && b.kind === "label") { openText(b); return true; }
+  if (panel && panel.dirty() && !(await confirmBox("Not saved", `Leave ${panel.title} without saving its changes?`, { ok: "Leave it" }))) return false;
   if (panel) panel.close();
   selSlot = slot;
   $$("#qb-grid [data-slot]").forEach((x) => x.classList.toggle("qsel", +x.dataset.slot === slot));
   editButton(slot, b, does);
+  return true;
 }
 
-// a button dragged to another place, or onto a page's tab; a press without
-// moving opens its settings
-function wireEditDrag(el, b, slot) {
-  let start = null, ghost = null, over = null;
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest(".qresize")) return;
-    e.preventDefault();
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, dy: 0 };
-    grab(el, e.pointerId);
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!start || e.pointerId !== start.id) return;
-    if (!ghost) {
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
-      const r = el.getBoundingClientRect();
-      ghost = el.cloneNode(true);
-      ghost.classList.add("qb-ghost");
-      ghost.classList.remove("qsel");
-      Object.assign(ghost.style, { width: `${r.width}px`, height: `${r.height}px` });
-      start.dx = start.x - r.left;
-      start.dy = start.y - r.top;
-      document.body.append(ghost);
-    }
-    ghost.style.left = `${e.clientX - start.dx}px`;
-    ghost.style.top = `${e.clientY - start.dy}px`;
-    const under = document.elementFromPoint(e.clientX, e.clientY);
-    const t = under && (under.closest("#qb-grid [data-slot]") || under.closest("#qb-pages button[data-page]"));
-    const target = t === el ? null : t;
-    if (target !== over) {
-      if (over) over.classList.remove("drop");
-      over = target;
-      if (over) over.classList.add("drop");
-    }
-  });
-  const end = async (e, cancelled) => {
-    if (!start || e.pointerId !== start.id) return;
-    const dragged = !!ghost, t = over;
-    if (ghost) ghost.remove();
-    if (over) over.classList.remove("drop");
-    ghost = null; over = null; start = null;
-    if (cancelled) return;
-    if (!dragged) { openEditor(slot, b); return; }
-    if (!t) return;
-    leavePanel();
-    if (t.dataset.page) {
-      const p = +t.dataset.page;
-      if (p === page) return;
-      const r = await run("quick_move", { page, slot, to_page: p, to_slot: "free", copy: e.altKey });
-      if (r.ok) toast(`${e.altKey ? "Copied" : "Moved"} to ${pageName(p)}`, "ok");
-      return;
-    }
-    const to = +t.dataset.slot;
-    if (to && to !== slot) run("quick_move", { page, slot, to_page: page, to_slot: to, copy: e.altKey });
-  };
-  el.addEventListener("pointerup", (e) => end(e, false));
-  el.addEventListener("pointercancel", (e) => end(e, true));
+// a press on a place being set up: on the show surface its keys along the
+// foot, else its settings; an empty one: what to add there
+let onPick = null;
+function picked(b, slot) {
+  if (onPick && onPick(b, slot)) return;
+  if (b && b.kind === "label") openText(b); else if (b) openEditor(slot, b); else openAdd(slot);
+}
+const bare = ({ capture, ...b }) => b;
+async function resize(b, w, hgt) {
+  const whole = (v) => Math.abs(v - Math.round(v)) < 0.01;
+  if (b.at || !whole(w) || !whole(hgt)) {        // as big as it was drawn: it stands free of the grid
+    const at = b.at || (places.find((p) => p.b.id === b.id) || { r: [0, 0] }).r;
+    return run("quick_move", { page: b.page, slot: b.slot, to_page: b.page, at: [at[0], at[1], w, hgt] });
+  }
+  const r = await run("quick_set", { page: b.page, slot: b.slot, button: { ...bare(b), w, h: hgt } });
+  madeRoom(r);
+  return r;
 }
 
-// its corner dragged: how many places across and down (1 to 4); the
-// buttons in the way move over to the next free places, as from its settings
-function wireResize(grip, el, b, slot) {
-  grip.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    grab(grip, e.pointerId);
-    const grid = $("#qb-grid"), cs = getComputedStyle(grid);
-    const gap = parseFloat(cs.columnGap) || 4;
-    const lay = layoutOf(page);
-    const gr = grid.getBoundingClientRect();
-    const cellW = (gr.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - gap * (lay.cols - 1)) / lay.cols;
-    const r0 = el.getBoundingClientRect();
-    // the size it shows at (a big one with no room shows as one place)
-    const [w0, h0] = el.style.gridColumn ? spanOf(b) : [1, 1];
-    const cellH = (r0.height - gap * (h0 - 1)) / h0;
-    const maxW = Math.min(4, lay.cols - (slot - 1) % lay.cols);
-    const maxH = Math.min(4, lay.rows - Math.floor((slot - 1) / lay.cols));
-    const body = grid.parentElement, br = body.getBoundingClientRect();
-    const box = h("div.qb-sizing");
-    body.append(box);
-    let w = w0, hh = h0;
-    const draw = () => Object.assign(box.style, { left: `${r0.left - br.left}px`, top: `${r0.top - br.top}px`,
-      width: `${w * cellW + (w - 1) * gap}px`, height: `${hh * cellH + (hh - 1) * gap}px` });
-    draw();
-    const move = (ev) => {
-      w = Math.max(1, Math.min(maxW, Math.round((ev.clientX - r0.left + gap) / (cellW + gap))));
-      hh = Math.max(1, Math.min(maxH, Math.round((ev.clientY - r0.top + gap) / (cellH + gap))));
-      draw();
-    };
-    const up = async () => {
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", up);
-      grip.removeEventListener("pointercancel", up);
-      box.remove();
-      if (w === w0 && hh === h0) return;
-      leavePanel();
-      const { capture, ...keep } = b;
-      void capture;
-      const r = await run("quick_set", { page, slot, button: { ...keep, w, h: hh } });
-      if (r.ok && (r.moved || []).length) toast(`${r.moved.length} button(s) moved over to make room`);
-    };
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", up);
-    grip.addEventListener("pointercancel", up);
-  });
-}
+/** The page of buttons, for what else sets it up: carrying (qbdrag.js), Add
+ *  (qbadd.js), the show surface (surface.js). */
+export const desk = {
+  quick, editing: () => editing, locked: () => locked, page: () => page, setPage, pageName, renamePage, spanOf, tileOf, pagePic, openEditor, dockPanel, bare, resize, duplicate,
+  layout: () => layoutOf(page), slots: () => pageSlots(page), span: (b) => (b.at ? b.at.slice(2) : spanOf(b)), places: () => places, openText, pickColour, setFace, face: () => pageFace(page), snap: snapOn, setSnap,
+  // the page as it is once the desk has answered (or after a moment, when nothing changed on it)
+  next: () => new Promise((ok) => { const t = setTimeout(ok, 700); waiting.push(() => { clearTimeout(t); ok(); }); }),
+  hush: (b) => { hush = b ? sigOf(b) : ""; },
+  landed: (id, fresh) => { const b = quick().buttons.find((x) => x.id === id); desk.flash(id); if (fresh && b && b.kind === "label") openText(b, true); }, setup: (on) => setSetup(on),
+  active: () => activeIds(), adding,
+  // the pages there are (and the one that is up)
+  pages: () => { const q = quick(); return [...new Set([...pagesThere(q), 1, page])].sort((a, b) => a - b).map((p) => [p, pageName(p)]); },
+  freePage: () => { const t = pagesThere(); let p = 1; while (t.has(p)) p++; return p; },
+  // the places taken on this page, a big one's all of them
+  taken: () => {
+    const lay = layoutOf(page), out = new Set(quick().buttons.filter((b) => b.page === page).map((b) => b.slot)), at = new Set(out);
+    for (const b of quick().buttons) if (b.page === page) for (const x of (b.at ? { take: [] } : tileFit(b.slot, spanOf(b), lay.cols, lay.cols * lay.rows, (y) => at.has(y)) || { take: [] }).take) out.add(x);
+    for (const { r: [x, y, w, t], at: loose } of places) if (loose) for (let r = Math.floor(y + 0.08); r < y + t - 0.08; r++) for (let c = Math.floor(x + 0.08); c < x + w - 0.08; c++) out.add(r * lay.cols + c + 1);
+    return out;
+  },
+  mark: (slot) => { selSlot = slot; $$("#qb-grid [data-slot]").forEach((x) => x.classList.toggle("qsel", !!slot && +x.dataset.slot === slot)); },
+  // what a new or moved one says: where it went, what made room
+  placed: (r, says = "") => { if (!r || !r.ok) return; if (says) toast(says, "ok"); else madeRoom(r); },
+  flash: (id) => setTimeout(() => { const el = $(`#qb-grid [data-id="${id}"]`); if (el) { el.classList.add("landed"); setTimeout(() => el.classList.remove("landed"), 700); } }, 60),
+  remove: async (b) => {
+    const x = b.id ? b : quick().buttons.find((y) => y.page === b.page && y.slot === b.slot);
+    if (x && await clearButton(x)) toast(`“${x.label}” removed. Undo brings it back`, "ok");
+  },
+  says: (b) => [KIND_NAME[b.kind], NO_TARGET.has(b.kind) ? "" : targetText(b.target).replace(/^All(?= ·|$)/, "All lights"),
+    ONE_SHOT.has(b.kind) ? "" : b.mode === "latch" ? "a tap on, a tap off" : b.mode === "tap" ? `${b.seconds} s` : "while held"].filter(Boolean).join(" · "),
+  canGoBack: () => folderBack.length > 0,
+  back: () => { if (folderBack.length) setPage(folderBack.pop()); },
+  clearBack: () => { folderBack.length = 0; },
+  lock: (on) => { if (locked !== on) $("#qb-lock").click(); },
+  menuItems: (anchor) => moreItems(anchor, false),
+  editorOpen: () => !!panel && !panel.stays,
+  onPick: (fn) => { onPick = fn; },
+};
 
 // What a Look does to its lights, each part "leave it" until you say so:
 // brightness, colour, strobe, then up to four effects with their own knobs.
@@ -1390,7 +1560,7 @@ function lookRows(s, draw, btn, kind) {
 function fxKnobs(name, p, draw) {
   if (name.startsWith("move:")) return [h("span.qe-note", "As you saved it: change the move on Program and this button follows.")];
   if (name === "roam" || /^(shape|pix):/.test(name)) {
-    return [h("span.qe-note", `Made on the Effects tab${name === "roam" ? `, over ${(p.zones || []).length} zone(s)` : ""}${p.beats ? `, a round per ${p.beats} beat(s)` : ""}. To change it, set it up again there, then Save… → As a button.`)];
+    return [h("span.qe-note", `Made on the Effects tab${name === "roam" ? `, over ${count((p.zones || []).length, "zone")}` : ""}${p.beats ? `, a round per ${count(p.beats, "beat")}` : ""}. To change it, set it up again there, then Save… → As a button.`)];
   }
   if (name.startsWith("step:")) {
     return [pair("On the beat", pickList([[null, [[0, "Its own times"], [1, "A round a beat"], [2, "A round in 2 beats"], [4, "A round a bar"], [8, "A round in 2 bars"]]]],
@@ -1413,6 +1583,8 @@ function editButton(slot, btn, does = "") {
   if (btn) lastTouched = { id: btn.id, label: btn.label, page: btn.page, slot: btn.slot, kind: btn.kind, editing: true };
   const s = fromButton(btn);
   if (does) s.does = does;
+  // (words aren't set up like a button: they go where this one was going)
+  s.asText = async () => { close(); const r = await run("quick_place", { page, buttons: [{ slot, button: { kind: "label", label: "Title" } }] }); if (r.ok) { await desk.next(); desk.landed(r.ids[0], true); } };
   const body = h("div.qe");
   const tabsBar = h("div.seg.qe-tabs", { role: "tablist" });
   const selected = (state.snap && state.snap.selected) || [];
@@ -1433,7 +1605,7 @@ function editButton(slot, btn, does = "") {
     const look = [
       lookSection(s, slot, btn, draw),
       btn ? row("Page", pickList([[null, pageChoices()]], s.toPageOf || page, (v) => { s.toPageOf = v; draw(); }, "Page"),
-        h("span.qe-note", "Pick another page and Save: the button moves there (in Edit you can also drag it onto a page's tab).")) : null,
+        h("span.qe-note", "Pick another page and Save: the button moves there (on the Buttons page you can also drag it onto a page's tab).")) : null,
     ];
     const kids = [
       row("It is a", kindPicker(s, draw, !!btn)),
@@ -1448,7 +1620,8 @@ function editButton(slot, btn, does = "") {
         oninput: (e) => { s.note = e.target.value; } })),
     ];
     if (isLook) {
-      kids.push(row("The look", seg([["build", "Set it here", "Brightness, colour, strobe and effects, below"],
+      kids.push(btn && EDITABLE.has(btn.kind) ? h("div.qe-stage", h("span", h("b", "On the stage"), h("small", "Change its lights and values in Program, then press Update button.")),
+        h("button.btn", { type: "button", onclick: andThen(() => editInProgram(btn), () => close()) }, "Edit in Program")) : null, row("The look", seg([["build", "Set it here", "Brightness, colour, strobe and effects, below"],
         ["stage", "What's on now", "What these lights do on stage now: colours, positions, effects"],
         ["saved", "A saved look", "One of the looks on Program, Saved"]], s.from, (v) => {
         s.from = v;
@@ -1479,8 +1652,8 @@ function editButton(slot, btn, does = "") {
       const n = Math.max(8, ...quick().buttons.map((x) => x.page), page + 1);
       kids.push(row(d === "folder" ? "Opens" : "Goes to", pickList([[null, Array.from({ length: Math.min(n, quick().pages || 32) }, (_, i) => [i + 1, pageName(i + 1)])]],
         +s.toPage, (v) => { s.toPage = v; draw(); }, "Page"),
-      h("div.qe-note", d === "folder" ? "Pressed, it opens that page with a ◂ Back to this one. Name and order pages with Pages… in Edit."
-        : "Pressed, it shows that page. Name and order pages with Pages… in Edit.")));
+      h("div.qe-note", d === "folder" ? "Pressed, it opens that page with a ◂ Back to this one. Name and order pages with Pages… on the Buttons page."
+        : "Pressed, it shows that page. Name and order pages with Pages… on the Buttons page.")));
       // on the way there: this page's buttons off (the preshow), some of the
       // next page's on (the show's start)
       kids.push(row("On the way", h("div.chip-row", h("button.chip" + (s.releaseHere ? ".on" : ""), { type: "button",
@@ -1502,7 +1675,7 @@ function editButton(slot, btn, does = "") {
     if (isLook && s.from !== "saved") kids.push(...lookRows(s, draw, btn, d));
     if (d === "fader") {
       const c = s.control;
-      kids.push(row("Moves", pickList([[null, [["master", "The grand master"], ["speed", "The Speed master"], ["playback", "A playback"], ["group", "A group master"],
+      kids.push(row("Moves", pickList([[null, [["master", "The grand master"], ["speed", "The Speed master"], ["playback", "A cue list"], ["group", "A group"],
         ["lights", "Some lights"]]]], c.what,
         (v) => { s.control = { what: v, n: v === "group" ? (groups()[0] || { n: 1 }).n : 1, mode: "level" }; draw(); }, "Moves"),
         c.what === "lights" ? h("span.qe-note", "These lights' own fader: pick them under Which lights.") : null));
@@ -1516,12 +1689,12 @@ function editButton(slot, btn, does = "") {
       }
       kids.push(row("Default", slider(s.fdefault ?? faderHome(c), 0, 100, 1, (v) => { s.fdefault = v; }),
         h("span.qe-note", "Where its ↺ puts it back (or move the fader there and press its ◉).")));
-      if (c.what === "playback") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Cue list")));
+      if (c.what === "playback") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Cue list")));
       if (c.what === "group") kids.push(row("Group", groups().length ? pickList([[null, groups().map((g) => [g.n, g.name])]], c.n, (v) => { c.n = v; draw(); }, "Group")
         : h("div.qe-note", "No groups yet - make one from a selection (Group).")));
     }
     if (d === "several") kids.push(row("One after the other", stepEditor(s.steps, { self: btn ? btn.id : "" })));
-    if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Playback " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
+    if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
     if (BASE_KINDS.has(d)) {
       kids.push(row("Going off", seg([[false, "Only itself"], [true, "Its colour buttons too",
         "A base look (the show's default): turning it off also turns off the colour buttons on its lights"]], s.base,
@@ -1621,23 +1794,9 @@ function editButton(slot, btn, does = "") {
     body,
     dirty: () => JSON.stringify(toButton(s)) !== was,
     foot: [
-      btn ? h("button.btn.danger", { onclick: async () => { await run("quick_set", { page, slot, clear: true }); close(); } }, "Clear") : null,
-      btn ? h("button.btn", { title: "Copy this button to the next empty slot", onclick: async () => {
-        const taken = new Set(quick().buttons.filter((b) => b.page === page).map((b) => b.slot));
-        let to = 1;
-        while (taken.has(to) && to <= pageSlots(page)) to++;
-        if (to > pageSlots(page)) { toast("This page is full", "bad"); return; }
-        await run("quick_move", { page, slot, to_slot: to, copy: true });
-        close();
-      } }, "Duplicate") : null,
-      btn && EDITABLE.has(btn.kind) ? h("button.btn", { title: "Its lights and values go into the programmer: change them on stage, then press Update button there",
-        onclick: async () => {
-          const r = await run("quick_edit", { id: btn.id }, { toast: true });
-          if (!r.ok) return;
-          close();
-          if (document.documentElement.dataset.window) setSetup(false);
-          emit("openprogrammer");
-        } }, "Open in the programmer") : null,
+      btn ? h("button.btn.icon", { "aria-label": "More for this button", "aria-haspopup": "menu", title: "Duplicate, clear", onclick: (e) => menu(e.currentTarget, [
+        { label: "Duplicate", hint: "a copy in the next empty place", run: andThen(async () => (await duplicate(btn)).ok, close) },
+        { label: "Clear", danger: true, run: andThen(() => clearButton(btn), close) }]) }, "⋯") : null,
       btn ? tryIt(btn, save) : null,
       h("span.grow"),
       h("button.btn", { onclick: () => close() }, "Cancel"),
@@ -1650,7 +1809,7 @@ function editButton(slot, btn, does = "") {
 // now (saved first), and stops when let go - see it before closing
 function tryIt(btn, save) {
   let down = false;
-  const el = h("button.btn.qe-try", { title: "Hold to try it on the rig (it saves first)" }, "▶ Try it (hold)");
+  const el = h("button.btn.qe-try", { title: "Hold to try it on the rig (it saves first)" }, icon("play"), "Try it (hold)");
   el.addEventListener("pointerdown", async (e) => {
     e.preventDefault();
     if (down) return;
@@ -1688,7 +1847,7 @@ export async function learnMidi(btn, input, note, set, kind = "note") {
   const desk = st.enabled && st.open;
   if (!desk && !webMidiOn() && webMidiSupported()) await setWebMidi(true);   // a controller on this device
   if (!desk && !webMidiOn()) {
-    note.textContent = st.enabled ? `${st.error || "No MIDI device found"} - plug one in, then pick it in Settings.`
+    note.textContent = st.enabled ? `${st.error || "No MIDI device found"} - plug one in, then pick it in Connect → MIDI controllers.`
       : "MIDI is off on this desk (MIDI_ENABLED in .env), and this browser has no MIDI.";
     note.classList.add("warn");
     return;
@@ -1718,6 +1877,42 @@ export async function learnMidi(btn, input, note, set, kind = "note") {
   }
   btn.textContent = "Learn";
   btn.classList.remove("on");
+}
+
+// A colour for a button, picked from the foot of the show surface
+function pickColour(anchor, now, set) {
+  const close = menu(anchor, [{ head: "Colour" }]), box = $$(".menu").pop();
+  if (!box) return;
+  const bottom = innerHeight - anchor.getBoundingClientRect().top + 6;
+  box.classList.add("qc-pick");
+  box.append(swatches(TINTS, now, (c) => { close(); set(c); }, { none: "Its own colour" }));
+  Object.assign(box.style, { top: "auto", bottom: `${bottom}px` });
+}
+
+// Words on the page: what they say, how big, where they stand, what is
+// behind them.  `fresh`: just put down.
+function openText(b, fresh = false) {
+  const s = { label: b.label, text: b.text || "m", align: b.align || "", tint: b.tint || null, fill: b.fill === "solid" ? "solid" : "outline", sits: b.sits === "side" ? "side" : "above" };
+  const made = () => ({ kind: "label", label: s.label.trim() || "Title", ...(s.text !== "m" ? { text: s.text } : {}), ...(s.align ? { align: s.align } : {}), ...(s.tint ? { tint: s.tint } : {}),
+    ...(s.fill === "solid" ? { fill: "solid" } : {}), ...(s.sits === "side" ? { sits: "side" } : {}), ...(b.at ? { at: b.at } : {}), ...(!b.at && b.w > 1 ? { w: b.w } : {}), ...(!b.at && b.h > 1 ? { h: b.h } : {}) });
+  const words = h("textarea.qt-words", { rows: 3, maxlength: 160, "aria-label": "The words", placeholder: "e.g. Drops, Band 2 on at 21:30…", oninput: () => { s.label = words.value; show(); } });
+  words.value = s.label;
+  const pic = h("div.qt-pic"), body = h("div.qe.qt"), show = () => pic.replaceChildren(tileOf(made()));
+  const draw = () => {
+    show();
+    body.replaceChildren(pic, words,
+      row("Size", seg([["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Extra large"]], s.text, (v) => { s.text = v; draw(); })),
+      row("Lined up", seg([["left", "Left"], ["center", "Middle"], ["right", "Right"]], s.align || "left", (v) => { s.align = v; draw(); })),
+      row("Colour", swatches(TINTS, s.tint, (c) => { s.tint = c; draw(); }, { none: "Plain" })),
+      row("Behind the words", seg([["outline", "Nothing"], ["solid", "Solid colour"]], s.fill, (v) => { s.fill = v; draw(); })),
+      row("It is", seg([["above", "A title or a note"], ["side", "The name of a row", "Stands at the start of its row, with a line in its colour"]], s.sits, (v) => { s.sits = v; draw(); })));
+  };
+  draw();
+  const close = modal({ title: fresh ? "New text" : "Text", body, foot: [
+    h("button.btn.danger", { onclick: () => { close(); desk.remove(b); } }, "Remove"), h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
+    h("button.btn.primary", { onclick: async () => { if ((await run("quick_set", { page: b.page, slot: b.slot, button: made() })).ok) close(); } }, "Save")] });
+  words.focus();
+  if (fresh) words.select();
 }
 
 // A button's keyboard key: press plays it, and for a hold button letting
@@ -1770,6 +1965,7 @@ export function initQuickButtons() {
     setSetup(true, !trying);
   });
   on("page", (f) => { if (f.edit !== setup || trying) setSetup(f.edit); });
+  $("#qb-add").addEventListener("click", () => openAdd());
   $("#qb-layout").addEventListener("click", editLayout);
   $("#qb-pages-btn").addEventListener("click", editPages);
   $("#qb-more").addEventListener("click", (e) => moreMenu(e.currentTarget));
@@ -1785,19 +1981,14 @@ export function initQuickButtons() {
     const fxOnly = patch().length && patch().every((x) => (x.map || []).some((r) => r.startsWith("fx_") || r.startsWith("laser_") || r === "fog"));
     await run(fxOnly ? "quick_fx_defaults" : "quick_defaults", { page }, { toast: true });
   });
-  // Live: the desk on the whole monitor (the browser's full screen; Esc leaves)
-  const full = $("#qb-full");
-  full.addEventListener("click", () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-  });
-  document.addEventListener("fullscreenchange", () => {
-    const on = !!document.fullscreenElement;
-    full.classList.toggle("on", on);
-    full.title = on ? "Leave full screen (Esc)" : "The desk on the whole monitor (Esc to leave)";
-  });
+  initSurface();                             // full screen: the page for a touch screen (surface.js)
+  on("qbpage", () => refreshAdd());
   $("#qb-quant").addEventListener("change", (e) => run("quick_quant", { beats: +e.target.value }, { toast: true }));
   on("snapshot", () => render());
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(layFree).observe($("#qb-grid"));
+  on("qbsnap", () => { $("#qb-snap").classList.toggle("on", snapOn()); $("#qb-snap").setAttribute("aria-pressed", String(snapOn())); });
+  $("#qb-snap").addEventListener("click", () => setSnap(!snapOn()));
+  setSnap(snapOn());
   on("lite", () => {
     const active = activeIds();
     const waiting = pendingIds();

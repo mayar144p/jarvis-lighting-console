@@ -1,5 +1,5 @@
-// Haze on a Stream Deck: keys and dials send OSC to the desk (Settings ->
-// MIDI & OSC -> OSC in, port 8000 by default).  No packages: the Stream
+// Haze on a Stream Deck: keys and dials send OSC to the desk (Connect ->
+// Stream Deck and OSC -> Listen for OSC, port 8000 by default).  No packages: the Stream
 // Deck app talks to plugins over a WebSocket, and this file carries the
 // small client it needs, plus the OSC encoder.
 "use strict";

@@ -6,7 +6,7 @@
 //    are, beams or washes, how bright, the movement - built on this rig.
 import { selected } from "./store.js";
 import { run } from "./actions.js";
-import { h, modal, toast } from "./ui.js";
+import { count, h, modal, toast } from "./ui.js";
 
 const hex2 = (n) => n.toString(16).padStart(2, "0");
 const toHex = ([r, g, b]) => `#${hex2(r)}${hex2(g)}${hex2(b)}`;
@@ -77,7 +77,7 @@ async function spread(colours) {
     await run("set_colour", { hex: colours[i].hex }, { silentError: true });
   }
   await run("select_heads", { heads: sel }, { silentError: true });
-  toast(`${colours.length} colours spread across ${sel.length} light(s)`, "ok");
+  toast(`${colours.length} colours spread across ${count(sel.length, "light")}`, "ok");
 }
 
 export function openPhotoLook() {
@@ -88,25 +88,26 @@ export function openPhotoLook() {
     let px;
     try { px = await pixels(f); } catch (e) { toast("Couldn't read that picture", "bad"); return; }
     const cols = mainColours(px.data);
-    const sw = cols.map((c) => h("button.photo-sw", { style: { background: c.hex }, title: `${c.hex} · ${c.share}% of the light in the photo: put it on the selected lights`,
+    const sw = cols.map((c) => h("button.photo-sw", { style: { background: c.hex, flexGrow: Math.max(8, c.share) }, title: `${c.hex} · ${c.share}% of the light in the photo: put it on the selected lights`,
       onclick: () => (selected().length ? run("set_colour", { hex: c.hex }, { toast: true }) : toast("Select the lights first", "bad")) }, h("span", `${c.share}%`)));
-    const ai = h("button.btn", { onclick: async () => {
+    const ai = h("button.btn.primary", { onclick: async () => {
       close();
       const m = await import("./copilot.js");
       const went = await m.askWithPhoto(f, LOOK_ASK);
       if (went === "blind") toast("The AI answering now can't see pictures: choose one that does in Settings → AI.", "bad");
       else if (!went) toast("Copying the whole look needs an AI that sees (Settings → AI). The colours above work without one.", "bad");
-    } }, "Ask the AI to copy the whole look");
+    } }, "Copy the whole look");
     const close = modal({
       title: "Make it look like this", wide: true,
       body: h("div.photo-look",
-        h("img.photo-prev", { src: px.url, alt: "the photo" }),
+        h("img.photo-prev", { src: px.url, alt: "Your photo" }),
         h("div",
-          h("p", cols.length ? "The photo's main colours (the share of its light). Click one to put it on the selected lights:" : "No coloured light found in this photo."),
-          h("div.photo-sws", ...sw),
-          cols.length > 1 ? h("button.btn.primary", { onclick: () => spread(cols) }, "Spread them across the selected lights") : null,
-          h("p.muted.small", "Then Save… keeps it as a button or a cue. For the whole look (where each colour is, beams or washes, movement), the AI can read the photo:"),
-          ai)),
+          h("section", h("h3", cols.length ? "Its colours" : "No coloured light found in this photo"),
+            cols.length ? h("div.photo-sws", ...sw) : null,
+            cols.length ? h("p.quiet", "The wider, the more of it in the photo. Click one to put it on the selected lights.") : null,
+            cols.length > 1 ? h("button.btn", { onclick: () => spread(cols) }, "Spread them over the selected lights") : null),
+          h("section", h("h3", "The whole look"),
+            h("p.quiet", "The AI reads where each colour is, beams or washes, and the movement, and builds it with your lights."), ai))),
       foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")],
       onClose: () => URL.revokeObjectURL(px.url),
     });

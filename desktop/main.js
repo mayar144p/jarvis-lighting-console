@@ -3,7 +3,7 @@
 // Nothing is rewritten: this starts the same Python engine, hidden, on a
 // free port that only this computer can reach, with a private key shared
 // at start-up, and shows the same screens in the app's own windows - one
-// per monitor in Show mode.  Closing the app stops the engine cleanly.
+// per monitor (HAZE -> Screens).  Closing the app stops the engine cleanly.
 //
 //   cd desktop && npm install && npm start      (or run-desktop.bat / .sh)
 "use strict";
@@ -140,7 +140,7 @@ function userFolders() {
   return Object.fromEntries(Object.entries(want).filter(([k]) => !process.env[k]));
 }
 
-// Phones and tablets (Desk -> Phones and tablets): off, the engine answers
+// Phones and tablets (HAZE -> Phones and other computers): off, the engine answers
 // this computer only, on a new free port each time, with a private key.  On,
 // it answers the network on a fixed port, and the key is a short pairing
 // code the operator types on the phone once.
@@ -270,7 +270,7 @@ async function startEngine() {
       // this app's version, and that it's the installed one: the desk checks
       // whether a newer Haze is out (app/updates.py)
       HAZE_VERSION: app.getVersion(), HAZE_PACKED: PACKED ? "1" : "",
-      // the report relay this installer was built with (Help -> Report a
+      // the report relay this installer was built with (HAZE -> Report a
       // bug: Send report, no GitHub account); a desk's own .env still wins
       HAZE_REPORT_RELAY: relayBuiltIn().url, HAZE_REPORT_RELAY_KEY: relayBuiltIn().key },
   });
@@ -317,7 +317,7 @@ function onScreen(b) {
     b.x < d.x + d.width && b.x + b.width > d.x && b.y < d.y + d.height && b.y + b.height > d.y);
 }
 
-// where a window goes the first time in Show mode: the 3D on the second
+// where a window goes the first time: the 3D on the second
 // monitor (full screen), playbacks on the third, the programmer on the first
 function defaultPlace(part) {
   const ds = screen.getAllDisplays();
@@ -345,6 +345,7 @@ function openPart(part) {
   win.loadURL(base + (PARTS[part].q ? `?window=${PARTS[part].q}` : ""));
   win.once("ready-to-show", () => {
     if (place.full) win.setFullScreen(true);
+    else if (place.max) win.maximize();
     // a window opened from the desk comes to the front, not behind it
     if (part === "stage" && saved._stageOnTop) win.setAlwaysOnTop(true, "floating");
     win.show();
@@ -356,13 +357,15 @@ function openPart(part) {
   win.webContents.on("did-finish-load", tellState);
   const remember = () => {
     if (win.isDestroyed()) return;
-    saved[part] = { bounds: win.isFullScreen() || win.isMaximized() ? win.getNormalBounds() : win.getBounds(), full: win.isFullScreen() };
+    saved[part] = { bounds: win.isFullScreen() || win.isMaximized() ? win.getNormalBounds() : win.getBounds(), full: win.isFullScreen(), max: win.isMaximized() };
     saveState();
   };
   win.on("moved", remember);
   win.on("resized", remember);
   win.on("enter-full-screen", remember);
   win.on("leave-full-screen", remember);
+  win.on("maximize", remember);
+  win.on("unmaximize", remember);
   win.on("close", (e) => {
     remember();
     // the last window closes the desk: ask, so a stray click can't end a show
@@ -388,7 +391,7 @@ const pageUp = new WeakSet();
 const asks = new Map();
 let askNo = 0;
 ipcMain.on("desk:ready", (e) => pageUp.add(e.sender));
-// Show menu -> Save everything to a file: the operator picks where (a USB
+// The show's name -> Bring in, send out -> Save everything to a file: the operator picks where (a USB
 // stick, another drive) - not straight into Downloads like other saves
 ipcMain.handle("desk:saveAs", async (e, name, bytes) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -486,7 +489,7 @@ function guard(wc) {
 // On a touch screen a swipe in from an edge leaves the show: Task View (left),
 // the notifications (right), the taskbar (bottom).  The sure way to stop it
 // on Windows 10 and 11 is the "Allow Edge swipe" policy off, as kiosks do:
-// Desk menu -> Lock touch swipes on this computer (asks for admin once,
+// HAZE -> Windows and touch -> Lock touch swipes on this computer (asks for admin once,
 // starts after signing back in; Unlock puts it back).  (Windows' per-window
 // "no edge gestures while full screen" switch only works set from inside
 // the app's own process, and Microsoft lists it for Windows 8 / 10 only.)
@@ -502,7 +505,7 @@ const EDGE_KEY = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\EdgeUI";
 // administrator needed; starts after signing back in)
 const FINGERS_KEY = "HKCU\\Control Panel\\Desktop";
 // ---- full screen = every Windows touch gesture locked ---------------------
-// While a desk window is full screen (the buttons page, a Show mode screen)
+// While a desk window is full screen (the buttons page, or HAZE -> Screens)
 // Windows' touch gestures are locked, and back as they were when it leaves:
 //  - edge swipes: the window's own "no edge gestures while full screen"
 //    switch (System.EdgeGesture.DisableTouchWhenFullscreen).  Windows only
@@ -515,8 +518,8 @@ const FINGERS_KEY = "HKCU\\Control Panel\\Desktop";
 //    screen and put back exactly as they were after (at the next start if
 //    the app stopped while full screen).  No administrator needed.
 // What Windows took is written to touchlock.log in the app's data folder.
-// The whole-computer lock (Desk menu, admin once) stays the sure way.
-const gestureLock = () => saved._gestureLock !== false;   // (Desk menu: on by default)
+// The whole-computer lock (Settings -> Screen & 3D, admin once) stays the sure way.
+const gestureLock = () => saved._gestureLock !== false;   // (Settings: on by default)
 let ffi;                                       // undefined: not loaded yet; null: none here
 function winApi() {
   if (ffi !== undefined) return ffi;
@@ -677,7 +680,7 @@ async function machineSwipes(lock) {
     title: "Lock touch swipes on this computer",
     message: "Turn off Windows' touch gestures on this computer?",
     detail: "No more Task View, notifications or taskbar from a swipe in from an edge, and no app switching or "
-      + "desktop from three or four fingers - for every app, until you unlock it here. "
+      + "desktop from three or four fingers - for every app, until you change it back here. "
       + "Windows asks for an administrator's OK once (for the edge swipes), and it starts after you sign out "
       + "and back in (or restart).",
     buttons: ["Cancel", "Lock swipes"], primary: 1, cancel: 0,
@@ -715,54 +718,110 @@ async function machineSwipes(lock) {
   menu();
 }
 
-function showMode() {
-  for (const part of ["stage", "desk", "playbacks"]) openPart(part);
-  const all = open.get("main");
-  if (all) { reopen.delete("main"); quitting = true; all.close(); quitting = false; }
+// HAZE -> Screens: which part of the desk each monitor shows (drawn by the
+// page, web/app/screens.js).  A part has one window; a monitor shows one part,
+// or nothing (free for other programs).  The 3D can also float: a window of
+// its own in front of the desk, on the same monitor.
+const displays = () => screen.getAllDisplays().slice().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+function displayOf(win) {
+  const b = win.getBounds(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const far = (d) => Math.hypot(Math.max(d.bounds.x - x, 0, x - d.bounds.x - d.bounds.width), Math.max(d.bounds.y - y, 0, y - d.bounds.y - d.bounds.height));
+  return displays().sort((a, c) => far(a) - far(c))[0];
 }
-function oneWindow() {
-  openPart("main");
-  for (const part of ["stage", "desk", "playbacks"]) {
+function screensState() {
+  const primary = screen.getPrimaryDisplay().id, on = {};
+  for (const part of ["main", "desk", "playbacks", "stage"]) {
     const w = open.get(part);
-    if (w) { reopen.delete(part); quitting = true; w.close(); quitting = false; }
+    if (w && !w.isDestroyed()) (on[displayOf(w).id] = on[displayOf(w).id] || []).push(part);
+  }
+  const wins = [...open.entries()].filter(([part]) => !(part === "stage" && saved._stageOnTop));
+  return { fill: wins.some(([, w]) => w.isFullScreen()), float: open.has("stage") && !!saved._stageOnTop,
+    screens: displays().map((d, i) => ({ id: d.id, n: i + 1, name: d.label || "", primary: d.id === primary, touch: d.touchSupport === "available",
+      x: d.bounds.x, y: d.bounds.y, w: d.bounds.width, h: d.bounds.height, scale: d.scaleFactor,
+      part: (on[d.id] || []).find((q) => !(q === "stage" && saved._stageOnTop)) || null })) };
+}
+const later = (ms) => new Promise((r) => setTimeout(r, ms));
+async function placeOn(win, d, full) {
+  if (win.isFullScreen()) { win.setFullScreen(false); await later(250); }
+  if (win.isMaximized()) { win.unmaximize(); await later(60); }
+  const a = d.workArea;
+  win.setBounds({ x: a.x + 40, y: a.y + 40, width: Math.max(1024, Math.min(1440, a.width - 80)), height: Math.max(600, Math.min(900, a.height - 80)) });
+  if (full) win.setFullScreen(true); else win.maximize();
+}
+// want: {screens: {monitor id: part or null}, float, fill}
+async function setScreens(from, want) {
+  const all = displays(), put = new Map();
+  for (const d of all) {
+    const part = (want.screens || {})[d.id];
+    if (PARTS[part] && !put.has(part)) put.set(part, d);
+  }
+  // (one monitor always keeps the controls)
+  if (!["main", "desk", "playbacks"].some((q) => put.has(q))) return false;
+  const float = !!want.float && !put.has("stage");
+  saved._stageOnTop = float;
+  for (const [part, d] of put) {
+    let w = open.get(part);
+    if (!w) {
+      const a = d.workArea;
+      saved[part] = { bounds: { x: a.x + 40, y: a.y + 40, width: Math.min(1440, a.width - 80), height: Math.min(900, a.height - 80) }, full: !!want.fill, max: !want.fill };
+      w = openPart(part);
+    } else {
+      if (part === "stage") w.setAlwaysOnTop(false);
+      if (displayOf(w).id !== d.id || w.isFullScreen() !== !!want.fill) await placeOn(w, d, !!want.fill);
+    }
+  }
+  if (float) {
+    const w = open.get("stage");
+    if (w) { if (w.isFullScreen()) w.setFullScreen(false); w.setAlwaysOnTop(true, "floating"); }
+    else {
+      const a = displayOf(from && !from.isDestroyed() ? from : [...open.values()][0]).workArea, wide = Math.max(1024, Math.round(a.width * 0.45));
+      saved.stage = { bounds: { x: a.x + a.width - wide - 40, y: a.y + 80, width: wide, height: Math.max(600, Math.round(wide * 0.6)) }, full: false };
+      openPart("stage");
+    }
+  }
+  for (const [part, w] of [...open]) {
+    if (put.has(part) || (part === "stage" && float)) continue;
+    reopen.delete(part); quitting = true; w.close(); quitting = false;
+  }
+  saveState();
+  menu();
+  return true;
+}
+// a big number on each monitor for a moment: which is which
+function numberScreens() {
+  for (const [i, d] of displays().entries()) {
+    const w = new BrowserWindow({ x: Math.round(d.bounds.x + d.bounds.width / 2 - 150), y: Math.round(d.bounds.y + d.bounds.height / 2 - 150), width: 300, height: 300,
+      frame: false, resizable: false, focusable: false, skipTaskbar: true, show: false, alwaysOnTop: true, backgroundColor: "#0f1011", webPreferences: { sandbox: true } });
+    w.setAlwaysOnTop(true, "screen-saver");
+    w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(`<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0f1011;color:#f2ede1;font:600 190px 'Segoe UI',system-ui,sans-serif">${i + 1}</body>`));
+    w.once("ready-to-show", () => w.showInactive());
+    setTimeout(() => { if (!w.isDestroyed()) w.destroy(); }, 2500);
   }
 }
+ipcMain.handle("screens:get", () => screensState());
+ipcMain.handle("screens:set", (e, want) => setScreens(BrowserWindow.fromWebContents(e.sender), want || {}));
+ipcMain.on("screens:number", () => numberScreens());
 
-// The Desk menu: the windows, Show mode, the touch locks, closing.  The
-// same items are in the desk's own top bar (its logo opens them: the
-// windows have no system title bar or menu bar) and in the app menu, which
-// keeps their keyboard shortcuts.
-function stageOnTop(on) {
-  saved._stageOnTop = !!on;
-  saveState();
-  const w = open.get("stage");
-  if (w && !w.isDestroyed()) w.setAlwaysOnTop(!!on, "floating");
-}
+// Windows' own swipes (Settings -> Screen & 3D): left alone, off while a desk
+// window is full screen, or off on this computer altogether
+ipcMain.handle("swipes:get", () => (process.platform !== "win32" ? null : machineSwipesOff() ? "never" : gestureLock() ? "full" : "windows"));
+ipcMain.handle("swipes:set", async (_e, how) => {
+  if (process.platform !== "win32") return;
+  if ((how === "never") !== machineSwipesOff()) await machineSwipes(how === "never");
+  if (how !== "never") setGestureLock(how === "full");
+});
+
+// The app's own items: they are in the desk's HAZE menu, top left (the
+// windows have no system title bar or menu bar), and in the app menu ("Desk").
 function deskItems() {
   return [
-    { id: "show", label: "Show mode (a window per monitor)", accelerator: "CmdOrCtrl+Shift+S", click: showMode },
-    { id: "one", label: "Everything in one window", accelerator: "CmdOrCtrl+Shift+A", click: oneWindow },
-    { type: "separator" },
-    { id: "stage", label: "3D view (its own window)", click: () => openPart("stage") },
-    { id: "ontop", label: "Keep the 3D view on top", type: "checkbox", checked: !!saved._stageOnTop,
-      click: (item) => stageOnTop(item ? item.checked : !saved._stageOnTop) },
-    { id: "desk", label: "Programmer and fixtures", click: () => openPart("desk") },
-    { id: "playbacks", label: "Playbacks and buttons", click: () => openPart("playbacks") },
-    { type: "separator" },
-    { id: "phones", label: "Other computers, phones and tablets…", click: phonesDialog },
-    ...(process.platform === "win32" ? [
-      { type: "separator" },
-      { id: "gestures", label: "Lock every touch gesture while full screen", type: "checkbox", checked: gestureLock(),
-        click: (item) => setGestureLock(item ? item.checked : !gestureLock()) },
-      machineSwipesOff()
-        ? { id: "swipes", label: "Unlock touch swipes on this computer…", click: () => machineSwipes(false) }
-        : { id: "swipes", label: "Lock touch swipes on this computer…", click: () => machineSwipes(true) },
-    ] : []),
+    { id: "screens", label: "Screens…", click: () => showInDesk(BrowserWindow.getFocusedWindow(), "screens") },
+    { id: "phones", label: "Phones and other computers…", click: () => showInDesk(BrowserWindow.getFocusedWindow(), "others") },
     { type: "separator" },
     { id: "quit", label: "Close Haze", accelerator: "CmdOrCtrl+Q", click: async () => { if (await confirmQuit(BrowserWindow.getFocusedWindow())) app.quit(); } },
   ];
 }
-// the page's own window controls and Desk menu (preload.js)
+// the page's own window controls and HAZE menu (preload.js)
 ipcMain.on("win:do", (e, what) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   if (!win || win.isDestroyed()) return;
@@ -775,6 +834,7 @@ ipcMain.handle("win:menu", () => deskItems().map((x) => (x.type === "separator" 
   : { id: x.id, label: x.label, checked: x.type === "checkbox" ? !!x.checked : undefined,
     keys: x.accelerator ? x.accelerator.replace("CmdOrCtrl", process.platform === "darwin" ? "Cmd" : "Ctrl") : "" })));
 ipcMain.on("win:run", (_e, id) => {
+  if (id === "stage") { openPart("stage"); return; }      // the desk's own 3D view key
   const item = deskItems().find((x) => x.id === id);
   if (item && item.click) Promise.resolve(item.click(null)).then(() => menu()).catch(() => {});
 });
@@ -828,58 +888,40 @@ async function restartEngine() {
   for (const [part, w] of open) { pageUp.delete(w.webContents); w.loadURL(base + (PARTS[part].q ? `?window=${PARTS[part].q}` : "")); }
 }
 
-async function phonesDialog() {
-  const win = BrowserWindow.getFocusedWindow();
-  const d = desk();
-  if (!d.remotes) {
-    const r = await ask(win, {
-      title: "Other computers, phones and tablets", type: "question", buttons: ["Allow phones and tablets", "Cancel"], primary: 0, cancel: 1,
-      message: "Use this desk from another computer, a phone or a tablet?",
-      detail: "The desk then answers on this computer's network, locked with a pairing code you type there once. "
-        + "Another computer gets the whole desk - patch, program, the 3D - working on this computer's show; a phone can have just the faders. "
-        + "It must be on the same network as this computer, or joined to it by Tailscale (for another town or country).",
-    });
-    if (r !== 0) return;
-    Object.assign(d, { remotes: true, code: newCode() });
-    saveState();
-    await restartEngine();
-  }
-  const port = Number(new URL(base).port);
-  const addrs = lanAddresses();
-  const fwOk = firewallHasRule(port);
-  const where = (a) => `  http://${a}:${port}` + (isTailscale(a) ? "   (Tailscale: from anywhere)"
-    : isVpn(a) ? "   (a VPN on this computer, e.g. Radmin: only from that VPN - not a phone on the Wi-Fi)" : "");
-  const buttons = ["OK", "New code", "Stop allowing others", "Show the QR code for phones"];
-  if (!fwOk) buttons.push("Let it through Windows Firewall");
-  const r = await ask(win, {
-    title: "Other computers, phones and tablets", type: "info", buttons, primary: addrs.length ? 3 : 0, cancel: 0, danger: 2,
-    message: `Pairing code: ${showCode(d.code)}`,
-    detail: (addrs.length ? `On the other computer, phone or tablet, open:\n${addrs.map(where).join("\n")}\nthen type the code. A computer gets the whole desk.`
-      + `\n\nA phone or tablet as a remote (buttons, cues, timeline, blackout):\n  http://${addrs[0]}:${port}/remote.html`
-      + "\nor press \"Show the QR code for phones\": the phone scans it and opens the remote, signed in - nothing to type."
-      : "This computer isn't on a network right now. Connect it to the same Wi-Fi as the other device.")
-      + (fwOk ? "" : "\n\nIf the page doesn't load on the other device, Windows Firewall is blocking it: press \"Let it through Windows Firewall\" (Windows asks for permission once).")
-      + "\n\n\"New code\" signs every other device out.",
-  });
-  if (r === 1) { d.code = newCode(); saveState(); await restartEngine(); return phonesDialog(); }
-  if (r === 2) { d.remotes = false; saveState(); await restartEngine(); }
-  if (r === 3) {
-    // the big QR in the desk page: a phone scans it and opens the remote signed in
-    const to = (win && !win.isDestroyed() ? win : null) || open.get("main") || [...open.values()][0];
-    if (to && !to.isDestroyed()) { to.show(); to.focus(); to.webContents.send("desk:do", "phoneqr"); }
-    return;
-  }
-  if (r === 4) {
-    const ok = firewallAllow(port);
-    await ask(win, {
-      title: "Windows Firewall", type: ok ? "info" : "warning", buttons: ["OK"],
-      message: ok ? "Windows Firewall now lets the desk in" : "Windows Firewall wasn't changed",
-      detail: ok ? `From this network and Tailscale only, on port ${port}. Load the page on the other device again.`
-        : "The permission was declined, or Windows refused. In Windows Security → Firewall → Allow an app, allow Haze (and Python) on private and public networks.",
-    });
-    return phonesDialog();
-  }
+// HAZE -> Phones and other computers: a window of the desk page
+// (web/app/remotepanel.js), which asks for and changes this through
+// preload.js.  Letting others in, stopping it and a new code start the engine
+// again (the address and the key change), and the pages with it: the window
+// comes back by itself on the page that asked.
+function othersState() {
+  const d = desk(), port = Number(new URL(base).port);
+  return { on: !!d.remotes, code: d.remotes ? d.code : "", port, firewall: d.remotes ? firewallHasRule(port) : true,
+    addresses: lanAddresses().map((a) => ({ address: a, tailscale: isTailscale(a), vpn: isVpn(a) })) };
 }
+// one of the desk page's own windows, shown where the operator is (the 3D's
+// window has none of them: the desk's window then)
+async function showInDesk(win, what) {
+  const not3d = [...open].filter(([part]) => part !== "stage").map(([, w]) => w);
+  win = [not3d.includes(win) ? win : null, ...not3d, ...open.values()].find((w) => w && !w.isDestroyed());
+  if (!win || !(await waitForPage(win.webContents, 20000))) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.webContents.send("desk:do", what);
+}
+ipcMain.handle("others:get", () => othersState());
+ipcMain.handle("others:do", async (e, what) => {
+  const win = BrowserWindow.fromWebContents(e.sender), d = desk();
+  if (what === "firewall") return firewallAllow(Number(new URL(base).port));
+  if (what === "on") Object.assign(d, { remotes: true, code: d.code || newCode() });
+  else if (what === "code") d.code = newCode();
+  else if (what === "off") Object.assign(d, { remotes: false, code: "" });
+  else return false;
+  saveState();
+  await restartEngine();
+  await showInDesk(win, "others");
+  return true;
+});
 
 // ------------------------------------------------------------------- NDI
 // Video over the network, in and out (ndi.js): a source (OBS, Resolume, a

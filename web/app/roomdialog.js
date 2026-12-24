@@ -7,7 +7,7 @@
 import { act, post } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, toast } from "./ui.js";
+import { count, h, toast } from "./ui.js";
 import { sheet } from "./arrangepanel.js";
 import { needs3d } from "./view3d.js";
 import { finishPicker } from "./finishes.js";
@@ -146,7 +146,7 @@ export function openRoomDialog(start = "template") {
       }
       kindF.hidden = !layout.checked;
       note.textContent = layout.checked
-        ? (lights ? `Replaces the rigging, objects and zones; your ${lights} light(s) hang on the new trusses by themselves.` : "Replaces the rigging, objects and zones with a starter layout that fits this shape.")
+        ? (lights ? `Replaces the rigging, objects and zones; your ${count(lights, "light")} hang on the new trusses by themselves.` : "Replaces the rigging, objects and zones with a starter layout that fits this shape.")
         : "Only the walls change: rigging and objects you have are moved inside, with the lights on them.";
       draw();
     };

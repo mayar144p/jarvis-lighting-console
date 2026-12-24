@@ -1127,7 +1127,7 @@ def _motion_table(conn) -> None:
 
 def get_motion(db_path: Path, manufacturer: str, model: str) -> dict | None:
     """A fixture model's measured movement: seconds for a full pan and a
-    full tilt at top speed (Settings calibration), or None."""
+    full tilt at top speed (right-click the light -> Movement -> Calibrate movement speed…), or None."""
     with db(db_path) as conn:
         _motion_table(conn)
         row = conn.execute("SELECT pan_s, tilt_s FROM motion WHERE manufacturer = ?"

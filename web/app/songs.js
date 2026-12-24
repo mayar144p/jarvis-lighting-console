@@ -4,6 +4,7 @@
 // CDJs and starts by itself, in step with the deck.
 import { state } from "./store.js";
 import { run } from "./actions.js";
+import { icon } from "./icons.js";
 import { h, menu, modal, promptBox, confirmBox, toast } from "./ui.js";
 import { openAuto } from "./runsby.js";
 import { post, token } from "./api.js";
@@ -39,9 +40,10 @@ export function songsCard() {
     h("button", { type: "button", dataset: { k }, onclick: () => act("song_follow", { state: null, between: k }) }, label)));
   const problem = h("p.small.warn");
   const list = h("div.ra-songs");
+  const fromUsb = () => import("./rekordbox.js").then((m) => m.openRekordboxImport((l) => { latest = l && l.songs ? l : null; key = ""; if (!el.isConnected) openSongs(); draw(); }));
   const more = h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
     { label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: () => keepAsSong().then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } }) },
-    { label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: () => import("./rekordbox.js").then((m) => m.openRekordboxImport((l) => { latest = l && l.songs ? l : null; key = ""; openSongs(); draw(); })) },
+    { label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: fromUsb },
     songs().songs.length ? "-" : null,
     songs().songs.length ? { label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows } : null,
   ].filter(Boolean)) }, "Add songs ▾");
@@ -57,7 +59,7 @@ export function songsCard() {
     // (the track on the master deck now, not tied yet: one tap ties it)
     const tie = s.deck && !here && String(s.deck) !== String(x.track);
     return h("div.ra-song" + (here || cur ? ".on" : ""),
-      h("button.btn.icon", { type: "button", "aria-label": `Play ${x.name}`, title: "Play its show", onclick: () => act("song_load", { id: x.id, play: true }, { toast: true }) }, "▶"),
+      h("button.btn.icon", { type: "button", "aria-label": `Play ${x.name}`, title: "Play its show", onclick: () => act("song_load", { id: x.id, play: true }, { toast: true }) }, icon("play")),
       h("div.ra-text", h("b", x.name), h("small", [`${mmss(x.length)}`, `${Math.round(x.bpm)} BPM`, x.parts ? `${x.parts} parts` : "no parts yet", x.deck ? `starts with track ${x.track}` : ""].filter(Boolean).join(" · "))),
       tie ? h("button.btn", { type: "button", title: `Start it by itself when track ${s.deck} plays`, onclick: () => act("song_link", { id: x.id }, { toast: true }) }, `Tie to track ${s.deck}`) : null,
       h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
@@ -84,7 +86,8 @@ export function songsCard() {
     problem.hidden = !s.fallback_problem;
     problem.textContent = s.fallback_problem ? `The autopilot can't fill in: ${s.fallback_problem}.` : "";
     list.replaceChildren(...(s.songs.length ? s.songs.map((x) => row(x, s))
-      : [h("p.muted", "No songs yet. Build a show on the timeline and keep it as a song, or bring the DJ's tracks from their USB stick.")]));
+      : [h("div.empty-note", icon("music"), h("b", "No songs yet"), h("p", "Bring the DJ's tracks from their rekordbox USB stick: their parts and tempo come along. Or build a show on the timeline and keep it as a song."),
+        h("div.row-btns", h("button.btn", { type: "button", onclick: fromUsb }, "From a rekordbox USB…"), h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("timeline")) }, "Open the timeline")))]));
   }
   return { el, draw };
 }
@@ -126,56 +129,54 @@ async function partsFromMusic(tl) {
 export function openSongShows() {
   const list = (songs().songs || []);
   const brief = h("textarea", { rows: 2, spellcheck: "false", placeholder: "e.g. dark techno in a warehouse, red and white, hard drops", style: { width: "100%" } });
-  const offline = h("input", { type: "checkbox" });
+  let offline = !((state.status || {}).llm_configured);
+  const who = h("div.seg"), drawWho = () => who.replaceChildren(...[[false, "The AI, from your words"], [true, "The desk's own designer"]].map(([v, l]) =>
+    h("button" + (offline === v ? ".on" : ""), { type: "button", onclick: () => { offline = v; drawWho(); } }, l)));
+  drawWho();
   const ticks = list.map((x) => h("input", { type: "checkbox", checked: true, "data-id": x.id }));
-  const log = h("div.song-log");
-  const go = h("button.btn.primary", {}, "Make the shows");
-  const body = h("div.songs-box",
-    h("p.muted.small", "For each song: its parts from its music (when it has none yet), then a show designed for this rig and those parts - "
-      + "a look per part, effects, strobe and flash hits on the beat, master moves - built and kept in the song. "
-      + "The AI designs it from your words below (Settings → AI); offline, the desk's own designer does."),
+  const says = new Map(list.map((x) => [x.id, h("small", x.parts ? `${x.parts} parts` : "its parts are found first")]));
+  const rows = new Map(list.map((x, i) => [x.id, h("label.sgs", ticks[i], h("b", x.name), says.get(x.id))]));
+  const log = h("p.muted.small");
+  const go = h("button.btn.primary", { disabled: !list.length }, "Make the shows");
+  const body = h("div.csv",
+    list.length ? h("div.sgs-list", ...rows.values()) : h("div.empty-note", h("b", "No songs yet"), h("p", "Bring the DJ's tracks from their USB stick, or build a show on the timeline and keep it as a song.")),
     h("label.field", h("span", "What should the shows be like?"), brief),
-    h("label.check", offline, h("span", "The desk's own designer (no AI)")),
-    h("div.song-picks", ...list.map((x, i) => h("label.check", ticks[i], h("span", x.name + (x.parts ? ` · ${x.parts} parts` : " · no parts yet"))))),
-    h("div.row-btns", go),
-    log);
-  const close = modal({ title: "Make shows for songs", wide: true, body });
+    h("div.field", h("span", "Who designs them"), who),
+    h("p.muted.small", "Each gets a look for every part, effects, and hits on the beat, made for this rig and kept in the song."), log);
+  const close = modal({ title: "Make shows for songs", wide: true, body, foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Close"), go] });
   go.addEventListener("click", async () => {
     const ids = ticks.filter((t) => t.checked).map((t) => t.dataset.id);
     if (!ids.length) { toast("Pick a song"); return; }
     go.disabled = true;
-    const say = (txt, cls = "") => { log.append(h("div.small" + cls, txt)); log.scrollTop = log.scrollHeight; };
     let made = 0;
     for (const id of ids) {
-      const x = list.find((y) => y.id === id);
-      say(`${x.name}…`);
+      const say = (txt, cls = "busy", more = "") => { says.get(id).textContent = txt; says.get(id).title = more; rows.get(id).className = "sgs " + cls; };
+      say("opening it…");
       const ld = await run("song_load", { id }, { silentError: true });
-      if (!ld.ok) { say(`  couldn't open it: ${ld.error}`, ".out-bad"); continue; }
+      if (!ld.ok) { say(`couldn't open it: ${ld.error}`, "bad"); continue; }
       const tl = ld.timeline || {};                // this song's (the screen's copy may lag)
-      const had = (tl.markers || []).length >= 2;
+      say("listening for its parts…");
       const parts = await partsFromMusic(tl).catch(() => null);
-      if (parts) {
-        await run("timeline_set", { markers: parts }, { silentError: true });
-        say(had ? "  listened to its parts: " + parts.map((p) => `${p.name} (${p.hear})`).join(" · ")
-          : `  parts: ${parts.map((p) => p.name).join(", ")}`, ".muted");
-      } else if (!had) say("  no parts found (no music on it): a template song shape", ".muted");
-      const des = await post("/api/console/autoshow", { prompt: brief.value.trim() || "A high-energy club night.", offline: offline.checked })
+      if (parts) await run("timeline_set", { markers: parts }, { silentError: true });
+      const known = parts ? parts.length : (tl.markers || []).length;
+      say(known >= 2 ? `designing it: ${known} parts…` : "no music on it: a usual song shape. Designing it…");
+      const des = await post("/api/console/autoshow", { prompt: brief.value.trim() || "A high-energy club night.", offline })
         .catch((e) => ({ error: e.message }));
       const dr = des.result || des;
-      if (des.error || !dr.design) { say(`  no design: ${des.error || dr.error || "?"}`, ".out-bad"); continue; }
+      if (des.error || !dr.design) { say(`no design: ${des.error || dr.error || "nothing came back"}`, "bad"); continue; }
       // (one song's show: its cues and timeline - no button profile per song)
+      say("building it…");
       const built = await post("/api/console/autoshow", { apply: true, design: dr.design, buttons: false }).catch((e) => ({ error: e.message }));
       const br = built.result || built;
-      if (built.error || br.ok === false) { say(`  couldn't build it: ${built.error || br.error}`, ".out-bad"); continue; }
+      if (built.error || br.ok === false) { say(`couldn't build it: ${built.error || br.error}`, "bad"); continue; }
       const kept = await run("song_save", { id }, { silentError: true });
-      if (!kept.ok) { say(`  built, but not kept: ${kept.error}`, ".out-bad"); continue; }
+      if (!kept.ok) { say(`built, but not kept: ${kept.error}`, "bad"); continue; }
       made++;
-      say(`  ✓ ${dr.source === "llm" ? "designed by the AI" : "designed offline"}${dr.note ? ` (${dr.note})` : ""}: ${br.summary || "built"}`, ".out-ok");
+      say(`${br.summary || "built"} · by ${dr.source === "llm" ? "the AI" : "the desk"}${dr.note ? ` (${dr.note})` : ""}`, "ok", parts ? parts.map((p) => `${p.name} (${p.hear})`).join(", ") : "");
     }
-    say(`Done: ${made} of ${ids.length} song(s) have a new show. Undo takes them back one step at a time.`);
+    log.textContent = `${made} of ${ids.length} song${ids.length === 1 ? " has" : "s have"} a new show. Undo takes them back one step at a time.`;
     go.disabled = false;
     go.textContent = "Make them again";
-    void close;
   });
 }
 

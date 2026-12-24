@@ -156,6 +156,6 @@ export async function openMatchRoom(heads = null) {
     },
   });
   const head = side.closest(".modal").querySelector(".modal-head");
-  head.querySelector("h2").after(steps, h("button.btn.small", { type: "button", title: "The phone shows the same step, and its arrows move the light", onclick: () => import("./remotepanel.js").then((r) => r.openPhoneQr()) }, "Do it from a phone…"));
+  head.querySelector("h2").after(steps, h("button.btn.small", { type: "button", title: "The phone shows the same step, and its arrows move the light", onclick: () => import("./remotepanel.js").then((r) => r.openOthers()) }, "Do it from a phone…"));
   paint();
 }

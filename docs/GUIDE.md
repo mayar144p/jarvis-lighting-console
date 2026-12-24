@@ -23,16 +23,20 @@ runs it.
 
 What stays in the same place on every page:
 
-* **The title bar**: the show's name and its menu (new, save, open, paperwork,
-  **Check the show…**), undo and redo with the last changes named, one box for
+* **The title bar**: two menus at the left. **HAZE** has what belongs to the
+  desk: **Phones and other computers…**, **Settings…**, **Help…**, **What's this?**,
+  **Take the tour** and **Report a bug…** (in the desktop app also
+  **Screens…** and **Close Haze**).
+  **The show's name** has what belongs to the show: open, new, save,
+  **Earlier versions…**, **Check the show…**, **Paperwork…**, **Bring in, send
+  out** and **Backup**. Then undo and redo with the last changes named, one box for
   the AI and commands (**Copilot** beside it is the AI's panel), the tempo and
   the lock.
 * **The output column** on the right: **Blind** / **Go live…**, **Arm FX** and
   **Kill FX** (with lasers or effect machines in the show), the master (its
   number turns amber below 100) with a meter beside it: how much light the rig
   gives now, and in what colours. Then **Release all** (hold it, or tap it twice quickly) and **BLACKOUT**.
-* **3D view**, **Phone**, **Settings** and **Help**, at the foot of the column
-  on the left.
+* **3D view**, at the foot of the column on the left.
 * **The status bar**: where the output goes, the rig, what is connected, the
   last save.
 
@@ -81,7 +85,7 @@ what it holds beside it (*Dimmer · 3 lights ×*: **×** clears just that kind),
 **Update** (it names the cue it changes) and **Save…**.
 
 **Save…** is the one place everything is kept from: as a button, as the next
-cue, both, a cue with its options, a look, a colour, position or beam palette,
+cue, both, a cue with its options, a look, a saved colour, position or beam,
 or an effect. What can't be saved now says why.
 
 The bar under the programmer shows what you have changed and not saved yet: a
@@ -101,8 +105,10 @@ patched lights can use at all - no moving heads, no Position tab.
 * **Position**: your own room to point on, or *Pan and tilt* by hand; beside
   it *Point at* (the dance floor, the DJ, the bar...) and your saved
   positions, each with its picture. Anything that moves is on Effects.
-* **Beam**: every channel once, each with its own slider and its quick values
-  under it (closed / open, slow / fast, the gobos), strobe at the top.
+* **Beam**: zoom, focus, iris, frost and prism as pictures to tap with a slider
+  under them, the light's own gobos as pictures, and strobe: the light's own,
+  or flashed by Haze. Your saved beams are beside them, and under them the
+  other channels the light has.
 
 ### Play
 
@@ -131,17 +137,17 @@ connected, nothing shown.
 
 ### Check the show
 
-*Where:* the Show menu → Check the show…
+*Where:* the show's name (top left) → Check the show…
 
 The desk looks over the lights, the room, the cues and the output by itself,
 and says on the **Checklist** what would go wrong during the show.
 
-1. Open the show's menu at the top left and press **Check the show…**, or
+1. Press the show's name at the top left, then **Check the show…**, or
    open **Checklist** in Set up: it is the same list, and it keeps itself up
    to date while you work.
 2. Red won't work on the night: nothing the desk sends can reach the lights,
    two lights on the same address, a cue with lights no longer in the show, a
-   beam in the DJ's eyes. Amber may surprise you: a light that might stay
+   beam in the DJ's eyes. The first red one is the **Next step** at the top. Amber may surprise you: a light that might stay
    dark at full, one Blackout can't darken, lights hanging in mid air.
 3. Press the key beside it. Some put it right at once (**Put it
    there**, **Spread them out**, **Turn it on**; Undo takes it back), others open the
@@ -188,7 +194,7 @@ floor plan. To add a stage, a bar, speakers or walls: **Arrange the room**,
 then **Add**.
 
 * **Walls and floor.** Painted, brick, concrete, wood, drapes, metal or
-  tiles, on **Room → Walls and floor**; six floors beside them. A light
+  tiles, on the **Room** page, under **Walls**; six floors under **Floor**. A light
   raking along bricks or drapes shows every edge and fold, as it does in the
   real room.
 * **Ready-made corners.** At the top of **Add**: a VIP corner, a couch
@@ -248,7 +254,7 @@ its beam lands.
   off the card onto any light** in the picture: just that light takes it, and
   what you had selected stays selected. The rainbow key has any colour.
 * **Level:** the fader on the card, with **Full**, **Out** and **Locate**.
-* **Save ▾** keeps it: as a button, the next cue, a look, a palette. **Clear**
+* **Save ▾** keeps it: as a button, the next cue, a look, a saved colour. **Clear**
   lets the lights go back to the cues and buttons.
 
 The rings are only for you: they aren't in photos or videos. **Show ▾ → Rings
@@ -393,8 +399,8 @@ physically is and who made it:
   next to a big spot looks like it does in the room, and the same light in a
   narrower beam makes a brighter pool. The numbers come from the fixture's
   file when it has them; otherwise the desk estimates from its wattage and
-  kind. To correct them from the maker's data sheet, right-click the light →
-  **Light output in the 3D…** (it applies to every light of that model;
+  kind. To correct them from the maker's data sheet, right-click the light → **Address, type
+  and channels** → **Light output in the 3D…** (it applies to every light of that model;
   **Back to the fixture file** undoes it).
 * **Every light lands.** A rig of hundreds of lights puts every pool on the
   floor, the walls, the truss and the crowd - not just the brightest few.
@@ -428,12 +434,12 @@ physically is and who made it:
   from the same light in the other library (the two often describe one light,
   only one with pictures), or from the maker's own GDTF. A light still drawn
   with stand-in patterns says so on the Beam tab: **Get the maker's gobos**
-  fetches its GDTF from GDTF Share (signed in; the same as Stage → **The
-  makers' 3D bodies and gobos**). The gobo you pick always sends the value
+  fetches its GDTF from GDTF Share (signed in; the same as the 3D view's **Show ▾** →
+  **Standard models…**). The gobo you pick always sends the value
   the 3D shows - a library check proves it on every light.
 * **Effect bars** (PARs, derbys, strobes and a laser on one bar) are drawn
   as the bar they are; the desk still treats them as a laser, so the laser
-  part needs ARM.
+  part needs **Arm FX**.
 * **Lenses.** A dark light's lens is coated glass, not a black hole: an LED
   light's cells each show the little die under their lens, a Fresnel shows
   its rings. Lit, each cell glows brightest at its die.
@@ -453,9 +459,10 @@ physically is and who made it:
   it is your light. Most stand or move to the music, a few have their hands
   up; at seating they sit on chairs, and whoever stands behind a DJ booth
   has their hands on the decks.
-* **The makers' own 3D.** A light drawn as a stand-in says so (the
-  **Placeholder 3D** chip on the 3D view). Click it, or the 3D view's
-  **Show ▾** → **The makers' 3D bodies and gobos**, and the desk fetches each
+* **The makers' own 3D.** Until it has the maker's drawing of a light, the desk
+  draws a standard model of that kind, and the light's name says so when you
+  point at it. The 3D view's **Show ▾** → **Standard models…** (with how many of
+  your lights have one; **The makers' 3D and gobos…** when none do) fetches each
   model's GDTF from GDTF Share - its real body and gobos, for the 3D only.
   Not signed in, it asks for your gdtf-share.com sign-in right there (a free
   account; the password stays in this app's memory only).
@@ -469,9 +476,8 @@ physically is and who made it:
   more over every picture waits as long again (up to two seconds) before the
   next, so the desk's own buttons still answer. Fixture parts and truss are merged into a few draw
   calls, and the view only redraws when something changes. On a computer
-  that struggles, keep the 3D in its own window (Settings → Screen & 3D →
-  **Open the 3D window**, and untick showing it in the desk's window): the
-  desk's own buttons stay quick however long a picture takes.
+  that struggles, keep the 3D in its own window (**HAZE → Screens…**), and untick showing it in
+  the desk's window (Settings → Screen & 3D): the desk's own buttons stay quick however long a picture takes.
 
 Views: the 3D view's **Camera ▾** (front, house left, house right, back,
 from above, whole room) and **Frame the selection**.
@@ -516,21 +522,51 @@ when the 3D is on WebGPU the desk offers to switch it and reload, then choose
 *Where:* Buttons
 
 **Buttons** is a grid of instant buttons on up to 32
-named pages (double-click a page in Edit to name it). Press an empty place to
-make one. There are ten kinds:
+named pages (double-click a page's tab on the Buttons page to name it).
+
+**Add…** (or a press on an empty place) opens ready-made ones beside the page,
+drawn as they will look on your rig: **Hits**, **Colours**, **Effects**,
+**Looks**, **Sliders**, **Cues**, **Text** and **More**. Choose for which lights along the
+top, then carry one onto the page, or tap it to put it in the next free place.
+**The + after the last page** starts a new one: empty, or made for your rig
+(colours, hits, sliders, effects, cues and looks), or this page again.
+
+**Move one** by dragging it. A frame shows where it will land:
+
+* On an empty place it goes there. Onto another button, they change places.
+* **Snap** off: it stays wherever you let go of it, between the places too.
+* **Snap** on again: the next one goes to a place of the grid, or right beside
+  one that stands free. There is always the page's gap between two buttons, so
+  a finger can't press both.
+
+Hold it over another page's tab for a moment and that page opens. Drag its
+corner to size it.
+
+**Titles and text:** Add… → **Text**. A title over some buttons gets a low row of
+its own; a note, or the name of a row, goes anywhere. Press the words to change
+them: what they say (more than one line if you like), how big, left, middle or
+right, their colour, and a solid colour behind them.
+
+**Pictures or solid colours:** buttons show a picture of your lights. If you
+would rather read, choose **Solid colour** under **⋯** → **The buttons show**, for
+every page, or in **Grid…** for one page: each button is one colour with its name
+on it. A button can also choose for itself (**How it looks**).
+
+**Set one up myself…** (under the ready-made ones) makes any button there is.
+There are ten kinds:
 
 | kind | does |
 |---|---|
 | **Look** | everything lights do: brightness, colour, strobe, effects, in any mix |
 | **Several things** | one press does them one after the other: buttons, a cue, a look, a wait, a command |
-| **Cue list** | **GO** (the next cue, or one you choose), **Release**, or **Now and next** (a tile with the cue now and the one after) |
+| **Cue list** | **GO** (the next cue, or one you choose), **Release**, or **Now and next** (a tile with pictures of the cue now and the one after; a tap is GO) |
 | **Special effect** | **Fire** (confetti, CO2, flames, sparks), **Fog**, **Laser** or **ARM** |
 | **Stop** | **Everything dark** while held, or **Effects and lasers**: stops every special effect and laser at once, and disarms |
 | **Fader** | the master, the Speed master, a cue list, a group, or some lights |
 | **XY pad** | drag to point lights |
 | **Tempo** | the BPM and the beat; tap it on the beat |
 | **Page** | opens another page of buttons, or a folder with a ◂ Back |
-| **Heading** | a name for a row of buttons; pressing it does nothing |
+| **Title or text** | words on the page; pressing them does nothing |
 
 **A Look.** Pick **Which lights**, then say what they do. Each part starts at
 **Leave it**, so it only touches what you set:
@@ -551,7 +587,12 @@ the button and the live picture above plays it, effects and all, without
 touching the lights.
 
 **A button that is on** glows in the colour of its light, says ON, and its
-picture plays what it does: a chase runs, a sweep moves.
+picture plays what it does: a chase runs, a sweep moves. A solid one gets its
+full colour and a white edge.
+
+**Press as many as you have fingers.** Every press counts, however fast. Of two
+colours held on the same lights the last one shows; let it go and the one you
+still hold, or the one that was on, is back.
 
 **How it plays:** **Hold** (on while pressed; a small ring in its corner),
 **On / off** (a small dot), or **Timed shot**.
@@ -562,8 +603,11 @@ selection, a group, a type, odd / even...) and whether the fader is
 *their brightness* (up from dark, over whatever else they do - a light's
 own dimmer on the buttons page, in full screen too) or *a master* (a share
 of what they are doing, like the grand master for just those lights).
+The whole tile is the fader: put a finger anywhere on it and move, and the
+level follows without jumping. Twice quickly puts it back to its default. A
+tile taller than it is wide stands up like a desk's fader.
 
-**+ Colour row…** (in Edit, or a light's right-click menu) makes a row of
+**Colour row…** (on the Buttons page, or a light's right-click menu) makes a row of
 colour buttons for the selected lights or a group in one go: one button
 per colour, side by side, all *one at a time* - pressing Blue turns Red off,
 pressing it again leaves the light's own colour.
@@ -571,7 +615,7 @@ pressing it again leaves the light's own colour.
 A *Go to page* or *Folder* button can also **turn off what's on** on its own
 page and **turn on** some buttons of the page it opens: a *SHOW* button on
 the Preshow page ends the preshow looks and starts the show's first look
-as it turns the page.  **Edit → ☰ Pages…** lists every page: name it, open
+as it turns the page.  **Pages…** on the Buttons page lists every page: name it, open
 it, move it up or down (its buttons, grid and name go with it, and the
 go-to-page buttons, timeline clips and sound triggers follow), empty it,
 or add the next one.
@@ -581,23 +625,25 @@ a fixed set of lights, and of those all, odd / even, left / right, or a
 pattern (*2 on, 2 off*, *1 in 3*...). Effect, move and look buttons have an
 **Order** (1 → last, last → 1, centre out, ends in: which way a chase or a
 wave runs) and, for a movement, a **Pan / Tilt offset** in degrees.
-**Change a button on stage:** Edit → the button → *Open in the programmer*
-puts its lights and values in the programmer; change them, then press
-**Update button** in the programmer (same place, name and look).
+**Change a button on stage:** Buttons → the button → *Edit in Program* opens
+its lights and values in Program; change them there, then press
+**Update button** (same place, name and look).
 **Suggest buttons for this rig** fills a page from what
 is patched. Blackout and the grand master still win over a flash. Pressing a
 button is never an undo step; setting one up is. Buttons save with the show.
 
 **How they look** (a button → **How it looks**, with a live preview of the
-tile off and on): its colour; its size, 1-4 buttons across and 1-4 down;
-its shape (rounded, square, pill, circle); its fill (outline, solid, glow);
+tile off and on): its colour; its size, up to 12 buttons across and 12 down;
+its shape (rounded, square, pill, circle); what it shows (the lights, a solid colour...);
 text size S-XL; *Name only* (no small line under it); *Blink while on*
 (slow, and still when the computer asks for less motion); one of 33 icons,
 or the icon alone. A lit button says ON as well as its colour.
-**Layout** (in Edit) sets the page's grid: 4-12 buttons across (fewer =
+**Grid…** (on the Buttons page) sets the page's grid: 2-12 buttons across (fewer =
 bigger), the rows, and the row height, for one page or every page.
-Right-click a button in Edit to **Copy look** and **Paste look** onto
-another button or the whole page; what the buttons do stays the same.
+Right-click a button on the Buttons page to **Duplicate** or **Clear** it, or to
+**Copy look** and **Paste look** onto another button or the whole page (what the
+buttons do stays the same). Duplicate and Clear are also under the **⋯** beside
+**Try it (hold)** in the button's settings.
 
 ### Several things in a row
 
@@ -639,19 +685,19 @@ A group is a set of lights you pick often (the back truss, the floor PARs).
    until you let go). Right-click a group:
    **Add the selected lights**, **Take the selected lights out**, **Rename…**,
    **Delete group…**. Buttons and faders that use the group follow the change.
-4. Each group gets a **fader** next to the masters at the bottom: its lights at
+4. Each group gets a **fader**, along the bottom in Play: its lights at
    that share of whatever they are doing. Each fader has its own colour. Click
    the **dot under its name** (or right-click the name) to pick another: twelve
    to choose from, **Any colour…**, or **Its own colour again**. The phone
    remote's **Faders** tab shows the same colours.
 
-### Palettes and looks (Saved)
+### Saved looks, colours, positions and beams
 
 *Where:* Program → Saved
 
-A palette is a colour, a position or a beam setting, saved once and used
-everywhere: cues and buttons point at it, so changing the palette changes
-every cue that uses it. A look is all of it together. The **Saved** tab keeps
+A colour, a position or a beam you save by name (other desks call it a palette)
+is used everywhere: cues and buttons point at it, so changing it changes every
+cue that uses it. A look is all of it together. The **Saved** tab keeps
 them in five rows: your looks, the colours, the positions, the beams and the
 effects (effects you saved by name, step effects, and the paths you drew). Each
 tile has its number and its name; a look and a position show your rig with it
@@ -667,14 +713,14 @@ offered the ones it can do. Moved the rig to another room? Open it again: the
 ones you kept are made anew for it.
 
 1. Select lights and set the look in the programmer.
-2. **Save…** → **As a colour palette…** (or position, or beam), or **As a
+2. **Save…** → **As a saved colour…** (or position, or beam), or **As a
    look…** for all of it. Give it a name.
 3. Tap a tile to put it on the selected lights. It is outlined while the
-   selected lights hold it, and faded when they can't take it (a gobo palette
+   selected lights hold it, and faded when they can't take it (a gobo
    on lights with no gobo wheel). Your saved colours, positions and beams are
    on the Colour, Position and Beam tabs too.
-4. To change it everywhere: set the new look, then right-click the palette →
-   **Update from the programmer**. **Rename…** and **Delete…** are there too.
+4. To change it everywhere: set the new look, then right-click the tile →
+   **Update to what the lights do now**. **Rename…** and **Delete…** are there too.
 5. **Where is this used?** is in the menu of anything saved, and of a group: it
    lists every cue, button and song that plays it, and a tap goes there. Before
    something in use is changed or deleted, the desk says what would change.
@@ -685,11 +731,10 @@ ones you kept are made anew for it.
 
 Pick a photo of another show, a club you liked or a mood picture. The desk
 finds its main colours (the light in it, not the dark around it), each with
-its share of the light. Select the lights, then click a colour to put it on
-them, or **Spread them across the selected lights** (every other light, or
+its share of the light: the wider, the more. Select the lights, then click a
+colour to put it on them, or **Spread them over the selected lights** (every other light, or
 every third...). Then **Save…** keeps it as a button or a cue. This works
-with no AI. With an AI that sees pictures, **Ask the AI to copy the whole
-look** sends the photo to the copilot, which reads where each colour is
+with no AI. With an AI that sees pictures, **Copy the whole look** sends the photo to the copilot, which reads where each colour is
 (back, front, floor), beams or washes, how bright and any movement, builds
 it on your rig and says what your rig can't do.
 
@@ -703,15 +748,15 @@ picked, each with a picture of your rig in that cue. A list's card shows the
 cue on now and the next one side by side, and how long is left: of a fade, or
 until the next cue when the list moves on by itself.
 
-1. Select lights and set the look (Level, Colour, Position, FX...).
+1. Select lights and set the look (Level, Colour, Position, Effects...).
 2. **Save…** on the programmer bar: **As the next cue** puts it at the end of
    the cue list in hand, in one tap; **Both: a button and the next cue** also makes a button. For
    the options, **A cue, with its options…**: pick the cue list and where it goes: a new cue
-   at the end, or **Replace**, **Merge** or **Insert before** an existing one. **Fade in**
-   and **Delay** set how it arrives; tick **Clear the programmer after
-   recording** to start the next look clean.
-3. Raise the list's fader and press **GO** for each next cue; **Release**
-   lets it go.
+   at the end, or pick an existing one and **Replace it**, **Add to it** or
+   **Put it before**. **Fades in over** sets how it arrives; tick
+   **Clear the lights I set after recording** to start the next look clean.
+3. Raise the list's fader and press **GO** for each next cue; the square
+   (Stop) lets it go.
 4. To change a cue: open it, change the look, and **Update** on the
    programmer bar. Cues can be dragged to reorder, and everything else about
    one is in its **⋯**; Undo brings any of it back.
@@ -759,8 +804,12 @@ spreads** over the lights.
    anything else, and **As an effect…** keeps the effect with its knobs in
    Saved, to play on any lights.
 
-Below the rows: **Roam**, the light's own programs, **New step effect…** (from
-your own looks) and *Paint the rig* (gradients and patterns).
+Some tiles open their settings on the right first, with a **Start** of their
+own; once they run, what you change there changes them at once. They are
+**Roam** (the lights wander inside a zone) and **Its own moves** (the programs
+built into a light) in the Position row, and under the rows **Paint the rig**
+(a gradient, patterns, pictures and video). **New step effect…** makes one from
+your own looks.
 
 ### Timeline
 
@@ -810,7 +859,7 @@ A song can keep its own show, so the same track looks the same every night:
    to how loud each 8-bar phrase is and puts *Intro, Build, Drop, Breakdown,
    Outro* markers on the timeline (move or rename them if it guessed wrong;
    your own markers named *verse, chorus, bridge…* work too).
-2. **Auto show** now builds one section per part, at those very bars: the
+2. **Copilot → Build a show → Design the show** now builds one section per part, at those very bars: the
    drop hits where the drop is.
 3. **By itself → Songs → Add songs → Keep the timeline as a song…**. The song keeps the timeline
    (music, markers, tracks) and the cue lists its cue tracks play.
@@ -876,8 +925,8 @@ rekordbox's beat 1 by itself. Read from the analysis format as Deep Symmetry
 documents it; checked against files built to that description, not yet
 against a real stick.
 
-**Change part of a show by asking.** Copilot → Design → **Change part of
-it**, or **Change it by asking…** in a song's ⋯: “make the second drop harder”, “the
+**Change part of a show by asking.** Copilot → Build a show → **Change part
+of it**, or **Change it by asking…** in a song's ⋯: “make the second drop harder”, “the
 breakdown in blue and white”, “no strobes in the intro”, “movers on the crowd
 in drop 2”. The AI gets the show as it is and changes only what you name; the
 desk checks it like a new show. You see the parts that changed before
@@ -885,7 +934,7 @@ building; one Undo takes it back. With no AI the desk's own rules understand
 harder / softer, strobes or no strobes, colours, where the movers aim, and
 slower or snappier fades - and say so when they don't understand. A show
 made before this version has no design kept with it: make it once more
-(Auto show) and it can be changed from then on.
+(**Design the show**) and it can be changed from then on.
 
 **A laptop DJ** (Serato, Traktor, rekordbox on a laptop) sends no track
 over the network, so songs don't start by themselves. Start one with
@@ -910,11 +959,11 @@ what it plays and how many bars until the next change.
     under **Looks from**. The page shows which of them are calm, medium and
     big. When the desk listens to the room (**Let it listen…**) it plays calm
     ones when it is quiet, big ones when it is loud, and the biggest on a drop.
-    Tap a look to play it now.
+    Tap a look to play it now. It needs at least two looks to go round.
   * **The AI**: say **What kind of night** it is; every phrase, and on a drop,
     it makes one change that suits the music, and plays your buttons if the
     show has them. Below is what it did and why. Touch the desk - a cue, a
-    button, a fader, the programmer - or press **I've got it**, and you have
+    button, a fader, a light - or press **I've got it**, and you have
     the lights back at once. It never arms or fires effects. With no AI set
     up, the desk plays your buttons by rules of its own.
 * **Next look**, **Biggest look** (and **Change it now** for the AI) don't wait
@@ -943,13 +992,13 @@ The AI can't change the schedule.
 
 ### The night's recap
 
-*Where:* Stop sending (the output, top bar) → See the recap (also in the output's menu, or type recap)
+*Where:* Hold to stop (the output, top right) → See the recap (also in the output's menu, or type recap)
 
 From the moment the output goes live the desk counts the night: how long it
 was live, how many cues went and button presses, the songs, blackouts, the
 busiest hour, and every thing that didn't work (a cue that wasn't there, a
-button that failed), with the time. When you stop sending, a bar at the
-bottom offers **See the recap**. The last 30 nights are kept on this
+button that failed), with the time. When you stop sending, a line in the
+title bar offers **See the recap**. The last 30 nights are kept on this
 computer; pick one from the list. **Copy as text** puts it on the clipboard
 for the venue or your notes. Closing the app while live keeps the night too.
 
@@ -971,19 +1020,21 @@ paste.
 
 ### Hand over to a guest
 
-*Where:* the lock button (top bar) → Hand over to a guest… (or type hand over)
+*Where:* the padlock (top right) → Hand over to a guest… (or type hand over)
 
-For a guest operator or the house running your show tonight. The lock button
+For a guest operator or the house running your show tonight. The padlock
 has three settings: **Design** (edit anything), **Operate** (play and busk
 with the programmer; the show can't be edited) and **Locked** (playing only:
-GO, faders, buttons, blackout). **Hand over to a guest…** does it in one go:
-choose playing only or playing and busking, give it a password if you like
-(needed to unlock), and leave **Print the handover sheet** ticked. The sheet
+GO, faders, buttons, blackout). Its state stands beside the padlock in words;
+while the show can't be edited, the keys that would edit it are dimmed and a line
+over the page says what still works, with **Unlock…**. **Hand over to a guest…** does it in one go:
+choose **Play only** or **Play and make looks**, give it a password if you like
+(needed to unlock), and leave **Print a sheet for them** ticked. The sheet
 is one page for someone who has never seen the desk: what to do when
 something goes wrong (blackout, the master, Release all, the output must say
 Live, a restart), each cue list with its cues and whether it steps by itself,
 each page of buttons with how to press them, the times the desk runs by
-itself, and a box for notes. It is also on **Show ▾ → Paperwork…** (tick
+itself, and a box for notes. It is also under **the show's name → Paperwork…** (tick
 *Handover*).
 
 ### Turned trusses
@@ -1052,14 +1103,14 @@ Teach by pointing…** (or the command bar, or Arrange → Add):
 - **Not here (keep out).** Aim at what a beam must never hit - a wall, a
   mirror, the bar staff, the DJ's eyes - and press **Not here**. Pointed again
   nearby, the area grows. Aimed past a wall, the whole wall is kept out.
-  Every light keeps off it, whatever it plays: cues, palettes, effects,
-  roams, the programmer. A beam that would cross it stops at its edge.
+  Every light keeps off it, whatever it plays: cues, saved positions,
+  effects, roams, the programmer. A beam that would cross it stops at its edge.
 - **Keep lights in a zone.** Pick lights and zones: those beams stay inside
   (the floor spots on the dance floor, the bar wash on the bar), whatever
   they play.
 
 Keep-out zones show red in the 3D and on the plot; the programmer keeps what
-you set (only what goes to the lights is held). **Position → Roam** makes
+you set (only what goes to the lights is held). **Effects → Roam** makes
 lights wander inside the zones you picked.
 
 ### Point the lights at a spot
@@ -1111,13 +1162,13 @@ you put at 0 yourself stay there, and the desk says so).
 The same goes for what the selected lights are doing: the roam (its zones,
 speed and size), a shape or a movement with its knobs. The button is for
 those lights only, or for their group when the selection is exactly a
-group (lights added to the group later follow it). Rename it in Edit.
+group (lights added to the group later follow it). Rename it on the Buttons page.
 
 **Stopping effects:** the foot of the programmer shows **Effects** with
 a ×: it stops the effects you started and leaves the lights' colour, level
 and position (and the effects of cues, buttons and the timeline) alone.
 The Effects tab's Also running list says where each effect comes from; **Stop mine**
-and **Stop all** are there too. **Clear all** no longer stops the effects
+and **Stop all** are there too. **Clear** no longer stops the effects
 of cues and buttons.
 
 ### Only what a light can do
@@ -1140,16 +1191,12 @@ and settings are on its Laser or Special FX tab.
   it, and the lights follow while it plays. Pixel bars and panels take it
   cell by cell. It paints colour, not brightness: bring the lights up
   first.
-* **Position: the room from the DJ's side.** The map shows the DJ
-  booth (with an arrow the way the DJ faces) and the middle of the room.
-  *Set: DJ booth / Middle / Front*, then tap the map, to put them where
-  they really are (*Reset* goes back to what the desk works out from the
-  room).  *Map: From the DJ* turns the map so the way the DJ faces is at
-  the top and left is the DJ's left (*From the audience*, or *↻ 90°*).
-  *Spot (DJ)* moves the beams' spot left / right / away / nearer as the DJ
-  sees it, and *● middle* sends them to the middle; the spots list has a
-  *Middle* too.  The map redraws when objects, trusses or lights move.  The
-  3D's **DJ** view looks from the booth the way the DJ faces, so
+* **Position: the room from the DJ's side.** **Audience**, **DJ**
+  and **Above** choose where the room is seen from. In the **⋯** beside them,
+  **Set where the DJ stands…**, **Set the middle of the room…** and **Set the
+  way the DJ faces…**, then press the spot, put them where they really are
+  (**Back to what the desk works out** undoes it); seen from above, **Turn the
+  picture a quarter** turns it.  The 3D's **DJ** view looks from the booth the way the DJ faces, so
   dragging lights there works from the DJ's side.
 * **Effects → A → B.** A move between two angles in each light's own
   degrees (0 is the middle of its travel): *pan −100° → +40°*, tilt from
@@ -1162,7 +1209,8 @@ and settings are on its Laser or Special FX tab.
   smooth wave.  On a multi-head light
   (a Wave 360) *Per head* gives each head its own tilt from → to.
 * **Head strip** (programmer, multi-head lights): each head's colour dot,
-  *Copy 1 to all*, *Spread a gradient* from head 1 to the last, and on a
+  in its **⋯** *Copy head 1's colour to all* and *Spread a gradient* from head
+  1 to the last, and on a
   light with a tilt per head a bar of tilt sliders in degrees and a *Wave*
   through the heads.
 * **Effects → Draw a path….** Draw your own movement: key points round where
@@ -1175,7 +1223,7 @@ and settings are on its Laser or Special FX tab.
 
 ### LED panels: patterns and drawing
 
-*Where:* Program → Effects → Step effects
+*Where:* Program → Effects → Paint the rig
 
 An LED panel (a 5 x 5 matrix, a 6 x 6 tile) is a grid of pixels here, not a
 line: its pixels sit in rows, as you see them from the front. A pixel bar
@@ -1185,24 +1233,24 @@ stays a line.
   balls, rings, checkerboard, a chase pixel by pixel, or **scrolling text**
   (type the words). Up to 4 colours: the second is the background (black is
   off). Pick which way it moves, how big and how fast (or on the beat), then
-  **Run pattern**. It runs over the selected lights as one picture across
-  them all, or tick **Each panel on its own** for the whole pattern on every
-  panel. Bars, panels and ordinary pars all take part.
+  **Start**. It runs over the selected lights as one picture across
+  them all; with two or more panels picked, **On the panels** → **Each on its
+  own** puts the whole pattern on every panel. Bars, panels and ordinary pars all take part.
 * **Draw on the panels…** Select the panels first: the drawing is their
   size. Pick a colour, then click or drag over the squares. **Fill**,
-  **Clear**, **Mirror** and **← Shift** work on the frame you see. **+ Frame**
+  **Clear**, **Mirror** and the four arrows (move it all one pixel) work on the frame you see. **+ Frame**
   adds another frame (a copy of this one) to animate it, played
   1 to 15 frames a second. **Keep and play on the panels** keeps it with the
   show and plays it on every selected panel, pixel for pixel. The drawing
-  shows in the list below with the pictures: **On each panel** plays it
-  again, **Draw** opens it to change it.
+  gets a tile under **Pictures and video**: tap it, then **On each panel** and
+  **Start** play it again, **Draw on it…** opens it to change it.
 * **PNG onto the panels…** Select the panels, pick a PNG (a logo, an icon;
   JPG, GIF and WebP work too). It is shrunk to the panel's pixels, each pixel
   the average of what it covers, so a logo still reads on a 5 x 5. The
   see-through parts of a PNG are off. Choose Whole picture (black round it),
   Fill the panel (the edges cropped) or Stretch to the panel, touch it up
   with the brush, then **Keep and play on the panels**. Inside the drawing,
-  **Picture…** puts a picture on the frame you see: a different PNG on each
+  **Choose a picture…** puts a picture on the frame you see: a different PNG on each
   frame makes a slideshow or a simple animation.
 * **An animated GIF** keeps moving. Through **PNG onto the panels…** (or
   **Picture…** in the drawing) it brings all its frames, shrunk to the
@@ -1214,20 +1262,20 @@ stays a line.
   kept: a longer GIF keeps 64 of them at the same speed. A saved show keeps
   them moving.
 * **Panels side by side: one bigger screen.** The desk knows where every
-  pixel hangs (where each panel is in Set up, and the spacing of its
+  pixel hangs (where each panel is in the room, and the spacing of its
   pixels), so a picture, a drawing or a pattern can run across several
   panels as one screen. Select the panels and press **Make a wall…**: say
   how many across, and the desk hangs them edge to edge, by number (the
   lowest stays where it is, top left; the rest fill each row from there),
   all facing the way the first one faces. Then:
-  * In the list of pictures, **Across the wall** spreads the picture over
+  * Tap a picture's tile: **Across the wall** spreads the picture over
     the whole wall, each panel showing its own part, pixel for pixel.
     **On each panel** still shows the whole picture on every panel.
   * **Draw on the panels…** and **PNG onto the panels…** start at the size
     of the whole wall (four 6 x 6 panels two by two: 12 x 12), and play it
     across them. "Each panel" in the drawing's first menu draws one panel's
     worth, the same on all of them.
-  * A pattern without "Each panel on its own" already runs across the wall
+  * A pattern set to **Across them all** runs across the wall
     as one screen.
   * A bigger wall holds fewer frames of a drawing or GIF; the desk thins a
     GIF to fit, at the same speed, and says so.
@@ -1262,13 +1310,14 @@ stays a line.
     **Pick the file…**: pick it once and it is kept from then on.
 * **Panel layout…** If a pattern looks scrambled on a panel, the panel is
   wired another way. Set how many pixels across and down, how it is wired
-  (row by row, snaking rows, column by column, snaking columns) and which
-  corner pixel 1 is in. **Test: a dot runs row by row** sends a red dot
+  (row by row, column by column, or back and forth) and which corner pixel 1
+  is in: the picture draws the line from pixel 1 to the last. **Run a dot
+  over it** sends a red dot
   across the rows: when it runs smoothly, the layout is right. **Back to the
   guess** undoes it.
 * A cue records a pattern or a drawing like any effect, and a button made
   from the programmer keeps it: press the button and it runs again.
-* A panel the fixture library doesn't have: build it yourself (Fixtures →
+* A panel the fixture library doesn't have: build it yourself (Lights →
   + Add lights → Can't find it? → Build it yourself…) and start from the usual layout "LED panel
   5 x 5", "6 x 6", "8 x 8" or "Pixel bar": one red, green and blue channel
   per pixel.
@@ -1315,9 +1364,10 @@ are beside the track's name; the track loops until you stop it.
 
 ### Shows
 
-The show name in the top bar opens the **show menu**: New show (a template
-or empty), Save, Save as, and the first 8 shows (A to Z) to open.
-**All shows…** lists every one with when it was saved and its earlier
+The show's name, top left, is a menu: **Open a show…**, **New show…** (a
+template or empty), **Save**, **Save as…**, and **Bring in, send out** for
+files from and to other computers and programs.
+**Open a show…** lists every one with when it was saved and its earlier
 versions; find one by name, and **Open**, **Rename**, **Copy** (start next
 week's venue from this one) or **Delete** it. A deleted show goes to the
 shows folder's `.bin` (the last 20 are kept), not gone. Renaming, copying
@@ -1327,8 +1377,8 @@ work, and **Earlier versions…** opens any saved state of the show.
 ### A video for the client
 
 The 3D view's **Capture ▾** → **Record a video…** films the 3D view: pick the camera first, then
-either *play the timeline from the start* (it records the whole timeline and
-stops at its end) or *record what I do* while you run the show by hand (up to
+either **The timeline** (it records it from the start and
+stops at its end) or **What I do** while you run the show by hand (up to
 10 minutes; the red REC button on the 3D view stops early). Full HD, 4K or a
 small one for chat apps; saved as MP4 (WebM where the browser can't make
 MP4), named after the show. Only the 3D picture is filmed, not the desk
@@ -1336,7 +1386,7 @@ around it, and the real lights needn't be connected - program at home, send
 the client the video. Playing the timeline, its music goes in the video too.
 A slow computer films smoother at Small.
 
-**Quality → Best: drawn frame by frame** makes the film the way a renderer
+**Quality → Best** makes the film the way a renderer
 does: the show plays once while the desk notes every look and where the
 camera is (the button on the 3D view says NOTING), then the 3D draws every
 picture at full quality - High, every shadow - taking as long as each
@@ -1363,12 +1413,11 @@ not to the show.
 group faders fold away (the ‹ beside them) and scroll, the list of lights
 keeps at least 5 rows, and panels never squeeze below what they can show.
 In
-full screen the buttons have their own Blackout; pages, Edit and Layout
-work there too.
+full screen the buttons keep the whole output column beside them, Blackout included.
 
-**Help → Take the tour** shows round the part you are in (Set up,
+**HAZE → Take the tour** shows round the part you are in (Set up,
 Build or Play); the first time in each the desk offers it once.  A greyed
-*Record cue* says why (hold the pointer on it).  **Check the show…** (the Show menu) opens the
+*Record cue* says why (hold the pointer on it).  **Check the show…** (under the show's name) opens the
 Checklist, where the desk says what is wrong, each thing with the button
 that puts it right.
 
@@ -1392,12 +1441,70 @@ the taskbar; three or four fingers to switch apps or show the desktop) are
 locked by the desktop app **while a desk window is full screen** (Windows 10 and 11:
 the window's own edge lock, and Windows 11's own switches for the left and
 right edges and three/four fingers) - the
-buttons page's ⛶ Full screen, or a Show mode screen - and come back as they
-were when it leaves full screen (**Desk → Lock every touch gesture while full
-screen**, on by default). For a desk that never leaves the show, also use
-**Desk → Lock touch swipes on this computer…**: the same locks for the whole
-computer all the time (an administrator's OK once; it starts after you sign
-out and back in; **Unlock** puts them back).
+buttons page's ⛶ Full screen, or **HAZE → Screens… → Fill the whole screen** -
+and come back as they were when it leaves full screen.
+**Settings → Screen & 3D → Windows' touch swipes** is where you choose:
+**Leave them on**, **Off while Haze fills the screen** (how it comes), or
+**Always off**, in every program. The last one is for a computer that never
+leaves the show: Windows asks for an administrator's OK once, and it starts
+after you sign out and back in.
+
+### The show surface: your buttons on a touch screen
+
+*Where:* Play (the full-screen key, top right of the buttons)
+
+It opens by itself on a monitor you gave to Playing (HAZE → Screens…).
+
+The page of buttons takes the whole screen, with everything a finger touches
+made larger. Along the foot, where your hand is: **Buttons**, **Cues** and
+**Timeline**, a key for every page (a green lamp says something on that page is
+on), the tempo to tap, **Edit**, **View** and **Leave**. The output column stays
+beside it. With many pages the keys take two rows, then slide sideways.
+**View** chooses what else is on it: the cue lists above the buttons, the group
+faders under them, a picture of the lights. The buttons can show a solid colour
+instead of the lights.
+
+**Edit** turns the same page into one to arrange. Nothing plays until **Done**.
+
+* **Move:** carry a button to its new place, or onto another one to change
+  places. Hold it over a page's key to take it to that page.
+* **Snap:** off, a button stays wherever you let go of it. On, the next one goes
+  right beside it, with the page's gap between them. **To the grid** puts a free
+  one back.
+* **Titles and text:** Add → **Text**. Tap the words, then **Text…** to change them.
+* **Add:** ready-made buttons, sliders and cue lists, as on the Buttons page.
+  The **+** after the page keys starts a new page.
+* **Change:** tap a button and its keys stand along the foot: **Set up…**,
+  **Name**, **Colour**, how wide and how high, **Copy** and **Remove**. Or drag
+  its corner.
+* **Remove:** while you carry a button, **Add** becomes **Remove**: drop it there.
+* **The grid:** **Across** and **Rows**. Every button keeps its place; one that
+  no longer fits moves to a free one.
+* **The page:** tap the key of the page you are on for its name, a copy, its
+  place in the row, or to delete it.
+
+**Undo** takes back each step. **View → Lock the layout on this device** makes
+Edit a key to hold for a second, so nobody moves anything by accident.
+
+### More than one monitor
+
+*Where:* HAZE → Screens… (the desktop app)
+
+The window draws your monitors as they stand on the table. Press one, then
+choose what it shows:
+
+* **The whole desk**: every page, in one window.
+* **Programming**: the lights and their looks.
+* **Playing**: buttons, cues and faders. Good on a touch screen.
+* **3D view**: only the room.
+* **Nothing**: free for other programs.
+
+**Spread it out for me** puts the desk on the main monitor, the playing on a
+touch screen and the 3D on the biggest of the others. **Which is which?**
+shows a number on each monitor for a moment. **3D view in front of the desk**
+keeps the 3D in a small window that is never covered, for one monitor.
+Nothing moves until **Use these screens**, and Haze opens the same way next
+time.
 
 ### Keyboard
 
@@ -1442,8 +1549,8 @@ desk remembers that and stops sending it pictures. An offline model that
 sees comes with a second small file (its picture part), downloaded with it
 and removed with it.
 
-**Keeping up with new models.** Settings → AI reads the list of models the
-online service offers and lets you pick from it. If the service stops
+**Keeping up with new models.** Settings → AI → **Advanced** reads the list of
+models the online service offers and lets you pick from it. If the service stops
 offering the model you use, it warns you before the show, with
 **Use …** for the nearest one it still has. If the service has a newer
 model of the same family, it shows **Newer: …** with **Use it**. Talking
@@ -1451,7 +1558,8 @@ moves to the service's newest talking model by itself when its own is
 retired. If the list can't be read (no internet), nothing changes.
 
 **New offline models without a new desk.** The offline models Settings → AI
-offers come from a list, `app/ai_models.json`. Once a day, the desk reads
+offers (the best one for this computer first, the others under **Other AIs to
+download**) come from a list, `app/ai_models.json`. Once a day, the desk reads
 the newest copy of that file from the Haze repository (its `main` branch), and
 **Check for new models** reads it at once. New models show up marked
 **new**. Every entry is checked: a model only ever comes from Hugging Face,
@@ -1459,7 +1567,7 @@ never from an address in the list, and its file is checked when it
 downloads. If the list is older than the desk's own, isn't sound, or can't be
 read (no internet), the list the desk has stays. The line under the models
 says where the list came from and when it was last checked. Turning off
-update checks (Settings → Screen) turns off this daily check too.
+update checks (Settings → Screen & 3D) turns off this daily check too.
 The recommended model is the biggest text model that runs well on this
 computer.
 
@@ -1529,8 +1637,8 @@ described below.
     and stretched to fit the song.  It makes no groups of its own: each look
     picks its lights directly, and when one of your groups has exactly those
     lights the timeline and the buttons use your group's name.  Copies made
-    by earlier versions (*Auto · …*) can be tidied away in one tap (the
-    *Tidy auto copies* chip under Groups).
+    by earlier versions (*Auto · …*) can be tidied away in one go (Lights →
+    ⋯ → *Tidy … auto group copies*).
 
   You see the plan first. Building it is one Undo, and
   your own timeline tracks are kept. It works offline too, with a style-aware
@@ -1557,7 +1665,7 @@ the online AI, hold the microphone key to speak one request.
 
 ### What the AI has learned
 
-*Where:* Settings → AI → What the AI has learned…
+*Where:* HAZE → Settings → AI → What the AI has learned…
 
 Settings → AI → **What the AI has learned…** shows everything it uses:
 notes you gave it ("never strobe the VIP"), things it noticed and wants you to
@@ -1567,12 +1675,12 @@ again (your shows stay).
 
 ### DJ requests from a phone
 
-*Where:* Copilot → ⋯ → DJ requests…
+*Where:* Connect → Requests from the DJ
 
 The DJ or the host asks for things from their phone (more energy, a speech,
 blackout for the intro) and you decide.
 
-1. Copilot → **⋯** → **DJ requests…** → **Copy the link**, and send it to them.
+1. **Connect → Requests from the DJ** → **Copy the link**, and send it to them.
    On another device use this computer's network address in place of
    localhost.
 2. Each request shows as a card on the desk: **Do it** (the copilot does it
@@ -1582,19 +1690,18 @@ blackout for the intro) and you decide.
 
 ### Your phone or tablet as a remote
 
-*Where:* Connect → Phone or tablet
+*Where:* HAZE → Phones and other computers…
 
 Play the show from a phone or tablet: your button pages, **Faders** (the grand
 master and a fader per group, in the groups' colours), **Cues** and
 **Timeline** (when the show has them), and **Blackout**, the **Master** and
 **Release all** along the bottom. The remote can't edit the show.
 
-1. Let phones in: **Desk → Other computers, phones and tablets…** (the desk
-   restarts once and shows a pairing code).
-2. The **phone button** in the top bar (or Desk → Other computers, phones and
-   tablets → **Show the QR code for phones**) shows a big **QR code**. Scan it
-   with the phone's camera on the same Wi-Fi and the remote opens, signed in.
-   No camera? Type the address shown there and the pairing code.
+1. **HAZE → Phones and other computers…** and switch it on (**Only this
+   computer can use the desk** becomes **Other devices are let in**). The desk
+   starts again once, so do it before the show.
+2. Scan the **QR code** there with the phone's camera, on the same Wi-Fi: the
+   remote opens, signed in. No camera? Type the address under it and the code.
 3. **On the home screen:** on an iPhone or iPad tap Share → **Add to Home
    Screen**; on Android Chrome ⋮ → **Add to Home screen**. It's named after the
    venue (or the show) - type another name in that box if you like. On Android
@@ -1650,7 +1757,25 @@ has it. A button added on the desk later shows at the end of the page.
 ⋯ also hides a tab you don't use on that phone (for example **Timeline tab →
 hidden**): each phone or tablet keeps its own choice, and **Buttons** always
 stays. **New code** (in
-Desk → Other computers, phones and tablets) signs every phone out.
+HAZE → Phones and other computers) signs every phone out.
+
+### Working from another computer
+
+*Where:* HAZE → Phones and other computers…
+
+A second computer, a laptop at the back of the room for example, gets the
+whole desk in its browser and works on the same show at the same time.
+
+1. On the main computer, **HAZE → Phones and other computers…** and switch it
+   on.
+2. On the other computer, open the address shown there in a browser
+   (**Copy** takes it) and type the code, once.
+3. If the page never loads there, Windows is blocking it: **Let Haze
+   through…** in the same window. Windows asks you once.
+
+Both must be on the same network. From another town, install Tailscale on
+both and pick it under **They come in over**. **New code…** signs every other
+device out.
 
 ## Connecting a rig (Art-Net / sACN)
 
@@ -1660,12 +1785,17 @@ Every venue's node has its own address, so you set it in the app for each
 venue. Open **Connect → Output**:
 
 1. **Send DMX to:**
-   * **Auto** broadcasts on the network facing the rig. The Art-Net 2.x
+   * **My lighting network** reaches every node on the network facing the rig (it
+     broadcasts). The Art-Net 2.x
      range comes first, using the adapter's real mask (2.0.255.255 on a
      2.0.x.x/255.255.0.0 network).
    * **One node** sends to that IP only. This is the most reliable option,
      for example a Chauvet DMXAN2 labelled `2.0.0.10`.
-   * **Broadcast** sends to an address you give it.
+   * **Another network** sends to every node on a network you name by its
+     broadcast address.
+   * **A USB DMX box** needs no network: one universe over USB.
+   The picture at the top shows the way the one you choose goes. It counts once you
+   press **Use this**.
 2. **Find nodes** polls every network the computer is on. Click **Use this
    node** next to the one you want. Some nodes don't answer polls; if so,
    type the IP from its label.
@@ -1677,10 +1807,14 @@ venue. Open **Connect → Output**:
    own node back. It changes live, with no restart.
 
    `DMX_HOST` and `DMX_TRANSPORT` in `.env` still set the default that
-   **Auto** uses. Universe 1 in Haze is Art-Net universe 0, which is
+   **My lighting network** uses. With an address set there, the first choice is called
+   **The usual address** and says which. Universe 1 in Haze is Art-Net universe 0, which is
    port A on most nodes. The OS firewall must allow Python on private
    networks.
-5. Press **GO LIVE**.
+5. Press **Go live…**, top right. It shows what your lights will do the moment it
+   goes on and the way it goes there, and says so when no light would react yet
+   (it is set to this same computer): **Choose where it goes…** opens Connect →
+   Output.
 
 Verify before touching hardware:
 
@@ -1696,7 +1830,7 @@ phone shows a **Match** page with the arrows: see *Matching the real room*.
 ### Safety
 
 * `CONSOLE_DRY_RUN=true` (default): frames are built and counted, never sent.
-* With it `false`, output still needs an explicit **GO LIVE**, and that is
+* With it `false`, output still needs an explicit **Go live…**, and that is
   per session: a restart comes back dry.
 * `DMX_BLACKOUT_ON_EXIT=true` sends blackout frames when the app closes.
 * `CONSOLE_TOKEN` is **required** once `HOST` is not loopback. The browser
@@ -1707,7 +1841,7 @@ phone shows a **Match** page with the arrows: see *Matching the real room*.
 
 ### Strobe safety
 
-*Where:* Settings → Safety → Strobe safety
+*Where:* HAZE → Settings → Safety → Strobe safety
 
 Settings → Safety → **Strobe safety**: tick *Strobes at most 3 flashes a
 second* and nothing the desk sends flashes faster - buttons, the desk's
@@ -1718,13 +1852,13 @@ bar, the DJ and the stage unless you ask.
 
 ### Safe start
 
-*Where:* Settings → Safety → Safe start
+*Where:* HAZE → Settings → Safety → Safe start
 
 When the output goes live, the lights fade up from black over 3 seconds
 instead of the whole look landing in one frame: no rig slamming on at full
 in front of a waiting room, no moving head swinging across lit. Opening a
 show while live fades up the same way. Choose 1, 3, 5 or 10 seconds, or
-**Off: at once**. Blind is never slowed (nothing goes out). Kept for this
+**At once**. Blind is never slowed (nothing goes out). Kept for this
 desk, not the show.
 
 ### A backup desk
@@ -1732,8 +1866,8 @@ desk, not the show.
 A second computer can stand by as a spare desk, so a dead laptop doesn't
 take the show with it:
 
-1. On the **main** desk: **Desk → Other computers, phones and tablets…**
-   and allow them. Note its address (e.g. `192.168.1.20:8787`) and pairing
+1. On the **main** desk: **HAZE → Phones and other computers…**
+   and switch it on. Note its address (e.g. `192.168.1.20:8787`) and pairing
    code.
 2. On the **backup** desk: **Connect → Spare desk**, type the address and
    the code, and **Follow the main desk**.
@@ -1742,7 +1876,7 @@ The backup copies the main desk's show (every change: lights, cues, buttons,
 the room…) and what is live (each playback's cue and fader, the master,
 blackout, the programmer, the timeline and the buttons that are on) twice a
 second. Its own output stays **off** while it follows, and the status bar
-says *BACKUP DESK*: two desks sending to the same lights would fight. Cue
+says *Backup desk, following …*: two desks sending to the same lights would fight. Cue
 actions (OSC to QLab, pressing a button) run on the main desk only.
 
 If the main desk stops answering for the seconds you set (3 by default),
@@ -1761,11 +1895,11 @@ Smart bulbs can follow the desk, so a party room or a small bar needs no
 DMX. **Connect → Something else… → Philips Hue lamps** (once it is there it
 stays in Connect's list):
 
-1. **Find** looks for the bridge (or type its address: the Hue app shows it
+1. **Find it** looks for the bridge (or type its address: the Hue app shows it
    under Settings → My Hue system → the bridge).
 2. Press the round button on top of the bridge, then **Pair** within 30
    seconds.
-3. **Show the lamps**: next to each Hue lamp, pick the desk light it follows.
+3. The lamps are listed (**Ask again** looks once more): next to each, pick the desk light it follows.
    **Blink** makes a lamp blink once, to find it in the room.
 
 Each lamp copies its desk light's colour and brightness (blackout and the
@@ -1781,9 +1915,9 @@ fast for them.
 The first time the desk opens with nothing patched, it offers **the demo**:
 a club night already programmed and playing in the 3D view (nothing leaves
 the computer). It also offers a **template**, or an empty show, and a short
-**tour** of the desk (later: Help → *Take the tour*).
+**tour** of the desk (later: HAZE → *Take the tour*).
 
-**Show ▾ → New show…** has the templates: **Club night**, **Wedding**,
+**The show's name → New show…** has the templates: **Club night**, **Wedding**,
 **Band / concert**, **Theatre**, **Mobile DJ** (two movers and a Wave
 360 on the DJ's truss, uplights round the floor) and **Corporate event**. Each one builds:
 - a room of that kind;
@@ -1798,7 +1932,7 @@ one Undo, and that brings back the show that was open.
 
 ## Look and help
 
-*Where:* Settings → Screen & 3D
+*Where:* HAZE → Settings → Screen & 3D
 
 **Settings → Screen & 3D → Look**, per computer:
 - **Density:** *Compact* fits more on screen, *Roomy* gives every button
@@ -1853,7 +1987,7 @@ show.
 
 ### Getting help
 
-*Where:* Help (?)
+*Where:* HAZE → Help…
 
 1. **Ask the copilot.** "How do I match the real room?", "what is a gobo?" - the
    answer comes from this guide, as numbered steps with the real button names.
@@ -1861,21 +1995,22 @@ show.
 2. **Open it for me.** On an answer, it opens the window it is about.
 3. **Show me step by step.** One step at a time over the real screen, with the
    button to press lit up; pressing it moves on. Esc stops.
-4. **Search.** Type in the command bar (/): a topic ("strobe safety"), a word
+4. **Search.** Type in the box in the title bar: a topic ("strobe safety"), a word
    ("gobo") or a button's name ("match") finds it.
-5. **What's this?** Help (?) → **What's this?** (or Shift+F1), then click
-   anything to see what it is; **Explain this screen** explains where you are.
+5. **What's this?** **HAZE → What's this?**, then click
+   anything to see what it is; **HAZE → Help… → Explain this screen** explains where you are.
 6. **Hints.** When something looks stuck (blackout on, the master at 0, a
    fader down, playing the show while BLIND) a line says so, with a button that
    fixes it.
-7. **Undo history.** The arrow beside Undo lists the last changes in words; pick
-   one to go back to before it (Redo brings them back).
+7. **Undo history.** The arrow beside Undo lists the last changes in words, with
+   how many lights and how long ago (*Colour · 4 lights*); pick one to go back to
+   before it (Redo brings them back).
 
 ### Report a bug
 
-*Where:* Help (?) → Report a bug…
+*Where:* HAZE → Report a bug…
 
-Help (**?**) → **Report a bug…**, or right-click a light →
+**HAZE → Report a bug…**, or right-click a light →
 **Report a problem with this light…** (its fixture file, its DMX and a 3D
 picture go with it).
 Say what's wrong, tick where (DMX, 3D, programmer, effects, cues, a crash) and
@@ -1886,7 +2021,7 @@ GitHub** saves a zip to drag into the page that opens.
 
 ### A newer Haze
 
-*Where:* Settings → Screen & 3D
+*Where:* HAZE → Settings → Screen & 3D
 
 The installed app checks once a day. When a newer version is out,
 *Haze 0.2.0 is out* shows in the top bar: **Download Haze 0.2.0** (the installer for
@@ -1894,11 +2029,12 @@ this computer - install it when there's no show on), **What's new**, or **Not
 now**. Nothing installs by itself. Settings → Screen & 3D → *Tell me when a
 newer Haze is out* turns the check off.
 
-## OSC out (QLab, Resolume, video servers)
+## Tell another program: OSC out (QLab, Resolume, video servers)
 
-**Connect → Stream Deck and OSC → OSC out**: the address and port of the other
-program (QLab listens on 53000, Resolume on 7000). **Test** sends
-`/haze/hello`. Tick *Tell it what the desk does* and it gets
+**Connect → Stream Deck and OSC → Tell another program what this desk
+does**: the address and port of the other
+program (QLab listens on 53000, Resolume on 7000). **Send a test** sends
+`/haze/hello`. Tick *Tell it every GO, button and fader* and it gets
 `/haze/go <list> <cue>`, `/haze/master 0-1`, `/haze/blackout 0|1` and
 `/haze/button <id>` as they happen. A cue or a button sends its own: in the
 cue's **⋯**, **Do something else with it…** → **Tell another program** (e.g. `/go`, or
@@ -1915,20 +2051,20 @@ Nothing of NDI comes with Haze. (In a web browser there's no NDI.) With no
 NDI on the computer the desk doesn't show it; **Connect → Something else…**
 brings it up all the same.
 
-* **On an LED screen in the 3D:** Venue → the screen → *Shows* → **Live
+* **On an LED screen in the 3D:** Room → Arrange the room → the screen → *Shows* → **Live
   video from the network (NDI)…** and pick the source (the list fills as
   sources come on; or type its name, as the other computer shows it). The
   3D shows it live. The screen keeps the source's name with the venue: on
   another night it shows the same source again when it's on the network.
-* **Over the lights:** FX → Paint the rig → **+ NDI source…**, then
-  *Front* or *From above*, as for a video. The lights follow the source
+* **Over the lights:** Effects → Paint the rig → **+ NDI source…**, then
+  tap its tile, *Front* or *From above* and **Start**, as for a video. The lights follow the source
   while this screen has it (**▶ Use here** / **■ Stop here**).
 * **The 3D out:** Connect → **Video (NDI)** → *Send the 3D view as an NDI
   source*, its name on the network (*Haze 3D*), its size (960 × 540 to
   1920 × 1080) and pictures a second. What the 3D window shows goes out (or
   the 3D in a desk window when that's all that's open); labels and buttons
   don't. A media server, an LED processor or OBS takes it like any other
-  NDI source; Settings says how many are watching.
+  NDI source; the same page says how many are watching.
 
 The video comes in at NDI's lower size, plenty for a screen in the 3D and
 for the lights. NDI® is a registered trademark of Vizrt NDI AB.
@@ -1937,7 +2073,8 @@ for the lights. NDI® is a registered trademark of Vizrt NDI AB.
 
 *Where:* Connect → MIDI controllers
 
-Switch on **Connect → MIDI controllers → MIDI in the browser**, then plug in a
+Switch on **Connect → MIDI controllers → Listen to controllers plugged into
+this computer**, then plug in a
 controller. These are recognised by name and work straight away:
 
 | Controller | Pads | Faders | Buttons |
@@ -1949,11 +2086,11 @@ controller. These are recognised by name and work straight away:
 
 The APC40 layouts are built from Akai's published protocol and haven't been
 tried on a real unit yet: if a button does the wrong thing, **Connect → MIDI
-& OSC → MIDI monitor** shows what it sends - report it.
+controllers → MIDI monitor…** shows what it sends - report it.
 
 The pads always play the page that's on screen, and the screen follows the
 page you pick on the controller. Other controllers still play buttons by
-their MIDI note (Edit → a button → MIDI).
+their MIDI note (Buttons → a button → How it plays → MIDI note).
 
 ### Stream Deck
 
@@ -1971,14 +2108,14 @@ their MIDI note (Edit → a button → MIDI).
 | Grand master (dial) | turn: the master; press: full / out | % per click |
 | Playback fader (dial) | turn: that playback's fader; press: full / out | playback number, % per click |
 
-The plugin talks to **OSC in**, so switch that on first (port 8000). A Stream
+The plugin needs **Listen for OSC** (the same page), so switch that on first (port 8000). A Stream
 Deck on another computer works too: put the desk's address and port in any
 key's settings (all keys share them). The dials start at 100% when the
 Stream Deck app starts; the first turn sets the desk to the dial's level.
 
 ## MVR plots (Vectorworks, Capture, grandMA3…)
 
-**Show ▾ -> Import MVR plot…** reads an `.mvr` file. Every light is
+**The show's name → Bring in, send out → Import MVR plot…** reads an `.mvr` file. Every light is
 installed from its own GDTF inside the file, with its 3D body when the file
 has one. It is patched at its universe and address, in its mode, and placed
 where the plot has it, hanging or standing. The plot's own **trusses** come in
@@ -1988,7 +2125,7 @@ turned with it. Lights hung in a row with no truss get one of their own.
 **Scene objects** the desk knows by name come in too: PA and subs, LED walls
 and screens, the bar, the DJ booth, risers, pillars, tables (other objects,
 like chairs, are counted and left out). With a show already patched you choose **Add to this
-show** or **Start from the plot** (the old lights and trusses go, and the room
+show** or **Start again from the file** (the old lights and trusses go, and the room
 is sized to the plot). What couldn't come in is listed: a GDTF missing from
 the file, or a mode the file doesn't have (the light gets its first mode).
 The whole import is one Undo.
@@ -1997,13 +2134,13 @@ A light whose GDTF isn't in the MVR comes in from the desk's own fixtures or
 the libraries when one has the same maker and model (the import says so;
 check its mode).
 
-**Show ▾ -> Export as MVR** saves the patch, the trusses (at their angle,
+**The show's name → Bring in, send out → Export as MVR** saves the patch, the trusses (at their angle,
 with their length in the name) and the objects as an `.mvr`, with the GDTF
 files the desk has for those lights, for other programs.
 
 ## Moving over from QLC+
 
-**Show ▾ -> Open a QLC+ show…** reads a QLC+ show file (`.qxw`) and brings
+**The show's name → Bring in, send out → Open a QLC+ show…** reads a QLC+ show file (`.qxw`) and brings
 in what took the evenings:
 
 - **The lights**, at their universe and address. A light the fixture library
@@ -2032,7 +2169,7 @@ in what took the evenings:
 QLC+ keeps no positions, so the lights stand in a row on a truss: drag them
 where they hang. With a show already patched you choose **Add to this show**
 (a QLC+ light at the same address as one of yours is taken to be that light)
-or **Start over** (your lights and cue lists go). What doesn't come over is
+or **Start again from the file** (your lights and cue lists go). What doesn't come over is
 listed: the virtual console, the timeline, scripts and matrices that show a
 picture. Make those again with the desk's own buttons, timeline and Draw on
 the panels. The whole import is one Undo.
@@ -2123,7 +2260,7 @@ machine and are never committed (`data/` and `*.gdtf` are git-ignored).
 **Test this light.** A fixture file can be wrong in ways Haze can't see: a
 shutter whose open value it never states, or a channel order that doesn't match
 the light's mode. If a new light misbehaves, run the 30-second test: right-click
-it → **Test this light…** (also on the Level tab's warning, and offered when you
+it → **Test this light…** (also on the programmer's warning, and offered when you
 add a model the desk hasn't seen pass the test). Go live first, then:
 
 0. Haze asks whether the light's own display (or DIP switches) shows the mode
@@ -2160,7 +2297,7 @@ then on, even after a re-download. A model that passed isn't asked about again.
 **Match the 3D view to the real lights.** The visualiser moves heads with a
 motor model: it speeds up, travels and brakes, and follows the Pan/Tilt Speed
 channel, instead of snapping into place. To match your light exactly,
-right-click it → **Calibrate movement speed…**. The real head sweeps pan (then
+right-click it → **Movement** → **Calibrate movement speed…**. The real head sweeps pan (then
 tilt) at top speed and you tap when it stops. The time is saved for that
 fixture model. Strobes show on screen only when the light really strobes: a
 strobe button, or the strobe channel inside a range its fixture file marks as
@@ -2191,11 +2328,11 @@ one control per beam. On the **Laser** tab:
   Right, Centre or Ends. **Beam level** sets how bright the lit beams are.
 - Beams record into cues like any attribute. Record a few patterns on one
   playback to make a beam chase.
-- **Output mode** picks what the laser does when fired: your own beams, its
+- **When it is on, it plays** picks what the laser does when fired: your own beams, its
   built-in programs, auto or sound. It records into cues like the beams, so
   each cue can switch mode. A laser button can also carry its own mode.
-- Any channel the tab doesn't know by name appears under **Other channels**, so
-  every channel has a control.
+- Channels the fixture file gives no name are folded under **Other channels**,
+  so every channel has a control.
 
 The beams still only light while the laser is **armed and fired**. With no
 beams programmed, firing lights them all.
@@ -2209,9 +2346,8 @@ beams programmed, firing lights them all.
 **Blackout** stops every effect.
 
 **How effects run:**
-- **ARM FX** (top bar) arms fire and laser output. It turns itself off
-  after 10 minutes and shows a countdown. **KILL FX** stops everything
-  and disarms. Blackout and loading a show also disarm, and the desk
+- **Arm FX** (on the right, above the master) arms fire and laser output, until
+  you press it again. **Kill FX** stops everything and disarms. Blackout and loading a show also disarm, and the desk
   always starts disarmed.
 - **FX buttons:** an automatic **FX** button page has ARM, KILL, confetti
   shot/hold, CO₂/flame bursts, fog (10 s, hold, haze) and laser
@@ -2219,10 +2355,17 @@ beams programmed, firing lights them all.
 - **Time limits:** every burst stops at the machine's limit, even if a
   button sticks: a few seconds for CO₂ and flame, and the tank time for
   confetti. The Funfetti Shot empties in 25 s, and its tank counts down
-  until you press **Reload**.
-- **Programmer tabs:** **Laser** has hold-to-fire output, pattern and
-  colour chips, size, rotation, position and speed. **SFX** has
-  hold-to-fire, 1 s shots, tank levels, and fog level and timer.
+  until you press **Refilled: reload**.
+- **Programmer tabs:** **Laser** has **Hold** (on while you hold it) and
+  **Switch on** (on until you switch it off), the patterns, the colours, size,
+  rotation, position and speed. **Special FX** has hold to fire, on / off,
+  STOP, quick shots, tank levels, and for fog how much, for how long and a
+  steady haze. While nothing is armed a line across the top says so, with
+  **Arm FX** in it. Fog and haze need no arming.
+- **"Haze can't lock this laser"** on the Laser tab: its fixture file doesn't
+  say what switches the beam on, so what you set may light it even while
+  nothing is armed. Change it to a mode or a file that names its channels
+  (another library often has one), or enter its manual's chart.
 - **Recording:** patterns and other settings are recorded in cues like any
   attribute. Output never is.
 - **3D view:** laser fans, confetti bursts, CO₂ plumes, flames, sparks and

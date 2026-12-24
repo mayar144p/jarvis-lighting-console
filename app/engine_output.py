@@ -101,7 +101,7 @@ class OutputMixin:
                             if self.dry_run else
                             "LIVE — frames are going to the network"
                             + ("" if self.live else
-                               " (press GO LIVE to start sending)"))}
+                               " (press Go live… to start sending)"))}
 
     def _a_blackout(self, state=1, **_):
         if isinstance(state, str):
@@ -111,7 +111,7 @@ class OutputMixin:
             self.blackout = bool(int(state or 0))
         if self.blackout:
             # blackout stops every effect and disarms - but a spark machine's
-            # heater stays warm (a blackout is part of a show; KILL FX isn't)
+            # heater stays warm (a blackout is part of a show; Kill FX isn't)
             self._a_fx_kill(heaters=False)
         return {"blackout": self.blackout,
                 "summary": "blackout on" if self.blackout else
@@ -402,7 +402,7 @@ class OutputMixin:
                                 cur.port) == (transport, host, port) and getattr(cur, "priority", pri) == pri:
             cur.routes = routes
             return cur
-        # The target changed (Settings, a loaded show, a cable plugged in
+        # The target changed (Connect -> Output, a loaded show, a cable plugged in
         # under auto): swap senders between two frames, no restart.
         if transport == "usbpro":
             from app.usbdmx import UsbProSender
@@ -522,7 +522,7 @@ class OutputMixin:
             kind = "Open DMX box" if self.dmx_target["transport"] == "opendmx" else "USB interface"
             return {"target": dict(self.dmx_target),
                     "resolved": {"transport": self.dmx_target["transport"], "host": cur["host"], "port": 0},
-                    "summary": f"DMX output: {kind} on {cur['host']} (universe 1)"}
+                    "summary": f"DMX goes to the {kind} on {cur['host']} (universe 1)"}
         if cur["transport"] in USB_KINDS:
             cur["transport"] = ""
         if cur["transport"] not in ("", "artnet", "sacn"):
@@ -542,11 +542,12 @@ class OutputMixin:
                     raise ValueError(f"{h} cannot receive DMX")
         self.dmx_target = clean_dmx_target(cur)
         transport, host_, port = self._dmx_resolved()
-        what = {"auto": "auto", "node": "node", "broadcast": "broadcast"}[
+        what = {"auto": "the lighting network", "node": "one node", "broadcast": "every node on a network"}[
             self.dmx_target["mode"]]
+        said = {"artnet": "Art-Net", "sacn": "sACN"}.get(transport, transport)
         return {"target": dict(self.dmx_target),
                 "resolved": {"transport": transport, "host": host_, "port": port},
-                "summary": f"DMX output: {what} -> {host_}:{port} ({transport})"}
+                "summary": f"DMX goes to {what}: {host_} ({said})"}
 
     def network_info(self) -> dict:
         """The adapters, the output target and whether it can be reached
@@ -571,7 +572,7 @@ class OutputMixin:
                 verdict = {"ok": any(netif.broadcast_for(i["ip"], i.get("mask")) == host
                                      for i in ifaces), "via": None, "suggest": None}
                 verdict["message"] = ("an adapter is on that network" if verdict["ok"] else
-                                      f"no adapter's broadcast is {host}")
+                                      f"this computer isn't on the network {host} belongs to")
         return {"interfaces": [dict(i, broadcast=netif.broadcast_for(i["ip"], i.get("mask")))
                                for i in ifaces],
                 "target": target,

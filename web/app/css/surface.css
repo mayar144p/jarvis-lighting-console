@@ -1,0 +1,156 @@
+/* Haze - the desk's look: the show surface (surface.js) and Add (qbadd.js).
+ *
+ * Full screen on Play, or the desktop app's Playing window: the page of
+ * buttons on the whole screen for a touch screen, its pages along the foot
+ * where the hand is, the output column beside it.  Everything a finger
+ * touches is larger here (--ctl-surface).
+ */
+:root:has(body.surface:not(.gig)) { --ts-gig: 1.1; --ctl-gig: 1.3; }
+body.surface :is(.topbar, .nav, .statusbar, .hintbars, .dock-bar > :not(.dock-tools), .dock-bar > .dock-tools[data-for="buttons"], .dock-bar > .dock-tools[data-for="faders"], .dock-bar > .dock-tools[data-for="groups"], .pb-grip, .grp-grip) { display: none; }
+body.surface { --nav-w: 0px; }
+body.surface .app { grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: 0 0 minmax(0, 1fr) 0; }
+html body.surface .workspace { --cols: minmax(0, 1fr) var(--rail-w); --areas: "work rail"; }
+html body.surface.rail-left .workspace { --cols: var(--rail-w) minmax(0, 1fr); --areas: "rail work"; }
+html body.surface .workspace > :not(.work, .rail) { display: none; }
+html body.surface .work > .modehub { display: none; }
+body.surface:not([data-bottom="timeline"]) .dock-bar { display: none; }
+html body.surface:not(.sf-rig) #rig { display: none; }
+html body.surface:not(.sf-cues) .pb-mini { display: none; }
+html body.surface:not(.sf-groups) .grp-dock:not(body[data-bottom="groups"]:not([data-mode="live"]) *) { display: none; }
+/* (a window's dimming keeps clear of the whole output column: no title bar here) */
+body.surface :is(.modal-scrim, .cmdbar-scrim) { --bar: 0px; --status: 0px; }
+/* (a gap no fingertip can bridge; and nothing scrolls away under a held finger
+   - unless the page is taller than the screen) */
+body.surface .qb-grid { gap: clamp(7px, .55vw, 12px); padding: 8px; user-select: none; touch-action: none; }
+body.surface .qb-grid.scrolls { touch-action: pan-y; }
+body.surface .qbtn { border-radius: calc(var(--r) + 2px); }
+/* arranging: the page and its keys, nothing to play by accident */
+body.surface.qb-setup :is(.pb-mini, .grp-dock, #rig) { display: none; }
+body.surface .qb-inspector { width: clamp(330px, 30vw, 520px); }
+
+/* -------------------------------------------------------------- the foot */
+.sf { display: none; flex: none; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
+body.surface .sf { display: flex; }
+.sf-bar { display: flex; align-items: stretch; gap: 8px; min-height: calc(56px * var(--ctl)); padding: 6px 8px; }
+.sf-bar > .grow { flex: 1; }
+.sf-tabs { display: flex; flex: none; overflow: hidden; border-radius: var(--r); background: var(--base); }
+.sf-key { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: calc(56px * var(--ctl)); padding: 4px 8px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text-2); font-size: var(--t-xs); font-weight: 600; line-height: 1.1; touch-action: manipulation; }
+@media (max-width: 1500px) { .sf-tabs .sf-key, .sf-bar > .sf-key { min-width: calc(46px * var(--ctl)); padding: 4px; } .sf-bar { gap: 6px; } }
+.sf-key .ic { width: calc(17px * var(--ctl)); height: calc(17px * var(--ctl)); }
+.sf-key:hover { background: var(--hover); color: var(--text); }
+.sf-key:is(:active, .down) { background: var(--pressed); color: var(--text); }
+.sf-key:disabled { opacity: .4; }
+.sf-tabs .sf-key { border-radius: 0; background: none; }
+.sf-tabs .sf-key.on { background: var(--pressed); color: var(--text); box-shadow: inset 0 -2px var(--lit); }
+.sf-key.danger { color: var(--live-ink); }
+/* the pages: they share the width, and take a second row before they are too
+   narrow to read, then scroll; a lamp says something on that page is on */
+.sf-pages { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(calc(64px * var(--ctl)), calc(190px * var(--ctl))); gap: 5px; min-width: 0; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.sf-pages.two { grid-template-rows: 1fr 1fr; }
+.sf-pages button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 0 8px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text-2); font-size: var(--t-l); font-weight: 600; touch-action: none; }
+.sf-pages.two button { font-size: var(--t); }
+.sf-pages button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-pages button:hover { background: var(--hover); color: var(--text); }
+.sf-pages button.on { background: var(--pressed); color: var(--text); box-shadow: inset 0 -3px var(--lit); }
+.sf-pages .sf-lamp { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; }
+.sf-pages button.lit .sf-lamp { background: var(--go); box-shadow: 0 0 7px var(--go); }
+.sf-pages button.drop { box-shadow: inset 0 0 0 2px var(--lit); color: var(--text); }
+/* (held over it: it fills, then that page opens) */
+.sf-pages button.turning::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 2px; background: var(--lit); transform-origin: left; animation: sf-turn .45s linear; }
+@keyframes sf-turn { from { transform: scaleX(0); } }
+.sf-pages .sf-new { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sf-pages .sf-back { background: none; }
+.sf-tempo { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; min-width: calc(76px * var(--ctl)); padding: 0 10px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); line-height: 1.1; touch-action: none; }
+.sf-tempo b { font-size: var(--t-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sf-tempo small { color: var(--text-3); font-size: var(--t-xs); }
+.sf-tempo.down { background: var(--pressed); box-shadow: inset 0 0 0 2px var(--lit); }
+/* Edit with the layout locked: held for a second */
+.sf-edit.locked { position: relative; overflow: hidden; touch-action: none; }
+.sf-edit.locked::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--lit); transform: scaleX(0); transform-origin: left; }
+.sf-edit.locked.holding::after { transform: none; transition: transform 1s linear; }
+/* arranging */
+.sf-add { background: var(--lit); color: var(--lit-ink); }
+.sf-add:is(:hover, :active) { background: var(--lit-2); color: var(--lit-ink); }
+.sf-snap.on { color: var(--text); box-shadow: inset 0 -3px var(--go); }
+.sf-drop { display: none; }
+body.qb-carry .sf-bar > .sf-add { display: none; }
+body.qb-carry .sf-bar > .sf-drop { display: flex; background: var(--live-face); box-shadow: inset 0 0 0 1px var(--live-line); }
+.sf-bin.drop { background: var(--live); color: var(--text); }
+.sf-done { flex: none; min-width: calc(76px * var(--ctl)); height: auto; font-size: var(--t-l); }
+.sf-step { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; }
+.sf-step > small { color: var(--text-3); font-size: var(--t-xs); font-weight: 600; line-height: 1.1; }
+.sf-step > div { display: flex; align-items: stretch; overflow: hidden; border-radius: var(--r); background: var(--raised); }
+.sf-step button { width: calc(36px * var(--ctl)); height: calc(32px * var(--ctl)); padding: 0; border: 0; background: none; color: var(--text); font-size: var(--t-xl); font-weight: 400; line-height: 1; touch-action: manipulation; }
+.sf-step button:hover { background: var(--hover); }
+.sf-step button:active { background: var(--pressed); }
+.sf-step button:disabled { color: var(--text-3); opacity: .4; }
+.sf-step b { display: grid; place-items: center; min-width: calc(24px * var(--ctl)); font-size: var(--t-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the one that is picked: what can be done with it */
+.sf-pick { display: flex; align-items: stretch; gap: 8px; min-height: calc(58px * var(--ctl)); padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--raised); }
+.sf-pick[hidden] { display: none; }
+.sf-pick .sf-key { background: var(--pressed); }
+.sf-pick .sf-step > div { background: var(--pressed); }
+.sf-who { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
+.sf-who > div:last-child { display: grid; gap: 2px; min-width: 0; }
+.sf-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-l); }
+.sf-who small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
+.sf-pic { flex: none; width: calc(84px * var(--ctl)); height: 100%; pointer-events: none; }
+.sf-pic .qbtn { width: 100%; height: 100%; }
+.sf-pic .qbtn :is(.qslide, .qline, small, .qrate, .qcl-shots) { display: none; }
+.sf-pic .qface { inset: 0; }
+.sf-dot { width: calc(17px * var(--ctl)); height: calc(17px * var(--ctl)); border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1.5px var(--c, var(--text-3)); }
+.sf-pick .icon-x { align-self: center; }
+
+/* --------------------------------------------------------------- Add */
+.qb-inspector.adding .qb-inspector-body { display: flex; padding: 0; overflow: hidden; }
+.qa { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.qa-tabs { display: flex; flex: none; border-bottom: 1px solid var(--line); }
+.qa-tabs button { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: calc(48px * var(--ctl)); padding: 0 2px; border: 0; background: none; color: var(--text-3); font-size: var(--t-xs); font-weight: 600; }
+.qa-tabs button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.qa-tabs .ic { width: calc(16px * var(--ctl)); height: calc(16px * var(--ctl)); }
+.qa-tabs button:hover { color: var(--text); }
+.qa-tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--lit); }
+/* for which lights */
+.qa-who { display: flex; flex: none; gap: 5px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.qa-who button { display: flex; flex: none; align-items: center; gap: 6px; height: calc(30px * var(--ctl)); padding: 0 11px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
+.qa-who button i { width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
+.qa-who button:hover { background: var(--hover); color: var(--text); }
+.qa-who button.on { background: var(--lit); color: var(--lit-ink); }
+.qa-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 10px 14px; }
+.qa-list h4 { margin: 12px 0 7px; color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
+.qa-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(84px * var(--ctl)), 1fr)); grid-auto-rows: calc(62px * var(--ctl)); gap: 6px; }
+.qa-piece { display: grid; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: none; cursor: grab; touch-action: pan-y; }
+.qa-piece.wide { grid-column: span 2; }
+.qa-piece.high { grid-row: span 3; }
+.qa-piece.band { grid-column: 1 / -1; }
+.qa-list[data-tab="text"] .qa-pieces { grid-auto-rows: calc(48px * var(--ctl)); }
+.qa-list[data-tab="text"] .qa-piece > .qbtn:not(.qf-solid, .qside) { background: var(--raised); }
+.qa-piece > .qbtn { pointer-events: none; min-width: 0; min-height: 0; }
+.qa-piece:hover > .qbtn { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.qa-piece:active > .qbtn { box-shadow: inset 0 0 0 2px var(--lit); }
+.qa-own { flex: none; justify-content: center; margin: 10px; height: var(--h-l); }
+
+/* ---------------------------------------------------------- a new page */
+.np { display: grid; gap: 16px; }
+.np-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(calc(205px * var(--ctl)), 280px), 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; padding: 2px; }
+.np-cards button { display: grid; grid-template-rows: auto auto auto; align-content: start; gap: 3px; min-width: 0; padding: 10px; border: 0; border-radius: var(--r-float); background: var(--raised); text-align: left; }
+.np-cards button:hover { background: var(--hover); }
+.np-cards button.on { box-shadow: 0 0 0 2px var(--lit); }
+.np-cards .page-map { width: 100%; height: calc(118px * var(--ctl)); margin-bottom: 7px; }
+.np-cards b { font-size: var(--t-l); font-weight: 600; }
+.np-cards small { color: var(--text-2); font-size: var(--t-s); line-height: 1.35; }
+.np-name { display: flex; align-items: center; gap: 12px; }
+.np-name span { color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
+.np-name input { flex: 0 1 calc(280px * var(--ctl)); height: var(--h-l); }
+/* (the faders of a page in small: a slot and its cap) */
+.page-map .qctl.qfader { padding: 3px; }
+.page-map .qfader-top { display: none; }
+.page-map .qslide { --tall: 1; position: static; flex: 1; width: 100%; max-height: none; margin: 0; transform: none; background: none; }
+.page-map .qslide::after, .page-map .qs-fill { display: none; }
+.page-map .qslide::before { inset: 4px calc(50% - 1.5px); width: 3px; height: auto; }
+.page-map .qs-cap { left: calc(50% - 9px); right: auto; width: 18px; top: 24%; bottom: auto; height: 6px; border-radius: 2px; background: var(--c, var(--lit-2)); }
+.page-map .qs-cap::after { display: none; }
+.np-cards .page-map:not(.named) .qlabel b { display: block; font-size: var(--t-xs); }
+.np-cards .page-map .qlabel.qside { padding: 0 4px; }
+/* (what it says shows over the foot, never on its keys, and never takes a tap) */
+body.surface .toasts { bottom: calc(68px * var(--ctl)); pointer-events: none; }

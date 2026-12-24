@@ -2,7 +2,7 @@ import { act } from "./api.js";
 // MIDI in the browser (Web MIDI): a controller plugged into THIS device -
 // a computer running only the browser - plays the buttons.  The
 // desk's own MIDI input (app/midi.py) is separate; this one is off until
-// switched on in Settings, so one controller heard by both never plays a
+// switched on in Connect -> MIDI controllers, so one controller heard by both never plays a
 // button twice.  Remembered per device.
 const KEY = "haze.webmidi";
 const listeners = new Set();

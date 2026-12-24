@@ -1,5 +1,5 @@
 """A show and everything it needs, in one file - to take it to another
-computer: Show menu -> Save everything to a file... / Open everything
+computer: the show's name -> Bring in, send out -> Save everything to a file... / Open everything
 from a file...
 
 The file (<show>.haze) is a zip:

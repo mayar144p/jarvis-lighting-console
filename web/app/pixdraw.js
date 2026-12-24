@@ -1,22 +1,26 @@
-// FX tab -> Paint the rig: pixel patterns (stripes, plasma, scrolling
+// Effects tab -> Paint the rig: pixel patterns (stripes, plasma, scrolling
 // text... like QLC+'s RGB matrices) and drawing on LED panels.
 // A drawing is a small picture, one square per pixel of the panel, kept with
 // the show like any picture and played on every selected panel ("each panel
 // the whole picture").  A drawing with frames plays them one after another.
+import { wirePic } from "./winparts.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, modal, toast, promptBox, confirmBox } from "./ui.js";
+import { drawnPicture } from "./fxpicture.js";
+import { speedRow } from "./fxrows.js";
 import { isGif, readGif, thinFrames } from "./gif.js";
 
 export const PATTERNS = [["stripes", "Stripes"], ["wipe", "Wipe"], ["plasma", "Plasma"], ["waves", "Waves"],
   ["sparkle", "Sparkle"], ["balls", "Bouncing balls"], ["circles", "Rings"], ["checker", "Checkerboard"],
-  ["chase", "Chase (pixel by pixel)"], ["text", "Scrolling text"]];
-const DIRS = [["right", "→ Right"], ["left", "← Left"], ["up", "↑ Up"], ["down", "↓ Down"]];
-const SIZES = [["0.15", "Fine"], ["0.3", "Medium size"], ["0.6", "Big"]];
-const SPEEDS = [["0.15", "Slow"], ["0.5", "Medium speed"], ["1.5", "Fast"], ["beat", "On the beat (a bar)"]];
+  ["chase", "Pixel by pixel"], ["text", "Scrolling text"]];
+const DIRS = [["right", "→", "To the right"], ["left", "←", "To the left"], ["up", "↑", "Up"], ["down", "↓", "Down"]];
+const SIZES = [["0.15", "Fine"], ["0.3", "Medium"], ["0.6", "Big"]], MANY = [["0.15", "Few"], ["0.3", "Some"], ["0.6", "Many"]];
+// (what each pattern takes notice of: the rest isn't asked, app/pixels.py matrix_frame)
+const GOES = new Set(["stripes", "wipe", "waves"]), SIZED = new Set(["stripes", "plasma", "waves", "circles", "checker"]), COUNTED = new Set(["sparkle", "balls"]);
 
-const mx = { effect: "plasma", colours: ["#ff0040", "#000000"], direction: "right", size: "0.3",
-  speed: "0.5", text: "HELLO", each: false };
+// how the patterns are set, all of them the same way (kept while the page is open)
+const mx = { colours: ["#ff0040", "#000000"], direction: "right", size: "0.3", speed: 0.5, beats: 0, text: "HELLO", each: false };
 
 /** The selected lights' panels, in the order they were selected (every
  * panel in the rig when nothing is selected): [{head_no, name, cols, rows}]. */
@@ -29,28 +33,88 @@ export function selectedPanels() {
     .map((p) => ({ head_no: p.head_no, name: p.name || `Light ${p.head_no}`, ...p.pixgrid }));
 }
 
-export function matrixBlock(redraw) {
-  const pick = (opts, key, title) => {
-    const s = h("select.select", { title, onchange: (e) => { mx[key] = e.target.value; if (key === "effect") redraw(); } },
-      ...opts.map(([v, l]) => h("option", { value: v }, l)));
-    s.value = mx[key];
-    return s;
+/** Colours in a row: tap one to change it, + and − for more or fewer. */
+export function colourRow(cols, { min, max, add, note = "", changed, redraw }) {
+  return h("div.fxr", h("div.fxr-h", h("span.k", "Colours"), h("span.muted.small", note)), h("div.fx-cols-row",
+    ...cols.map((c, i) => { const el = h("label.fx-col.on.tap", { style: `--c:${c}`, title: `Colour ${i + 1}: tap to change it` },
+      h("input", { type: "color", value: c, "aria-label": `Colour ${i + 1}`, oninput: (e) => { cols[i] = e.target.value; el.style.setProperty("--c", cols[i]); changed(); } })); return el; }),
+    cols.length < max ? h("button.fx-col.fx-col-any", { type: "button", title: "Another colour", "aria-label": "Another colour", onclick: () => { cols.push(add); changed(); redraw(); } }, "+") : null,
+    cols.length > min ? h("button.fx-col.fx-col-any", { type: "button", title: "One colour fewer", "aria-label": "One colour fewer", onclick: () => { cols.pop(); changed(); redraw(); } }, "−") : null));
+}
+/** One of a few: keys side by side. */
+export const segRow = (label, opts, value, onSet, title = "") => h("div.fxr", h("div.fxr-h", h("span.k", { title }, label)),
+  h("div.seg.wide", { role: "group", "aria-label": label }, ...opts.map(([v, l, tip]) => h("button", { type: "button", title: tip || "", "aria-pressed": String(v === value), onclick: () => onSet(v) }, l))));
+
+const mix = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f);
+const hash = (...xs) => { const s = Math.sin(xs.reduce((n, x, i) => n + x * [12.9898, 78.233, 37.719][i], 0)) * 43758.5453; return s - Math.floor(s); };
+/** The colour through the stops, 0..1. */
+export function through(cols, f) {
+  const at = Math.max(0, Math.min(1, f)) * (cols.length - 1), i = Math.min(Math.floor(at), Math.max(0, cols.length - 2));
+  return cols.length < 2 ? rgb(cols[0]) : mix(rgb(cols[i]), rgb(cols[i + 1]), at - i);
+}
+/** Lights in rows, each the colour `at(u, v, i)` gives it: a tile's picture. */
+export function cellsPicture(at, on, cls) {
+  return drawnPicture((g, w, hh, t) => {
+    const s = hh / Math.round(hh / 9), nx = Math.floor(w / s), ny = Math.round(hh / s), x0 = (w - nx * s) / 2;
+    const f = at(t, nx, ny);
+    for (let j = 0, i = 0; j < ny; j++) for (let x = 0; x < nx; x++, i++) {
+      const c = f((x + 0.5) / nx, (j + 0.5) / ny, i, x, j);
+      g.fillStyle = `rgb(${c.map(Math.round).join(" ")})`;
+      g.beginPath(); g.arc(x0 + (x + 0.5) * s, (j + 0.5) * s, s * 0.4, 0, 7); g.fill();
+    }
+  }, on, cls);
+}
+// a pattern as the desk plays it (app/pixels.py matrix_frame), in its colours
+export function patternPicture(effect, on, cls, look = mx) {
+  if (effect === "text") {
+    return drawnPicture((g, w, hh, t) => {
+      g.fillStyle = look.colours[1] || "black"; g.fillRect(0, 0, w, hh);
+      g.fillStyle = look.colours[0]; g.font = `700 ${Math.round(hh * 0.62)}px ${getComputedStyle(document.body).fontFamily}`; g.textBaseline = "middle";
+      const say = look.text || " ", wide = g.measureText(say).width + w;
+      g.fillText(say, w - ((t * 40 * (look.speed / 0.5) + w * 0.9) % wide), hh / 2 + 1);
+    }, on, cls);
+  }
+  return cellsPicture((secs, nx, ny) => {
+    const t = secs * look.speed, cols = look.colours.map(rgb), a = cols[0], bg = cols[1] || [0, 0, 0], sz = +look.size, d = look.direction;
+    const dir = (u, v) => ({ right: u, left: 1 - u, down: v, up: 1 - v })[d];
+    const balls = Array.from({ length: Math.max(1, Math.floor(1 + sz * 5)) }, (_, b) => [0.37 + 0.23 * b, 0.29 + 0.17 * b].map((k, q) => Math.abs(((t * k + hash(b, q + 1)) % 2) - 1)));
+    const step = Math.floor(t * 12), cur = Math.floor(t * nx * 2) % (nx * ny), many = Math.max(nx, ny);
+    return { stripes: (u, v) => { const n = Math.max(2, cols.length), k = ((Math.floor((dir(u, v) - t) / sz) % n) + n) % n; return cols[k] || bg; },
+      wipe: (u, v) => { const ph = t % 2, x = dir(u, v); return (ph <= 1 ? x <= ph : x > ph - 1) ? a : bg; },
+      plasma: (u, v) => { const k = 2 + 6 * (1 - sz); return through(look.colours.length > 1 ? look.colours : [look.colours[0], "#000000"],
+        (Math.sin(u * k + t * 6.283) + Math.sin(v * k * 0.8 - t * 3.1) + Math.sin((u + v) * k * 0.6 + t * 4.3) + Math.sin(Math.hypot(u - 0.5, v - 0.5) * k * 1.4 - t * 5)) / 8 + 0.5); },
+      waves: (u, v) => mix(bg, a, 0.5 + 0.5 * Math.sin((dir(u, v) / sz - t) * 6.283)),
+      sparkle: (u, v, i) => { const own = [a, ...cols.slice(2)]; return hash(i, step) < sz * 0.5 ? own[Math.floor(hash(i, step, 7) * own.length)] : bg; },
+      balls: (u, v) => { const r = 0.5 / many + 0.12, best = Math.min(...balls.map(([x, y]) => Math.hypot(((u - x) * nx) / many, ((v - y) * ny) / many))); return best < r ? mix(bg, a, 1 - best / r) : bg; },
+      circles: (u, v) => (Math.abs(Math.trunc((Math.hypot((u - 0.5), (v - 0.5) * (ny / nx)) * 1.4) / sz - t * 2)) % 2 === 0 ? a : bg),
+      checker: (u, v, i, x, j) => ((Math.floor(x * sz * 2) + Math.floor(j * sz * 2) + Math.floor(t * 2)) % 2 === 0 ? a : bg),
+      chase: (u, v, i) => (i === cur ? a : bg) }[effect] || (() => a);
+  }, on, cls);
+}
+
+/** A pattern's settings, beside its tile; they change it while it plays. */
+export function matrixBlock(effect, playing, redraw) {
+  if (playing && playing.id !== mx.from) {                // (what plays, wherever it was set)
+    const p = playing.params || {};
+    Object.assign(mx, { from: playing.id, colours: [...(p.colours || mx.colours)], direction: p.direction || mx.direction, speed: p.speed || mx.speed, beats: p.beats || 0, text: p.text || mx.text, each: !!p.each,
+      size: SIZES.reduce((a, [v]) => (Math.abs(v - (p.size ?? mx.size)) < Math.abs(a - (p.size ?? mx.size)) ? v : a), "0.3") });
+  }
+  const start = async () => {
+    const r = await run("run_matrix", { effect, colours: mx.colours, direction: mx.direction, size: +mx.size, text: mx.text, each: mx.each,
+      ...(mx.beats ? { speed: 1, beats: mx.beats } : { speed: mx.speed }) }, { toast: true });
+    if (r.ok) mx.from = r.fx;
   };
-  const swatches = mx.colours.map((c, i) => h("input.pix-col", { type: "color", value: c,
-    title: i === 1 ? "The background (black: off)" : `Colour ${i + 1}`, oninput: (e) => { mx.colours[i] = e.target.value; } }));
-  const more = mx.colours.length < 4 ? h("button.chip", { title: "Another colour", onclick: () => { mx.colours.push("#2050ff"); redraw(); } }, "+") : null;
-  const less = mx.colours.length > 1 ? h("button.chip", { title: "One colour fewer", onclick: () => { mx.colours.pop(); redraw(); } }, "−") : null;
-  const text = mx.effect === "text" ? h("input.input", { value: mx.text, maxlength: 60, size: 12, placeholder: "What it says",
-    oninput: (e) => { mx.text = e.target.value; } }) : null;
-  const each = h("label.small", { title: "Every panel shows the whole pattern, instead of one pattern across them all" },
-    h("input", { type: "checkbox", checked: mx.each, onchange: (e) => { mx.each = e.target.checked; } }), " Each panel on its own");
-  const go = h("button.btn.small.primary", {
-    title: "Run this pattern over the selected lights (pixel bars and panels pixel by pixel)",
-    onclick: () => run("run_matrix", { effect: mx.effect, colours: mx.colours, direction: mx.direction, size: +mx.size,
-      text: mx.text, each: mx.each, ...(mx.speed === "beat" ? { speed: 1, beats: 4 } : { speed: +mx.speed }) }, { toast: true }),
-  }, "Run pattern");
-  return h("div.pix-row", h("span.k", "Pattern"), pick(PATTERNS, "effect", "Which pattern"), text, ...swatches, more, less,
-    pick(DIRS, "direction", "Which way it moves"), pick(SIZES, "size", "How big"), pick(SPEEDS, "speed", "How fast"), each, go);
+  let t = 0;
+  const changed = () => { clearTimeout(t); if (playing) t = setTimeout(start, 250); };
+  const set = (key) => (v) => { mx[key] = v; changed(); redraw(); };
+  return { start, pic: patternPicture(effect, () => true, "fxpic live"), body: [
+    effect === "text" ? h("label.fxr", h("div.fxr-h", h("span.k", "What it says")), h("input.input", { type: "text", value: mx.text, maxlength: 60, oninput: (e) => { mx.text = e.target.value; if (mx.text.trim()) changed(); } })) : null,
+    colourRow(mx.colours, { min: 1, max: 4, add: "#2050ff", note: mx.colours.length > 1 ? (effect === "plasma" ? "it blends from one to the next" : "the second is the background") : "on black", changed, redraw }),
+    speedRow({ value: mx.speed, unit: "a second", beats: mx.beats, onSpeed: (v) => { mx.speed = v; if (playing) run("fx_tweak", { id: playing.id, params: { speed: v } }, { silentError: true }); },
+      onBeats: (b) => { mx.beats = b; if (playing) run("fx_beats", { id: playing.id, beats: b }); redraw(); } }),
+    GOES.has(effect) ? segRow("Which way", DIRS, mx.direction, set("direction")) : null,
+    SIZED.has(effect) ? segRow("How big", SIZES, mx.size, set("size")) : COUNTED.has(effect) ? segRow("How many", MANY, mx.size, set("size")) : null,
+    selectedPanels().length > 1 ? segRow("On the panels", [[false, "Across them all"], [true, "Each on its own", "Every panel shows the whole pattern"]], mx.each, set("each")) : null].filter(Boolean) };
 }
 
 // --- Draw on panels -----------------------------------------------------------
@@ -175,12 +239,17 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   };
 
   const board = h("div.pd-board");
-  const strip = h("div.pd-frames");
+  const strip = h("ol.pd-frames"), film = h("canvas.pd-play", { title: "How it plays" });
+  // a frame small, for the strip and for the picture that plays
+  const small = (cv, f) => { cv.width = cols; cv.height = rows; const x = cv.getContext("2d"); f.forEach((c, i) => { x.fillStyle = c; x.fillRect(i % cols, Math.floor(i / cols), 1, 1); }); return cv; };
+  const redo = () => { const cv = strip.children[at] && strip.children[at].querySelector("canvas"); if (cv) small(cv, frames[at]); };
+  let shown = 0, timer = 0;
+  const play = () => { shown = (shown + 1) % frames.length; small(film, frames[shown]); timer = setTimeout(play, delays ? Math.max(30, delays[shown] || 100) : 1000 / fps); };
   const colourIn = h("input.pix-col", { type: "color", value: brush, title: "Any colour", oninput: (e) => setBrush(e.target.value) });
   const swatchRow = h("div.pd-palette");
   const setBrush = (c) => { brush = c; colourIn.value = c; paintPalette(); };
   const paintPalette = () => swatchRow.replaceChildren(...PALETTE.map((c) => h("button.pd-sw" + (c === brush ? ".on" : ""),
-    { style: `background:${c}`, title: c === "#000000" ? "Black (off)" : c, onclick: () => setBrush(c) })), colourIn);
+    { type: "button", style: `background:${c}`, title: c === "#000000" ? "Black: off" : c, "aria-label": c === "#000000" ? "Black: off" : c, onclick: () => setBrush(c) })), colourIn);
 
   const paintCell = (i) => { frames[at][i] = brush; board.children[i].style.background = brush; };
   const drawBoard = () => {
@@ -190,23 +259,22 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
     board.replaceChildren(...frames[at].map((c, i) => h("div.pd-cell", { style: `background:${c}`,
       onpointerdown: (e) => { painting = true; e.preventDefault(); if (e.target.releasePointerCapture) e.target.releasePointerCapture(e.pointerId); paintCell(i); },
       onpointerenter: () => painting && paintCell(i) })));
-    strip.replaceChildren(...frames.map((_, k) => h("button.chip" + (k === at ? ".on" : ""),
-      { title: `Frame ${k + 1}`, onclick: () => { at = k; drawBoard(); } }, String(k + 1))),
-    frames.length < frameCap(cols, rows) ? h("button.chip", { title: "A new frame, a copy of this one", onclick: () => {
-      frames.splice(at + 1, 0, [...frames[at]]); if (delays) delays.splice(at + 1, 0, delays[at]);
-      if (gifFrames) { gifFrames = null; fitIn.disabled = true; }
-      gifFrames = null; at += 1; drawBoard(); } }, "+ Frame") : null,
-    frames.length > 1 ? h("button.chip", { title: "Delete this frame", onclick: () => {
-      frames.splice(at, 1); if (delays) delays.splice(at, 1);
-      if (gifFrames) { gifFrames = null; fitIn.disabled = true; }
-      gifFrames = null; at = Math.max(0, at - 1); drawBoard(); } }, "− Frame") : null);
+    const more = frames.length < frameCap(cols, rows);
+    const noGif = () => { if (gifFrames) { gifFrames = null; fitIn.disabled = true; } };
+    strip.replaceChildren(...frames.map((f, k) => h("li" + (k === at ? ".on" : ""),
+      h("button", { type: "button", title: `Frame ${k + 1}`, onclick: () => { at = k; drawBoard(); } }, small(h("canvas", { style: `aspect-ratio:${cols}/${rows}` }), f), h("small", String(k + 1))),
+      frames.length > 1 ? h("button.pd-x", { type: "button", title: "Take this frame out", "aria-label": `Take frame ${k + 1} out`, onclick: () => {
+        frames.splice(k, 1); if (delays) delays.splice(k, 1); noGif(); at = Math.max(0, Math.min(at, frames.length - 1)); drawBoard(); } }, "×") : null)),
+    more ? h("li.pd-more", h("button", { type: "button", title: "A new frame after this one, a copy of it to change", onclick: () => {
+      frames.splice(at + 1, 0, [...frames[at]]); if (delays) delays.splice(at + 1, 0, delays[at]); noGif(); at += 1; drawBoard(); } }, h("b", "+"), h("small", "Frame"))) : null);
+    fpsIn.hidden = frames.length < 2;
   };
-  const stop = () => { painting = false; };
+  const stop = () => { if (painting) redo(); painting = false; };
   window.addEventListener("pointerup", stop);
 
-  const sizeNote = h("span.muted.small");
-  const colsIn = h("input.input", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: cols, style: "width:4.5em", title: "Pixels across" });
-  const rowsIn = h("input.input", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: rows, style: "width:4.5em", title: "Pixels down" });
+  const sizeNote = h("p.muted.small");
+  const colsIn = h("input.num", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: cols, title: "Pixels across", "aria-label": "Pixels across" });
+  const rowsIn = h("input.num", { type: "number", min: 1, max: MAX_SIDE_DRAW, value: rows, title: "Pixels down", "aria-label": "Pixels down" });
   const resize = () => {
     const c = Math.max(1, Math.min(MAX_SIDE_DRAW, +colsIn.value || 1)), r = Math.max(1, Math.min(MAX_SIDE_DRAW, +rowsIn.value || 1));
     if (!gifFrames && frames.length > frameCap(c, r)) {
@@ -284,15 +352,13 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   const fitIn = h("select.select", { title: "How the picture goes on the panel", disabled: true,
     onchange: (e) => { fit = e.target.value; applyPicture(); drawBoard(); } },
   ...FITS.map(([v, l]) => h("option", { value: v }, l)));
-  const tools = h("div.row-btns",
-    picIn, h("button.btn.small", { title: "Put a PNG (or JPG, WebP) on this frame, or an animated GIF on all of them, shrunk to the panel's pixels: then touch it up",
-      onclick: () => picIn.click() }, "Picture…"), fitIn,
-    h("button.btn.small", { title: "Fill this frame with the colour", onclick: () => { frames[at].fill(brush); drawBoard(); } }, "Fill"),
-    h("button.btn.small", { title: "Clear this frame to black", onclick: () => { frames[at].fill("#000000"); drawBoard(); } }, "Clear"),
-    h("button.btn.small", { title: "Mirror this frame left to right", onclick: () => {
-      const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + (cols - 1 - (i % cols))]); drawBoard(); } }, "Mirror"),
-    h("button.btn.small", { title: "Move everything one pixel left (round the edge)", onclick: () => {
-      const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + ((i % cols) + 1) % cols]); drawBoard(); } }, "← Shift"));
+  const key = (label, title, fn) => h("button.btn", { type: "button", title, onclick: fn }, label);
+  const shift = (dx, dy) => () => { const f = frames[at]; frames[at] = f.map((_, i) => f[((Math.floor(i / cols) - dy + rows) % rows) * cols + (((i % cols) - dx + cols) % cols)]); drawBoard(); };
+  const tools = h("div.pd-tools",
+    key("Fill", "Fill this frame with the colour", () => { frames[at].fill(brush); drawBoard(); }),
+    key("Clear", "Clear this frame to black", () => { frames[at].fill("#000000"); drawBoard(); }),
+    key("Mirror", "Mirror this frame left to right", () => { const f = frames[at]; frames[at] = f.map((_, i) => f[Math.floor(i / cols) * cols + (cols - 1 - (i % cols))]); drawBoard(); }),
+    h("div.pd-shift", { role: "group", "aria-label": "Move everything one pixel, round the edge" }, ...[["←", -1, 0, "left"], ["→", 1, 0, "right"], ["↑", 0, -1, "up"], ["↓", 0, 1, "down"]].map(([l, dx, dy, w]) => key(l, `Move it all one pixel ${w}, round the edge`, shift(dx, dy)))));
 
   const send = async (play) => {
     const name = existing ? existing.name : await promptBox("Keep the drawing", "Name", pictureName || "Drawing");
@@ -313,16 +379,21 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
   const close = modal({
     title: existing ? `Draw: ${existing.name}` : "Draw on the panels", wide: true,
     body: h("div.pd",
-      h("div.row-btns", targetIn, h("span.k", "Size"), colsIn, h("span", "×"), rowsIn, sizeNote),
-      swatchRow, board, h("div.row-btns", h("span.k", "Frames"), strip, fpsIn), tools,
-      h("p.muted.small", "Drag to paint. Black is off (so are the see-through parts of a PNG or GIF). With more than one frame the drawing plays them in turn: on every selected panel, or across the wall they make. An animated GIF brings all its frames, each for its own time.")),
+      h("div.pd-main", board, strip),
+      h("aside.pd-side", film,
+        h("section", h("h3", "Colour"), swatchRow), h("section", h("h3", "This frame"), tools),
+        h("section", h("h3", "From a picture"), h("div.row-btns", picIn, h("button.btn", { type: "button", title: "A PNG, JPG or WebP on this frame, or an animated GIF on all of them, shrunk to the panel's pixels",
+          onclick: () => picIn.click() }, "Choose a picture…"), fitIn)),
+        h("section", h("h3", "Speed"), fpsIn, h("p.muted.small.pd-one", "One frame stands still. Add frames and it moves.")),
+        h("section", h("h3", "Size"), h("div.row-btns", targetIn, colsIn, h("span", "×"), rowsIn), sizeNote))),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn", { onclick: () => send(false) }, "Keep"),
       h("button.btn.primary", { onclick: () => send(true) }, "Keep and play on the panels")],
-    onClose: () => window.removeEventListener("pointerup", stop),
+    onClose: () => { clearTimeout(timer); window.removeEventListener("pointerup", stop); },
   });
   paintPalette();
   drawBoard();
+  play();
   if (pickPicture) picIn.click();       // first, while the click that opened this still counts
   // panels side by side: offer the whole wall (and start there for a new drawing)
   if (panels.length > 1) {
@@ -358,28 +429,34 @@ export function openLayout() {
   const panels = selectedPanels();
   if (!panels.length) { toast("Select an LED panel or pixel bar first"); return; }
   const p = panels[0];
-  const colsIn = h("input.input", { type: "number", min: 1, max: 64, value: p.cols, style: "width:5em" });
-  const rowsIn = h("input.input", { type: "number", min: 1, max: 64, value: p.rows, style: "width:5em" });
-  const order = h("select.select", ...[["rows", "Row by row"], ["snake", "Snaking rows (back and forth)"],
-    ["cols", "Column by column"], ["snake_cols", "Snaking columns"]].map(([v, l]) => h("option", { value: v }, l)));
-  order.value = p.order || "rows";
-  const start = h("select.select", ...[["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]]
-    .map(([v, l]) => h("option", { value: v }, l)));
-  start.value = p.start || "tl";
+  const w = { cols: p.cols, rows: p.rows, order: p.order || "rows", start: p.start || "tl" };
+  const pic = h("div.wire-box");
+  const draw = () => pic.replaceChildren(wirePic(w.cols, w.rows, w.order, w.start));
+  const num = (k, label) => h("input", { type: "number", min: 1, max: 64, value: w[k], "aria-label": label, oninput: (e) => { w[k] = Math.max(1, Math.min(64, Math.round(+e.target.value) || 1)); draw(); } });
+  const pick = (k, label, list) => {
+    const box = h("div.wire-picks", { role: "radiogroup", "aria-label": label });
+    const paint = () => { for (const b of box.children) { b.classList.toggle("on", b.dataset.k === w[k]); b.setAttribute("aria-checked", String(b.dataset.k === w[k])); } };
+    box.append(...list.map(([v, l]) => h("button", { type: "button", role: "radio", dataset: { k: v }, onclick: () => { w[k] = v; paint(); draw(); } },
+      wirePic(4, 3, k === "order" ? v : "rows", k === "start" ? v : "tl"), h("span", l))));
+    paint();
+    return box;
+  };
+  draw();
   const test = h("button.btn.small", { title: "A red dot runs across row by row from the top left: if it jumps about, the layout is wrong",
     onclick: () => run("run_matrix", { effect: "chase", colours: ["#ff0000", "#000000"], speed: 0.1, each: true,
-      heads: panels.map((x) => x.head_no) }, { toast: true }) }, "Test: a dot runs row by row");
-  const close = modal({
+      heads: panels.map((x) => x.head_no) }, { toast: true }) }, "Run a dot over it");
+  const close = modal({ wide: true,
     title: `Panel layout: ${panels.length > 1 ? `${panels.length} lights` : p.name}`,
-    body: h("div.pd",
-      h("p.muted.small", `${p.cols * p.rows} pixels. Most panels are row by row from the top left; if a pattern looks scrambled, the panel is wired another way: try snaking.`),
-      h("div.row-btns", h("span.k", "Pixels"), colsIn, h("span", "across ×"), rowsIn, h("span", "down")),
-      h("div.row-btns", h("span.k", "Wired"), order, h("span.k", "Pixel 1 at"), start, test)),
+    body: h("div.lw.wire-win", h("aside", pic, h("p.quiet", "The line runs from pixel 1 to the last one.")), h("div.lw-main",
+      h("section", h("h3", "Pixels"), h("div.wire-size", num("cols", "Pixels across"), h("span", "across"), num("rows", "Pixels down"), h("span", "down"))),
+      h("section", h("h3", "How it is wired"), pick("order", "How it is wired", [["rows", "Row by row"], ["snake", "Rows, back and forth"], ["cols", "Column by column"], ["snake_cols", "Columns, back and forth"]])),
+      h("section", h("h3", "Pixel 1 is at the"), pick("start", "Where pixel 1 is", [["tl", "top left"], ["tr", "top right"], ["bl", "bottom left"], ["br", "bottom right"]])),
+      h("section", h("h3", "Not sure?"), h("p.quiet", "A red dot should run along the rows from the top left. If it jumps about, try another wiring."), test))),
     foot: [h("button.btn", { onclick: async () => { const r = await run("set_grid", { heads: panels.map((x) => x.head_no), clear: true }, { toast: true }); if (r.ok) close(); } }, "Back to the guess"),
       h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: async () => {
-        const r = await run("set_grid", { heads: panels.map((x) => x.head_no), cols: +colsIn.value, rows: +rowsIn.value,
-          order: order.value, start: start.value }, { toast: true });
+        const r = await run("set_grid", { heads: panels.map((x) => x.head_no), cols: w.cols, rows: w.rows,
+          order: w.order, start: w.start }, { toast: true });
         if (r.ok) close();
       } }, "Set")],
   });

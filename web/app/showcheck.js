@@ -1,7 +1,7 @@
 // What the desk found wrong, on the Checklist (Set up): the rig, the room,
 // the show and the output looked over by itself (app/doctor.py), each thing
 // with the lights it is about and the key that puts it right.  "Check the
-// show" anywhere - the Show menu, the box at the top, the check-in - leads
+// show" anywhere - the show's menu, the box at the top, the check-in - leads
 // here: it is the one place that says what is wrong.
 import { h, toast, confirmBox } from "./ui.js";
 import { state } from "./store.js";
@@ -41,6 +41,21 @@ async function makeGroups() {
 }
 
 let found = null;                 // the last answer
+let told = null;                  // who else wants to know (the Checklist's top)
+export const onFound = (fn) => { told = fn; };
+// (what a row of the checklist says already isn't said twice)
+const items = () => ((found && found.items) || []).filter((i) => i.level !== "ok" && !i.step);
+/** How many things there are to put right. */
+export const foundCount = () => items().filter((i) => i.level !== "info").length;
+/** The first thing that can't work, with its `keys`: the step to do next.
+ *  (Null when it is put right one kind of light at a time: its row has those.) */
+export function firstBad() {
+  const i = items().find((x) => x.level === "bad");
+  if (!i || (PER_KIND.has(i.do) && kindsOf(i).size > 1)) return null;
+  const keys = keysOf(i);
+  return keys.length ? { ...i, title: cap(i.title), keys } : null;
+}
+const cap = (t) => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
 let asked = null;                 // the snapshot it was asked for
 let busy = false, timer = 0;
 
@@ -53,7 +68,7 @@ export function lookAgain(box, now = false) {
     busy = true; asked = state.snap;
     const r = await run("ready_check", {}, { silentError: true }).catch(() => ({}));
     busy = false;
-    if (r.ok) { found = r; paint(box); }
+    if (r.ok) { found = r; paint(box); if (told) told(); }
   }, now ? 0 : found ? 1200 : 0);
 }
 
@@ -65,19 +80,26 @@ export function foundBox() {
 }
 
 const MARK = { bad: ["✕", "won't work"], warn: ["!", "to look at"], info: ["i", "good to know"] };
-function row(i, box) {
+function keysOf(i) {
   const keys = [];
   if (i.act) {
     keys.push([i.act.label || "Fix it", async () => {
       if (i.act.ask && !(await confirmBox(i.act.label.replace("…", ""), i.act.ask, { ok: "Go on" }))) return;
       const r = await run(i.act.action, i.act.params || {}, { toast: true });
-      if (r.ok) lookAgain(box, true);
+      if (r.ok) lookAgain(document.getElementById("ck-found"), true);
     }]);
   }
-  keys.push(...(FIXES[i.do] || []));
+  return keys.concat(FIXES[i.do] || []);
+}
+// the lights it is about, kind by kind
+function kindsOf(i) {
   const mine = new Set(i.heads || []);
   const kinds = new Map();
   for (const x of patch()) if (mine.has(x.head_no)) kinds.set(`${x.model}|${x.mode}`, [...(kinds.get(`${x.model}|${x.mode}`) || []), x]);
+  return kinds;
+}
+function row(i) {
+  const keys = keysOf(i), kinds = kindsOf(i);
   const each = PER_KIND.has(i.do) && kinds.size > 1;
   const kind = (of) => {
     const heads = of.map((x) => x.head_no);
@@ -88,7 +110,7 @@ function row(i, box) {
   };
   return h("li.ck-item." + i.level,
     h("i.su-mark." + i.level, { role: "img", "aria-label": MARK[i.level][1] }, MARK[i.level][0]),
-    h("div.ck-item-text", h("b", i.title), i.detail ? h("p", i.detail) : null),
+    h("div.ck-item-text", h("b", cap(i.title)), i.detail ? h("p", i.detail) : null),
     each ? h("span") : h("div.ck-item-keys", ...keys.slice(0, 2).map(([label, fn], k) => h("button.btn" + (k ? ".ghost" : ""), { type: "button", onclick: () => fn(i) }, label))),
     kinds.size ? h("div.ck-kinds", ...[...kinds.values()].map(kind)) : null);
 }
@@ -100,19 +122,19 @@ const spans = (ns) => ns.reduce((out, n) => {
 }, []).map(([a, z]) => (a === z ? a : z === a + 1 ? `${a}, ${z}` : `${a}-${z}`)).join(", ");
 
 function paint(box) {
-  // (what a row of the checklist says already isn't said twice)
-  const all = (found.items || []).filter((i) => i.level !== "ok" && !i.step);
+  // (the first that can't work is the next step, at the top of the page)
+  const all = items(), top = firstBad(), first = top && all.find((i) => i.level === "bad");
   const key = JSON.stringify(all);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   const open = box.querySelector("details") && box.querySelector("details").open;
-  const main = all.filter((i) => i.level !== "info"), more = all.filter((i) => i.level === "info");
+  const main = all.filter((i) => i.level !== "info" && i !== first), more = all.filter((i) => i.level === "info");
   box.classList.toggle("clear", !main.length);
   box.replaceChildren(
-    h("div.ck-group-head", h("h3", main.length ? `${main.length} thing${main.length > 1 ? "s" : ""} to put right` : "Nothing to put right"),
-      main.length ? null : h("span", icon("go"), "The lights, the room, the cues and the output are in order.")),
-    main.length ? h("ul.ck-items", ...main.map((i) => row(i, box))) : null,
-    more.length ? h("details.ck-more", { open }, h("summary", `Good to know (${more.length})`), h("ul.ck-items", ...more.map((i) => row(i, box)))) : null);
+    h("div.ck-group-head", h("h3", main.length ? `${main.length} ${first ? "more " : ""}thing${main.length > 1 ? "s" : ""} to put right` : first ? "Nothing else to put right" : "Nothing to put right"),
+      main.length || first ? null : h("span", icon("go"), "The lights, the room, the cues and the output are in order.")),
+    main.length ? h("ul.ck-items", ...main.map(row)) : null,
+    more.length ? h("details.ck-more", { open }, h("summary", `Good to know (${more.length})`), h("ul.ck-items", ...more.map(row))) : null);
 }
 
 /** "Check the show", from anywhere: the Checklist, looked over again. */
