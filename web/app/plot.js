@@ -5,7 +5,7 @@
 import { state, on, selected, patch } from "./store.js";
 import { run, select } from "./actions.js";
 import { h } from "./ui.js";
-import { zoneOutline } from "./zoneshape.js";
+import { zoneOf, zoneOutline, zoneTint } from "./zoneshape.js";
 import { pointIn } from "./drafting.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -59,7 +59,7 @@ function bounds(whole) {
   for (const hd of patch()) pts.push([+hd.x || 0, +hd.y || 0, +hd.z || 0]);
   if (!pts.length) {
     for (const r of v.rigging || []) pts.push(r.a, r.b);
-    if (v.stage) pts.push([v.stage.x - v.stage.width / 2, 0, v.stage.z - v.stage.depth / 2], [v.stage.x + v.stage.width / 2, v.stage.height || 0, v.stage.z + v.stage.depth / 2]);
+    if (v.stage) pts.push([v.stage.x - v.stage.width / 2, 0, v.stage.z], [v.stage.x + v.stage.width / 2, v.stage.height || 0, v.stage.z + v.stage.depth]);
   }
   if (!pts.length && +room.width > 0) {
     const cx = +room.cx || 0, w = +room.width, d = +room.depth || 10, ht = +room.height || 6;
@@ -75,7 +75,7 @@ function bounds(whole) {
 // a truss as a pro plot draws it: two chords and the zig-zag between them
 /** A point along a rig piece, on its curve when it is curved (the desk's
  *  own sum: app/venue.py curve_point). */
-function curveAt(r, t) {
+export function curveAt(r, t) {
   const [ax, ay, az] = r.a, [bx, by, bz] = r.b;
   const dx = bx - ax, dz = bz - az, chord = Math.hypot(dx, dz), th = (+r.bend || 0) * Math.PI / 180;
   if (Math.abs(th) < 1e-6 || chord < 1e-9) return [ax + dx * t, ay + (by - ay) * t, az + dz * t];
@@ -158,19 +158,19 @@ function draw(svg, px = 1000, high = 700, whole = false) {
     g.append(view === "plan" && own.length >= 3 ? s("polygon", { points: own.map((p) => `${p[0]},${p[1]}`).join(" "), class: "pl-room" }) : s("rect", { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay), class: "pl-room" }));
   }
   if (v.stage) {
-    const st = v.stage;
-    const [ax, ay] = flat(st.x - st.width / 2, 0, st.z - st.depth / 2), [bx, by] = flat(st.x + st.width / 2, st.height || 0.05, st.z + st.depth / 2);
+    const st = v.stage;                        // (its z is its back edge)
+    const [ax, ay] = flat(st.x - st.width / 2, 0, st.z), [bx, by] = flat(st.x + st.width / 2, st.height || 0.05, st.z + st.depth);
     g.append(s("rect", { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.max(0.05, Math.abs(bx - ax)), height: Math.max(0.05, Math.abs(by - ay)), class: "pl-stage" }));
-    const [l, r, t, b] = [st.x - st.width / 2, st.x + st.width / 2, st.z - st.depth / 2, st.z + st.depth / 2];
+    const [l, r, t, b] = [st.x - st.width / 2, st.x + st.width / 2, st.z, st.z + st.depth];
     if (view === "plan" && whole) names.push({ text: "Stage", pts: [[l, t], [r, t], [r, b], [l, b]], cls: "" });
   }
   if (view === "plan") {
     for (const z of v.zones || []) {
       if (!(z.points || []).length) continue;
       const pts = zoneOutline(z, v.room);
-      g.append(s("polygon", { points: pts.map(([x, zz]) => `${x},${zz}`).join(" "), class: "pl-zone" + (z.kind === "keepout" ? " keepout" : "") },
-        s("title", {}, z.name || z.kind)));
-      if (whole) names.push({ text: z.name || (z.kind === "keepout" ? "Keep out" : z.kind), pts, cls: z.kind === "keepout" ? " keepout" : "" });
+      g.append(s("polygon", { points: pts.map(([x, zz]) => `${x},${zz}`).join(" "), class: "pl-zone" + (z.kind === "keepout" ? " keepout" : ""), style: zoneTint(z.kind) },
+        s("title", {}, z.name || zoneOf(z.kind)[1])));
+      if (whole) names.push({ text: z.name || zoneOf(z.kind)[1], pts, cls: z.kind === "keepout" ? " keepout" : "" });
     }
   }
   // the room's objects: their outline from above, their box from the front / side

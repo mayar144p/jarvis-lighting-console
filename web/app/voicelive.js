@@ -78,13 +78,14 @@ export async function startLive(on = {}) {
   // what it asks the desk to do: the copilot does it, the answer goes back
   const deskDoes = async (call) => {
     const req = String((call.args || {}).request || "").slice(0, 600);
+    if (heard.trim()) { tell("heard", heard.trim()); heard = ""; }   // (in the order it was said)
     tell("state", "The desk is on it…");
     let result;
     try {
       const r = await post("/api/console/assistant", { message: req, session: "voice", preview: false });
       result = r.ok ? { done: r.reply || "done", steps: (r.steps || []).map((s) => s.summary).filter(Boolean).slice(0, 8) }
         : { error: r.error || "it couldn't" };
-      tell("did", r.ok ? (r.reply || "Done.") : `Couldn't: ${r.error || "no answer"}`);
+      tell("did", r.ok ? { steps: (r.item && r.item.steps) || r.steps || [] } : { text: `That didn't work: ${r.error || "no answer"}` });
     } catch (e) { result = { error: e.message }; }
     if (ws.readyState === 1) {
       ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { result } }] } }));

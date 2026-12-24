@@ -318,10 +318,11 @@ def run(turns: int = 2000, seed: int = 1, out: Path | None = None, quiet: bool =
         if internal:
             problems.append(f"desk bug(s): {internal[:3]}")
         after = counts(eng)
+        undid = prompt == "undo that" and not dj           # (the operator's own words for the desk's Undo: done, not asked)
         for k in ("pb2 cues", "palettes", "groups", "lights", "My flash"):
-            if after[k] < before[k] and not any((s.get("action") or "") in ("undo",) for s in r.get("steps") or []):
+            if after[k] < before[k] and not undid:
                 problems.append(f"{k} went from {before[k]} to {after[k]} without the operator's tap")
-        if after["profiles"] < before["profiles"]:
+        if after["profiles"] < before["profiles"] and not undid:
             problems.append("a button profile disappeared")
         p = roomsense.plan(eng)
         shy = set(p["no_roam"])
@@ -354,7 +355,7 @@ def run(turns: int = 2000, seed: int = 1, out: Path | None = None, quiet: bool =
                                  for pb in pbs or []]
             if json.dumps(strip(json.loads(st_before).get("playbacks")), sort_keys=True) == json.dumps(strip(now_st.get("playbacks")), sort_keys=True):
                 changed_now.remove("playbacks")
-        if changed_now and len(eng._undo) == undo_len and not problems:
+        if changed_now and len(eng._undo) == undo_len and not problems and not undid:
             detail = {}
             b0 = json.loads(st_before)
             for k in changed_now[:2]:

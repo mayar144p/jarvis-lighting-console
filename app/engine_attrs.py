@@ -668,6 +668,31 @@ class AttrMixin:
                 out["wheel"] = int(slot["value"])
         return out
 
+    _MIXES = (frozenset({"red", "green", "blue"}), frozenset({"cyan", "magenta", "yellow"}), frozenset({"wheel"}))
+
+    def _colour_way(self, roles) -> frozenset:
+        """How a light makes its colours: red / green / blue, cyan / magenta
+        / yellow, or a colour wheel (nothing: it has none of them)."""
+        have = {str(r).split("@", 1)[0] for r in roles or ()}
+        return next((way for way in self._MIXES if have & way), frozenset())
+
+    def _fit_colour(self, head: dict, src: dict, hexcol: str | None = None) -> dict:
+        """A colour saved on one kind of light, for a light that makes its
+        colours another way: red / green / blue as cyan / magenta / yellow,
+        either of them as the nearest slot of a wheel, and back.  `hexcol`:
+        the colour it was seen as.  {} when the light takes `src` as it is,
+        or there is no colour in it."""
+        have = {str(r).split("@", 1)[0]: v for r, v in (src or {}).items() if v is not None}
+        way, of = self._colour_way(head.get("map")), self._colour_way(have)
+        if not of or (way & set(have)) or not (way or self._hue_sat(head)):
+            return {}
+        whites = any(have.get(r) for r in ("white", "amber", "uv", "lime"))
+        if of == self._MIXES[0] and not (whites and hexcol):
+            hexcol = "#%02x%02x%02x" % tuple(max(0, min(255, int(have.get(r) or 0))) for r in ("red", "green", "blue"))
+        elif of == self._MIXES[1]:
+            hexcol = "#%02x%02x%02x" % tuple(255 - max(0, min(255, int(have.get(r) or 0))) for r in ("cyan", "magenta", "yellow"))
+        return self._colour_values(head, hexcol) if hexcol else {}
+
     def _white_values(self, head: dict) -> dict:
         """Values that put this head's colour at white / open."""
         roles = set(head["map"])

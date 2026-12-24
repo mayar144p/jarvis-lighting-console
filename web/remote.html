@@ -21,39 +21,51 @@
 </head>
 <body>
 <div class="rm" id="rm">
+  <!-- one slim line: the show (a tap folds the picture of the rig away or back), whether it is live, the tempo -->
   <header class="rm-top">
+    <button class="rm-show" id="rm-show" type="button" aria-expanded="true" aria-controls="rm-rig">
+      <span class="rm-state" id="rm-state"><i></i><b>Ready</b></span>
+      <span class="rm-name" id="rm-name"></span>
+      <svg class="rm-fold" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.500l4 4 4-4"/></svg>
+    </button>
+    <span class="rm-bpm" id="rm-bpm"></span>
     <span class="rm-dot" id="rm-dot" title="Connection to the desk"></span>
-    <!-- what this remote plays: Buttons, and Cues / Timeline when the show has them -->
-    <nav class="rm-views" id="rm-views" aria-label="What to play"></nav>
     <!-- the screen lock: tap to lock, hold to unlock (Blackout and the master stay live) -->
-    <button class="rm-icon rm-lock" id="rm-lock" type="button" aria-label="Lock the screen" title="Lock the screen"><i class="rm-lock-fill"></i><span><svg viewBox="0 0 16 16" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.5-.8"/></svg></span></button>
-    <button class="rm-icon" id="rm-more" type="button" aria-label="More">⋯</button>
+    <button class="rm-icon rm-lock" id="rm-lock" type="button" aria-label="Lock the screen" title="Lock the screen"><i class="rm-lock-fill"></i><span></span></button>
+    <button class="rm-icon" id="rm-more" type="button" aria-label="More"><svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.300"/><circle cx="8" cy="8" r="1.300"/><circle cx="13" cy="8" r="1.300"/></svg></button>
   </header>
-  <nav class="rm-pages" id="rm-pages" aria-label="Pages"></nav>
-  <div class="rm-banner" id="rm-banner" hidden></div>
-  <!-- how to put it on the home screen: stays until it is closed -->
-  <div class="rm-tip" id="rm-tip" hidden></div>
+  <main class="rm-grid" id="rm-grid" aria-live="off">
+    <!-- what the lights do right now, live -->
+    <div class="rm-rig" id="rm-rig" hidden><canvas aria-hidden="true"></canvas><span class="rm-rig-says" id="rm-rig-says"><small></small><b></b></span></div>
+    <nav class="rm-pages" id="rm-pages" aria-label="Pages"></nav>
+    <div class="rm-play" id="rm-play"></div>
+  </main>
+  <!-- a big tablet: the cues beside the buttons -->
+  <aside class="rm-side" id="rm-side" aria-label="Cues" hidden></aside>
+  <div class="rm-banner" id="rm-banner" role="status" hidden></div>
+  <div class="rm-veil" id="rm-veil" hidden><svg viewBox="0 0 16 16" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/></svg><b>Locked</b><p>Hold the padlock at the top for a second to unlock.</p><p>Blackout and the Master still work.</p></div>
+  <footer class="rm-strip" id="rm-strip">
+    <button class="rm-bo" id="rm-bo" type="button">Blackout</button>
+    <div class="rm-master rm-fd"><i class="rm-fd-rail"></i><i class="rm-fd-fill"></i><i class="rm-fd-cap"></i>
+      <span class="rm-fd-txt"><b>Master</b><output id="rm-master-val">100%</output></span>
+      <input type="range" id="rm-master" min="0" max="100" value="100" aria-label="Master"></div>
+    <button class="rm-rel" id="rm-rel" type="button" title="Hold to let go of every button and playback"><i class="rm-sign hold"></i>Release all</button>
+  </footer>
+  <!-- what this remote plays: Buttons, and Cues / Faders / Timeline when the show has them -->
+  <nav class="rm-views" id="rm-views" aria-label="What to play"></nav>
   <div class="rm-arrange" id="rm-arrange-bar" hidden>
     <span><b>Drag to move.</b> This phone only.</span>
     <button type="button" id="rm-arrange-reset" title="Back to how the desk has it">Reset</button>
-    <button type="button" class="rm-go" id="rm-arrange-done">Done</button>
+    <button type="button" class="rm-yes" id="rm-arrange-done">Done</button>
   </div>
-  <main class="rm-grid" id="rm-grid" aria-live="off"></main>
-  <div class="rm-veil" id="rm-veil" hidden><div class="rm-veil-pad"><svg viewBox="0 0 16 16" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/></svg></div><b>Locked</b><p>Hold the padlock at the top for a second to unlock.</p><p>Blackout and the Master still work.</p></div>
-  <footer class="rm-strip" id="rm-strip">
-    <button class="rm-bo" id="rm-bo" type="button">Blackout</button>
-    <label class="rm-master"><span>Master <output id="rm-master-val">100%</output></span>
-      <input type="range" id="rm-master" min="0" max="100" value="100" aria-label="Master"></label>
-    <button class="rm-rel" id="rm-rel" type="button" title="Hold to let go of every button and playback">Release all</button>
-  </footer>
 </div>
 <section class="rm-connect" id="rm-connect" hidden>
-  <img src="icons/icon.svg" alt="" width="64" height="64">
+  <img src="remote/icon-180.png" alt="" width="72" height="72">
   <h1>Haze remote</h1>
-  <p>Type the code. On the desk it is under<br><b>HAZE → Phones and other computers</b></p>
+  <p>Type the code. On the desk it is under <b>HAZE → Phones and other computers</b></p>
   <input id="rm-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345" inputmode="text">
   <label class="rm-check"><input type="checkbox" id="rm-keep" checked> Remember it on this device</label>
-  <button class="rm-go" id="rm-join" type="button">Connect</button>
+  <button class="rm-yes" id="rm-join" type="button">Connect</button>
   <p class="rm-err" id="rm-err"></p>
 </section>
 <video id="rm-awake" src="remote/awake.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video>

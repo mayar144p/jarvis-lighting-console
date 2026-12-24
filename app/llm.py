@@ -18,6 +18,7 @@ to reading JSON out of the text for endpoints without tool support.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import threading
@@ -30,6 +31,10 @@ from . import config
 
 class LLMError(RuntimeError):
     pass
+
+
+class CantSee(LLMError):
+    """The work is reading a picture, and the AI answering can't see."""
 
 
 _RETRY_STATUS = (429, 500, 502, 503, 504)
@@ -142,6 +147,33 @@ BLIND_NOTE = ("[A picture was attached, but the AI answering now can't see pictu
               "A floor plan to trace) - and don't guess what it shows.]")
 
 
+CANT_SEE = ("the AI in use can't see pictures - switch to one that can (Settings -> AI), "
+            "or paste the words instead")
+CANT_OPEN = "the AI couldn't open that picture - try it as a JPEG or PNG, smaller or sharper"
+
+
+class need_eyes:
+    """`with llm.need_eyes():` the picture IS the work (a photo of a DMX
+    chart), so an AI that can't see it raises CantSee.  Without this the
+    picture is taken out and the AI says so in its answer - right in a chat,
+    but a chart nobody saw would come back made up."""
+
+    def __enter__(self):
+        self.prev = getattr(_think, "eyes", False)
+        _think.eyes = True
+        return self
+
+    def __exit__(self, *_):
+        _think.eyes = self.prev
+
+
+def picture(data: bytes, mime: str) -> dict:
+    """A picture as a part of a message, the way every OpenAI-style service
+    (Gemini, OpenAI, OpenRouter, Ollama, LM Studio...) takes one.  A PDF has
+    no such common way: its words, or its pages as pictures, are sent."""
+    return {"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(data).decode("ascii")}}
+
+
 def _blind_models() -> set[str]:
     try:
         got = json.loads(_settings_file().read_text(encoding="utf-8"))
@@ -201,6 +233,12 @@ def _without_pictures(messages: list[dict]) -> list[dict]:
             m = {**m, "content": (text + "\n\n" + BLIND_NOTE).strip()}
         out.append(m)
     return out
+
+
+# this one picture is no good (broken, an odd kind, too big): the AI can see
+_BAD_PICTURE = re.compile(r"(unable|failed|could ?n[o']t|cannot) (to )?(process|decode|read|open|load|download|identify)|not (a )?valid|"
+                          r"invalid (base64|image)|corrupt|malformed|unsupported (image|mime|media)|too (large|big|small|many)|"
+                          r"exceeds|image format", re.I)
 
 
 def _refused_picture(code: int, detail: str) -> bool:
@@ -415,6 +453,11 @@ def public(wait: bool = True) -> dict:
             "model_check": model_check(), "no_pictures": sorted(_blind_models())}
 
 
+def sees() -> bool:
+    """Can an AI that would answer now see a picture?"""
+    return available() and _sees_now()
+
+
 def _sees_now() -> bool:
     """Can the AI that answers first see a picture?"""
     st = settings()
@@ -427,7 +470,7 @@ def _sees_now() -> bool:
     try:
         from . import localai
         f = localai._model_file()
-        return bool(f) and localai.sees(f.stem)
+        return f is not None and localai.sees(f.stem)
     except (ImportError, OSError):
         return False
 
@@ -514,12 +557,15 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
             if mode == "online":
                 raise
             why = str(exc)
+            blind = exc if isinstance(exc, CantSee) else None
     elif mode == "online":
         raise LLMError("no API key configured - add one in Settings -> AI")
     else:
-        why = "no online AI key"
+        why, blind = "no online AI key", None
     local = _local() or _start_local()
     if local is None:
+        if blind is not None:
+            raise blind
         raise LLMError((why + "; " if mode == "auto" else "") + "no local AI is running - "
                        "download the offline AI in Settings -> AI, or start Ollama")
     msg = _chat(local, _fit(local, messages), tools, tool_choice, temperature)
@@ -532,7 +578,11 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
 
 def _fit(ai: dict, messages: list[dict]) -> list[dict]:
     """The request as this AI can take it: no picture for one that can't see."""
-    return messages if not _has_picture(messages) or can_see(ai) else _without_pictures(messages)
+    if not _has_picture(messages) or can_see(ai):
+        return messages
+    if getattr(_think, "eyes", False):
+        raise CantSee(CANT_SEE)
+    return _without_pictures(messages)
 
 
 def _start_local() -> dict | None:
@@ -586,7 +636,11 @@ def _chat(ai: dict, messages: list[dict], tools, tool_choice, temperature: float
                 raise last from exc
             last = LLMError(f"AI service HTTP {exc.code}: {detail}")
             if _has_picture(body["messages"]) and _refused_picture(exc.code, full):
-                _learn_blind(ai["model"])             # it can't see: tell it so, and ask again
+                bad = bool(_BAD_PICTURE.search(full)) and "support image" not in full.lower()
+                if not bad:
+                    _learn_blind(ai["model"])         # it can't see: tell it so, and ask again
+                if getattr(_think, "eyes", False):
+                    raise CantSee(CANT_OPEN if bad else CANT_SEE) from exc
                 body["messages"] = _without_pictures(body["messages"])
                 data = json.dumps(body).encode("utf-8")
                 continue

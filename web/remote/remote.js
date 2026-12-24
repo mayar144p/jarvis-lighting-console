@@ -1,18 +1,24 @@
-// The phone and tablet remote (web/remote.html): the show's buttons in your
-// hand.  It plays the desk's own buttons - the same presses the desk makes,
-// so a button does exactly what it does there - and edits nothing.
+// The phone and tablet remote (web/remote.html): the show in your hand, made
+// to be played with a thumb.  It presses the desk's own buttons and cues, so
+// everything does exactly what it does there - and it edits nothing.
 //
-// Phone: each page's buttons flow into big thumb-sized tiles (3 across
-// upright, more on its side), its headings become section titles.  Tablet:
-// the page's own grid, as on the desk, while every cell stays big enough
-// for a finger; past that it flows like a phone.
+// The frame: one slim line at the top; Blackout, the master and Release all in
+// a dock above the tabs at the bottom; between them the live picture of the
+// rig and what is being played.  Buttons flow into thumb-sized tiles (three
+// across upright, more on its side) under their headings; a tablet shows the
+// page's own grid, as on the desk, while every cell stays big enough for a
+// finger.  Cues (cuedeck.js) lead with one list and one GO, and stand beside
+// the buttons where there is room.  Faders stand up like a console's.
 
 import { groupColour } from "../app/groupcolour.js";
 import { icon } from "../app/icons.js";
 import { matchView } from "./match.js";
-import { picturesFrom, rigThumb } from "../app/rigthumb.js";
+import { picturesFrom, rigThumb, showThumbs } from "../app/rigthumb.js";
 import { solidColour, solidTile } from "../app/solid.js";
 import { applySnapDiff, setSnapshot, state } from "../app/store.js";
+import { cueDeck } from "./cuedeck.js";
+import { dropFaders, fader } from "./fader.js";
+import { lamps, lightNow, liveRig, wake as wakeRig } from "./livepic.js";
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -80,7 +86,7 @@ async function act(action, params = {}) {
   if (r.status === 401) { askCode("That code didn't work - type the one the desk shows now."); throw new Error("code"); }
   const d = await r.json().catch(() => ({}));
   const res = d.result || {};
-  if (!r.ok || res.ok === false || res.error) note(res.error || d.error || `the desk said no (${r.status})`);
+  if (!r.ok || res.ok === false || res.error) note((res.error || d.error || `the desk said no (${r.status})`).replace("(on the right, above the master)", "(under ⋯ at the top)"));   // (where it is here)
   return res;
 }
 
@@ -97,6 +103,7 @@ let snap = null, lite = {};
 let connected = false;
 const quick = () => (snap && snap.quick) || { buttons: [], names: {}, layout: {}, faders: {} };
 const activeIds = () => new Set(lite.quick_active || quick().active || []);
+const snapOr = (k, dflt) => (lite[k] !== undefined ? lite[k] : snap && snap[k] !== undefined ? snap[k] : dflt);
 
 function stream() {
   let delay = 500, ctrl = null, last = 0;
@@ -130,7 +137,7 @@ function stream() {
               if (line.startsWith("event: ")) ev = line.slice(7);
               else if (line.startsWith("data: ")) data += line.slice(6);
             }
-            if (data) { try { onEvent(ev, JSON.parse(data)); } catch (e) { console.error(ev, e); } }
+            if (ev === "look") { if (data) lightNow(data); } else if (data) { try { onEvent(ev, JSON.parse(data)); } catch (e) { console.error(ev, e); } }
           }
         }
         throw new Error("stream ended");
@@ -150,36 +157,54 @@ function onEvent(ev, d) {
   else return;
   if (!connected) setLink(true);
   render();
+  wakeRig();
 }
 
+const NO_LINK = "No contact with the desk. Same Wi-Fi? Trying again…";
 function setLink(on) {
   if (on && !connected) setTimeout(moveToName, 400);
   connected = on;
   $("#rm-dot").classList.toggle("on", on);
   $("#rm-dot").title = on ? "Connected to the desk" : "Not connected";
   document.body.classList.toggle("offline", !on);
-  banner(on ? "" : "No contact with the desk. Same Wi-Fi? Trying again…");
+  if (!on) dropFaders();
+  banner(on ? "" : NO_LINK);
 }
-function banner(text) { const b = $("#rm-banner"); b.textContent = text; b.hidden = !text; }
+// what it has to say lies over the page, so nothing moves under a finger
+function banner(text) { const b = $("#rm-banner"); b.textContent = text; b.hidden = !text; b.classList.toggle("bad", text === NO_LINK); b.classList.remove("link"); b.onclick = null; }
 let noteTimer = 0;
 function note(text, ms = 3500) {
   banner(text);
   clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => banner(connected ? "" : "No contact with the desk. Trying again…"), ms);
+  noteTimer = setTimeout(() => banner(connected ? "" : NO_LINK), ms);
+}
+/** Act as the finger lands (a click only fires as it lifts); a keyboard still works. */
+function pressNow(el, fn) {
+  el.addEventListener("pointerdown", (e) => { if (e.button > 0 || el.disabled || !connected) return; el.classList.add("down"); fn(); });
+  const up = () => el.classList.remove("down");
+  for (const ev of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) el.addEventListener(ev, up);
+  el.addEventListener("click", (e) => { if (e.detail === 0 && connected) fn(); });
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 // ------------------------------------------------------------------- views
-// Buttons always; Cues when a playback has cues, Timeline when it has
-// clips - a phone shows what plays the show, nothing that builds it
+// Buttons always; Cues when a playback has cues, Faders when there are
+// groups, Timeline when it has clips - a phone shows what plays the show,
+// nothing that builds it
 let view = "buttons";
 try { view = sessionStorage.getItem("haze.remote.view") || "buttons"; } catch (e) { /* ignore */ }
-const playbacksWithCues = () => ((snap && snap.playbacks) || []).filter((p) => (p.stack || []).length);
+const playbacksWithCues = () => {
+  const now = new Map((lite.playbacks || []).map((p) => [p.n, p]));
+  return ((snap && snap.playbacks) || []).filter((p) => (p.stack || []).length).map((p) => ({ ...p, ...(now.get(p.n) || {}) }));
+};
+const cuesThere = () => ((snap && snap.playbacks) || []).some((p) => (p.stack || []).length);
 const timelineHasClips = () => (((snap && snap.timeline) || {}).tracks || []).some((t) => (t.clips || []).length);
 const groupsThere = () => (snap && snap.groups) || [];
+const VIEW_ICON = { buttons: "all", cues: "cues", faders: "sliders", timeline: "wave", match: "aim" };
 // the tabs the show has (Buttons always)
 function viewsInShow() {
-  return [["buttons", "Buttons"], groupsThere().length ? ["faders", "Faders"] : null,
-    playbacksWithCues().length ? ["cues", "Cues"] : null, timelineHasClips() ? ["timeline", "Timeline"] : null].filter(Boolean);
+  return [["buttons", "Buttons"], cuesThere() ? ["cues", "Cues"] : null,
+    groupsThere().length ? ["faders", "Faders"] : null, timelineHasClips() ? ["timeline", "Timeline"] : null].filter(Boolean);
 }
 // ...less the ones hidden on this phone (⋯ → Tabs on this phone; kept on the device, so
 // each phone or tablet can show its own)
@@ -191,9 +216,14 @@ function setHidden(v, hide) {
   try { localStorage.setItem(HIDE_KEY, JSON.stringify(hidden)); } catch (e) { /* this visit only */ }
   render(true);
 }
+// a big tablet has room for the cues beside whatever else is played: they
+// stay there, and need no tab
+const ROOM = matchMedia("(min-width: 900px) and (min-height: 521px)");
+const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 520px)");
+const beside = () => ROOM.matches && cuesThere() && !hidden.includes("cues") && view !== "match";
 function viewsThere() {
   const match = lite.matching ? [["match", "Match"]] : [];
-  return [...match, ...viewsInShow().filter(([k]) => k === "buttons" || !hidden.includes(k))];
+  return [...match, ...viewsInShow().filter(([k]) => k === "buttons" || !(hidden.includes(k) || (k === "cues" && ROOM.matches)))];
 }
 // the desk started (or ended) matching the lights to the real room: this
 // phone turns to it by itself, and back to what it showed
@@ -218,14 +248,52 @@ function renderViews() {
   const nav = $("#rm-views");
   const there = viewsThere();
   if (!there.some(([k]) => k === view)) view = "buttons";
+  document.body.dataset.view = view;
+  document.body.classList.toggle("onetab", there.length < 2);
   const key = JSON.stringify([there, view]);
   if (nav.dataset.key === key) return;
   nav.dataset.key = key;
-  $("#rm").style.setProperty("--views", there.length > 3 ? Math.ceil(there.length / 2) : there.length);
-  nav.classList.toggle("many", there.length > 3);
-  nav.replaceChildren(...(there.length > 1 ? there.map(([k, label]) => h("button.rm-view" + (k === view ? ".on" : ""), { type: "button", onclick: () => setView(k) }, label))
-    : [h("span.rm-title", "Buttons")]));
+  nav.replaceChildren(...there.map(([k, label]) => h("button.rm-view" + (k === view ? ".on" : ""), { type: "button", "aria-current": k === view ? "page" : null, onclick: () => setView(k) },
+    icon(VIEW_ICON[k]), h("span", label))));
 }
+
+// ------------------------------------------------------- the live picture
+// What the lights do right now, over the page: slim on the buttons (it
+// scrolls away with them), big on the cues.  A tap folds it away, a tap on
+// the show's name brings it back; this phone remembers it, upright and on
+// its side each on its own (sideways there is no height for it to begin with).
+const rig = $("#rm-rig");
+const RIG_KEY = () => "haze.remote.rig" + (SIDEWAYS.matches ? ".side" : "");
+const rigOn = () => { try { const v = localStorage.getItem(RIG_KEY()); return v === null ? !SIDEWAYS.matches : v === "1"; } catch (e) { return true; } };
+function foldRig(on) {
+  try { localStorage.setItem(RIG_KEY(), on ? "1" : "0"); } catch (e) { /* this visit only */ }
+  placeRig();
+  if (view === "buttons") render();
+}
+const canFold = () => !(view === "cues" || view === "match" || beside());
+function placeRig() {
+  const lights = ((snap && snap.patch) || []).length > 0;
+  if (view === "cues" || beside()) cues.takeRig();
+  else if (rig.parentNode !== $("#rm-grid")) $("#rm-grid").prepend(rig);
+  rig.hidden = !lights || view === "match" || (canFold() && !rigOn());
+  const name = $("#rm-show");
+  name.classList.toggle("folds", lights && canFold());
+  name.setAttribute("aria-expanded", String(!rig.hidden));
+  wakeRig();
+}
+rig.addEventListener("click", () => { if (canFold()) foldRig(false); });
+$("#rm-show").addEventListener("click", () => { if (canFold()) foldRig(!rigOn()); });
+liveRig($("#rm-rig canvas"));
+// the running cue's name on it (or the buttons that are on)
+function rigSays() {
+  if (snapOr("blackout", false)) return ["Blackout", ""];
+  const cues = playbacksWithCues().filter((p) => p.active && p.stack[p.index]).map((p) => p.stack[p.index].name || `Cue ${p.stack[p.index].n}`);
+  if (cues.length) return ["Now", cues.join("  +  ")];
+  const on = activeIds(), names = quick().buttons.filter((b) => on.has(b.id)).map((b) => b.label);
+  return names.length ? ["On", names.slice(0, 3).join("  +  ") + (names.length > 3 ? `  +  ${names.length - 3} more` : "")] : ["Nothing playing", ""];
+}
+
+const cues = cueDeck({ h, act, press: pressNow, rig, get: () => ({ lists: playbacksWithCues(), blackout: !!snapOr("blackout", false) }) });
 
 // ------------------------------------------------------------------- pages
 let page = 1;
@@ -237,14 +305,23 @@ function pagesThere() {
     .filter((p) => p >= 1 && q.buttons.some((b) => b.page === p)).sort((a, b) => a - b);
 }
 function setPage(p) {
-  const there = pagesThere();
-  if (!there.includes(p)) return;
+  if (!pagesThere().includes(p)) return;
+  const grid = $("#rm-grid"), top = pageTop();
   page = p;
   try { sessionStorage.setItem("haze.remote.page", String(p)); } catch (e) { /* ignore */ }
   render(true);
-  const tab = $(`#rm-pages [data-p="${p}"]`);
-  if (tab) tab.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  if (grid.scrollTop > top) grid.scrollTop = top;      // (a page begins at its beginning)
+  tabInView();
 }
+/** How far the page has gone up when its tabs reach the top. */
+const pageTop = () => (rig.parentNode === $("#rm-grid") && !rig.hidden ? rig.offsetHeight : 0);
+function tabInView() {
+  const nav = $("#rm-pages"), tab = nav.querySelector(".rm-tab.on");
+  if (!tab) return;
+  if (SIDEWAYS.matches && nav.scrollHeight > nav.clientHeight + 4) nav.scrollTo({ top: tab.offsetTop - nav.clientHeight / 2 + tab.offsetHeight / 2, behavior: CALM ? "auto" : "smooth" });
+  else nav.scrollTo({ left: tab.offsetLeft - nav.clientWidth / 2 + tab.offsetWidth / 2, behavior: CALM ? "auto" : "smooth" });
+}
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ------------------------------------------------------------------ tiles
 // a button with no colour of its own takes its kind's, as on the desk: the
@@ -285,6 +362,9 @@ const justTurns = (b) => b.kind === "page" && !b.release_here && !(b.turn_on || 
 const SIZE_WH = { wide: [2, 1], tall: [1, 2], big: [2, 2] };
 const spanOf = (b) => (b.w || b.h ? [b.w || 1, b.h || 1] : SIZE_WH[b.size] || [1, 1]);
 const modeText = (b) => (b.kind === "page" || b.kind === "folder" ? "page" : b.mode === "hold" ? "hold" : b.mode === "latch" ? "on/off" : "");
+// (a button with no picture of its own says what it is with the desk's icon)
+const KIND_ICON = { kill: "dark", blackout: "dark", estop: "warn", fxkill: "stop", go: "go", cuelist: "cues", release: "undo", sfx: "spark", fog: "wave", laser: "beam", arm: "bolt", page: "pages", folder: "folder", tempo: "hand" };
+const SIGN = { page: "page", hold: "hold", "on/off": "latch" };
 
 // the finger stays the tile's even if it slides off (a pointer the browser
 // has already let go of can't be captured: carry on without it)
@@ -296,6 +376,7 @@ function press(b, down, finger = null) {
   // (a hold button: the desk lets go by itself if this phone goes quiet - see below)
   act("quick_press", { id: b.id, down, seq: ++seq, client: CLIENT, lease: b.mode === "hold" }).catch(() => {});
   aliveTick();
+  if (!held.size) redrawIfDue();
 }
 // Fail-safes for a finger that never lifts, as far as the desk can tell:
 // - while this phone holds a hold button it checks in every second, and the
@@ -311,6 +392,7 @@ function aliveTick() {
   } else if (!holding && aliveTimer) { clearInterval(aliveTimer); aliveTimer = 0; }
 }
 function letGoOfAll() {
+  for (const id of [...waiting.keys()]) drop(id);
   for (const id of [...held.keys()]) {
     const b = quick().buttons.find((x) => x.id === id);
     held.delete(id);
@@ -320,14 +402,46 @@ function letGoOfAll() {
         body: JSON.stringify({ action: "quick_press", params: { id, down: false, seq: ++seq, client: CLIENT } }) }).catch(() => {});
     } catch (e) { /* the desk lets go by itself in 3 s */ }
   }
-  for (const el of document.querySelectorAll(".rm-btn.down")) el.classList.remove("down");
+  for (const free of [...downTiles]) free();
   aliveTick();
+  redrawIfDue();
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") letGoOfAll(); });
 window.addEventListener("pagehide", letGoOfAll);
-window.addEventListener("blur", () => { if (held.size) letGoOfAll(); });
+window.addEventListener("blur", () => { if (held.size || waiting.size) letGoOfAll(); });
+
+// Is it a press, or the start of a swipe or a scroll?  A finger that lands
+// on a tile shows it pressed at once; where the page can move, the desk hears
+// it a blink later (45 ms) or the moment the finger lifts, whichever comes
+// first - by then a swipe has shown itself, and presses nothing.  Once it is
+// a press, the finger is the tile's: the page stays put under it however it
+// slides, until it lifts.  With nothing to swipe or scroll, or with another
+// finger already playing, there is no wait at all.
+const WAIT = 45, SLOP = 7, SHORTEST = 40;
+const downTiles = new Set();                     // what sets each tile with a finger on it back up
+const waiting = new Map();                       // finger -> {go(), off(), x, y, at, timer}
+const canMove = () => { const g = $("#rm-grid"); return pagesThere().length > 1 || g.scrollHeight > g.clientHeight + 2; };
+function begin(e, go, off) {
+  if (held.size || waiting.size || !canMove()) { for (const id of [...waiting.keys()]) now(id); go(false); return; }
+  waiting.set(e.pointerId, { go, off, x: e.clientX, y: e.clientY, at: performance.now(), timer: setTimeout(() => now(e.pointerId), WAIT) });
+}
+function now(id, lifted = false) {
+  const w = waiting.get(id);
+  if (!w) return;
+  clearTimeout(w.timer); waiting.delete(id);
+  w.go(lifted ? Math.max(SHORTEST, performance.now() - w.at) : false);
+}
+function drop(id) {
+  const w = waiting.get(id);
+  if (!w) return;
+  clearTimeout(w.timer); waiting.delete(id);
+  w.off();
+}
+window.addEventListener("pointermove", (e) => { const w = waiting.get(e.pointerId); if (w && Math.hypot(e.clientX - w.x, e.clientY - w.y) > SLOP) drop(e.pointerId); }, true);
 // a finger lifted anywhere lets go of the button it held, even if the page was redrawn
 const lift = (e) => {
+  const w = waiting.get(e.pointerId);
+  if (w && e.type === "pointerup" && Math.hypot(e.clientX - w.x, e.clientY - w.y) <= SLOP) now(e.pointerId, true); else drop(e.pointerId);
   for (const [id, f] of [...held]) {
     if (f !== e.pointerId) continue;
     const b = quick().buttons.find((x) => x.id === id);
@@ -336,39 +450,49 @@ const lift = (e) => {
 };
 window.addEventListener("pointerup", lift, true);
 window.addEventListener("pointercancel", lift, true);
+// (a finger that plays a tile doesn't also scroll the page)
+document.addEventListener("touchmove", (e) => { const t = e.target.closest && e.target.closest(".rm-btn"); if (t && t.dataset.mine && e.cancelable) e.preventDefault(); }, { passive: false });
 
 // what lights a button plays shows as a picture of them
 const PLAYS = new Set(["several", "preset", "fx", "move", "colour", "flash", "strobe", "custom"]);
 // solid colours instead of pictures, where the desk's page (or the button) says so
 const isSolid = (b) => { const lay = quick().layout || {}; return (["lights", "solid"].includes(b.fill) ? b.fill : (lay[b.page] || {}).face || (lay["0"] || {}).face) === "solid"; };
 function tile(b) {
-  const solid = isSolid(b), [hex, lit] = solid ? solidColour(b) : ["", false];
+  const solid = isSolid(b), [hex, lit] = solid ? solidColour(b) : ["", false], says = modeText(b);
   const risky = RISKY.has(b.kind), pic = PLAYS.has(b.kind) && !b.kill && (!solid || lit);
-  const el = h("button.rm-btn" + (solid ? ".solid" : pic ? ".pic" : "") + (risky ? ".risky" : "") + (b.kind === "blackout" || b.kind === "estop" ? ".danger" : ""),
-    { type: "button", "aria-label": b.label, dataset: { id: b.id } },
-    pic ? rigThumb({ button: b.id, hz: b.hz }) : null, h("b", b.label || "·"), modeText(b) ? h("small", modeText(b)) : null);
+  const el = h("button.rm-btn" + (solid ? ".solid" : pic ? ".pic" : ".plain") + (risky ? ".risky" : "") + (b.kind === "blackout" || b.kind === "estop" || b.kind === "kill" || b.kill ? ".danger" : ""),
+    { type: "button", "aria-label": (b.label || "Button") + (says ? `, ${says}` : ""), dataset: { id: b.id } },
+    pic ? rigThumb({ button: b.id, hz: b.hz }) : null, !pic && !solid && KIND_ICON[b.kind] ? KIND_ICON[b.kind] === "dark" ? draw('<circle cx="8" cy="8" r="5.500"/><path d="M4.100 4.100l7.800 7.800"/>') : icon(KIND_ICON[b.kind]) : null, says ? h(`i.rm-sign.${SIGN[says]}`) : null, h("b", b.label || "·"));
   paint(el, tint(b));
   if (solid) { solidTile(el, hex); if (lit) el.dataset.lit = "1"; }
   let finger = null;
+  const free = () => { finger = null; downTiles.delete(free); el.classList.remove("down"); delete el.dataset.mine; };
   el.addEventListener("pointerdown", (e) => {
-    if (finger !== null || !connected || arranging) return;      // (arranging: tiles move, they don't play)
+    if (finger !== null || !connected || arranging || e.button > 0) return;      // (arranging: tiles move, they don't play)
     e.preventDefault();
-    finger = e.pointerId;
-    capture(el, e.pointerId);
+    const id = finger = e.pointerId;
+    capture(el, id);
     el.classList.add("down");
-    if (b.kind === "page" || b.kind === "folder") {
-      if (b.release_here || (b.turn_on || []).length) act("quick_press", { id: b.id, down: true }).catch(() => {});
-      setPage(b.to_page || 1);
-      return;
-    }
-    press(b, true, e.pointerId);
+    downTiles.add(free);
+    begin(e, (short) => {
+      el.dataset.mine = "1";
+      if (b.kind === "page" || b.kind === "folder") {
+        if (b.release_here || (b.turn_on || []).length) act("quick_press", { id: b.id, down: true }).catch(() => {});
+        setPage(b.to_page || 1);
+        return;
+      }
+      if (held.get(b.id) === "short") press(b, false);           // (tapped again within a blink)
+      press(b, true, short ? "short" : id);
+      // a tap shorter than the wait: the desk holds it as long as the finger did
+      if (short) setTimeout(() => { if (held.get(b.id) !== "short") return; if (b.mode === "hold") press(b, false); else { held.delete(b.id); redrawIfDue(); } }, short);
+    }, free);
   });
   const up = (e) => {
     if (finger === null || e.pointerId !== finger) return;
-    finger = null;
-    el.classList.remove("down");
-    if (b.mode === "hold" && held.has(b.id)) press(b, false);
-    else held.delete(b.id);
+    drop(e.pointerId);
+    free();
+    if (held.get(b.id) !== e.pointerId) return;
+    if (b.mode === "hold") press(b, false); else { held.delete(b.id); redrawIfDue(); }
   };
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
@@ -377,11 +501,6 @@ function tile(b) {
   return el;
 }
 
-// a fader is a bar filled to where it stands
-const fill = (inp) => inp.style.setProperty("--at", `calc(4px + (100% - 8px) * ${inp.value / 100})`);
-document.addEventListener("input", (e) => { if (e.target.type === "range") fill(e.target); }, true);
-
-const snapOr = (k, dflt) => (lite[k] !== undefined ? lite[k] : snap && snap[k] !== undefined ? snap[k] : dflt);
 function faderValue(b) {
   const c = b.control || { what: "master" };
   if (c.what === "lights") return (quick().faders || {})[b.id] ?? (c.mode === "speed" ? 50 : c.mode === "strobe" ? 31 : 0);
@@ -398,14 +517,10 @@ function control(b) {
   const el = h("div.rm-ctl", { dataset: { id: b.id } });
   paint(el, tint(b));
   if (b.kind === "fader") {
-    const out = h("output", `${faderValue(b)}%`);
-    const inp = h("input", { type: "range", min: 0, max: 100, value: faderValue(b), "aria-label": b.label });
-    const send = throttle((x) => act("quick_fader", { id: b.id, level: x }).catch(() => {}), 60);
-    inp.addEventListener("input", () => { out.textContent = `${inp.value}%`; inp.dataset.busy = "1"; send(+inp.value); });
-    inp.addEventListener("change", () => setTimeout(() => { delete inp.dataset.busy; }, 400));
-    el.classList.add("fader");
-    fill(inp);
-    el.append(h("span.rm-ctl-top", h("b", b.label), out), inp);
+    const out = h("output"), inp = h("input", { type: "range", min: 0, max: 100, value: faderValue(b), "aria-label": b.label });
+    el.classList.add("fader", "rm-fd");
+    el.append(h("i.rm-fd-rail"), h("i.rm-fd-fill"), h("i.rm-fd-cap"), h("span.rm-fd-txt", h("b", b.label), out), inp);
+    el.live = fader({ box: el, input: inp, show: (v) => { out.textContent = `${v}%`; }, send: (x) => act("quick_fader", { id: b.id, level: x }).catch(() => {}) }).live;
   } else if (b.kind === "xy") {
     const dot = h("i.rm-xy-dot"), pad = h("div.rm-xy", dot);
     const send = throttle(([pan, tilt]) => act("quick_xy", { id: b.id, pan, tilt }).catch(() => {}), 70);
@@ -421,6 +536,7 @@ function control(b) {
     for (const ev of ["pointerup", "pointercancel"]) pad.addEventListener(ev, (e) => { if (f === e.pointerId) f = null; });
     el.classList.add("xy");
     el.append(h("b", b.label), pad);
+    pad.append(h("i.rm-xy-h"), h("i.rm-xy-v"));
   } else {
     // the tempo (tap on the beat) and a cue list (GO): a press each
     return tile(b);
@@ -444,29 +560,60 @@ function pageItems(p) {
 // A tablet keeps the page's own grid when every cell gets a good-sized
 // finger target (72 px) and there is height for it; else the tiles flow.
 const MIN_CELL = 72;
+let shown = null, due = false;                   // the page on the screen {p, key, el}; one to draw again once no finger is on it
+const redrawIfDue = () => { if (due && !held.size && !waiting.size && !swiping()) { due = false; render(); } };
 function render(force = false) {
   if (!snap) return;
   renderViews();
+  const side = beside(), grid = $("#rm-grid"), play = $("#rm-play"), panel = $("#rm-side");
+  document.body.classList.toggle("split", side);
+  panel.hidden = !side;
   $("#rm-pages").hidden = view !== "buttons";
-  const grid = $("#rm-grid");
   grid.dataset.view = view;
-  if (view === "faders") { grid.dataset.key = ""; renderFaders(grid); live(); return; }
-  if (view === "cues") { grid.dataset.key = ""; renderCues(grid); live(); return; }
-  if (view === "timeline") { grid.dataset.key = ""; renderTimeline(grid); live(); return; }
-  if (view === "match") { grid.dataset.key = ""; renderMatch(grid); live(); return; }
+  if (side && cues.el.parentNode !== panel) panel.replaceChildren(cues.el);
+  placeRig();
+  if (view !== "buttons") {
+    shown = null;
+    if (view === "faders") renderFaders(play);
+    else if (view === "cues") { if (cues.el.parentNode !== play) play.replaceChildren(cues.el); }
+    else if (view === "timeline") renderTimeline(play);
+    else renderMatch(play);
+    live();
+    return;
+  }
   renderTabs();
-  const w = grid.clientWidth || innerWidth;
-  const { lay, bs } = pageItems(page);
-  const key = JSON.stringify([page, w, bs, (quick().layout || {})["0"], (quick().layout || {})[page], quick().names, arranging, pageLayout(page)]);
-  if (!force && key === grid.dataset.key) { live(); return; }
-  grid.dataset.key = key;
-  // (upright its cells would be tall strips: then as many across as makes good tiles)
-  const strips = innerHeight > innerWidth && (grid.clientHeight - 20) / lay.rows > 1.5 * (w - 20) / lay.cols;
-  const fits = !arranging && !pageLayout(page) && !strips && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w - 20 && innerHeight >= 600;
-  grid.classList.toggle("asdesk", fits);
-  grid.replaceChildren(...(fits ? deskGrid(lay, bs) : flowGrid(bs, w, lay.cols)));
-  if (!bs.length) grid.replaceChildren(h("p.rm-empty", `${pageName(page)} has no buttons`));
+  // (a finger is on a tile of this page: the page is drawn again when it lifts)
+  if (shown && shown.p === page && (held.size || waiting.size || swiping()) && shown.el.isConnected) { due = true; live(); return; }
+  const key = pageKey(page);
+  if (force || !shown || shown.p !== page || shown.key !== key || !shown.el.isConnected) {
+    const el = drawPage(page);
+    const old = shown && shown.el;
+    // a button still held on the page that goes: out of sight until the finger lifts, so its lift is heard
+    if (old && held.size && old.isConnected && old.querySelector("[data-mine]")) { old.classList.add("gone"); play.replaceChildren(el, old); setTimeout(clearGone, 1000); } else play.replaceChildren(el);
+    shown = { p: page, key, el };
+    showThumbs(el);
+  }
   live();
+}
+function clearGone() {
+  if (held.size) { setTimeout(clearGone, 1000); return; }
+  for (const x of document.querySelectorAll(".rm-page.gone")) x.remove();
+}
+const room = () => $("#rm-play").clientWidth || innerWidth;
+/** The height a page has under its tabs. */
+const tall = () => $("#rm-grid").clientHeight - pageTop() - (SIDEWAYS.matches ? 0 : $("#rm-pages").offsetHeight) - 20;
+const pageKey = (p) => { const l = quick().layout || {}; return JSON.stringify([p, room(), tall(), pageItems(p).bs, l["0"], l[p], quick().names, arranging, pageLayout(p)]); };
+/** A page as an element of its own (the one a swipe brings in is drawn beside the one that goes). */
+function drawPage(p) {
+  const w = room(), high = tall(), { lay, bs } = pageItems(p), el = h("div.rm-page", { dataset: { p } });
+  // (upright its cells would be tall strips: then as many across as makes good tiles)
+  const strips = innerHeight > innerWidth && high / lay.rows > 1.5 * w / lay.cols;
+  const fits = !arranging && !pageLayout(p) && !strips && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w && innerHeight >= 600;
+  el.classList.toggle("asdesk", fits);
+  el.style.setProperty("--tall", `${Math.max(200, high)}px`);
+  el.append(...(bs.length ? fits ? deskGrid(lay, bs) : flowGrid(p, bs, w, lay.cols)
+    : [h("div.rm-empty", icon("all"), h("b", quick().buttons.length ? `${pageName(p)} has no buttons` : "No buttons yet"), h("p", "Buttons made on the desk show here by themselves."))]));
+  return el;
 }
 
 // tablet: the operator's own layout, cell for cell
@@ -594,10 +741,10 @@ function place(el, size, cols) {
 
 // phone: one grid, each heading a title across it, the tiles under it big
 // (three across upright, more on its side)
-function flowGrid(bs, w, gridCols) {
+function flowGrid(p, bs, w, gridCols) {
   const big = Math.min(innerWidth, innerHeight) >= 600;          // (a tablet)
-  const cols = Math.max(3, Math.min(6, Math.floor((w - 16) / (big ? 165 : 108))));
-  const plan = phonePlan(defaultPlan(bs, gridCols), pageLayout(page));
+  const cols = Math.max(3, Math.min(6, Math.floor((w + 8) / (big ? 164 : 112))));
+  const plan = phonePlan(defaultPlan(bs, gridCols), pageLayout(p));
   const box = h("div.rm-flow" + (big ? ".big" : "") + (arranging ? ".arranging" : ""));
   box.style.setProperty("--cols", cols);
   for (const item of plan) {
@@ -640,7 +787,7 @@ function arrangeChips(el, item) {
 // a change to this page's layout, starting from what is on screen now
 function changePage(fn) {
   const lo = { ...(pageLayout(page) || {}) };
-  lo.order = [...document.querySelectorAll("#rm-grid [data-aid]")].map((x) => x.dataset.aid);
+  lo.order = [...document.querySelectorAll("#rm-play .rm-page:not(.gone) [data-aid]")].map((x) => x.dataset.aid);
   fn(lo);
   savePageLayout(page, lo);
   render(true);
@@ -776,132 +923,85 @@ $("#rm-arrange-reset").addEventListener("click", () => {
   render(true);
 });
 
-// ------------------------------------------------------------- cues
-function renderCues(grid) {
-  const key = JSON.stringify(playbacksWithCues().map((p) => [p.n, p.name, (p.stack || []).map((c) => [c.n, c.name])]));
-  if (grid.dataset.cues === key && grid.querySelector(".rm-pb")) return;
-  grid.dataset.cues = key;
-  grid.replaceChildren(...playbacksWithCues().map((p) => {
-    const lvl = h("input", { type: "range", min: 0, max: 100, value: p.level ?? 100, "aria-label": `Cue list ${p.n} level` });
-    const send = throttle((x) => act("playback_level", { playback: p.n, level: x }).catch(() => {}), 60);
-    lvl.addEventListener("input", () => { lvl.dataset.busy = "1"; send(+lvl.value); });
-    lvl.addEventListener("change", () => setTimeout(() => { delete lvl.dataset.busy; }, 400));
-    fill(lvl);
-    return h("section.rm-pb", { dataset: { n: p.n } },
-      h("div.rm-pb-top", h("b", p.name || ((p.stack || []).length === 1 && p.stack[0].name) || `Cue list ${p.n}`), h("span.rm-pb-cue", "")),
-      h("div.rm-pb-pics", h("div.rm-pb-now"), h("div.rm-pb-next")),
-      h("div.rm-pb-btns",
-        h("button.rm-go", { type: "button", onclick: () => act("cue_go", { playback: p.n }).catch(() => {}) }, "GO"),
-        h("button", { type: "button", onclick: () => act("cue_back", { playback: p.n }).catch(() => {}) }, "Back"),
-        h("button", { type: "button", onclick: () => act("playback_release", { playback: p.n }).catch(() => {}) }, "Release")),
-      lvl);
-  }));
-}
-// the cue on stage and the one GO plays next, each a picture of the rig in it
-function cuePic(box, p, c, says) {
-  const key = c ? `${says}|${c.n}|${c.name || ""}` : says;
-  if (box.dataset.key === key) return;
-  box.dataset.key = key;
-  box.classList.toggle("none", !c);
-  box.replaceChildren(...(c ? [rigThumb({ cue: c.n, playback: p.n }), h("span", h("small", says), h("b", `${c.n}  ${c.name || ""}`.trim()))] : [h("span", h("small", says))]));
-}
-function liveCues() {
-  for (const el of document.querySelectorAll(".rm-pb[data-n]")) {
-    const p = ((snap && snap.playbacks) || []).find((x) => x.n === +el.dataset.n);
-    if (!p) continue;
-    const cur = p.active && p.index >= 0 ? p.stack[p.index] : null, nxt = p.stack[(p.index ?? -1) + 1];
-    el.classList.toggle("on", !!p.active);
-    el.querySelector(".rm-pb-cue").textContent = p.active ? "On" : "";
-    cuePic(el.querySelector(".rm-pb-now"), p, cur, cur ? "Now" : "Not playing");
-    cuePic(el.querySelector(".rm-pb-next"), p, nxt, nxt ? "Next" : "That was the last cue");
-    const lvl = el.querySelector("input");
-    if (!lvl.dataset.busy) { lvl.value = p.level ?? 100; fill(lvl); }
-  }
-}
-
 // ------------------------------------------------------------- faders
-// A fader per group (its lights at that share of whatever they are doing,
-// as on the desk's group masters), the grand master first.  A double tap
-// puts one back to full.
+// Channel strips, standing side by side: the grand master first (it stays
+// while the others scroll sideways), then a fader per group (its lights at
+// that share of whatever they are doing, as on the desk's group masters).
 const groupLevel = (g) => ((lite.group_masters || {})[g.n] ?? g.master ?? 100);
-function faderRow({ key, name, value, send, colour }) {
-  const out = h("output", `${value}%`);
-  const inp = h("input", { type: "range", min: 0, max: 100, value, "aria-label": `${name} level` });
-  const go = throttle((x) => send(x), 60);
-  const set = (x) => { inp.value = x; fill(inp); out.textContent = `${x}%`; inp.dataset.busy = "1"; go(x); setTimeout(() => { delete inp.dataset.busy; }, 500); };
-  inp.addEventListener("input", () => { out.textContent = `${inp.value}%`; inp.dataset.busy = "1"; go(+inp.value); });
-  inp.addEventListener("change", () => setTimeout(() => { delete inp.dataset.busy; }, 400));
-  const row = h("section.rm-fader", { dataset: { key } }, h("div.rm-ctl-top", h("b", name), out), inp);
-  paint(row, colour);
-  fill(inp);
-  // double tap on the name or the number: back to 100 % (phones have no dblclick on a slider)
-  let last = 0;
-  row.querySelector(".rm-ctl-top").addEventListener("pointerup", () => {
-    const now = performance.now();
-    if (now - last < 350) { set(100); if (navigator.vibrate) navigator.vibrate(10); last = 0; } else last = now;
-  });
-  return row;
+function strip({ key, name, value, send, colour, heads }) {
+  const out = h("output"), inp = h("input", { type: "range", min: 0, max: 100, value, "aria-label": `${name} level` });
+  const rail = h("div.rm-fd.up", h("i.rm-fd-rail"), h("i.rm-fd-fill"), h("i.rm-fd-cap"), inp);
+  const dots = heads && heads.length ? h("canvas.rm-lamps", { "aria-hidden": "true" }) : null;
+  const el = h("section.rm-fader" + (key === "master" ? ".lead" : ""), { dataset: { key } }, out, rail, dots, h("b", name));
+  paint(el, colour);
+  el.live = fader({ box: el, rail, input: inp, stands: () => true, twice: true, send, show: (v) => { out.textContent = `${v}%`; el.classList.toggle("down", v < 100); } }).live;
+  if (dots) lamps(dots, heads);
+  return el;
 }
-function renderFaders(grid) {
-  const key = JSON.stringify(groupsThere().map((g) => [g.n, g.name, g.colour]));
-  if (grid.dataset.faders === key && grid.querySelector(".rm-fader")) return;
-  grid.dataset.faders = key;
-  grid.replaceChildren(
-    h("p.rm-hint", "Each group, as a share of what it is doing. Tap a name twice for 100%."),
-    faderRow({ key: "master", name: "Grand master", value: snapOr("master", 100), colour: ink("--lit", "#f1ede2"),
-      send: (x) => act("master", { level: x }).catch(() => {}) }),
-    ...groupsThere().map((g, i) => faderRow({ key: `g${g.n}`, name: g.name || `Group ${g.n}`, value: groupLevel(g), colour: groupColour(g, i),
-      send: (x) => act("group_master", { group: g.n, level: x }).catch(() => {}) })));
+function renderFaders(play) {
+  const key = JSON.stringify(groupsThere().map((g) => [g.n, g.name, g.colour, g.heads]));
+  if (play.dataset.faders === key && play.querySelector(".rm-strips")) return;
+  play.dataset.faders = key;
+  play.replaceChildren(h("div.rm-strips",
+    strip({ key: "master", name: "Grand master", value: Math.round(snapOr("master", 100)), colour: ink("--lit", "#f1ede2"), send: (x) => act("master", { level: x }).catch(() => {}) }),
+    ...groupsThere().map((g, i) => strip({ key: `g${g.n}`, name: g.name || `Group ${g.n}`, value: Math.round(groupLevel(g)), colour: groupColour(g, i), heads: g.heads,
+      send: (x) => act("group_master", { group: g.n, level: x }).catch(() => {}) }))),
+  h("p.rm-hint", "Tap twice for 100%. Slide off sideways to move finer."));
 }
 function liveFaders() {
-  for (const row of document.querySelectorAll(".rm-fader[data-key]")) {
-    const inp = row.querySelector("input");
-    if (inp.dataset.busy) continue;
-    const k = row.dataset.key;
-    const g = k === "master" ? null : groupsThere().find((x) => `g${x.n}` === k);
-    const v = k === "master" ? snapOr("master", 100) : g ? groupLevel(g) : null;
-    if (v === null || +inp.value === v) continue;
-    inp.value = v;
-    fill(inp);
-    row.querySelector("output").textContent = `${v}%`;
+  for (const el of document.querySelectorAll(".rm-fader[data-key]")) {
+    const k = el.dataset.key, g = k === "master" ? null : groupsThere().find((x) => `g${x.n}` === k);
+    if (k === "master") el.live(Math.round(snapOr("master", 100))); else if (g) el.live(Math.round(groupLevel(g)));
   }
 }
 
 // ------------------------------------------------------------- timeline
 const clock = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-function renderTimeline(grid) {
-  if (grid.querySelector(".rm-tl")) return;
-  const doc = (snap && snap.timeline) || {};
-  const bar = h("div.rm-tl-bar", h("i.rm-tl-pos"), ...(doc.markers || []).map((m) => {
-    const t = h("i.rm-tl-mark", { title: m.name || "" });
-    t.style.left = `${(100 * (m.t ?? m.at ?? 0)) / (doc.length || 1)}%`;
-    return t;
-  }));
-  // tap or drag on the bar: go to that point
-  const seek = (e) => {
-    const r = bar.getBoundingClientRect();
-    const k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    act("timeline_seek", { t: Math.round(k * (doc.length || 0) * 10) / 10 }).catch(() => {});
-  };
-  bar.addEventListener("pointerdown", (e) => { capture(bar, e.pointerId); seek(e); });
-  grid.replaceChildren(h("section.rm-tl",
-    h("div.rm-tl-time", h("b.rm-tl-now", "0:00"), h("span", " / " + clock(doc.length))),
+const TRACK_SAYS = { cue: "Cues", button: "Buttons", fx: "Effects", level: "Level" };
+function renderTimeline(play) {
+  const doc = (snap && snap.timeline) || {}, key = JSON.stringify([doc.length, doc.bpm, doc.loop, doc.markers, doc.tracks]);
+  if (play.dataset.timeline === key && play.querySelector(".rm-tl")) return;
+  play.dataset.timeline = key;
+  const len = doc.length || 1, pct = (t) => `${100 * Math.max(0, Math.min(1, t / len))}%`;
+  const tracks = (doc.tracks || []).filter((t) => (t.clips || []).length);
+  const marks = (doc.markers || []).map((m) => ({ t: m.t ?? m.at ?? 0, name: m.name || "" }));
+  const parts = marks.map((m, i) => { const el = h("span.rm-tl-part", m.name); el.style.left = pct(m.t); el.style.width = `calc(${pct((marks[i + 1] ? marks[i + 1].t : len) - m.t)} - 1px)`; return el; });
+  const lanes = tracks.map((t) => h("div.rm-tl-lane", { title: t.name || TRACK_SAYS[t.kind] || "" }, ...t.clips.map((c, i) => {
+    const el = h("i" + (c.dur || t.kind === "cue" ? "" : ".at")), end = c.dur ? c.t + c.dur : t.kind === "cue" && t.clips[i + 1] ? t.clips[i + 1].t : t.kind === "cue" ? len : c.t;
+    el.style.left = pct(c.t); el.style.width = `calc(${pct(end - c.t)} - 1px)`;
+    return el;
+  })));
+  const bar = h("div.rm-tl-bar", h("i.rm-tl-pos"), parts.length ? h("div.rm-tl-parts", ...parts) : null, ...lanes, h("i.rm-tl-now-line"));
+  // tap or drag on it: go to that point (while the finger slides only the line and the clock move)
+  let finger = null, at = 0;
+  const where = (e) => { const r = bar.getBoundingClientRect(); at = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (doc.length || 0) * 10) / 10; bar.dataset.to = at; liveTimeline(); };
+  const seek = () => act("timeline_seek", { t: at }).catch(() => {});
+  bar.addEventListener("pointerdown", (e) => { if (finger !== null || !connected) return; finger = e.pointerId; capture(bar, finger); where(e); seek(); });
+  bar.addEventListener("pointermove", (e) => { if (e.pointerId === finger) where(e); });
+  const done = (e) => { if (e.pointerId !== finger) return; finger = null; if (e.type === "pointerup") seek(); setTimeout(() => { if (finger === null) delete bar.dataset.to; }, 300); };
+  for (const ev of ["pointerup", "pointercancel"]) bar.addEventListener(ev, done);
+  const play1 = h("button.rm-tl-play", { type: "button" }, icon("play"), h("b", "Play")), stop = h("button", { type: "button" }, icon("stop"), h("b", "Stop"));
+  pressNow(play1, () => act(tlNow().playing ? "timeline_pause" : "timeline_play").catch(() => {}));
+  pressNow(stop, () => act("timeline_stop").catch(() => {}));
+  play.replaceChildren(h("section.rm-tl",
+    h("div.rm-tl-time", h("small.rm-tl-in", ""), h("b.rm-tl-now", "0:00"), h("span", `of ${clock(doc.length)}`)),
     bar,
-    h("div.rm-tl-btns",
-      h("button.rm-tl-play", { type: "button", onclick: () => act(tlNow().playing ? "timeline_pause" : "timeline_play").catch(() => {}) }, "▶ Play"),
-      h("button", { type: "button", onclick: () => act("timeline_stop").catch(() => {}) }, "■ Stop")),
-    h("p.rm-tl-note", `${(doc.tracks || []).filter((t) => (t.clips || []).length).length} tracks · ${doc.bpm ? Math.round(doc.bpm) + " BPM · " : ""}${doc.loop ? "loops" : "plays once"}`)));
+    h("p.rm-tl-note", `${tracks.length} track${tracks.length === 1 ? "" : "s"} · ${doc.bpm ? Math.round(doc.bpm) + " BPM · " : ""}${doc.loop ? "loops" : "plays once"}`),
+    h("div.rm-tl-btns", stop, play1)));
 }
 const tlNow = () => lite.timeline || ((snap && snap.timeline) || {}).transport || {};
+const put = (node, t) => { if (node.textContent !== t) node.textContent = t; };
 function liveTimeline() {
   const el = document.querySelector(".rm-tl");
   if (!el) return;
-  const t = tlNow();
-  el.querySelector(".rm-tl-now").textContent = clock(t.pos);
-  el.querySelector(".rm-tl-pos").style.width = `${(100 * (t.pos || 0)) / (t.length || 1)}%`;
+  const t = tlNow(), bar = el.querySelector(".rm-tl-bar"), pos = bar.dataset.to !== undefined ? +bar.dataset.to : t.pos || 0, k = Math.min(1, pos / (t.length || 1));
+  put(el.querySelector(".rm-tl-now"), clock(pos));
+  const part = (((snap && snap.timeline) || {}).markers || []).filter((m) => (m.t ?? m.at ?? 0) <= pos + 0.05).pop();
+  put(el.querySelector(".rm-tl-in"), (part && part.name) || (t.playing ? "Playing" : "Stopped"));
+  el.querySelector(".rm-tl-pos").style.transform = `scaleX(${k.toFixed(4)})`;
+  el.querySelector(".rm-tl-now-line").style.left = `${(k * 100).toFixed(2)}%`;
   const play = el.querySelector(".rm-tl-play");
-  play.textContent = t.playing ? "❚❚ Pause" : "▶ Play";
-  play.classList.toggle("on", !!t.playing);
+  if (play.classList.contains("on") !== !!t.playing) { play.classList.toggle("on", !!t.playing); play.replaceChildren(icon(t.playing ? "pause" : "play"), h("b", t.playing ? "Pause" : "Play")); }
 }
 
 function renderTabs() {
@@ -909,74 +1009,198 @@ function renderTabs() {
   const there = pagesThere();
   if (there.length && !there.includes(page)) page = there[0];
   const key = JSON.stringify([there, there.map(pageName), page]);
+  nav.classList.toggle("one", there.length < 2);
   if (nav.dataset.key === key) return;
   nav.dataset.key = key;
-  nav.replaceChildren(...there.map((p) => h("button.rm-tab" + (p === page ? ".on" : ""), { type: "button", dataset: { p }, onclick: () => setPage(p) }, pageName(p))));
+  nav.replaceChildren(...there.map((p) => h("button.rm-tab" + (p === page ? ".on" : ""), { type: "button", "aria-current": p === page ? "page" : null, dataset: { p }, onclick: () => setPage(p) }, pageName(p))), h("i.rm-tab-line"));
+  tabLine();
 }
+/** The line under the page's name; `k` of the way to page `to` while a swipe brings it. */
+function tabLine(to = null, k = 0) {
+  const nav = $("#rm-pages"), line = nav.querySelector(".rm-tab-line"), a = nav.querySelector(".rm-tab.on"), b = to === null ? null : nav.querySelector(`[data-p="${to}"]`);
+  if (!line || !a) return;
+  const x = a.offsetLeft + (b ? (b.offsetLeft - a.offsetLeft) * k : 0), w = a.offsetWidth + (b ? (b.offsetWidth - a.offsetWidth) * k : 0);
+  line.style.transform = `translateX(${x + 12}px) scaleX(${Math.max(1, w - 24) / 100})`;
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tabLine());
 
 // what's on, what's held, the masters - many times a second, no redraw
+let liveKey = "";
 function live() {
+  if (!snap) return;
   if (!!lite.matching !== matching) followMatch();
   if (view === "match" && matchPage) matchPage.draw();
   if (view === "faders") liveFaders();
-  if (view === "cues") liveCues();
+  if (view === "cues" || beside()) cues.draw();
   if (view === "timeline") liveTimeline();
-  const on = activeIds();
-  const pend = new Set(lite.quick_pending || []);
-  for (const el of document.querySelectorAll(".rm-btn[data-id]")) {
-    el.classList.toggle("on", on.has(el.dataset.id));
-    el.classList.toggle("pending", pend.has(el.dataset.id));
+  if (view === "buttons") {
+    const on = activeIds(), pend = new Set(lite.quick_pending || []);
+    for (const el of document.querySelectorAll("#rm-play .rm-btn[data-id]")) {
+      el.classList.toggle("on", on.has(el.dataset.id));
+      el.classList.toggle("pending", pend.has(el.dataset.id));
+    }
+    for (const el of document.querySelectorAll("#rm-play .rm-ctl.fader[data-id]")) {
+      const b = quick().buttons.find((x) => x.id === el.dataset.id);
+      if (b) el.live(Math.round(faderValue(b)));
+    }
   }
-  for (const el of document.querySelectorAll(".rm-ctl.fader[data-id]")) {
-    const inp = el.querySelector("input");
-    if (inp.dataset.busy) continue;
-    const b = quick().buttons.find((x) => x.id === el.dataset.id);
-    if (!b) continue;
-    const v = faderValue(b);
-    inp.value = v;
-    fill(inp);
-    el.querySelector("output").textContent = `${v}%`;
+  if (!rig.hidden && view !== "cues" && !beside()) {
+    const [a, b] = rigSays();
+    put($("#rm-rig-says small"), a); put($("#rm-rig-says b"), b);
   }
-  const bo = !!snapOr("blackout", false);
-  $("#rm-bo").classList.toggle("on", bo);
-  $("#rm-bo").textContent = bo ? "Blackout ON" : "Blackout";
-  const m = $("#rm-master");
-  if (!m.dataset.busy) { m.value = snapOr("master", 100); fill(m); $("#rm-master-val").textContent = `${m.value}%`; }
+  master.live(Math.round(snapOr("master", 100)));
+  // the frame: what it says changes now and then, not with every report
+  const bo = !!snapOr("blackout", false), t = snapOr("tempo", null) || {}, out = snapOr("dry_run", false) ? "blind" : snapOr("live", false) ? "live" : "armed";
+  const bpm = t.bpm && (t.live || t.source !== "manual" || Math.round(t.bpm) !== 120) ? Math.round(t.bpm) : 0;
+  const armed = !!(snapOr("sfx", null) || {}).armed, name = snapOr("show_file", "") || "Untitled show";
+  const key = JSON.stringify([bo, out, bpm, armed, name]);
+  if (key === liveKey) return;
+  liveKey = key;
+  const b = $("#rm-bo");
+  b.classList.toggle("on", bo);
+  b.setAttribute("aria-pressed", String(bo));
+  put(b, bo ? "Blackout on" : "Blackout");
+  document.body.classList.toggle("dark", bo);
+  $("#rm-state").dataset.out = out;
+  put($("#rm-state b"), { live: "Live", blind: "Blind", armed: "Ready" }[out]);
+  $("#rm-state").title = { live: "The lights follow the desk", blind: "Blind: nothing leaves the desk", armed: "The desk isn't sending" }[out];
+  put($("#rm-name"), name.replace(/^.*[\\/]/, "").replace(/\.(json|haze)$/, ""));
+  put($("#rm-bpm"), bpm ? `${bpm} BPM` : "");
+  $("#rm-more").classList.toggle("armed", armed);
 }
 
 // ------------------------------------------------------- swipe between pages
+// The page follows the finger and the next one comes in beside it.  A swipe
+// starts anywhere on the page but on a fader or a pad; a finger that already
+// plays a button never turns the page, and none turns while one is held.
+const swipe = { id: null, on: false, x: 0, y: 0, dx: 0, t: 0, v: 0, w: 1, to: null, el: null, done: null };
+const swiping = () => swipe.on || !!swipe.done;
 (() => {
-  let x0 = null, y0 = 0, t0 = 0;
-  const grid = $("#rm-grid");
+  const grid = $("#rm-grid"), EASE = "cubic-bezier(.2, .8, .2, 1)";
+  const near = (dx) => { const there = pagesThere(); return there[there.indexOf(page) + (dx < 0 ? 1 : -1)] || null; };
+  const putAt = (dx) => {
+    const s = swipe;
+    if (!shown) return;
+    shown.el.style.transform = dx ? `translate3d(${dx}px,0,0)` : "";
+    if (s.el) s.el.style.transform = `translate3d(${dx + (s.dir < 0 ? s.w : -s.w)}px,0,0)`;
+    tabLine(s.to, s.el ? Math.min(1, Math.abs(dx) / s.w) : 0);
+  };
+  const bring = (dx) => {                         // the page on that side, drawn beside this one
+    const s = swipe, dir = dx < 0 ? -1 : 1;
+    if (s.dir === dir) return;
+    s.dir = dir;
+    if (s.el) { s.el.remove(); s.el = null; }
+    s.to = near(dx);
+    if (!s.to) return;
+    s.key = pageKey(s.to);
+    s.el = drawPage(s.to);
+    s.el.classList.add("beside");
+    s.el.style.top = `${Math.max(0, grid.scrollTop - pageTop())}px`;
+    $("#rm-play").append(s.el);
+    showThumbs(s.el);
+    live();
+  };
+  const start = () => {
+    const s = swipe;
+    s.on = true; s.dir = 0; s.w = room() + 12;
+    drop(s.id);
+    capture(grid, s.id);
+    grid.classList.add("swiping");
+  };
+  const land = (turn) => {
+    const s = swipe, el = s.el, old = shown && shown.el;
+    const finish = () => {
+      if (s.done !== finish) return;
+      s.done = null;
+      clearTimeout(s.timer);
+      grid.classList.remove("swiping");
+      for (const x of [old, el]) if (x) { x.style.transition = ""; x.style.transform = ""; }
+      if (turn && el) {
+        const top = pageTop();
+        old.remove();
+        el.classList.remove("beside");
+        el.style.top = "";
+        shown = { p: s.to, key: s.key, el };
+        if (grid.scrollTop > top) grid.scrollTop = top;
+      } else if (el) el.remove();
+      s.el = null; s.to = null;
+      render();
+      tabLine(); tabInView();
+    };
+    s.done = finish; s.on = false; s.id = null;
+    if (turn) { page = s.to; try { sessionStorage.setItem("haze.remote.page", String(page)); } catch (e) { /* ignore */ } }
+    if (CALM || !old) { finish(); return; }
+    for (const x of [old, el]) if (x) x.style.transition = `transform 220ms ${EASE}`;
+    const dx = turn ? (s.dir < 0 ? -s.w : s.w) : 0;
+    old.style.transform = `translate3d(${dx}px,0,0)`;
+    if (el) el.style.transform = `translate3d(${dx + (s.dir < 0 ? s.w : -s.w)}px,0,0)`;
+    if (turn) { renderTabs(); tabInView(); } else tabLine();
+    s.timer = setTimeout(finish, 230);
+  };
+  swipe.stop = () => { if (swipe.on) land(false); if (swipe.done) swipe.done(); swipe.id = null; };
   grid.addEventListener("pointerdown", (e) => {
-    if (view !== "buttons" || arranging || e.target.closest("input, .rm-xy")) { x0 = null; return; }
-    x0 = e.clientX; y0 = e.clientY; t0 = performance.now();
+    if (swipe.done) swipe.done();                  // (a finger lands while the page still glides: it is there at once)
+    if (swipe.id !== null || view !== "buttons" || arranging || locked || e.target.closest(".rm-fd, .rm-xy, .rm-pages, .rm-rig")) return;
+    Object.assign(swipe, { id: e.pointerId, on: false, x: e.clientX, y: e.clientY, dx: 0, t: performance.now(), at: performance.now(), v: 0, to: null, el: null, dir: 0 });
   }, true);
-  grid.addEventListener("pointerup", (e) => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || performance.now() - t0 > 600) return;
-    const there = pagesThere(), i = there.indexOf(page);
-    const next = there[i + (dx < 0 ? 1 : -1)];
-    if (next) setPage(next);
+  window.addEventListener("pointermove", (e) => {
+    const s = swipe;
+    if (e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y, t = performance.now();
+    if (!s.on) {
+      if ((held.size && !waiting.has(s.id)) || (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx))) { s.id = null; return; }
+      if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.3 || pagesThere().length < 2) return;
+      start();
+      s.x += Math.sign(dx) * 9;
+    }
+    const d = e.clientX - s.x;
+    if (t > s.at) s.v = s.v * 0.5 + (d - s.dx) / (t - s.at) * 0.5;
+    s.at = t; s.dx = d;
+    if (d) bring(d);
+    putAt(s.el ? d : d * 0.22);                    // (no page there: it only gives a little)
   }, true);
+  const end = (e) => {
+    const s = swipe;
+    if (e.pointerId !== s.id) return;
+    if (!s.on) {
+      // (a flick too quick for the screen to report its way)
+      const dx = e.clientX - s.x, dy = e.clientY - s.y, quick1 = e.type === "pointerup" && performance.now() - s.t < 600 && Math.abs(dx) >= 70 && Math.abs(dx) > Math.abs(dy) * 1.8;
+      if (!quick1 || held.size || !near(dx)) { s.id = null; return; }
+      start(); s.dx = dx; bring(dx); putAt(dx);
+      land(true);
+      return;
+    }
+    const go = e.type === "pointerup" && !!s.el && (Math.abs(s.dx) > s.w * 0.3 || (Math.abs(s.v) > 0.35 && Math.sign(s.v) === Math.sign(s.dx) && Math.abs(s.dx) > 24));
+    land(go);
+  };
+  window.addEventListener("pointerup", end, true);
+  window.addEventListener("pointercancel", end, true);
+  // (sideways is the page's own; up and down stays the browser's scroll)
+  grid.addEventListener("touchmove", (e) => { if (swipe.on && e.cancelable) e.preventDefault(); }, { passive: false });
 })();
 
-// --------------------------------------------------------- the bottom strip
-$("#rm-bo").addEventListener("click", () => { if (connected) act("blackout", { state: snapOr("blackout", false) ? 0 : 1 }).catch(() => {}); });
+// --------------------------------------------------------- the dock
 {
-  const m = $("#rm-master");
-  const send = throttle((x) => act("master", { level: x }).catch(() => {}), 60);
-  m.addEventListener("input", () => { m.dataset.busy = "1"; $("#rm-master-val").textContent = `${m.value}%`; send(+m.value); });
-  m.addEventListener("change", () => setTimeout(() => { delete m.dataset.busy; }, 400));
+  let last = 0;
+  pressNow($("#rm-bo"), () => {
+    const t = performance.now();
+    if (t - last < 200) return;                     // (a worn screen's second touch would undo it)
+    last = t;
+    act("blackout", { state: snapOr("blackout", false) ? 0 : 1 }).catch(() => {});
+  });
 }
+// (sideways it stands up, like the strips on Faders)
+const standMaster = () => $(".rm-master").classList.toggle("up", SIDEWAYS.matches);
+standMaster();
+if (SIDEWAYS.addEventListener) SIDEWAYS.addEventListener("change", standMaster); else SIDEWAYS.addListener(standMaster);
+const master = fader({ box: $(".rm-master"), input: $("#rm-master"), stands: () => SIDEWAYS.matches,
+  show: (v) => { $("#rm-master-val").textContent = `${v}%`; }, send: (x) => act("master", { level: x }).catch(() => {}) });
 // Release all: a hold, so a stray tap doesn't drop the whole look
 {
   const rel = $("#rm-rel");
   let t = 0;
   rel.addEventListener("pointerdown", (e) => {
-    if (!connected) return;
+    if (!connected || t) return;
     e.preventDefault();
     rel.classList.add("arming");
     t = setTimeout(async () => {
@@ -992,6 +1216,7 @@ $("#rm-bo").addEventListener("click", () => { if (connected) act("blackout", { s
   rel.addEventListener("pointerup", stop);
   rel.addEventListener("pointercancel", stop);
   rel.addEventListener("pointerleave", stop);
+  rel.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 // ----------------------------------------------------- awake and full screen
@@ -1045,47 +1270,63 @@ window.addEventListener("pointerup", () => {
 }, { capture: true, passive: true });
 // (an iPad says it is a Mac, one you can touch)
 const apple = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-function showTip() {
-  const t = $("#rm-tip");
-  const plus = () => draw('<rect x="2.500" y="2.500" width="11" height="11" rx="2.500"/><path d="M8 5.500v5M5.500 8h5"/>');
-  t.replaceChildren(icon("phone"), h("p", h("b", "Put Haze on this phone"), h("span", "Tap ",
-    ...(apple ? [icon("upload"), "Share, then ", plus(), "Add to Home Screen."] : [draw('<path class="fill" d="M8 2a1.300 1.300 0 1 0 0 2.600A1.300 1.300 0 0 0 8 2zM8 6.700a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM8 11.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/>'), "at the top, then ", plus(), "Add to Home screen."]))),
-    h("button", { type: "button", "aria-label": "Close", onclick: () => { t.hidden = true; } }, icon("clear")));
-  t.hidden = false;
+// ------------------------------------------------------- what opens over it
+// The ⋯ menu, the question before it arms and the way to the home screen:
+// each a sheet that comes up from the bottom, where the thumb is.  A touch
+// outside closes it, and only closes it - it doesn't also press what is under
+// the finger.
+function sheet(cls, attrs, ...kids) {
+  const m = h("div" + cls, attrs, ...kids), scrim = h("div.rm-scrim", m);
+  const outside = (e) => {
+    if (m.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    m.close();
+  };
+  m.close = () => { scrim.remove(); document.removeEventListener("pointerdown", outside, true); };
+  document.body.append(scrim);
+  setTimeout(() => { if (scrim.isConnected) document.addEventListener("pointerdown", outside, true); }, 0);
+  return m;
 }
+const plusBox = () => draw('<rect x="2.500" y="2.500" width="11" height="11" rx="2.500"/><path d="M8 5.500v5M5.500 8h5"/>');
+const threeDots = () => draw('<path class="fill" d="M8 2a1.300 1.300 0 1 0 0 2.600A1.300 1.300 0 0 0 8 2zM8 6.700a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM8 11.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"/>');
+function showTip() {
+  tipSeen();
+  const step = (n, ic, ...says) => h("li", h("i", n), h("span", ...says), ic);
+  const m = sheet(".rm-sheet.rm-tip", { id: "rm-tip", role: "dialog", "aria-label": "Put Haze on this phone" },
+    h("img", { src: "remote/icon-180.png", alt: "", width: 56, height: 56 }),
+    h("h2", "Put Haze on this phone"),
+    h("p", "It opens from its own icon, with the whole screen to play on."),
+    h("ol", step("1", apple ? icon("upload") : threeDots(), "Tap ", h("b", apple ? "Share" : "the three dots"), apple ? "" : " at the top"),
+      step("2", plusBox(), "Tap ", h("b", apple ? "Add to Home Screen" : "Add to Home screen"))),
+    h("div.rm-sheet-btns.one", h("button", { type: "button", onclick: () => m.close() }, "Got it")));
+}
+// a first visit in a browser: a dot on ⋯ says there is something in it, and
+// nothing lies over the page
+const TIP = "haze.remote.tip";
+const tipNew = () => { try { return !standalone() && localStorage.getItem(TIP) !== "1"; } catch (e) { return false; } };
+function tipSeen() { try { localStorage.setItem(TIP, "1"); } catch (e) { /* this visit only */ } $("#rm-more").classList.remove("new"); }
 
 $("#rm-more").addEventListener("click", () => {
   const old = $(".rm-menu");
   if (old) { old.close(); return; }
-  // a tap outside closes the menu, and only closes it - it must not also
-  // press the button under the finger (switching a tab on or off keeps it open)
-  const outside = (e) => {
-    if (m.contains(e.target) || e.target.closest("#rm-more")) return;
-    e.preventDefault(); e.stopPropagation();
-    close();
-  };
-  const close = () => { m.remove(); document.removeEventListener("pointerdown", outside, true); };
+  const close = () => m.close();
   // a switch says for itself whether it is on
   const toggle = (label, ic, isOn, set) => h("button.rm-tabtoggle" + (isOn() ? ".on" : ""), { type: "button", role: "switch", "aria-checked": String(isOn()),
     onclick: (e) => { const b = e.currentTarget; set(!isOn()); b.classList.toggle("on", isOn()); b.setAttribute("aria-checked", String(isOn())); } }, icon(ic), h("b", label), h("i.rm-switch"));
-  const item = (label, ic, run) => h("button", { type: "button", onclick: () => { close(); run(); } }, icon(ic), label);
-  const TAB_ICON = { faders: "sliders", cues: "cues", timeline: "wave" };
-  const m = h("div.rm-menu", {},
+  const item = (label, ic, run, cls = "") => h("button" + cls, { type: "button", onclick: () => { close(); run(); } }, icon(ic), h("b", label));
+  const m = sheet(".rm-menu", { role: "dialog", "aria-label": "More" }, h("i.rm-grab"),
     ...fxMenuItems(close),
     view === "buttons" ? item("Arrange the buttons", "all", () => setArranging(true)) : null,
     canFull() ? item(isFull() ? "Leave full screen" : "Full screen", "full", toggleFull) : null,
-    standalone() ? null : item("Put it on the home screen", "phone", showTip),
+    standalone() ? null : item("Put it on the home screen", "phone", showTip, tipNew() ? ".new" : ""),
     // a big tablet can run the whole desk (patch, programmer, the 3D)
     Math.min(screen.width, screen.height) >= 600 ? item("Full desk", "computer", () => { location.href = "/?desk=1" + (code ? "&code=" + encodeURIComponent(code) : ""); }) : null,
     h("div.rm-menu-head", "On this phone"),
     // the show's other tabs, each shown or hidden on this phone
-    ...viewsInShow().filter(([k]) => k !== "buttons").map(([k, label]) => toggle(`${label} tab`, TAB_ICON[k] || "pages", () => !hidden.includes(k), (on) => setHidden(k, !on))),
+    ...viewsInShow().filter(([k]) => k !== "buttons").map(([k, label]) => toggle(`${label} tab`, VIEW_ICON[k] || "pages", () => !hidden.includes(k), (on) => setHidden(k, !on))),
     canFull() ? toggle("Full screen at the first touch", "full", autoFull, (on) => { try { localStorage.setItem(AUTOFULL, on ? "1" : "0"); } catch (err) { /* this visit only */ } }) : null,
     item("Load again", "update", () => render(true)),
-    h("button.rm-out", { type: "button", onclick: () => { close(); forget(); } }, icon("back"), "Sign out of this desk"));
-  m.close = close;
-  document.body.append(m);
-  setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    item("Sign out of this desk", "back", forget, ".rm-out"));
 });
 
 // Arm FX and Kill FX, kept in the ⋯ menu (not on the page, where a stray
@@ -1120,24 +1361,13 @@ function fxMenuItems(close) {
 // the desk's question before it arms (web/app/fxpanel.js toggleArm), as short
 // as a phone needs it
 function armBox() {
-  const done = () => box.remove();
-  const box = h("div.rm-sheet-scrim", { onclick: (e) => { if (e.target === box) done(); } },
-    h("div.rm-sheet", { role: "dialog", "aria-label": "Arm fire, CO2, confetti and lasers" },
-      h("h2", "Arm fire, CO2, confetti and lasers?"),
-      h("p", "Look first: nobody in front of them, no laser into the crowd."),
-      h("div.rm-sheet-btns",
-        h("button", { type: "button", onclick: done }, "Cancel"),
-        h("button.rm-sheet-arm", { type: "button", onclick: () => { done(); act("fx_arm", { state: true, minutes: "until" }).then((r) => note(r.summary || "Effects armed")); } }, "Arm")),
-      h("p.rm-sheet-small", "Armed until you disarm.")));
-  document.body.append(box);
-}
-
-// first visit in a browser (not from the home screen): one hint how to make it full screen
-function firstTip() {
-  if (standalone()) return;
-  let seen = false;
-  try { seen = localStorage.getItem("haze.remote.tip") === "1"; localStorage.setItem("haze.remote.tip", "1"); } catch (e) { /* ignore */ }
-  if (!seen) setTimeout(showTip, 1500);
+  const box = sheet(".rm-sheet", { role: "dialog", "aria-label": "Arm fire, CO2, confetti and lasers" },
+    h("h2", "Arm fire, CO2, confetti and lasers?"),
+    h("p", "Look first: nobody in front of them, no laser into the crowd."),
+    h("div.rm-sheet-btns",
+      h("button", { type: "button", onclick: () => box.close() }, "Cancel"),
+      h("button.rm-sheet-arm", { type: "button", onclick: () => { box.close(); act("fx_arm", { state: true, minutes: "until" }).then((r) => note(r.summary || "Effects armed")); } }, "Arm")),
+    h("p.rm-sheet-small", "Armed until you disarm."));
 }
 
 // ----------------------------------------------- one icon for every venue
@@ -1186,6 +1416,7 @@ async function moveToName() {
   if (standalone()) {
     // (an icon made at the address: it can't change where it points - make it once more from the name)
     banner("This icon works on this Wi-Fi only. Tap here for one that works at any venue.");
+    $("#rm-banner").classList.add("link");
     $("#rm-banner").onclick = () => { location.href = url; };
     return;
   }
@@ -1212,9 +1443,10 @@ function setLocked(on) {
   try { localStorage.setItem(LOCK_KEY, on ? "1" : "0"); } catch (e) { /* this visit only */ }
   if (on) {
     letGoOfAll();
+    dropFaders();
+    swipe.stop();
     if (arranging) setArranging(false);
-    const m = $(".rm-menu");
-    if (m && m.close) m.close();
+    for (const m of document.querySelectorAll(".rm-scrim > *")) m.close();
     if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
   }
   document.body.classList.toggle("rm-locked", on);
@@ -1228,7 +1460,7 @@ function setLocked(on) {
 }
 // while locked, a touch anywhere but the padlock, Blackout and the master
 // does nothing - stopped before any button, tab or swipe hears it
-const LIVE_WHEN_LOCKED = "#rm-lock, #rm-bo, #rm-master, .rm-connect";
+const LIVE_WHEN_LOCKED = "#rm-lock, #rm-bo, .rm-master, .rm-connect";
 for (const type of ["pointerdown", "pointerup", "click", "touchstart"]) {
   document.addEventListener(type, (e) => {
     if (!locked || (e.target.closest && e.target.closest(LIVE_WHEN_LOCKED))) return;
@@ -1283,7 +1515,7 @@ $("#rm-join").addEventListener("click", join);
 $("#rm-code").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
 
 let resizeT = 0;
-window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => render(true), 120); });
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { swipe.stop(); tabLine(); render(true); }, 120); });
 setLink(false);
-firstTip();
+$("#rm-more").classList.toggle("new", tipNew());
 stream();

@@ -12,7 +12,9 @@ export function dropZone({ accept = "", title, hint = "", onFile }) {
   const take = async (f) => {
     if (!f) return;
     const kinds = accept.split(",").filter((x) => x.startsWith("."));
-    if (kinds.length && !kinds.some((x) => f.name.toLowerCase().endsWith(x))) { toast(`This takes ${kinds.join(" or ")} files`, "bad"); return; }
+    if (kinds.length && !kinds.some((x) => f.name.toLowerCase().endsWith(x)) && !(accept.includes("image/*") && f.type.startsWith("image/"))) {
+      toast(`This takes ${kinds.join(" or ")} files${accept.includes("image/*") ? " and photos" : ""}`, "bad"); return;
+    }
     says.textContent = f.name;
     more.textContent = "Reading it…";
     el.classList.add("got");

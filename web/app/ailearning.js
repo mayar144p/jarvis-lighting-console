@@ -1,56 +1,102 @@
-// What the AI has learnt about you, and your say over every bit of it
-// (app/ailearn.py): notes you asked for and ones it suggested (waiting for
-// your OK), habits worked out from your edits to its shows, the requests you
-// kept as good examples, and the ones you undid.  Anything can be taken back;
-// learning can be paused.
+// What the AI has learned about you (app/ailearn.py), with your say over every
+// bit of it: what you told it (in every show, or only in this one), what it
+// noticed (waiting for your yes), habits worked out from your changes to its
+// shows, the examples you kept and what you undid.  Learning can be switched off.
+import { state } from "./store.js";
 import { post } from "./api.js";
-import { h, modal, toast, confirmBox } from "./ui.js";
+import { h, menu, modal, toast, confirmBox } from "./ui.js";
 
 const call = (body) => post("/api/console/assistant", { learning: true, ...body });
-
-function section(title, hint, items) {
-  return h("section.ai-learn-sec",
-    h("h4", title), hint ? h("p.muted.small", hint) : null,
-    items.length ? h("div.ai-learn-list", ...items) : h("p.muted.small", "Nothing yet."));
-}
-
-function row(text, sub, buttons) {
-  return h("div.ai-learn-row", h("div.grow", h("div", text), sub ? h("div.muted.small", sub) : null), ...buttons);
-}
+// a start for an empty list: tapped, it is in the box to change
+const STARTS = ["Warm white for speeches", "Never strobe the audience", "Keep the bar low and calm"];
 
 export async function openLearning() {
   let d = await call({}).catch((e) => ({ error: e.message }));
   if (d.error) { toast(d.error, "bad"); return; }
-  const body = h("div.ai-learn");
-  const act = async (b) => { d = await call(b).catch((e) => ({ error: e.message })); if (d.error) toast(d.error, "bad"); else draw(); };
-  const btn = (label, title, b, cls = "") => h("button.btn.small" + cls, { title, onclick: () => act(b) }, label);
-  const add = h("input.input", { placeholder: "Something to remember (e.g. warm white for speeches)", maxlength: 200 });
-  function draw() {
-    body.replaceChildren(
-      h("label.check", h("input", { type: "checkbox", checked: !!d.paused, onchange: (e) => act({ op: "pause", on: e.target.checked }) }),
-        " Pause learning - nothing new is learnt; what's below still applies"),
-      section("Waiting for your OK", "Things the AI noticed and would like to remember. Only what you keep is used.",
-        (d.pending || []).map((n) => row(n.text, n.replaces ? "Replaces an older note that says much the same" : "Suggested by the AI",
-          [btn("Keep", "Remember this", { op: "keep", id: n.id }, ".primary"), btn("No", "Don't remember this", { op: "drop", id: n.id })]))),
-      section("What it remembers", "Used in every request. Your own and the ones you OK'd.",
-        (d.notes || []).map((n) => row(n.text, n.source === "you" ? "You asked for this" : "Suggested by the AI, kept by you",
-          [btn("Forget", "Forget this note", { op: "drop", id: n.id })]))),
-      h("div.row-btns", add, h("button.btn.small", { onclick: () => { const t = add.value.trim(); if (t) { add.value = ""; act({ op: "add", text: t }); } } }, "Add")),
-      section("Habits from your edits", "The same change made to two or more of the AI's shows: it does it your way in new shows. "
-        + "Worked out from the shows as they are - undo the edit and the habit goes.",
-        (d.habits || []).map((x) => row(x.text, `${x.strength || ""} - ${x.shows.join(", ")}${(x.against || []).length ? ` (kept as it was in ${x.against.join(", ")})` : ""}`, [btn("Forget", "Not a habit - don't do this in new shows", { op: "forget_habit", id: x.text })]))),
-      section("One show's own choices", "Kept to that show; the AI asks before carrying them to another.",
-        (d.one_off || []).slice(0, 12).map((x) => row(x.text, `${x.show} (${x.page})`, []))),
-      section("Kept examples", "Requests you kept (👍): the AI is shown one like it with a new request.",
-        (d.examples || []).map((x) => row(`“${x.prompt}”`, (x.how || []).slice(0, 3).join(" → "), [btn("Un-keep", "Not a good example after all", { op: "unkeep", id: x.id })]))),
-      section("Recently undone", "Your Undo on the AI's work (last month): for a request like it, it does it differently.",
-        (d.undone || []).map((x) => row(`“${x.prompt}”`, x.at || "", [btn("Forget", "That undo wasn't about the AI's choice", { op: "forget_undo", id: x.id })]))));
+  let editing = "";                                       // the note whose words are being changed
+  const act = async (b) => {
+    const r = await call(b).catch((e) => ({ error: e.message }));
+    if (r.error) { toast(r.error, "bad"); return null; }
+    d = r; draw();
+    return r;
+  };
+  const btn = (label, title, b, cls = "") => h("button.btn.small" + cls, { type: "button", title, onclick: () => act(b) }, label);
+  const row = (text, sub, ...buttons) => h("div.ai-learn-row", h("div.grow", h("b", text), sub ? h("small", sub) : null), ...buttons);
+  // a kind of thing it knows; one with nothing in it isn't shown
+  const part = (title, hint, rows) => (rows.length ? h("section.ai-learn-sec", h("h4", title), hint ? h("p", hint) : null, h("div.ai-learn-list", ...rows)) : null);
+  const forget = async (n) => { if (await act({ op: "drop", id: n.id })) toast(`Forgotten: ${n.text}`, "", 6000, { label: "Undo", run: () => act({ op: "put_back", note: n }) }); };
+
+  // ---- one thing it was told
+  function note(n) {
+    if (editing === n.id) {
+      const box = h("input.input.grow", { type: "text", maxlength: 200, value: n.text, "aria-label": "The words of this note", onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); editing = ""; draw(); } } });
+      const f = h("form.ai-learn-row.editing", { onsubmit: (e) => { e.preventDefault(); const t = box.value.trim(); editing = ""; if (t && t !== n.text) act({ op: "change", id: n.id, text: t }); else draw(); } },
+        box, h("button.btn.small.primary", { type: "submit" }, "Save"), h("button.btn.small", { type: "button", onclick: () => { editing = ""; draw(); } }, "Cancel"));
+      requestAnimationFrame(() => { box.focus(); box.select(); });
+      return f;
+    }
+    const other = n.show && n.show !== d.show, like = n.like && d.notes.find((x) => x.id === n.like);
+    const change = () => { editing = n.id; draw(); };
+    const r = h("div.ai-learn-row", h("button.ai-learn-words.grow", { type: "button", title: "Change the words", onclick: change }, h("b", n.text), other || n.source !== "you" ? h("small", [other ? `Only in “${n.show}”` : "", n.source !== "you" ? "It noticed this, you said yes" : ""].filter(Boolean).join(" · ")) : null),
+      h("button.btn.small", { type: "button", title: "Take this away", onclick: () => forget(n) }, "Forget"),
+      h("button.btn.small.ghost", { type: "button", "aria-label": `More for “${n.text}”`, title: "Change the words, or where it counts", onclick: (e) => menu(e.currentTarget, [
+        { label: "Change the words…", run: change }, "-",
+        n.show ? { label: "In every show", hint: "not only in that one", run: () => act({ op: "change", id: n.id, here: false }) } : null,
+        n.show && !other ? null : { label: "Only in this show", hint: d.show ? `“${d.show}”` : "save the show first", disabled: !d.show, run: () => act({ op: "change", id: n.id, here: true }) },
+      ].filter(Boolean)) }, "⋯"));
+    if (!like) return r;
+    return h("div.ai-learn-two", r, h("div.ai-learn-like", h("span.grow", "You also told it “", like.text, "”. Which counts?"), btn("Only the new one", `Forget “${like.text}”`, { op: "only_new", id: n.id }), btn("Both", "They are about different things", { op: "both", id: n.id })));
   }
+
+  // ---- telling it something
+  const text = h("input.input.grow", { type: "text", maxlength: 200, placeholder: "Warm white for speeches", "aria-label": "Tell it how you like things", oninput: () => { add.disabled = !text.value.trim(); } });
+  const add = h("button.btn.primary", { type: "submit", disabled: true }, "Remember");
+  const here = h("select.select", { "aria-label": "Where it counts", title: "Where it counts" });
+  const tell = h("form.ai-learn-tell", { onsubmit: async (e) => {
+    e.preventDefault();
+    const t = text.value.trim();
+    if (!t) return;
+    const r = await act({ op: "add", text: t, here: here.value === "here" });
+    if (!r) return;
+    text.value = ""; add.disabled = true; text.focus();
+    const s = r.said || {};
+    if (s.was) toast(`This takes the place of “${s.replaces}”`, "", 7000, { label: "Keep both", run: () => act({ op: "put_back", note: s.was }) });
+    else if (s.status === "already") toast("It already knows that");
+  } }, h("label", "Tell it how you like things"), h("div.ai-learn-box", text, here, add), h("p", (state.status || {}).llm_configured
+    ? "It keeps to this in the chat, in the shows it designs, and when it runs the lights."
+    : "There is no AI set up yet. Once there is, it keeps to what you tell it here."));
+  const list = h("div.ai-learn-all");
+  const on = h("input", { type: "checkbox", onchange: () => act({ op: "pause", on: !on.checked }) });
+
+  function draw() {
+    on.checked = !d.paused;
+    const was = here.value;
+    here.replaceChildren(h("option", { value: "all" }, "In every show"), h("option", { value: "here", disabled: !d.show }, d.show ? "Only in this show" : "Only in this show (save it first)"));
+    here.value = was === "here" && d.show ? "here" : "all";
+    const notes = d.notes || [], mine = (f) => notes.filter(f).map(note);
+    const parts = [
+      part("It noticed this. Should it remember?", "", (d.pending || []).map((n) => row(n.text, [n.show ? `Only in “${n.show}”` : "", n.replaces ? `instead of: ${(notes.find((x) => x.id === n.replaces) || {}).text || "an older one"}` : ""].filter(Boolean).join(" · "),
+        btn("Remember", "It counts from now on", { op: "keep", id: n.id }, ".primary"), btn("No", "Don't remember this", { op: "drop", id: n.id })))),
+      part("In every show", "", mine((n) => !n.show)),
+      part(d.show ? `Only in “${d.show}”` : "Only in this show", "", mine((n) => n.show && n.show === d.show)),
+      part("In your other shows", "These don't count in the show that is open.", mine((n) => n.show && n.show !== d.show)),
+      part("Your habits", "You changed the same thing in two or more of its shows, so it does it your way in new ones.",
+        (d.habits || []).map((x) => row(x.text, `${x.shows.join(", ")}${(x.against || []).length ? `, but not in ${x.against.join(", ")}` : ""}`, btn("Forget", "Not a habit: don't do this in new shows", { op: "forget_habit", id: x.text })))),
+      part("Changes you made to one show", "It asks you before it does these in another.", (d.one_off || []).slice(0, 12).map((x) => row(x.text, x.show))),
+      part("Good examples", "It looks at these when you ask for something like them.", (d.examples || []).map((x) => row(`“${x.prompt}”`, (x.how || []).slice(0, 3).join(", "), btn("Forget", "Not a good example after all", { op: "unkeep", id: x.id })))),
+      part("You took these back", "Asked for something like them, it does it differently.", (d.undone || []).map((x) => row(`“${x.prompt}”`, x.at || "", btn("Forget", "That had nothing to do with what the AI did", { op: "forget_undo", id: x.id })))),
+    ].filter(Boolean);
+    list.replaceChildren(...(parts.length ? parts : [h("div.ai-learn-none", h("p", "Nothing yet. It also learns from what you keep, change and take back. Start with one of these, in your own words:"),
+      h("div.chips", ...STARTS.map((t) => h("button.chip", { type: "button", onclick: () => { text.value = t; add.disabled = false; text.focus(); text.select(); } }, t))))]));
+    all.disabled = !(d.pending || []).length && !notes.length;
+  }
+  const all = h("button.btn.ghost.danger", { type: "button", onclick: async () => {
+    if (await confirmBox("Forget everything", "Everything it noted about you goes, for every show: what you told it, and what it noticed. The examples you kept and your shows stay.", { ok: "Forget everything", danger: true })) act({ op: "forget_all" });
+  } }, "Forget everything…");
   draw();
   modal({
-    title: "What the AI has learned", body, wide: true,
-    foot: [h("button.btn.ghost.danger", { onclick: async () => {
-      if (await confirmBox("Start again", "Forget every note and suggestion, and every forgotten habit and undo? Kept examples and your shows stay.", { ok: "Forget", danger: true })) act({ op: "forget_all" });
-    } }, "Forget all notes…")],
+    title: "What the AI has learned",
+    body: h("div.ai-learn", tell, list),
+    foot: [h("label.check.grow", { title: "Off: it notices nothing new by itself. What is in the list still counts, and you can still tell it things here" }, on, " Learn from what I do"), all],
   });
 }

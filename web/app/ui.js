@@ -250,7 +250,7 @@ export function menu(anchor, items) {
   place();
   const key = anchor instanceof HTMLElement ? anchor : null;
   const away = (e) => { if (!box.contains(e.target) && !(key && key.contains(e.target))) close(); };
-  const esc = (e) => { if (e.key === "Escape") close(); };
+  const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };      // (Esc closes the menu, not what it is on)
   function close() {
     box.remove();
     document.removeEventListener("mousedown", away, true);

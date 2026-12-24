@@ -203,6 +203,16 @@ def clean_spec(raw: dict | None) -> dict:
     }
     if spec["shape"] not in SHAPES:
         spec["shape"] = "rectangle"
+    # walls drawn by hand: as they are drawn, moved to where a room stands
+    # (its middle at x 0, its stage end at BACK)
+    drawn = venue_mod._polygon(raw.get("outline"))
+    if drawn:
+        xs, zs = [p[0] for p in drawn], [p[1] for p in drawn]
+        W, D, mid = max(xs) - min(xs), max(zs) - min(zs), (max(xs) + min(xs)) / 2
+        if W < 1 or D < 1:
+            raise ValueError("the room is too small: its walls are less than a metre apart")
+        spec["outline"] = [[round(x - mid, 3), round(z - min(zs) + BACK, 3)] for x, z in drawn]
+        spec["width"], spec["depth"] = round(W, 2), round(D, 2)
     for k in ("cut_w", "cut_d"):
         if raw.get(k) is not None:
             spec[k] = round(_f(raw.get(k), 0, 0.2, 120), 2)
@@ -241,13 +251,13 @@ def build(raw_spec: dict) -> dict:
     """A spec -> a clean venue (app/venue.py)."""
     spec = clean_spec(raw_spec)
     W, D, H = spec["width"], spec["depth"], spec["height"]
-    pts = outline(spec["shape"], W, D, BACK, spec.get("cut_w"), spec.get("cut_d"),
-                  spec["corner"] or "front-right")
+    pts = spec.get("outline") or outline(spec["shape"], W, D, BACK, spec.get("cut_w"), spec.get("cut_d"),
+                                         spec["corner"] or "front-right")
     v = venue_mod.empty()
     v["auto"] = False
     what = spec["kind"].replace("_", " ")
     adj = {"rectangle": "", "l": "L-shaped ", "t": "T-shaped ", "u": "U-shaped ", "octagon": "Octagonal ",
-           "round": "Round ", "wedge": "Fan-shaped "}[spec["shape"]]
+           "round": "Round ", "wedge": "Fan-shaped "}["rectangle" if spec.get("outline") else spec["shape"]]
     v["name"] = spec["name"] or (adj + what if adj else what.capitalize()) + f" {W:g} x {D:g} m"
     v["template"] = ""
     v["room"].update({"outline": pts, "height": H, "ceiling": "open" if spec["kind"] in ("warehouse", "outdoor") else "flat",
@@ -292,6 +302,38 @@ def _wall(pts, side, W, D):
     zm = (z0 + z1) / 2
     sp = span_at(pts, zm) or (-W / 2, W / 2)
     return (sp[0], zm, 90.0) if side == "left" else (sp[1], zm, -90.0)
+
+
+def _tables(v, area, spec):
+    """Round tables over the seating floor, clear of the walls."""
+    xs, zs = [p[0] for p in area], [p[1] for p in area]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    across, deep = max(1, int((x1 - x0) // 3.4)), max(1, int((z1 - z0) // 3.4))
+    n = 0
+    for r in range(deep):
+        for c in range(across):
+            x, z = x0 + (x1 - x0) * (c + 0.5) / across, z0 + (z1 - z0) * (r + 0.5) / deep
+            if n < 40 and all(inside(x + a, z + b, area) for a, b in ((-1.3, 0), (1.3, 0), (0, -1.3), (0, 1.3))):
+                n += 1
+                _add(v, "table", "objects", {"name": f"Table {n}", "x": x, "z": z, "w": 1.8, "d": 1.8, "h": 0.75})
+
+
+def _strip(pts, side, deep, W, D):
+    """(x0, x1, z) of a strip `deep` metres deep along the back or front wall
+    that stays inside the walls: in a round room it moves in until there is
+    a good stretch of floor."""
+    wall, into = (BACK, 1) if side == "back" else (BACK + D, -1)
+    best = (-W / 2, W / 2, wall + into * deep / 2)
+    for k in range(40):
+        off = 0.1 + k * 0.1
+        a, b = span_at(pts, wall + into * off), span_at(pts, wall + into * (off + deep))
+        if not a or not b:
+            continue
+        x0, x1 = max(a[0], b[0]), min(a[1], b[1])
+        best = (x0, x1, wall + into * (off + deep / 2))
+        if x1 - x0 >= W * 0.45:
+            break
+    return best
 
 
 def _layout(v, spec, pts):
@@ -380,6 +422,8 @@ def _layout(v, spec, pts):
             area = _floor(pts, -W / 2 + 0.8, fz0 + (fz1 - fz0) * (0.35 if spec["dancefloor"] else 0), W / 2 - 0.8, fz1)
             if area:
                 _add(v, "seating", "zones", {"name": "Seating", "points": area, "density": 0.5})
+                if spec["kind"] == "ballroom":
+                    _tables(v, area, spec)
                 fz1 = fz0 + (fz1 - fz0) * 0.35
         if spec["dancefloor"] and fz1 - fz0 > 1.2:
             area = _floor(pts, -W / 2 + 1.0, fz0, W / 2 - 1.0, fz1)
@@ -409,15 +453,15 @@ def _layout(v, spec, pts):
         x, z, _r = _wall(pts, side, W, D)
         bh = min(3.2, H - 2.4)
         if side in ("front", "back"):
-            sp = span_at(pts, z1 - 1.6 if side == "front" else z0 + 1.6) or (-W / 2, W / 2)
-            _add(v, "balcony", "objects", {"name": "Balcony", "x": (sp[0] + sp[1]) / 2, "z": z1 - 1.6 if side == "front" else z0 + 1.6,
-                                           "w": (sp[1] - sp[0]) - 0.2, "d": 3.0, "h": 0.3, "y": bh})
+            bx0, bx1, bz = _strip(pts, side, 3.0, W, D)
+            _add(v, "balcony", "objects", {"name": "Balcony", "x": (bx0 + bx1) / 2, "z": bz,
+                                           "w": bx1 - bx0 - 0.2, "d": 3.0, "h": 0.3, "y": bh})
         else:
             _add(v, "balcony", "objects", {"name": "Balcony", "x": x + (1.4 if side == "left" else -1.4), "z": z,
                                            "w": 2.6, "d": D * 0.6, "h": 0.3, "y": bh})
     if spec["screen"]:
-        sp = span_at(pts, z0 + 0.1) or (-W / 2, W / 2)
-        _add(v, "screen", "objects", {"name": "Screen", "x": 0.0, "z": z0 + 0.12, "w": min(8.0, (sp[1] - sp[0]) * 0.5),
+        sx0, sx1, sz = _strip(pts, "back", 0.1, W, D)
+        _add(v, "screen", "objects", {"name": "Screen", "x": (sx0 + sx1) / 2, "z": sz, "w": min(8.0, (sx1 - sx0) * 0.5),
                                       "d": 0.1, "h": min(3.5, H * 0.5), "y": min(1.6, H * 0.3)})
     for i, side in enumerate(spec["doors"]):
         x, z, rot = _wall(pts, side, W, D)
@@ -539,6 +583,18 @@ def parse(text: str) -> dict:
             raw["depth"] = round(area / raw["width"], 1)
             got.append(f"{area:g} m² (about {raw['width']:g} x {raw['depth']:g} m)")
             unsure.append("the room's proportions (only the area was given)")
+        # one length at a time: "24 m across", "15 m wide", "30 m deep"
+        m = re.search(rf"(\d+(?:\.\d+)?)\s*{unit}?\s*(?:across|(?:in )?diameter)\b", t)
+        if m and "width" not in raw:
+            raw["width"] = round(_metres(m.group(1), m.group(2)), 1)
+            if re.search(r"\b(round|circular|circle|octagon(al)?|square)\b", t):
+                raw["depth"] = raw["width"]
+            got.append(f"{raw['width']:g} m across")
+        for key, words in (("width", "wide"), ("depth", "deep|long")):
+            m = re.search(rf"(\d+(?:\.\d+)?)\s*{unit}\s*(?:{words})\b(?!\s*(?:bar|stage|truss))", t)
+            if m and key not in raw:
+                raw[key] = round(_metres(m.group(1), m.group(2)), 1)
+                got.append(f"{raw[key]:g} m {words.split('|')[0]}")
     # ceiling height
     m = (re.search(rf"(\d+(?:\.\d+)?)\s*{unit}?\s*(?:high|tall)?\s*ceilings?", t)
          or re.search(rf"ceilings?\s*(?:height\s*)?(?:is\s*|of\s*|at\s*)?(\d+(?:\.\d+)?)\s*{unit}?", t)
@@ -553,7 +609,7 @@ def parse(text: str) -> dict:
                          (r"wedge|fan[- ]shaped|fan shape", "wedge")):
         if re.search(rf"\b(?:{words})\b", t):
             raw["shape"] = shape
-            got.append(SHAPES[shape].split(" (")[0].lower())
+            got.append(SHAPES[shape].split(" (")[0].lower().replace("l-", "L-").replace("t-", "T-").replace("u-", "U-"))
             break
     if raw.get("shape") == "l":
         for c in CORNERS:
@@ -615,7 +671,7 @@ def parse(text: str) -> dict:
         n = _count(m.group(1))
         if n:
             raw["pillars"] = n
-            got.append(f"{n} pillar(s)")
+            got.append(f"{n} pillar" + ("" if n == 1 else "s"))
     elif re.search(r"\b(pillars|columns)\b", t):
         raw["pillars"] = 2
         unsure.append("how many pillars (2)")
@@ -696,7 +752,7 @@ def explain(spec: dict) -> list[str]:
     out = [f"a {s['kind'].replace('_', ' ')}", f"{s['width']:g} m wide, {s['depth']:g} m deep",
            f"{s['height']:g} m ceiling"]
     if s["shape"] != "rectangle":
-        out.append(SHAPES[s["shape"]].split(" (")[0].lower())
+        out.append(SHAPES[s["shape"]].split(" (")[0])
     if s["stage"] is not None:
         out.append("a stage")
     if s["dj"] is not None:
@@ -704,14 +760,14 @@ def explain(spec: dict) -> list[str]:
     if s["bar"] is not None:
         out.append(f"bar at the {s['bar']['side']}")
     if s["pillars"]:
-        out.append(f"{s['pillars']} pillar(s)")
+        out.append(f"{s['pillars']} pillar" + ("" if s["pillars"] == 1 else "s"))
     if s["balcony"] is not None:
         out.append(f"balcony at the {s['balcony']['side']}")
     if s["screen"]:
         out.append("a screen")
     if s["seating"]:
         out.append("seating")
-    out.append(f"{s['trusses']} truss(es)" if s["trusses"] else "no rigging")
+    out.append((f"{s['trusses']} trusses" if s["trusses"] > 1 else "a truss") if s["trusses"] else "no rigging")
     if s["doors"]:
-        out.append("door(s) at the " + ", ".join(s["doors"]))
+        out.append(("doors at the " if len(s["doors"]) > 1 else "a door at the ") + ", ".join(s["doors"]))
     return out

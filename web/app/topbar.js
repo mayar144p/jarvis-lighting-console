@@ -167,9 +167,10 @@ function renderLock() {
 // (the padlock's word and the strip say it: no toast, no line in the status bar)
 async function setLock(target) {
   const s = state.snap || {};
-  if ((s.lock || "design") !== "design" && s.lock_has_password && target === "design") {
+  const loose = ["design", "operate", "locked"];
+  if (s.lock_has_password && loose.indexOf(target) < loose.indexOf(s.lock || "design")) {
     const pw = await promptBox("Unlock", "Password", "", { ok: "Unlock" });
-    if (pw !== null) run("unlock", { password: pw, to: "design" }, { quiet: true });
+    if (pw !== null) run("unlock", { password: pw, to: target }, { quiet: true });
     return;
   }
   run("set_lock", { state: target }, { quiet: true });
@@ -200,7 +201,7 @@ function lockMenu(anchor) {
     { label: (cur === "operate" ? "✓ " : "") + "Operate", hint: "play and busk with the programmer - the show can't be edited", run: () => setTo("operate") },
     { label: (cur === "locked" ? "✓ " : "") + "Locked", hint: "playing only: GO, faders, buttons, blackout", run: () => setTo("locked") },
     "-",
-    { label: "Lock with a password…", run: async () => {
+    cur !== "design" && state.snap && state.snap.lock_has_password ? null : { label: "Lock with a password…", run: async () => {
       const pw = await promptBox("Lock with a password", "Password (needed to unlock)", "", { ok: "Lock" });
       if (pw) run("set_lock", { state: "operate", password: pw }, { quiet: true });
     } },

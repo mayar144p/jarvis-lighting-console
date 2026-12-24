@@ -368,6 +368,7 @@ class OutputMixin:
         except Exception:
             pass
         self._stop_output()
+        self._running_drop()               # closed on purpose: nothing to carry on with
         self._stop_follow_thread()
         self.tl["playing"] = False
         self._tl_stop.set()

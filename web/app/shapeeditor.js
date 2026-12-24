@@ -1,16 +1,18 @@
-// Effects -> Shapes: a movement of your own.  Put key points on the square
-// (where the beam goes, round where the light is aimed - up is tilt up):
-// click to add one, drag to move it, double-click to take it away.  The
-// lights go round the points in order, along a smooth curve through them
-// or straight from point to point, at the movement's Size and Speed.
+// Effects -> Draw a path: a movement of your own, drawn with one stroke on
+// the square (where the beam goes, round where the light is aimed - up is
+// tilt up) or started from a ready shape.  The lights go round it in order,
+// along a smooth curve or straight from point to point, at the movement's
+// Size and Speed.
 import { run } from "./actions.js";
-import { state } from "./store.js";
+import { patch, selectionHeads, state } from "./store.js";
 import { h, modal, toast } from "./ui.js";
 import { deleteSaved } from "./whereused.js";
 import { fold } from "./itemform.js";
+import { icon } from "./icons.js";
+import { now as live } from "./rigfeed.js";
+import { beam } from "./roombeam.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const SIZE = 240;
 const PRESETS = {
   Triangle: [[0, 0.9], [0.8, -0.6], [-0.8, -0.6]],
   Square: [[-0.8, 0.8], [0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]],
@@ -96,10 +98,18 @@ function overshoot(pts, smooth) {
   return Math.max(0, worst);
 }
 
-/** Draw a movement of your own.  The square is the light's movement box,
- *  seen from behind the light: right is pan right, up is tilt up, the
- *  middle is where the light is aimed.  The box is the movement's Size in
- *  degrees each way (or, with Where: a zone, that zone on the floor). */
+const mini = (pts, smooth) => {
+  const d = []; for (let i = 0; i <= 60; i++) { const [x, y] = along(pts, i / 60, smooth); d.push(`${i ? "L" : "M"}${x.toFixed(2)},${(-y).toFixed(2)}`); }
+  return `<svg viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><path d="${d.join("")}"/></svg>`;
+};
+const movers = (rows) => rows.filter((x) => typeof x.x === "number" && (x.map || []).includes("pan") && (x.map || []).includes("tilt"));
+
+/** Draw a movement of your own: with one stroke on the board, or from a
+ *  ready shape.  The board is the light's movement box, seen from behind the
+ *  light: right is pan right, up is tilt up, the middle is where the light is
+ *  aimed.  The box is the movement's Size in degrees each way (or, with
+ *  Where: a zone, that zone on the floor, seen from above).  Beside it the
+ *  room, with the lights that would play it following the path. */
 export function openShapeEditor(shape) {
   const s = { name: shape ? shape.name : "", points: shape ? shape.points.map((p) => [...p]) : PRESETS.Triangle.map((p) => [...p]),
     smooth: shape ? shape.smooth !== false : true };
@@ -107,14 +117,14 @@ export function openShapeEditor(shape) {
   const deg = Math.round(+k.size || 20);                     // degrees each way round the aim
   const loopS = k.speed ? Math.max(0.5, Math.round(10 / k.speed) / 10) : 8;   // seconds a loop
   const zone = k.zone ? String(k.zoneName || "zone") : "";
-  const svg = el("svg", { viewBox: "-1.32 -1.22 2.64 2.44", class: "shape-svg" });
+  const svg = el("svg", { viewBox: "-1.24 -1.24 2.48 2.48", class: "shape-svg", role: "application", "aria-label": "Draw the path here" });
   const toXY = (ev) => {
-    const m = svg.getScreenCTM();
-    const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+    const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
     return [Math.max(-1, Math.min(1, +pt.x.toFixed(3))), Math.max(-1, Math.min(1, +(-pt.y).toFixed(3)))];
   };
-  let drag = -1, raf = 0;
-  const dot = el("circle", { r: 0.055, class: "shape-dot" });
+  let drag = -1, picked = -1, raf = 0, past = [], before = null;
+  const keep = (was = s.points) => { past.push(JSON.stringify([was, s.smooth])); if (past.length > 60) past.shift(); };
+  const glow = el("circle", { r: 0.15, class: "shape-glow" }), dot = el("circle", { r: 0.042, class: "shape-dot" });
   const trail = el("polyline", { class: "shape-trail" });
   // the two motors over one loop: how pan and tilt actually move
   const track = (label) => {
@@ -125,125 +135,176 @@ export function openShapeEditor(shape) {
     return { box: h("div.shape-trackrow", h("span.shape-track-k", label), g, read), line, cur, read };
   };
   const panT = track(zone ? "Across" : "Pan"), tiltT = track(zone ? "Back / front" : "Tilt");
-  const status = h("div.shape-status");
-  const fitBtn = h("button.btn.small", { onclick: () => fit() }, "Fit inside the box");
+  const status = h("div.shape-status", { hidden: true });
   const fmt = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * deg))}°`;
+  const undoKey = h("button.rb-key", { type: "button", title: "Undo the last change", "aria-label": "Undo the last change", onclick: () => { const w = past.pop(); if (w) { [s.points, s.smooth] = JSON.parse(w); picked = -1; paintSmooth(); draw(); } } }, icon("undo"));
+  const pointKeys = h("div.rb-pick", { hidden: true }, h("b", "Point"), h("button.btn.small", { type: "button", onclick: () => takeOut(picked) }, "Take it out"));
+  const takeOut = (i) => {
+    if (i < 0) return;
+    if (s.points.length <= 2) { toast("A path needs at least 2 points"); return; }
+    keep(); s.points = s.points.filter((_, j) => j !== i); picked = -1; draw();
+  };
   const draw = () => {
-    const lab = (x, y, text, cls = "") => { const e = el("text", { x, y, class: "shape-lab " + cls, "font-size": cls === "c" ? 0.07 : 0.085 }); e.textContent = text; return e; };
-    svg.replaceChildren(el("rect", { x: -1, y: -1, width: 2, height: 2, class: "shape-bg" }),
-      ...[-0.5, 0.5].flatMap((v) => [el("line", { x1: v, y1: -1, x2: v, y2: 1, class: "shape-grid" }), el("line", { x1: -1, y1: v, x2: 1, y2: v, class: "shape-grid" })]),
+    const lab = (x, y, text, cls) => { const e = el("text", { x, y, class: "shape-lab " + cls, "font-size": 0.066 }); e.textContent = text; return e; };
+    const n = 4, grid = [];
+    for (let i = -n; i <= n; i++) if (i) grid.push(el("line", { x1: i / n, y1: -1, x2: i / n, y2: 1, class: "shape-grid" }), el("line", { x1: -1, y1: i / n, x2: 1, y2: i / n, class: "shape-grid" }));
+    svg.replaceChildren(...grid, el("rect", { x: -1, y: -1, width: 2, height: 2, rx: 0.02, class: "shape-bg" }),
       el("line", { x1: -1, y1: 0, x2: 1, y2: 0, class: "shape-axis" }), el("line", { x1: 0, y1: -1, x2: 0, y2: 1, class: "shape-axis" }),
-      el("circle", { cx: 0, cy: 0, r: 0.045, class: "shape-aim" }),
-      lab(0, -1.08, zone ? "▲ far side of the " + zone : "▲ tilt up", "t"), lab(0, 1.17, zone ? "▼ near side" : "▼ tilt down", "t"),
-      lab(-1.06, 0.03, zone ? "◀" : "◀ pan", "l"), lab(1.06, 0.03, zone ? "▶" : "pan ▶", "r"),
-      lab(-0.98, -0.92, zone ? "" : `−${deg}° / +${deg}°`, "c"));
+      el("circle", { cx: 0, cy: 0, r: 0.035, class: "shape-aim" }),
+      lab(0, -1.08, zone ? `Far side of the ${zone}` : `Up ${deg}°`, "t"), lab(0, 1.14, zone ? "Near side" : `Down ${deg}°`, "t"),
+      ...(zone ? [] : [lab(-1.09, 0, `Left ${deg}°`, "l"), lab(1.09, 0, `Right ${deg}°`, "r")]));
     const path = [];
     for (let i = 0; i <= 240; i++) { const [x, y] = along(s.points, i / 240, s.smooth); path.push(`${x},${-y}`); }
-    svg.append(el("polyline", { points: path.join(" "), class: "shape-path" }), trail);
-    s.points.forEach(([x, y], i) => {
-      const c = el("circle", { cx: x, cy: -y, r: 0.07, class: "shape-pt" + (i === 0 ? " first" : "") });
-      const tx = el("text", { x: x + (-y < -0.85 ? -0.17 : 0.09), y: -y + (-y < -0.85 ? 0.03 : -0.09), class: "shape-n" });   // (at the top edge: beside the point, not on "tilt up")
-      tx.textContent = String(i + 1);
-      c.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); drag = i; svg.setPointerCapture(ev.pointerId); });
-      c.addEventListener("dblclick", (ev) => {
-        ev.stopPropagation();
-        if (s.points.length <= 2) { toast("A shape needs at least 2 points"); return; }
-        s.points.splice(i, 1); draw();
-      });
-      svg.append(c, tx);
-    });
-    svg.append(dot);
+    svg.append(el("polyline", { points: path.join(" "), class: "shape-path wide" }), el("polyline", { points: path.join(" "), class: "shape-path" }), trail);
+    // where it starts and which way it goes
+    const [ax, ay] = along(s.points, 0.03, s.smooth), [bx, by] = along(s.points, 0.05, s.smooth), a = Math.atan2(-(by - ay), bx - ax) * 180 / Math.PI;
+    svg.append(el("path", { d: "M-0.03,-0.05L0.03,0L-0.03,0.05", transform: `translate(${bx},${-by}) rotate(${a})`, class: "shape-way" }));
+    s.points.forEach(([x, y], i) => svg.append(el("circle", { cx: x, cy: -y, r: i === picked ? 0.042 : 0.03, class: "shape-pt" + (i === picked ? " on" : "") })));
+    svg.append(glow, dot);
+    pointKeys.hidden = picked < 0;
+    undoKey.disabled = !past.length;
     // the motors' tracks over one loop
     const pp = [], tp = [];
     for (let i = 0; i <= 200; i++) { const [x, y] = along(s.points, i / 200, s.smooth); pp.push(`${(i / 200) * 4},${-x}`); tp.push(`${(i / 200) * 4},${-y}`); }
     panT.line.setAttribute("points", pp.join(" "));
     tiltT.line.setAttribute("points", tp.join(" "));
-    // does it stay in the box?
+    // it swings out of the box: say so, and offer the way out (nothing to say when it is fine)
     const over = overshoot(s.points, s.smooth);
-    status.className = "shape-status " + (over > 0.01 ? "warn" : "ok");
-    status.replaceChildren(over > 0.01
-      ? h("span", `The smooth curve swings ${Math.round(over * deg)}° past the box near the corners - the light stops at the edge there. `, fitBtn)
-      : h("span", "✓ The whole path stays inside the box."));
+    status.hidden = !(over > 0.01);
+    if (over > 0.01) status.replaceChildren(h("span", zone ? "The curve swings out past the edge. The lights stop there." : `The curve swings ${Math.max(1, Math.round(over * deg))}° too far. The lights stop at the edge.`), h("button.btn.small", { type: "button", onclick: () => { keep(); fit(); } }, "Fit it in"));
   };
   // shrink the points round the middle until the curve stays inside
   const fit = () => {
     for (let n = 0; n < 40 && overshoot(s.points, s.smooth) > 0.005; n++) s.points = s.points.map(([x, y]) => [+(x * 0.97).toFixed(3), +(y * 0.97).toFixed(3)]);
     draw();
   };
-  // draw the path: press and drag on the box, let go - the stroke becomes
+  // draw the path: press and drag on the board, let go - the stroke becomes
   // a loop of key points (no clicking point by point); a point dragged
-  // afterwards fine-tunes it
+  // afterwards fine-tunes it, a tap on the line puts one in
   let stroke = null;
   const ink = el("polyline", { class: "shape-ink" });
+  const nearPoint = (p, far) => { let best = -1, bd = far; s.points.forEach((q, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; best = i; } }); return best; };
   svg.addEventListener("pointerdown", (ev) => {
-    stroke = [toXY(ev)];
+    if (ev.button) return;
+    const p = toXY(ev);
     svg.setPointerCapture(ev.pointerId);
-    svg.append(ink);
+    drag = nearPoint(p, ev.pointerType === "touch" ? 0.13 : 0.07);
+    if (drag >= 0) { picked = drag; before = s.points.map((q) => [...q]); draw(); return; }
+    stroke = [p];
     ink.setAttribute("points", "");
+    svg.append(ink);
   });
   svg.addEventListener("pointermove", (ev) => {
     if (drag >= 0) { s.points[drag] = toXY(ev); draw(); return; }
-    if (!stroke) return;
+    if (!stroke) { svg.style.cursor = nearPoint(toXY(ev), 0.07) >= 0 ? "grab" : ""; return; }
     const p = toXY(ev), q = stroke[stroke.length - 1];
     if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.015) return;
     stroke.push(p);
+    svg.classList.add("inking");
     ink.setAttribute("points", stroke.map(([x, y]) => `${x},${-y}`).join(" "));
   });
-  svg.addEventListener("pointerup", () => {
-    drag = -1;
+  const up = (ev) => {
+    if (drag >= 0) { if (JSON.stringify(before) !== JSON.stringify(s.points)) keep(before); drag = -1; draw(); return; }
     if (!stroke) return;
-    const pts = fromStroke(stroke);
+    const pts = ev.type === "pointerup" ? fromStroke(stroke) : null, at = stroke[0];
     stroke = null;
+    svg.classList.remove("inking");
     ink.remove();
-    if (pts) { s.points = pts; draw(); }
-    else toast("Press and drag to draw the path the beam goes round");
-  });
+    if (pts) { keep(); s.points = pts; picked = -1; draw(); return; }
+    // a tap: on the line, a new point there; anywhere else, nothing is picked
+    let bt = 0, bd = 0.08;
+    for (let i = 0; i < 400; i++) { const [x, y] = along(s.points, i / 400, s.smooth), d = Math.hypot(at[0] - x, at[1] - y); if (d < bd) { bd = d; bt = i / 400; } }
+    if (bd < 0.08 && s.points.length < 24) { const i = Math.floor(bt * s.points.length); keep(); s.points = [...s.points.slice(0, i + 1), along(s.points, bt, s.smooth).map((v) => +v.toFixed(3)), ...s.points.slice(i + 1)]; picked = i + 1; } else picked = -1;
+    draw();
+  };
+  svg.addEventListener("pointerup", up);
+  svg.addEventListener("pointercancel", up);
+  svg.addEventListener("dblclick", (ev) => takeOut(nearPoint(toXY(ev), 0.07)));
+
+  // ------------------------------------------------ the lights that play it
+  const chosen = movers(selectionHeads()), rig = chosen.length ? chosen : movers(patch()).slice(0, 12);
+  const cv = h("canvas"), says = h("p.muted.small"), roomBox = h("div.shape-room", cv, h("div.ar-note", h("span.spin"), "Taking a picture of your room…"));
+  let photo = null;
+  const zoneOf = zone ? (((state.snap && state.snap.venue) || {}).zones || []).find((z) => z.kind === k.zone) : null;
+  const zb = zoneOf ? { x0: Math.min(...zoneOf.points.map((p) => p[0])), x1: Math.max(...zoneOf.points.map((p) => p[0])), z0: Math.min(...zoneOf.points.map((p) => p[1])), z1: Math.max(...zoneOf.points.map((p) => p[1])) } : null;
+  says.textContent = !rig.length ? "" : chosen.length ? `Your ${chosen.length === 1 ? "selected light" : chosen.length + " selected lights"}, as ${chosen.length === 1 ? "it" : "they"} would move. The real ones stay still.` : "No moving lights are selected: these are the first ones of your rig.";
+  const take = async () => {
+    if (!rig.length || !roomBox.isConnected || !roomBox.clientWidth) { roomBox.hidden = !rig.length; return; }
+    try {
+      const m = await import("../js/stage/roomphoto.js"), dpr = Math.min(2, window.devicePixelRatio || 1);
+      photo = await m.photoRoom((state.snap && state.snap.venue) || {}, patch().filter((x) => typeof x.x === "number"), { w: Math.round(roomBox.clientWidth * dpr), h: Math.round(roomBox.clientHeight * dpr), view: "audience" });
+      roomBox.querySelector(".ar-note").hidden = true;
+    } catch (e) { roomBox.hidden = true; says.textContent = ""; }
+  };
+  const spread = (+k.spread || 0) / 360, way = (+k.direction || 1) < 0 ? -1 : 1;
+  const paintRoom = (ph) => {
+    if (!photo || !roomBox.isConnected) return;
+    const w = cv.clientWidth, hh = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hh * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); }
+    const ctx = cv.getContext("2d"), px = (p) => { const q = photo.at(p); return [q[0] * w, q[1] * hh, q[2]]; };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(photo.canvas, 0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "rgba(8,9,10,.5)"; ctx.fillRect(0, 0, w, hh);
+    ctx.globalCompositeOperation = "screen";
+    const A = Math.max(0.4, Math.min(0.95, 2.6 / Math.sqrt(rig.length)));
+    rig.forEach((hd, i) => {
+      const [x, y] = along(s.points, ph * way + (rig.length > 1 ? (i / rig.length) * spread : 0), s.smooth), c = live.get(hd.head_no) || {};
+      const span = c.span || [-270, 270, -135, 135], clamp = (v) => Math.max(0, Math.min(1, v));
+      const look = { rgb: [255, 246, 228], a: A, span, zoom: c.zoom, pan: clamp((c.pan ?? 0.5) + (x * deg) / Math.abs(span[1] - span[0] || 540)), tilt: clamp((c.tilt ?? 0.5) + (y * deg) / Math.abs(span[3] - span[2] || 270)) };
+      if (zb) look.to = [zb.x0 + (zb.x1 - zb.x0) * (x + 1) / 2, 0, zb.z0 + (zb.z1 - zb.z0) * (y + 1) / 2];
+      beam(photo, ctx, px, hd, look, 1);
+    });
+    ctx.globalCompositeOperation = "source-over";
+  };
   const now = h("output.shape-now");
   const t0 = performance.now();
   const spin = () => {
     const ph = ((performance.now() - t0) / 1000 / loopS) % 1;
     const [x, y] = along(s.points, ph, s.smooth);
-    dot.setAttribute("cx", x); dot.setAttribute("cy", -y);
+    for (const c of [glow, dot]) { c.setAttribute("cx", x); c.setAttribute("cy", -y); }
     const tr = [];
-    for (let i = 12; i >= 0; i--) { const [a, b] = along(s.points, ph - i * 0.006, s.smooth); tr.push(`${a},${-b}`); }
+    for (let i = 14; i >= 0; i--) { const [a, b] = along(s.points, ph - i * 0.006, s.smooth); tr.push(`${a},${-b}`); }
     trail.setAttribute("points", tr.join(" "));
     for (const [tk, v] of [[panT, x], [tiltT, y]]) { tk.cur.setAttribute("x1", ph * 4); tk.cur.setAttribute("x2", ph * 4); tk.read.textContent = zone ? `${Math.round(v * 100)}%` : fmt(v); }
     now.textContent = zone ? "" : `now: pan ${fmt(x)}, tilt ${fmt(y)}`;
+    paintRoom(ph);
     raf = requestAnimationFrame(spin);
   };
-  const name = h("input.input", { type: "text", maxlength: 32, value: s.name, placeholder: "Name, e.g. Star", oninput: (e) => { s.name = e.target.value; } });
-  const smooth = h("div.chip-row", ...[[true, "Smooth curve", "A rounded path through the points"], [false, "Straight lines", "Point to point: sharp corners, the motors stop and turn at each"]].map(([v, l, tt]) =>
-    h("button.chip" + (s.smooth === v ? ".on" : ""), { title: tt, onclick: (e) => {
-      s.smooth = v;
-      for (const b of e.currentTarget.parentNode.children) b.classList.toggle("on", b === e.currentTarget);
-      draw();
-    } }, l)));
-  const presets = h("div.chip-row", ...Object.keys(PRESETS).map((key) =>
-    h("button.chip", { onclick: () => { s.points = PRESETS[key].map((p) => [...p]); if (!s.name) { s.name = key; name.value = key; } draw(); } }, key)));
+  const name = h("input.input", { type: "text", maxlength: 32, value: s.name, placeholder: "Star", oninput: (e) => { s.name = e.target.value; } });
+  const smooth = h("div.seg", ...[[true, "Curved", "A rounded way through the points"], [false, "Straight", "From point to point: sharp corners, the motors stop and turn at each"]].map(([v, l, tt]) =>
+    h("button", { type: "button", title: tt, dataset: { v: String(v) }, onclick: () => { if (s.smooth !== v) { keep(); s.smooth = v; paintSmooth(); draw(); } } }, l)));
+  const paintSmooth = () => {
+    for (const b of smooth.children) b.classList.toggle("on", b.dataset.v === String(s.smooth));
+    Object.values(PRESETS).forEach((pts, i) => { presets.children[i].firstChild.innerHTML = mini(pts, s.smooth); });
+  };
+  const presets = h("div.shape-starts", ...Object.entries(PRESETS).map(([key, pts]) =>
+    h("button.shape-start", { type: "button", onclick: () => { keep(); s.points = pts.map((p) => [...p]); picked = -1; if (!s.name || PRESETS[s.name]) { s.name = key; name.value = key; } draw(); }, html: `<i></i><span>${key}</span>` })));
+  paintSmooth();
   draw();
-  spin();
   const body = h("div.shape-ed",
-    h("div.shape-left", svg,
-      h("p.muted.small", "Drag to draw. Drag a point to move it, double-click to remove it.")),
+    h("div.shape-left", h("div.shape-board", svg, h("div.rb-keys", undoKey), pointKeys, status),
+      h("div.shape-under", h("span.muted.small", "Draw the path in one stroke. Drag a point to move it, tap the line to add one."), smooth)),
     h("div.shape-right",
+      h("div", roomBox, says),
+      h("section", h("h3", "Or start from one of these"), presets),
       h("label.field", h("span", "Name"), name),
-      h("div.field", h("span", "Path"), smooth),
-      h("div.field", h("span", "Start from"), presets),
-      zone ? h("p.small.shape-how", `The box is the ${zone} on the floor, seen from above.`) : null,
-      status,
-      fold("Motors", h("div.shape-tracks", panT.box, tiltT.box, now)),
-      h("p.muted.small", "Its size, speed and spread are set on Effects while it runs.")));
+      zone ? h("p.muted.small", `The board is the ${zone} on the floor, seen from above.`) : null,
+      fold("How the motors move", h("div.shape-tracks", panT.box, tiltT.box, now))));
   const save = async (andRun) => {
-    const r = await run("shape_save", { id: shape ? shape.id : undefined, shape: { name: s.name || "Shape", points: s.points, smooth: s.smooth } }, { toast: true });
+    const r = await run("shape_save", { id: shape ? shape.id : undefined, shape: { name: s.name || "My path", points: s.points, smooth: s.smooth } }, { toast: true });
     if (r.ok) { close(); if (andRun) runShape(r.id); }
   };
   const close = modal({
     title: shape ? shape.name : "Draw a path", body, wide: true,
     foot: [shape ? h("button.btn.ghost", { onclick: () =>
-      deleteSaved("shape", shape.id, shape.name, async () => { await run("shape_delete", { id: shape.id }, { toast: true }); close(); }) }, "Delete") : null, h("span.grow"), h("button.btn", { onclick: () => save(false) }, "Save"),
-    h("button.btn.primary", { title: "Save it and run it on the selected moving lights", onclick: () => save(true) }, "Save and run")].filter(Boolean),
+      deleteSaved("shape", shape.id, shape.name, async () => { await run("shape_delete", { id: shape.id }, { toast: true }); close(); }) }, "Delete") : null, h("span.muted.small", "Size, speed and spread are set on Effects."), h("span.grow"), h("button.btn", { onclick: () => save(false) }, "Save"),
+    h("button.btn.primary", { title: "Save it and run it on the selected moving lights", disabled: !chosen.length, onclick: () => save(true) }, "Save and run")].filter(Boolean),
     onClose: () => cancelAnimationFrame(raf),
   });
+  spin();
+  setTimeout(take, 60);
 }
 
 let knobsOf = () => ({});

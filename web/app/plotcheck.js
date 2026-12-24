@@ -120,7 +120,7 @@ export function openPlotCheck(stage, editor) {
     }
     const unseen = dark ? h("p.muted.small", `${dark === 1 ? "One light is" : `${dark} lights are`} dark, so where ${dark === 1 ? "it points" : "they point"} isn't checked.`) : null;
     if (!problems.length) {
-      box.replaceChildren(h("div.pc-well" + (lights ? "" : ".none"), icon(lights ? "thumbup" : "bulb"), h("div", h("b", lights ? "All well" : "No lights yet"),
+      box.replaceChildren(h("div.pc-well" + (lights ? "" : ".none"), icon(lights ? "check" : "bulb"), h("div", h("b", lights ? "All well" : "No lights yet"),
         h("p", lights ? "Every light is in the room, hung, and clear of the walls." : "Put your lights in the room, then check it."), unseen)));
       return;
     }
@@ -208,13 +208,13 @@ export function openVenueSettings(tools) {
     title: "Name, floor, walls and sky",
     body: h("div.form-grid",
       f("Name", name),
-      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Shape and size… for its height.") : null,
+      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Draw the room… for its height.") : null,
       shaped ? null : f("Width (m)", w), shaped ? null : f("Depth (m)", d), f("Height (m)", ht),
       f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Colour of the walls", walls),
       h("div.fin-field", h("span", "Walls"), wall), h("div.fin-field", h("span", "Floor"), floor),
       h("div.row-btns", { style: { gridColumn: "1 / -1" } },
         h("button.btn.small", { onclick: () => { close(); tools.whichWay(); } }, "Which way round…"),
-        h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Shape and size…"),
+        h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Draw the room…"),
         h("button.btn.small", { onclick: () => { close(); tools.save(); } }, "Save the venue…"))),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
       h("button.btn.primary", { onclick: async () => {

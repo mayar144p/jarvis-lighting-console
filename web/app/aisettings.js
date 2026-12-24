@@ -173,8 +173,7 @@ export function aiPanel() {
   return root;
 }
 
-// Teaching the offline AI: the good examples kept from the copilot (Keep /
-// 👍), counted, and saved as the training file tools/finetune/ takes.
+// Teaching the offline AI: the good examples kept from the Copilot, counted, and saved as the training file tools/finetune/ takes.
 function trainingBlock() {
   const box = h("section.ai-train", h("h3", "Teaching the offline AI"), h("p.ow-word", "Counting…"));
   const paint = (e) => box.replaceChildren(

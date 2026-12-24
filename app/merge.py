@@ -81,6 +81,9 @@ def resolve_head(head: dict, prog: dict, pb_vals: list[tuple[int, dict]],
     shutter/strobe channel, or None when the profile says 0 is open and
     the gate cannot be used to black it out.
     """
+    if (rest or {}).get("_laser_free") and (blackout or (over or {}).get("kill")
+                                            or not ((over or {}).get("set") or {}).get("_laser_free")):
+        return _laser_dark(head)
     strobe_off = False
     if over and over.get("strobe") and now is not None:
         strobe_off = (now * float(over["strobe"])) % 1.0 > 0.35
@@ -360,6 +363,18 @@ def resolve_head(head: dict, prog: dict, pb_vals: list[tuple[int, dict]],
 
 
 _LASER_SAFE = frozenset({"laser_y", "laser_size"})
+
+
+def _laser_dark(head: dict) -> dict:
+    """A LASER WHOSE FILE DOESN'T SAY WHAT SWITCHES ITS BEAM ON: any of its
+    channels may, so while the desk isn't armed (and in a blackout) all of
+    them are 0, whatever a cue, the programmer or a parked look says.  Only
+    a safe zone still counts, in case the light shines at 0."""
+    out = {role: 0 for role in head["map"] if role != "unused"}
+    for role, (lo, _hi) in (head.get("limits") or {}).items():
+        if role in _LASER_SAFE and role in out and lo is not None:
+            out[role] = max(0, int(lo))
+    return out
 
 
 _REP_CACHE: dict[tuple, dict] = {}

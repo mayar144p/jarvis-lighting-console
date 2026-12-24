@@ -1,5 +1,6 @@
-// Talk to the copilot: hold the mic, speak, let go - the words go in like
-// typed ones.  The browser's own speech recognition when it has one (Chrome);
+// Talk to the Copilot: hold the mic, speak, let go - the words go in like
+// typed ones.  (A tap: a talk back and forth when there is an AI for it, else
+// it listens until the next tap.)  The browser's own speech recognition when it has one (Chrome);
 // otherwise the sound is recorded here and the AI writes down what was said
 // (/api/console/transcribe).  Hands stay on the faders.
 import { post } from "./api.js";
@@ -51,44 +52,83 @@ function wav(chunks, rate) {
   return { b64: btoa(bin), seconds: n / to };
 }
 
-// ---- hold to talk ------------------------------------------------------------
-export function wireMic(btn, onText) {
-  let live = null;
-  let rec = null;
-  const start = async (e) => {
-    e.preventDefault();
-    if (live || rec) return;
-    btn.classList.add("on");
+// ---- the microphone's key -----------------------------------------------------
+const TAP_MS = 350;
+
+/** `tap()`: what a tap does ("talk back and forth"), or null: it listens
+ *  until tapped again.  `hearing(on)`: it is listening, or has stopped. */
+export function wireMic(btn, onText, { tap = () => null, hearing = () => {} } = {}) {
+  let live = null, rec = null, at = 0, lost = false, again = false;
+  const shows = (on) => { btn.classList.toggle("on", on); hearing(on); };
+  const start = async () => {
+    lost = false;
+    shows(true);
     if (SR && !srBroken) {
       const r = live = new SR();
       r.lang = navigator.language || "en-GB";
       r.interimResults = false;
+      r.continuous = true;                                  // (a pause for breath isn't the end)
       r.maxAlternatives = 1;
       let said = "";
       r.onresult = (ev) => { said = [...ev.results].map((x) => x[0].transcript).join(" "); };
       r.onerror = (ev) => { if (ev.error === "network" || ev.error === "service-not-allowed") srBroken = true; };
-      r.onend = () => { live = null; btn.classList.remove("on"); if (said.trim()) onText(said.trim()); else if (srBroken) toast("Speech recognition isn't available here - hold the mic again (the AI will listen)"); };
+      r.onend = () => {
+        if (live === r) live = null;
+        shows(false);
+        if (lost) return;
+        if (said.trim()) onText(said.trim());
+        else if (srBroken) toast("This browser can't write down speech by itself: hold the microphone again, and the AI listens");
+      };
       try { r.start(); } catch { live = null; srBroken = true; }
       if (live) return;
     }
-    try { rec = await recorder(); } catch (err) { btn.classList.remove("on"); toast("The microphone isn't allowed: " + err.message, "bad"); }
+    try {
+      const r = await recorder();
+      if (lost || !btn.classList.contains("on")) { r.stop(); shows(false); return; }
+      rec = r;
+    } catch (err) { shows(false); toast("The microphone isn't allowed: " + err.message, "bad"); }
   };
   const stop = async () => {
-    btn.classList.remove("on");
     if (live) { try { live.stop(); } catch { /* ended */ } return; }
+    shows(false);
     if (!rec) return;
-    const r = rec; rec = null;
+    const r = rec;
+    rec = null;
     const { b64, seconds } = await r.stop();
-    if (seconds < 0.4) return;
+    if (lost || seconds < 0.4) return;
     btn.classList.add("busy");
     try {
       const res = await post("/api/console/transcribe", { audio: b64, format: "wav" });
       if (res.ok && res.text) onText(res.text);
-      else toast(res.error || "nothing heard", "bad");
+      else toast(res.error || "Nothing heard", "bad");
     } catch (err) { toast(err.message, "bad"); } finally { btn.classList.remove("busy"); }
   };
-  btn.addEventListener("pointerdown", start);
-  btn.addEventListener("pointerup", stop);
-  btn.addEventListener("pointerleave", () => { if (live || rec) stop(); });
-  btn.addEventListener("pointercancel", stop);
+  // tapped: a talk when there is one to have, else it goes on listening
+  const tapped = () => {
+    const talk = tap();
+    if (!talk) return;
+    lost = true;
+    stop();
+    talk();
+  };
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    at = performance.now();
+    again = !!(live || rec) || (btn.classList.contains("on") && !!tap());
+    if (live || rec) stop();                                // (listening since a tap: this one ends it)
+    else if (!again) start();
+    try { btn.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+  });
+  const up = () => {
+    if (!at) return;
+    const held = performance.now() - at;
+    at = 0;
+    if (again) { if (btn.classList.contains("on") && !live && !rec) tapped(); return; }
+    if (held < TAP_MS) tapped(); else stop();
+  };
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointercancel", () => { at = 0; lost = true; stop(); });
+  // (from the keyboard: a press is a tap)
+  btn.addEventListener("click", (e) => { if (e.detail) return; if (live || rec) { stop(); return; } const talk = tap(); if (talk) talk(); else start(); });
 }

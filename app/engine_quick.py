@@ -2071,6 +2071,8 @@ class QuickMixin:
             switch = self._laser_switch(h)
             if switch:                          # a laser's beam switch: off
                 rests.setdefault(h["head_no"], {})["_laser_switch"] = switch
+            if self._laser_unlocked(h):         # nobody knows its switch: nothing at all unless armed
+                rests.setdefault(h["head_no"], {})["_laser_free"] = 1
         self._rest_cache = (self.patch_rev, rests)
         return rests
 

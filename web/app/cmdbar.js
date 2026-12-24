@@ -6,7 +6,7 @@
 //   "save", "add fixtures", "go live"        -> quick actions
 //   "sharpy", "#12"                          -> select fixtures
 //   "red", "Sunset", "Rainbow"               -> a colour, a palette, an effect
-//   anything else                            -> the copilot, plan first
+//   anything else                            -> the Copilot, in the 3D first
 import { post } from "./api.js";
 import { state, patch } from "./store.js";
 import { run, select } from "./actions.js";
@@ -29,15 +29,15 @@ const SYNTAX_START = /^\s*(\d|all\b|none\b|\*|group\b|cue\b|(?:go|back)\s*$|reco
 const ACTIONS = [
   { t: "Go live… (send to the lights)", k: "go live output send lights on dmx start", run: () => import("./topbar.js").then((m) => m.goLive()) },
   { t: "Back to blind (stop sending)", k: "blind stop output sending back offline", run: () => run("set_output", { state: 0 }, { toast: true }).then((r) => r.recap && lazy("./recap.js", "offerRecap", r.recap)) },
-  { t: "Hand over to a guest…", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
-  { t: "Practise with a recorded set…", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("./sounddialog.js", "openSoundDialog") },
-  { t: "Tonight's rider…", k: "rider dj artist requirements no strobes haze tech rider paste", run: () => lazy("./riderdialog.js", "openRider") },
-  { t: "Colours from a photo…", k: "photo picture look like this copy look colours from image mood", run: () => lazy("./photolook.js", "openPhotoLook") },
-  { t: "The night's recap…", k: "recap night report summary what happened last night errors", run: () => lazy("./recap.js", "openRecap") },
-  { t: "Add lights…", k: "add fixtures patch fixture library", run: () => openAddDialog() },
-  { t: "Build a fixture yourself…", k: "build make create new fixture profile by hand manually custom generic channels own", run: () => lazy("./lightdialogs.js", "openFixtureBuilder") },
+  { t: "Hand over to a guest…", w: "hand_over", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
+  { t: "Practise with a recorded set…", w: "practise", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("./sounddialog.js", "openSoundDialog") },
+  { t: "Tonight's rider…", w: "rider", k: "rider dj artist requirements no strobes haze tech rider paste", run: () => lazy("./riderdialog.js", "openRider") },
+  { t: "Colours from a photo…", w: "photo_colours", k: "photo picture look like this copy look colours from image mood", run: () => lazy("./photolook.js", "openPhotoLook") },
+  { t: "The night's recap…", w: "recap", k: "recap night report summary what happened last night errors", run: () => lazy("./recap.js", "openRecap") },
+  { t: "Add lights…", w: "add_lights", k: "add fixtures patch fixture library", run: () => openAddDialog() },
+  { t: "Build a fixture yourself…", w: "build_light", k: "build make create new fixture profile by hand manually custom generic channels own", run: () => lazy("./lightdialogs.js", "openFixtureBuilder") },
   { t: "Save show", k: "save store file", run: () => saveShow((state.snap && state.snap.show_file) || "") },
-  { t: "Record cue…", k: "record cue store", run: () => openCueDialog() },
+  { t: "Record cue…", w: "record_cue", k: "record cue store", run: () => openCueDialog() },
   { t: "Select all", k: "select all everything", run: () => run("select_all") },
   { t: "Clear selection", k: "clear none deselect", run: () => select([]) },
   { t: "Clear programmer", k: "clear programmer reset", run: () => run("clear_programmer") },
@@ -48,50 +48,65 @@ const ACTIONS = [
   { t: "Make a button that does several things…", k: "macro macros script sequence several things in a row one after the other wait steps", run: () => lazy("./quickbuttons.js", "newButton", "several") },
   { t: "Undo", k: "undo oops", run: () => run("undo") },
   ...(HAS_3D ? [{ t: "Stage full screen", k: "full screen stage view", run: () => stagePanel().then((m) => m.toggleFull()) }] : []),
-  { t: "Match the real room (line up the lights)…", k: "match line up align calibrate real lights invert pan tilt which way up offset", run: () => import("./matchroom.js").then((m) => m.openMatchRoom()) },
-  { t: "Teach the room by pointing", k: "zone dance floor bar mark out corners teach room point walls", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) },
-  { t: "Not here - keep beams out", k: "keep out no go wall avoid never forbid not here mirror eyes", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("keepout")) },
-  { t: "Keep lights in a zone", k: "stay in zone confine dance floor only bar only", run: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) },
+  { t: "Match the real room (line up the lights)…", w: "match_room", k: "match line up align calibrate real lights invert pan tilt which way up offset", run: () => import("./matchroom.js").then((m) => m.openMatchRoom()) },
+  { t: "Zones…", w: "zones", k: "zone dance floor bar vip dj keep out mark out corners teach room point light areas", run: () => import("./zones.js").then((m) => m.openZones()) },
+  { t: "Keep beams off a place…", w: "keep_out", k: "keep out no go wall avoid never forbid not here mirror eyes", run: () => import("./zones.js").then((m) => m.openZones("keepout")) },
+  { t: "Keep lights in a zone", k: "stay in zone confine dance floor only bar only", run: () => import("./zones.js").then((m) => m.openZones("stay")) },
   { t: "Room: the plan with every light", k: "plot plan front side rig drawing head numbers design move lights", run: () => toPage("room") },
-  { t: "Check the show", k: "check the show ready preflight doors gig before show diagnose doctor problems wrong", run: () => openShowCheck() },
+  { t: "Check the show", w: "check_show", k: "check the show ready preflight doors gig before show diagnose doctor problems wrong", run: () => openShowCheck() },
   { t: "Settings", k: "settings preferences options", run: () => openSettings() },
   // every Settings page, opened at that page
   ...CONNECT_PAGES.map(([key, name, words]) => ({ t: `Connect: ${name}`, k: `connect settings ${name.toLowerCase()} ${words}`, run: () => openSettingsAt(key) })),
-  { t: "Fixture library…", k: "settings fixture library import gdtf qxf ofl inbox types", run: () => openSettingsAt("library") },
-  { t: "Match colours across brands…", k: "colour match calibrate led brands same red", run: () => lazy("./colourmatch.js", "openColourMatch") },
+  { t: "Fixture library…", w: "library", k: "settings fixture library import gdtf qxf ofl inbox types", run: () => openSettingsAt("library") },
+  { t: "Match colours across brands…", w: "match_colours", k: "colour match calibrate led brands same red", run: () => lazy("./colourmatch.js", "openColourMatch") },
   ...SETTINGS_PAGES.map(([key, name, words]) => ({ t: `Settings: ${name}`, k: `settings ${name.toLowerCase()} ${words}`, run: () => openSettingsAt(key) })),
   // every Set up step
-  { t: "Import a plot (MVR)…", k: "import mvr plot vectorworks capture", run: () => lazy("./dialogs.js", "importMvr") },
-  { t: "Import a patch (CSV)…", k: "import csv patch spreadsheet", run: () => lazy("./dialogs.js", "openCsvImport") },
-  { t: "Open a QLC+ show…", k: "import qlc qlcplus qxw scenes chasers move over", run: () => lazy("./dialogs.js", "importQlc") },
-  { t: "DMX map…", k: "dmx map addresses clash channels universe", run: () => lazy("./fixtures.js", "openDmxMap") },
+  { t: "Import a plot (MVR)…", w: "import_plot", k: "import mvr plot vectorworks capture", run: () => lazy("./dialogs.js", "importMvr") },
+  { t: "Import a patch (CSV)…", w: "import_patch", k: "import csv patch spreadsheet", run: () => lazy("./dialogs.js", "openCsvImport") },
+  { t: "Open a QLC+ show…", w: "import_qlc", k: "import qlc qlcplus qxw scenes chasers move over", run: () => lazy("./dialogs.js", "importQlc") },
+  { t: "DMX map…", w: "dmx_map", k: "dmx map addresses clash channels universe", run: () => lazy("./fixtures.js", "openDmxMap") },
   { t: "Address them all", k: "auto address patch readdress clashes", run: () => run("auto_patch", {}, { toast: true }) },
-  { t: "Arrange the room", k: "arrange room move lights place 3d", run: () => lazy("./venuepanel.js", "setArranging", true) },
-  { t: "Starter looks…", k: "starter looks ready-made ideas looks for my lights", run: () => lazy("./starters.js", "openStarters") },
-  { t: "Choose a room…", k: "ready-made room template club warehouse theatre outdoor walls brick make room", run: () => lazy("./roomdialog.js", "openRoomDialog") },
-  { t: "Shape and size of the room…", k: "room shape make room size walls draw floor plan", run: () => lazy("./roomdialog.js", "openRoomDialog", "shape") },
+  { t: "Arrange the room", w: "arrange", k: "arrange room move lights place 3d", run: () => lazy("./venuepanel.js", "setArranging", true) },
+  { t: "Starter looks…", w: "starter_looks", k: "starter looks ready-made ideas looks for my lights", run: () => lazy("./starters.js", "openStarters") },
+  { t: "Choose a room…", w: "room_templates", k: "ready-made room template club warehouse theatre outdoor walls brick make room", run: () => lazy("./roomdialog.js", "openRoomDialog") },
+  { t: "Draw the room…", w: "draw_room", k: "room shape and size make room walls draw floor plan describe", run: () => lazy("./roomdialog.js", "openRoomDialog", "shape") },
   { t: "Empty the room…", danger: true, k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
-  { t: "Add truss…", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => lazy("./rigdialog.js", "openRigShapes") },
-  { t: "Rigging report…", k: "rigging report weight load points kg parts list truss", run: () => lazy("./rigdialog.js", "openRigReport") },
-  { t: "Find nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
-  { t: "Ask the lights (RDM)…", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
-  { t: "Songs…", k: "songs tracks rekordbox set list music", run: () => lazy("./songs.js", "openSongs") },
-  { t: "Autopilot…", k: "autopilot auto run show by itself ai operator", run: () => lazy("./autopilot.js", "openAutopilot") },
+  { t: "Add truss…", w: "truss", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => lazy("./rigdialog.js", "openRigShapes") },
+  { t: "Rigging report…", w: "rig_report", k: "rigging report weight load points kg parts list truss", run: () => lazy("./rigdialog.js", "openRigReport") },
+  { t: "Find nodes", w: "find_nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
+  { t: "Ask the lights (RDM)…", w: "rdm", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
+  { t: "Songs…", w: "songs", k: "songs tracks rekordbox set list music", run: () => lazy("./songs.js", "openSongs") },
+  { t: "Autopilot…", w: "autopilot", k: "autopilot auto run show by itself ai operator", run: () => lazy("./autopilot.js", "openAutopilot") },
   { t: "Stop everything that runs by itself", k: "stop autopilot ai songs clock take over by itself i've got it", run: () => lazy("./runsby.js", "stopAll") },
-  { t: "Run by the clock…", k: "schedule clock time timer opening hours night every day automatic unattended doors close", run: () => lazy("./schedule.js", "openSchedule") },
-  { t: "MIDI monitor…", k: "midi monitor controller see notes", run: () => lazy("./monitors.js", "openMidiMonitor") },
+  { t: "Run by the clock…", w: "clock", k: "schedule clock time timer opening hours night every day automatic unattended doors close", run: () => lazy("./schedule.js", "openSchedule") },
+  { t: "MIDI monitor…", w: "midi_monitor", k: "midi monitor controller see notes", run: () => lazy("./monitors.js", "openMidiMonitor") },
   { t: "Invert pan / tilt (Match the real room)…", k: "invert pan tilt flip upside down swap", run: () => lazy("./matchroom.js", "openMatchRoom") },
-  { t: "Venue check-in…", k: "check in venue arrive lights found", run: () => lazy("./checkin.js", "openCheckin") },
-  { t: "Test a light…", k: "test light check channels lamp", run: () => {
+  { t: "Venue check-in…", w: "check_in", k: "check in venue arrive lights found", run: () => lazy("./checkin.js", "openCheckin") },
+  { t: "Test a light…", w: "test_light", k: "test light check channels lamp", run: () => {
     const sel = new Set((state.snap && state.snap.selected) || []);
     const hd = patch().find((x) => sel.has(x.head_no)) || patch()[0];
     return hd ? lazy("./lightdialogs.js", "openLightTest", hd) : toast("Add a light first");
   } },
-  { t: "Show backups", k: "backup save copy usb cloud", run: () => openSettingsAt("backup") },
-  { t: "Help", k: "help keys shortcuts", run: () => openHelp() },
+  { t: "Show backups", w: "backup", k: "backup save copy usb cloud", run: () => openSettingsAt("backup") },
+  { t: "Help", w: "help", k: "help keys shortcuts", run: () => openHelp() },
   { t: "What's this? (then click anything)", k: "whats this explain help what is identify point", run: () => lazy("./helpmode.js", "whatsThis") },
   { t: "Explain this screen", k: "explain screen where am i what can i do here help", run: () => lazy("./helpmode.js", "explainScreen") },
 ];
+
+// The pages and Settings pages the Copilot may open too (app/aiwindows.py has
+// the same list; `w` on an action above is its name there)
+const PLACES = [
+  { w: "page_checklist", page: "check" }, { w: "page_lights", page: "lights" }, { w: "page_room", page: "room" }, { w: "page_connect", page: "connect" },
+  { w: "page_program", page: "program" }, { w: "page_cues", page: "cues" }, { w: "page_buttons", page: "buttons" }, { w: "page_timeline", page: "timeline" }, { w: "page_play", page: "play" },
+  { w: "output" }, { w: "midi" }, { w: "osc" }, { w: "phone" }, { w: "video" }, { w: "hue" }, { w: "timecode" }, { w: "standby" },
+  { w: "screen" }, { w: "safety" }, { w: "ai" },
+];
+/** Open a window or a page by its name (the Copilot, "I'll open it for you"). */
+export function openWindow(key) {
+  const place = PLACES.find((x) => x.w === key), a = ACTIONS.find((x) => x.w === key);
+  if (place) return place.page ? toPage(place.page) : openSettingsAt(key);
+  return a ? a.run() : toast("That window isn't here", "bad");
+}
 
 // ------------------------------------------------- what the show itself has
 // A colour by its name: for the lights picked, or - with none picked - for
@@ -298,7 +313,7 @@ function refresh() {
   const syntax = isSyntax(text);
   items = syntax ? [] : candidates(text);
   if (text.trim() && !syntax) {
-    items.push({ kind: "ai", title: `Ask the copilot: “${text.trim()}”`, desc: "plan first, then you apply", run: () => ask(text) });
+    items.push({ kind: "ai", title: `Ask the Copilot: “${text.trim()}”`, desc: "in the 3D first, then you keep it", run: () => ask(text) });
   }
   if (syntax && text.trim()) {
     items = [{ kind: "cmd", title: text.trim(), desc: "Enter to run", run: () => runSyntax(text) }];

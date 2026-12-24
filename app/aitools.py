@@ -38,7 +38,9 @@ MORE = (
     "duplicate_heads", "venue_duplicate", "pod_list", "pod_insert",
     # the rest of the desk: everything an operator does by hand
     "beam_spot", "palette_defaults", "palette_edit", "playback_bind", "room_fit", "select_step",
-    "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "tempo_phrase", "venue_underlay", "venue_shell",
+    "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "venue_zones", "zones_suggest", "tempo_phrase", "venue_underlay", "venue_shell",
+    # looking, copies for safety, names, and the one Stop for what runs by itself
+    "backup_now", "backup_shows", "hue_lights", "song_rename", "song_save", "output_get", "motion_get", "export_patch", "by_itself",
 )
 # Prepared by the AI, done only when the operator taps "Do it".
 CONFIRM = {
@@ -84,24 +86,66 @@ CONFIRM = {
     "fx_height_limit": "Change how high a spark / flame machine may fire",
     "fx_heater": "Switch a spark machine's heater on or off",
     "show_rename": "Rename a saved show",
+    "backup_restore": "Bring a show back from a backup",
+    "song_load": "Put a song on the desk (its timeline and cues)",
+    "song_delete": "Delete a song",
+    "song_link": "Link a song to a track",
+    "song_follow": "Songs follow the decks",
+    "schedule": "Change what runs by the clock",
+    "stand_in": "Put a stand-in light on another's address",
+    "set_limits": "Limit how far lights may go",
+    "clear_limits": "Take limits off lights",
+    "set_orient": "Turn pan / tilt round on lights",
+    "own_strobe": "Change how lights strobe",
+    "motion_set": "Set how fast a light really moves",
+    "output_set": "Set how bright a light really is",
+    "remap_heads": "Read lights' channels again from the library",
+    "osc": "Switch OSC in on or off",
+    "osc_out": "Set where OSC goes",
+    "osc_send": "Send an OSC message",
+    "timecode": "Follow timecode",
+    "tempo_prodj": "Take the tempo from the CDJs",
+    "tempo_link": "Take the tempo from Ableton Link",
+    "teach_slots": "Teach what a wheel's slots are",
+    "colour_cal": "Match a light's colours",
+    "quick_fx_defaults": "Make the ready-made effect buttons",
+    "quick_from_laser": "Make buttons for a laser",
+    "hue_find": "Look for the Philips Hue bridge",
+    "hue_flash": "Blink a Hue lamp",
+    "hue_link": "Link a light to a Hue lamp",
+    "match_forget": "Forget what matching learned of lights",
+    "undo": "Undo",
+    "redo": "Redo",
 }
-# Never, whatever the request: network, the lock, calibration on the real
-# light, the AI's own preview and undo (the operator has Ctrl+Z).
+# Never, whatever the request: the lock, where the DMX goes, the spare desk,
+# tests on the real lights, the AI's own preview (blind); and what needs a
+# file, a pairing or somebody at the light (it opens the window instead).
 NEVER = frozenset({
-    "backup", "backup_now", "backup_shows", "backup_restore",
-    "hue", "hue_find", "hue_pair", "hue_lights", "hue_flash", "hue_link",
-    "song_save", "songs_import", "song_load", "song_rename", "song_delete", "song_link", "song_follow",
-    "schedule", "by_itself", "import_qlc",         # (what plays with nobody at the desk is the operator's)
-    "standby", "standby_take", "standby_stop", "stand_in",
-    "set_dmx_target", "set_lock", "unlock", "set_limits", "clear_limits", "set_orient",
-    "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark", "motion_set", "motion_test",
-    "motion_test_end", "motion_get", "output_set", "output_get", "import_scan", "patch_from_csv", "export_patch",
-    "remap_heads", "osc", "virtual_node", "timecode", "tempo_prodj", "tempo_link",
-    "rdm_compare", "teach_slots", "colour_cal", "media_save", "show_export",
-    "quick_fx_defaults", "quick_from_laser", "blind", "undo", "redo",
-    "osc_out", "osc_send", "timecode_ltc", "match_room", "match_here", "match_forget", "notice_seen",
-    "quick_alive",
+    "set_lock", "unlock", "set_dmx_target", "virtual_node", "standby", "standby_take", "standby_stop",
+    "light_test", "light_tested", "zero_dark", "motion_test", "motion_test_end", "remember_open", "match_room", "match_here",
+    "blind", "backup", "hue", "hue_pair", "import_qlc", "songs_import", "import_scan", "patch_from_csv", "media_save", "show_export",
+    "timecode_ltc", "notice_seen", "quick_alive", "rdm_compare",
 })
+# of what it may simply do: only this much of it
+ONLY = {"by_itself": {"state": False}, "export_patch": {"path": None}}
+
+
+def step_named(eng, action: str) -> str | None:
+    """Undo / redo, naming the step it is; "" when there is none.  None: any
+    other action (its own words do)."""
+    if action not in ("undo", "redo"):
+        return None
+    stack = eng._undo if action == "undo" else eng._redo
+    if not stack:
+        return ""
+    from .engine import undo_words
+    return f"{action.capitalize()}: {undo_words(stack[-1].get('label') or stack[-1]['action'])}"
+
+
+def waiting(cid) -> bool:
+    """Is this still waiting for the operator's tap?"""
+    item = _waiting.get(str(cid or ""))
+    return item is not None and time.monotonic() - item["at"] <= WAIT_S
 
 
 # (the AI may start the autopilot; handing the lights to an AI is the operator's)
@@ -424,6 +468,26 @@ def fires(eng, params: dict, deep: int = 0) -> str:
     return ""
 
 
+def _detail(params: dict) -> str:
+    """What the step is about, as the operator would say it: a name in quotes,
+    lights by number, the rest with its own word."""
+    said, more = "", []
+    for k, v in params.items():
+        if v in (None, "", [], {}) or k in ("confirm", "overwrite", "force"):
+            continue
+        if k in ("name", "show", "venue", "template") and isinstance(v, str) and not said:
+            said = f" \u201c{v[:60]}\u201d"
+        elif k in ("heads", "nums") and isinstance(v, (list, tuple)):
+            more.append(("light " if len(v) == 1 else "lights ") + ", ".join(str(x) for x in list(v)[:12]) + ("..." if len(v) > 12 else ""))
+        elif isinstance(v, bool):
+            more.append(k.replace("_", " ") + (" on" if v else " off"))
+        elif isinstance(v, (str, int, float)):
+            more.append(f"{k.replace('_', ' ')} {v}")
+        elif isinstance(v, (list, tuple)) and all(isinstance(x, (str, int, float)) for x in v):
+            more.append(f"{k.replace('_', ' ')} {', '.join(str(x) for x in list(v)[:12])}")
+    return said + (f" ({', '.join(more)[:120]})" if more else "")
+
+
 def prepare(action: str, params: dict, label: str = "") -> dict:
     """Hold an action for the operator's tap; returns what to show."""
     import os
@@ -431,8 +495,7 @@ def prepare(action: str, params: dict, label: str = "") -> dict:
     for k in [k for k, v in _waiting.items() if now - v["at"] > WAIT_S]:
         _waiting.pop(k, None)
     cid = os.urandom(6).hex()
-    detail = ", ".join(f"{k} {v}" for k, v in params.items() if v not in (None, "", [], {}))[:120]
-    label = label or CONFIRM[action] + (f" ({detail})" if detail else "")
+    label = label or CONFIRM[action] + _detail(params)
     _waiting[cid] = {"action": action, "params": params, "label": label, "at": now}
     return {"id": cid, "label": label, "action": action}
 

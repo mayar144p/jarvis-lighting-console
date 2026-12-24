@@ -7,7 +7,7 @@
 //   ① Build the room roughly                     <- tap the number: done
 //      Room › Choose a room … the text, with **names** as button chips
 //   ② ...                              (4 shown, "Show all 5 steps")
-//   See also: (Fixture library) (The room the lights know)
+//   See also: (Fixture library) (Zones)
 //
 // A button name is a chip: tapping it lights up that button if it's on the
 // screen now (or says it isn't).  Steps tick off as you do them, and the bar
@@ -96,7 +96,7 @@ export function pointAt(name) {
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
 const OPENERS = {
   "Matching the real room": lazy("./matchroom.js", "openMatchRoom"),
-  "The room the lights know": lazy("./roomteach.js", "openRoomTeach"),
+  "Zones: what each part of the room is for": lazy("./zones.js", "openZones"),
   "Arrange mode": lazy("./venuepanel.js", "setArranging", true),
   "Build a fixture yourself": lazy("./lightdialogs.js", "openFixtureBuilder"),
   "Fixture library": lazy("./dialogs.js", "openAddDialog"),

@@ -1,21 +1,21 @@
-// Make the room: drawing it is one way among several.  A shape with its
-// sizes typed in, a room described in words (read offline, or by the AI
-// when there is a key), a ready-made one picked by its picture, a floor plan to trace, or drawing the
-// walls.  Every way shows the room before it is made, drawn from exactly
-// what the engine will build (venue_preview), so there is no second copy
-// of the shape maths here.
+// Make the room: a ready-made one picked by its picture, one drawn on the
+// board (from a shape, corner by corner, or over a floor plan), or one
+// described in words (read offline, or by the AI when there is a key) that
+// lands on the same board.  What a new room would hold is drawn from exactly
+// what the engine will build (venue_preview), so there is no second copy of
+// the shape maths here.
 import { act, post } from "./api.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { count, h, toast } from "./ui.js";
-import { sheet } from "./arrangepanel.js";
-import { needs3d } from "./view3d.js";
+import { count, h, modal, toast } from "./ui.js";
+import { icon } from "./icons.js";
 import { finishPicker } from "./finishes.js";
-import { dropZone } from "./dropzone.js";
+import { roomBoard } from "./roomboard.js";
+import { boxOf } from "./roomgeo.js";
 
 const SHAPES = [
   ["rectangle", "Rectangle"], ["l", "L-shape"], ["t", "T-shape"], ["u", "U-shape"],
-  ["octagon", "Octagon"], ["round", "Round / oval"], ["wedge", "Fan / wedge"],
+  ["octagon", "Octagon"], ["round", "Round"], ["wedge", "Fan"],
 ];
 const KINDS = [["club", "Club"], ["small_club", "Small club / bar"], ["warehouse", "Warehouse"], ["concert", "Concert"],
   ["theatre", "Theatre"], ["ballroom", "Ballroom / event"], ["outdoor", "Outdoor"]];
@@ -32,184 +32,32 @@ const THUMB = {
   round: [...Array(20)].map((_, i) => `${20 + 16 * Math.cos(i * Math.PI / 10)},${20 + 14 * Math.sin(i * Math.PI / 10)}`).join(" "),
   wedge: "13,6 27,6 36,34 4,34",
 };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
-/** The plan of a venue as SVG (top-down, stage end at the top). */
-export function planSvg(p, { w = 420, hgt = 300 } = {}) {
-  if (!p || !p.room) return "";
-  const pts = p.room.outline && p.room.outline.length ? p.room.outline
-    : [[-p.room.width / 2, p.room.back], [p.room.width / 2, p.room.back], [p.room.width / 2, p.room.back + p.room.depth], [-p.room.width / 2, p.room.back + p.room.depth]];
-  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const pad = 26;
-  const k = Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (hgt - 2 * pad) / Math.max(1, z1 - z0));
-  const ox = (w - (x1 - x0) * k) / 2, oz = (hgt - (z1 - z0) * k) / 2;
-  const X = (x) => (ox + (x - x0) * k).toFixed(1), Z = (z) => (oz + (z - z0) * k).toFixed(1);
-  const poly = (q) => q.map(([a, b]) => `${X(a)},${Z(b)}`).join(" ");
-  const ZONE = { dancefloor: "#38bdf8", bar: "#f59e0b", dj: "#a78bfa", seating: "#22c55e", stage: "#94a3b8" };
-  let s = `<svg viewBox="0 0 ${w} ${hgt}" class="room-plan" role="img" aria-label="Room plan">`;
-  s += `<polygon points="${poly(pts)}" class="rp-room"/>`;
-  for (const zn of p.zones || []) {
-    const c = ZONE[zn.kind] || "#64748b";
-    s += `<polygon points="${poly(zn.points)}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-opacity=".6" stroke-dasharray="4 3"/>`;
-  }
-  if (p.stage) {
-    const st = p.stage;
-    s += `<rect x="${X(st.x - st.width / 2)}" y="${Z(st.z)}" width="${(st.width * k).toFixed(1)}" height="${(st.depth * k).toFixed(1)}" fill="#334155" stroke="#94a3b8"/>`;
-  }
-  for (const o of p.objects || []) {
-    if (o.kind === "mark") continue;
-    const col = { bar: "#f59e0b", dj_booth: "#a78bfa", speaker: "#475569", pillar: "#cbd5e1", riser: "#3f3f58", balcony: "#64748b", screen: "#38bdf8", door: "#22c55e",
-      bar_curve: "#f59e0b", couch: "#a855f7", vip_booth: "#a855f7", armchair: "#a855f7", rope: "#e11d48", plant: "#22c55e" }[o.kind] || "#64748b";
-    const cx = +X(o.x), cz = +Z(o.z);
-    s += `<rect x="${(cx - o.w * k / 2).toFixed(1)}" y="${(cz - o.d * k / 2).toFixed(1)}" width="${Math.max(2, o.w * k).toFixed(1)}" height="${Math.max(2, o.d * k).toFixed(1)}" fill="${col}" fill-opacity="${o.kind === "riser" || o.kind === "balcony" ? 0.35 : 0.85}" transform="rotate(${o.rot || 0} ${cx} ${cz})"><title>${esc(o.name || o.kind)}</title></rect>`;
-  }
-  for (const r of p.rigging || []) {
-    s += `<line x1="${X(r.a[0])}" y1="${Z(r.a[2])}" x2="${X(r.b[0])}" y2="${Z(r.b[2])}" stroke="#e2e8f0" stroke-width="${r.kind === "truss" ? 4 : 2}" stroke-linecap="round" opacity=".8"><title>${esc(r.name)}</title></line>`;
-  }
-  // sizes along two walls, and which end is which
-  s += `<text x="${w / 2}" y="${(+Z(z0) - 8).toFixed(1)}" text-anchor="middle" class="rp-dim">DJ / stage end · ${(x1 - x0).toFixed(1)} m</text>`;
-  s += `<text x="${w / 2}" y="${(+Z(z1) + 16).toFixed(1)}" text-anchor="middle" class="rp-dim">audience end</text>`;
-  s += `<text x="${(+X(x0) - 8).toFixed(1)}" y="${hgt / 2}" class="rp-dim" transform="rotate(-90 ${(+X(x0) - 8).toFixed(1)} ${hgt / 2})" text-anchor="middle">left (looking at the DJ)</text>`;
-  s += `<text x="${(+X(x1) + 8).toFixed(1)}" y="${hgt / 2}" class="rp-dim" transform="rotate(90 ${(+X(x1) + 8).toFixed(1)} ${hgt / 2})" text-anchor="middle">${(z1 - z0).toFixed(1)} m</text>`;
-  s += "</svg>";
-  return s;
-}
-
 function numField(label, value, opts = {}) {
   const input = h("input", { type: "number", step: opts.step || 0.5, min: opts.min ?? 0.5, value: value ?? "", placeholder: opts.placeholder || "" });
   return [h("label.field", h("span", label), input), input];
 }
 
+// the room there is: its corners, stage end first
+function wallsNow(room) {
+  if ((room.outline || []).length > 2) return room.outline.map((p) => [+p[0], +p[1]]);
+  if (!(+room.width > 0)) return null;
+  const cx = +room.cx || 0, w = +room.width, z = +room.back || 0, d = +room.depth || w;
+  return [[cx - w / 2, z], [cx + w / 2, z], [cx + w / 2, z + d], [cx - w / 2, z + d]];
+}
+
 export function openRoomDialog(start = "template") {
-  const hasRig = ((state.snap && state.snap.venue && state.snap.venue.rigging) || []).length > 0;
-  const lights = ((state.snap && state.snap.patch) || []).length;
-  const cur = (state.snap && state.snap.venue && state.snap.venue.room) || {};
-  const tabs = h("div.seg.room-tabs");
-  const pane = h("div.room-pane");
+  start = { shape: "draw", plan: "draw" }[start] || start;
+  const now = (state.snap && state.snap.venue) || {};
+  const patch = (state.snap && state.snap.patch) || [];
+  const lights = patch.length;
+  const cur = now.room || {}, had = wallsNow(cur);
+  const holds = (now.rigging || []).length + (now.objects || []).length + (now.stage ? 1 : 0);
+  const tabs = h("div.seg.room-tabs"), side = h("div.room-side"), pane = h("div.room-pane");
   let close = () => {};
   // the lit button in the window's foot is the open tab's own
   const lit = h("span");
   const act1 = (label, onclick, off = false) => { const b = h("button.btn.primary", { type: "button", disabled: off, onclick }, label); lit.replaceChildren(b); return b; };
   const done = (res) => { if (res && res.ok) close(); };
-
-  // ---------------------------------------------------------------- shape
-  const shapePane = () => {
-    let shape = "rectangle";
-    const [wF, w] = numField("Width (m)", cur.width || 16, { min: 3 });
-    const [dF, d] = numField("Depth (m)", cur.depth || 20, { min: 3 });
-    const [hF, ht] = numField("Ceiling (m)", cur.height || 5, { min: 2.2, step: 0.1 });
-    const [cwF, cw] = numField("", "", { placeholder: "auto" });
-    const [cdF, cd] = numField("", "", { placeholder: "auto" });
-    const corner = h("select.select");
-    const cornerF = h("label.field", h("span", ""), corner);
-    const layout = h("input", { type: "checkbox" });
-    layout.checked = !hasRig;
-    const kind = h("select.select", ...KINDS.map(([k, l]) => h("option", { value: k }, l)));
-    const kindF = h("label.field", h("span", "Kind of room"), kind);
-    const preview = h("div.room-preview");
-    const note = h("p.muted.small", "");
-    const cards = h("div.shape-cards", ...SHAPES.map(([k, label]) => h("button.shape-card" + (k === shape ? ".on" : ""), {
-      type: "button", dataset: { shape: k }, onclick: () => { shape = k; sync(); },
-      html: `<svg viewBox="0 0 40 40"><polygon points="${THUMB[k]}"/></svg><span>${label}</span>`,
-    })));
-    const EXTRA = {
-      l: [["Cut-out width (m)", "Cut-out depth (m)"], [["front-right", "Missing corner: far right"], ["front-left", "far left"], ["back-right", "stage end, right"], ["back-left", "stage end, left"]]],
-      t: [["Narrow part width (m)", "Wide part depth (m)"], [["back", "Wide part at the stage end"], ["front", "Wide part at the far end"]]],
-      u: [["Notch width (m)", "Notch depth (m)"], [["front", "Notch in the far wall"], ["back", "Notch in the stage wall"]]],
-      octagon: [["Corner cut (m)", null], null],
-      wedge: [["Narrow end width (m)", null], [["", "Narrow at the stage end"], ["back", "Narrow at the far end"]]],
-    };
-    const spec = () => ({
-      shape, width: +w.value || 16, depth: +d.value || 20, height: +ht.value || 5,
-      cut_w: cw.value ? +cw.value : null, cut_d: cd.value ? +cd.value : null, corner: corner.value || "",
-      kind: kind.value, layout: layout.checked, bar: { side: "front" },
-    });
-    let timer = 0;
-    const draw = () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const r = await act("venue_preview", { spec: spec() });
-        if (r.ok) preview.innerHTML = planSvg(r.preview);
-        else preview.textContent = r.error || "";
-      }, 120);
-    };
-    const sync = () => {
-      cards.querySelectorAll(".shape-card").forEach((c) => c.classList.toggle("on", c.dataset.shape === shape));
-      const ex = EXTRA[shape];
-      cwF.hidden = !ex; cdF.hidden = !(ex && ex[0][1]); cornerF.hidden = !(ex && ex[1]);
-      if (ex) {
-        cwF.querySelector("span").textContent = ex[0][0];
-        if (ex[0][1]) cdF.querySelector("span").textContent = ex[0][1];
-        if (ex[1]) {
-          const keep = corner.value;
-          corner.replaceChildren(...ex[1].map(([v, l]) => h("option", { value: v }, l)));
-          if ([...corner.options].some((o) => o.value === keep)) corner.value = keep;
-          cornerF.querySelector("span").textContent = shape === "l" ? "Which corner" : "Which way";
-        }
-      }
-      kindF.hidden = !layout.checked;
-      note.textContent = layout.checked
-        ? (lights ? `Replaces the rigging, objects and zones; your ${count(lights, "light")} hang on the new trusses by themselves.` : "Replaces the rigging, objects and zones with a starter layout that fits this shape.")
-        : "Only the walls change: rigging and objects you have are moved inside, with the lights on them.";
-      draw();
-    };
-    [w, d, ht, cw, cd].forEach((i) => i.addEventListener("input", draw));
-    [corner, kind].forEach((i) => i.addEventListener("change", draw));
-    layout.addEventListener("change", sync);
-    act1("Make this room", async () => done(await run("venue_shape", { ...spec(), keep_mounts: false }, { toast: true })));
-    const box = h("div.room-step",
-      cards,
-      h("div.room-cols",
-        h("div.room-step",
-          h("div.form-grid", wF, dF, hF),
-          h("div.form-grid", cwF, cdF, cornerF),
-          h("div", h("label.check", layout, h("span", "Starter layout: DJ / stage, dance floor, bar, trusses wall to wall")), note),
-          h("div.form-grid", kindF)),
-        preview));
-    sync();
-    return box;
-  };
-
-  // ------------------------------------------------------------- describe
-  const describePane = () => {
-    const text = h("textarea.room-words", { rows: 3, placeholder: EXAMPLES[0] });
-    const out = h("div.room-read");
-    const preview = h("div.room-preview", h("p.room-empty", "The room shows here"));
-    const ai = !!(state.status && state.status.llm_configured);
-    const read = async (apply) => {
-      const words = text.value.trim() || text.placeholder;
-      if (!text.value.trim()) text.value = words;
-      out.replaceChildren(h("p.muted.small", ai ? "Asking the AI…" : "Reading…"));
-      let res;
-      try {
-        const d = await post("/api/console/room", { text: words, apply: !!apply });
-        res = d.result || d;
-      } catch (e) {
-        res = { ok: false, error: e.message };
-      }
-      if (!res.ok && res.error) { out.replaceChildren(h("p.out-bad", res.error)); return res; }
-      make.disabled = false;
-      out.replaceChildren(
-        h("p.small", h("b", res.by === "ai" ? "The AI read: " : "Read: "), (res.understood || []).join(" · ") || "nothing I know yet"),
-        (res.unsure || []).length ? h("p.muted.small", `Guessed: ${res.unsure.join(", ")}. Add them to the words to change them.`) : null,
-        res.note ? h("p.muted.small", res.note) : null);
-      if (!apply && res.spec) {
-        const p = await act("venue_preview", { spec: res.spec });
-        if (p.ok) preview.innerHTML = planSvg(p.preview);
-      }
-      if (apply && res.ok) toast(res.summary || "Room made", "ok");
-      return res;
-    };
-    const make = act1("Make this room", async () => done(await read(true)), true);
-    return h("div.room-cols",
-      h("div.room-step",
-        h("label.field", h("span", "What it is like: its size and shape, the ceiling, where the DJ, the bar and the stage are"), text),
-        h("div", h("button.btn", { type: "button", onclick: () => read(false) }, "Read it")),
-        out,
-        h("div.room-says", h("span", "Or start from one of these"), ...EXAMPLES.map((e) => h("button", { type: "button", onclick: () => { text.value = e; read(false); } }, e)))),
-      preview);
-  };
 
   // ----------------------------------------------------------- ready-made
   const templatePane = () => {
@@ -250,37 +98,156 @@ export function openRoomDialog(start = "template") {
     return box;
   };
 
-  // ----------------------------------------------------------- draw / plan
-  const drawPane = () => {
-    act1("Draw the walls", () => { if (!needs3d("Drawing the walls")) return; close(); import("./venuepanel.js").then((m) => m.startDrawRoom()); });
-    // a room being drawn: corner by corner, and round to the first one
-    const at = [[60, 30], [240, 30], [240, 104], [174, 104], [174, 160], [60, 160]];
-    return h("div.room-cols",
-      h("div.room-step",
-        h("p.room-lead", "Click the corners of the room. Click the first one again to close it."),
-        h("p.muted", "The plan opens with everything you need: walls stay square by themselves, and a length you type makes the next wall exactly that long.")),
-      h("div.room-preview.room-draws", { html: `<svg viewBox="0 0 300 190" aria-hidden="true"><path pathLength="100" d="M${at.map((p) => p.join(" ")).join("L")}Z"/>${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" style="--i:${i}"/>`).join("")}</svg>` }));
+  // ----------------------------------------------------------- the board
+  // One board for a room that is drawn and one that is described: what is
+  // read lands on it, and is pulled right by hand.
+  const room = { height: +cur.height || 5, inside: holds ? "keep" : "layout", kind: "club", said: null, name: "" };
+  let make = null, timer = 0, asked = 0, paintSide = () => {};
+  const board = roomBoard({ onDrop: (f) => { show("draw"); planFrom(f); }, onChange: (why) => { if (why === "walls") room.name = ""; changed(); } });
+  const spec = () => ({ ...(room.inside === "said" && room.said ? room.said : { kind: room.kind, layout: true, bar: { side: "front" } }), height: room.height, outline: board.walls, ...(room.name ? { name: room.name } : {}) });
+  const changed = () => {
+    if (make) make.disabled = !board.ok();
+    paintSide();
+    clearTimeout(timer);
+    if (!board.walls) return;
+    if (room.inside === "keep") { board.setThings(holds || lights ? now : null, patch); return; }
+    timer = setTimeout(async () => {
+      const mine = ++asked, r = await act("venue_preview", { spec: spec() });
+      if (mine === asked && r.ok && board.walls && room.inside !== "keep") board.setThings(r.preview, [], r.preview.room.outline);
+    }, 90);
   };
-  const planPane = () => {
-    lit.replaceChildren();
-    return h("div.room-step",
-      dropZone({ accept: ".png,.jpg,.jpeg,.webp,.gif,.svg,.pdf,.dxf,.dwg", title: "Drop the floor plan here", hint: "a picture, a PDF or a CAD drawing (DXF)", onFile: async (f) => {
-        if (!needs3d("A floor plan")) return "";
-        close();
-        (await import("./venuepanel.js")).startPlanUpload(f);
-        return "";
-      } }),
-      h("p.muted", "Then click two points whose real distance you know, and trace the walls over it."));
+  const shape = async (key) => {
+    const b = board.size() || (had ? boxOf(had) : null), w = b ? b.x1 - b.x0 : 16, d = b ? b.z1 - b.z0 : 20;
+    const r = await act("venue_preview", { spec: { shape: key, width: w, depth: d, height: room.height, layout: false } });
+    if (!r.ok) { toast(r.error || "Couldn't draw it", "bad"); return; }
+    // (where the room stands now, so what is in it stays inside)
+    const to = r.preview.room.outline, a = boxOf(to), o = had ? boxOf(had) : a;
+    const dx = (o.x0 + o.x1) / 2 - (a.x0 + a.x1) / 2, dz = o.z0 - a.z0;
+    room.name = "";
+    board.setWalls(to.map(([x, z]) => [x + dx, z + dz]));
+    changed();
+  };
+  const makeIt = async () => {
+    if (!board.ok()) return;
+    let plan = board.plan;
+    if (plan && !plan.id) {
+      try { plan = { ...plan, id: (await post("/api/console/underlay", { data: plan.src })).id }; } catch (e) { toast(e.message, "bad"); return; }
+    }
+    if (plan) plan = { id: plan.id, x: plan.x, z: plan.z, width: plan.width, aspect: plan.aspect, rot: plan.rot || 0, opacity: plan.opacity, show: true };
+    done(room.inside === "keep" ? await run("venue_room", { outline: board.walls, height: room.height, plan }, { toast: true })
+      : await run("venue_build", { spec: spec(), plan }, { toast: true }));
+  };
+  // ------------------------------------------------------ the floor plan
+  const planFrom = async (f) => {
+    let got;
+    planKey.textContent = "Reading the plan…";
+    try { got = await (await import("./venuepanel.js")).fileToImage(f); } catch (e) { toast(`Couldn't read that file: ${e.message || e}`, "bad"); paintSide(); return; }
+    const c = got.canvas, width = got.metres || 20;
+    // (black on white: turned dark for the board; a drawing that is dark already stays)
+    const tiny = h("canvas", { width: 16, height: 16 }), g = tiny.getContext("2d");
+    g.drawImage(c, 0, 0, 16, 16);
+    const dark = g.getImageData(0, 0, 16, 16).data.reduce((a, v, i) => a + (i % 4 < 3 ? v : 0), 0) / 768 < 120;
+    const plan = { dark, src: c.toDataURL(got.type, 0.9), width, aspect: c.width / c.height, x: 0, z: width / (c.width / c.height) / 2, opacity: 0.65 };
+    board.setPlan(plan, { ask: !got.metres });
+    if (got.metres && got.outline) { board.setWalls(got.outline.map(([x, z]) => [x + plan.x, z + plan.z])); toast("The walls are the ones in the drawing", "ok"); } else if (got.metres) board.drawNew();
+    changed();
+  };
+  const planFile = h("input", { type: "file", accept: ".png,.jpg,.jpeg,.webp,.gif,.svg,.pdf,.dxf,.dwg", hidden: true, onchange: () => { if (planFile.files[0]) planFrom(planFile.files[0]); planFile.value = ""; } });
+  const planKey = h("span");
+
+  // --------------------------------------------------------------- draw it
+  const drawSide = () => {
+    const num = (label, value, min, go, step = 0.1) => { const [f, i] = numField(label, value, { min, step }); i.addEventListener("change", () => { const v = +i.value; if (v >= min) go(v); else paintSide(); }); return [f, i]; };
+    const across = () => { const b = board.size(); return b ? [b.x1 - b.x0, b.z1 - b.z0].map((v) => Math.round(v * 100) / 100) : ["", ""]; };
+    const [wF, w] = num("Wide (m)", "", 1, (v) => { board.resize(v, across()[1]); room.name = ""; changed(); });
+    const [dF, d] = num("Deep (m)", "", 1, (v) => { board.resize(across()[0], v); room.name = ""; changed(); });
+    const [hF, ht] = num("High (m)", room.height, 2.2, (v) => { room.height = v; changed(); });
+    const cards = h("div.shape-cards", ...SHAPES.map(([key, label]) => h("button.shape-card", { type: "button", dataset: { shape: key }, onclick: () => shape(key),
+      html: `<svg viewBox="0 0 40 40"><polygon points="${THUMB[key]}"/></svg><span>${label}</span>` })),
+    h("button.shape-card.own", { type: "button", dataset: { shape: "own" }, onclick: () => { board.drawNew(); changed(); },
+      html: '<svg viewBox="0 0 40 40"><path d="M7 31V9h20v9"/><circle cx="7" cy="31" r="2.6"/><circle cx="7" cy="9" r="2.6"/><circle cx="27" cy="9" r="2.6"/><circle cx="27" cy="18" r="2.6"/><path class="to" d="M27 21v10H10"/></svg><span>Corner by corner</span>' }));
+    const inside = h("div.room-choice"), note = h("p.muted.small"), kind = h("select.select", { "aria-label": "Kind of room", onchange: () => { room.kind = kind.value; changed(); } }, ...KINDS.map(([v, l]) => h("option", { value: v }, l)));
+    kind.value = room.kind;
+    const planBox = h("div.room-plankeys");
+    paintSide = () => {
+      const [a, b] = across();
+      for (const [i, v] of [[w, a], [d, b], [ht, room.height]]) if (document.activeElement !== i) i.value = v;
+      w.disabled = d.disabled = a === "";
+      inside.replaceChildren(...[holds ? ["keep", "Keep what is in it", "stage, trusses, furniture and lights"] : null, room.said ? ["said", "What you described", "from your words"] : null,
+        ["layout", "Fill it for me", "stage, dance floor, bar and trusses"], holds ? null : ["keep", "Leave it empty", "only the walls"]].filter(Boolean).map(([key, label, sub]) =>
+        h("button", { type: "button", role: "radio", "aria-checked": String(room.inside === key), onclick: () => { room.inside = key; changed(); } }, h("b", label), h("small", sub))));
+      kind.parentNode.hidden = room.inside !== "layout";
+      note.textContent = room.inside === "keep" ? (holds ? "Anything left outside the new walls is moved in, with the lights on it." : "")
+        : holds ? `What is in the room now is replaced.${lights ? ` Your ${count(lights, "light")} move onto the new trusses.` : ""}` : "";
+      note.hidden = !note.textContent;
+      const p = board.plan;
+      planKey.textContent = p ? "Another plan…" : "Put a floor plan under it…";
+      planBox.replaceChildren(h("button.btn", { type: "button", title: "A picture, a PDF or a CAD drawing (DXF). You can drop it on the board too.", onclick: () => planFile.click() }, icon("upload"), planKey),
+        ...(p ? [h("label.room-fade", h("span", "Strength"), h("input", { type: "range", min: 10, max: 100, value: Math.round(p.opacity * 100), oninput: (e) => board.fade(e.target.value / 100) })),
+          h("div.room-planrow", h("button.btn.small", { type: "button", onclick: () => board.planSize() }, "Set its size"), h("button.btn.small", { type: "button", onclick: () => { board.drawNew(); changed(); } }, "Trace the walls"),
+            h("button.btn.small", { type: "button", onclick: () => { board.setPlan(null); changed(); } }, "Take it away"))] : []));
+    };
+    side.replaceChildren(
+      h("section", h("h3", "Start from"), cards),
+      h("section", h("h3", "Size"), h("div.room-nums", wF, dF, hF)),
+      h("section", h("h3", "What stands in it"), inside, h("label.field", h("span", "Kind of room"), kind), note),
+      h("section", h("h3", "Floor plan"), planBox, planFile));
+    paintSide();
   };
 
-  const PANES = [["template", "Ready-made", templatePane], ["shape", "Shape and size", shapePane], ["describe", "Describe it", describePane],
-    ["draw", "Draw it", drawPane], ["plan", "Floor plan", planPane]];
+  // ------------------------------------------------------------ describe it
+  let words = "", heard = null;
+  const describeSide = () => {
+    const ai = !!(state.status && state.status.llm_configured);
+    const text = h("textarea.room-words", { rows: 4, placeholder: EXAMPLES[0], oninput: () => { words = text.value; } });
+    text.value = words;
+    const out = h("div.room-read"), go = h("button.btn", { type: "button", onclick: () => read() }, "Draw it from this");
+    const tell = () => out.replaceChildren(...(heard ? [h("p.small", h("b", heard.by === "ai" ? "The AI read: " : "Read: "), (heard.understood || []).join(" · ") || "nothing I know yet"),
+      (heard.unsure || []).length ? h("p.muted.small", `Guessed: ${heard.unsure.join(", ")}. Add them to the words, or change them on the board.`) : null,
+      heard.note ? h("p.muted.small", heard.note) : null].filter(Boolean) : []));
+    const read = async () => {
+      if (!text.value.trim()) text.value = words = text.placeholder;
+      go.disabled = true;
+      out.replaceChildren(h("p.muted.small", ai ? "Asking the AI…" : "Reading…"));
+      try {
+        const d = await post("/api/console/room", { text: text.value.trim(), apply: false }), res = d.result || d;
+        if (!res.ok || !res.spec) throw new Error(res.error || "Nothing in it that makes a room");
+        const p = await act("venue_preview", { spec: res.spec });
+        if (!p.ok) throw new Error(p.error || "That room can't be made");
+        heard = res;
+        Object.assign(room, { said: res.spec, inside: "said", height: res.spec.height, name: p.preview.name });
+        board.setPlan(null);
+        board.setWalls(p.preview.room.outline);
+        board.setThings(p.preview, []);
+        changed();
+        tell();
+      } catch (e) { out.replaceChildren(h("p.out-bad", e.message)); }
+      go.disabled = false;
+    };
+    paintSide = () => {};
+    side.replaceChildren(
+      h("section", h("h3", "What it is like"), text, h("p.muted.small", "Its size and shape, the ceiling, where the DJ, the bar and the stage are."), h("div", go), out),
+      h("section", h("h3", "Or start from one of these"), h("div.room-says", ...EXAMPLES.map((e) => h("button", { type: "button", onclick: () => { text.value = words = e; read(); } }, e)))));
+    tell();
+  };
+
+  const TABS = [["template", "Ready-made"], ["draw", "Draw it"], ["describe", "Describe it"]];
+  const split = h("div.room-split", side, board.el);
+  let first = true;
   const show = (key) => {
     tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === key));
-    pane.replaceChildren(PANES.find((p) => p[0] === key)[2]());
+    if (key === "template") { paintSide = () => {}; pane.replaceChildren(templatePane()); return; }
+    if (split.parentNode !== pane) pane.replaceChildren(split);
+    make = act1("Make this room", makeIt, !board.ok());
+    if (key === "draw") drawSide(); else describeSide();
+    if (first) {
+      first = false;
+      if (now.underlay && now.underlay.id && now.underlay.show !== false) import("./stagepanel.js").then((m) => m.loadUnderlay(now.underlay.id)).then((b) => { board.setPlan({ ...now.underlay, src: URL.createObjectURL(b) }); paintSide(); }).catch(() => {});
+      if (had) { board.setWalls(had, { remember: false }); changed(); } else shape("rectangle");
+    }
   };
-  tabs.append(...PANES.map(([k, label]) => h("button", { type: "button", dataset: { k }, onclick: () => show(k) }, label)));
-  close = sheet({ title: "Make the room", body: h("div.room-dlg", tabs, pane),
+  tabs.append(...TABS.map(([k, label]) => h("button", { type: "button", dataset: { k }, onclick: () => show(k) }, label)));
+  close = modal({ title: "Make the room", body: h("div.room-dlg", tabs, pane),
     foot: [h("button.btn", { type: "button", onclick: () => close() }, "Cancel"), lit], wide: true });
   show(start);
   return close;

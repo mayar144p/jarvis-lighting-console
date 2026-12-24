@@ -287,9 +287,31 @@ def _model_file() -> Path | None:
     return pick or (max(files, key=lambda f: f.stat().st_size) if files else None)
 
 
+# how much it holds at once, in tokens: the first that the graphics card has
+# the memory for (the Copilot's instructions and a job's steps want the big one)
+SIZES = (16384, 8192)
+_size = SIZES[0]
+
+
+def room() -> int:
+    """How much the running AI holds at once, in tokens."""
+    return _size
+
+
 def start(wait_s: float = 180.0) -> bool:
     """Start the desk's AI if it can be (a runtime and a model); True once it
-    answers.  The first start loads the model: it can take a minute."""
+    answers.  The first start loads the model: it can take a minute.  One that
+    gives up while it loads (no memory for it) is started again smaller."""
+    global _size
+    for _size in SIZES:
+        ok = _start(_size, wait_s)
+        if ok is not None:
+            return ok
+    return False
+
+
+def _start(size: int, wait_s: float) -> bool | None:
+    """True: it answers.  False: it can't be started.  None: it gave up by itself."""
     global _proc, _port
     with _lock:
         if url():
@@ -299,7 +321,7 @@ def start(wait_s: float = 180.0) -> bool:
             return False
         _port = _free_port()
         args = cmd + ["-m", str(model), "--host", "127.0.0.1", "--port", str(_port),
-                      "-c", "8192", "-ngl", "99", "--jinja", "--alias", model.stem]
+                      "-c", str(size), "-ngl", "99", "--jinja", "--alias", model.stem]
         if _projector(model).is_file():
             args += ["--mmproj", str(_projector(model))]       # (it sees pictures)
         flags = 0x08000000 if os.name == "nt" else 0          # CREATE_NO_WINDOW
@@ -308,8 +330,11 @@ def start(wait_s: float = 180.0) -> bool:
         touch()
     t_end = time.monotonic() + wait_s
     while time.monotonic() < t_end:
-        if _proc.poll() is not None:
-            return False
+        proc = _proc
+        if proc is None:
+            return False                                       # (stopped meanwhile)
+        if proc.poll() is not None:
+            return None
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{_port}/v1/models", timeout=2) as r:
                 if r.status == 200:

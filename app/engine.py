@@ -118,7 +118,7 @@ _UNDO_WORDS = {
     "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", "import_show": "Bring in a show",
     "backup_restore": "Restore from backup", "restore_version": "An earlier version", "save_show": "Save the show", "show_new": "New show", "show_template": "A ready-made show",
     "set_limits": "Limits", "clear_limits": "Clear the limits", "mirror_pan": "Mirror the pan", "park": "Park", "unpark": "Unpark",
-    "keep_facing": "Keep facing", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
+    "keep_facing": "Keep facing", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "venue_zones": "Change the zones", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
     "align": "Line up", "distribute": "Space evenly", "mirror": "Mirror", "select_step": "Selection",
     "run_fx_named": "Start an effect", "run_gradient": "Start a colour effect", "run_matrix": "Start an effect", "run_media": "Play a video on the lights",
     "run_shape": "Start a movement", "chase_colours": "Start a colour chase", "roam": "Start a movement", "move_range": "How far it moves",
@@ -328,6 +328,12 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
     # action dispatch
     # ------------------------------------------------------------------
     # -- undo ------------------------------------------------------------
+    def _ai_public(self) -> dict:
+        """The AI's open preview, a number that changes with its chats, and its
+        requests that Undo can still take back."""
+        from app import aichats, aipreview
+        return {"preview": aipreview.public(self), "rev": aichats.rev(), "undo": [u["ai"] for u in self._undo[-40:] if u.get("ai")]}
+
     def _undo_state(self) -> dict:
         """The mutable state an undo has to be able to put back.
 
@@ -397,7 +403,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         self.palettes = {k: [dict(p) for p in v]
                          for k, v in (state.get("palettes") or {}).items()}
         self.presets = [dict(p) for p in (state.get("presets") or [])]
-        self.playbacks = _copy_playbacks(state.get("playbacks") or [])
+        self.playbacks = self._play_on(_copy_playbacks(state.get("playbacks") or []))
         self._resync_cue_fx()
         self.venue = state.get("venue") or venue_mod.empty()
         self.quick = [dict(b) for b in (state.get("quick") or [])]
@@ -436,6 +442,35 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 else:
                     head.pop(key, None)
 
+    def _play_on(self, lists: list[dict]) -> list[dict]:
+        """Undo takes back edits, never what is playing: the cue lists as they
+        were, each on the cue it is on NOW (a GO between the edit and its undo
+        used to be taken back too - the lights jumped to the cue before)."""
+        now = {pb["n"]: pb for pb in self.playbacks}
+        for pb in lists:
+            cur = now.get(pb["n"])
+            if cur is None or not cur.get("stack") or not pb.get("stack"):
+                continue                           # (the edit made or emptied this list: as it was)
+            pb["level"], pb["xfade"] = cur.get("level", 100), cur.get("xfade")
+            if isinstance(pb.get("follow"), dict):
+                pb["follow"]["at"] = (cur.get("follow") or {}).get("at")
+            same = cur.get("index", -1) == pb.get("index", -1) and bool(cur.get("active")) == bool(pb.get("active"))
+            if same:
+                continue
+            if cur.get("active"):
+                i = cur.get("index", -1)
+                num = cur["stack"][i]["n"] if 0 <= i < len(cur["stack"]) else None
+                at = next((k for k, c in enumerate(pb["stack"]) if c.get("n") == num), None)
+                if at is None:
+                    continue                       # (the edit made the cue it is on)
+                pb["index"] = at
+                for k in ("active", "fade", "target", "target_mib", "order", "at"):
+                    if k in cur:
+                        pb[k] = cur[k]
+            else:
+                pb["active"], pb["index"], pb["fade"] = False, cur.get("index", -1), None
+        return lists
+
     def _push_undo(self, label: str) -> bool:
         """Record the state as it was BEFORE an edit, for undo.
 
@@ -457,8 +492,9 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             top["at"] = now
             self._undo_label = label
             return False
+        turn = (self.__dict__.get("_careful") or {}).get(threading.get_ident())
         self._undo.append({"action": label, "state": self._undo_state(),
-                           "at": now})
+                           "at": now, **({"ai": turn.id} if turn is not None else {})})
         if len(self._undo) > UNDO_LIMIT:
             del self._undo[0]
         self._redo.clear()
@@ -500,10 +536,16 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 aiexamples.undone(entry["example"])
             except Exception:  # noqa: BLE001 - learning never stops an undo
                 pass
+        if entry.get("ai"):
+            from app import aichats
+            aichats.settle(entry["ai"], "undone")
         self._redo.append({"action": entry["action"],
                            "label": entry.get("label") or entry["action"],
-                           "state": self._undo_state(), "at": self._clock()})
+                           "state": self._undo_state(), "at": self._clock(), **({"ai": entry["ai"]} if entry.get("ai") else {})})
         self._restore_state(entry["state"])
+        if entry.get("play"):              # (what an AI request played: the master, a blackout...)
+            from app import aipreview
+            aipreview.play_back(self, *entry["play"])
         self._undo_label = (self._undo[-1].get("label")
                             or self._undo[-1]["action"]
                             if self._undo else "")
@@ -519,7 +561,10 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         entry = self._redo.pop()
         self._undo.append({"action": entry["action"],
                            "label": entry.get("label") or entry["action"],
-                           "state": self._undo_state(), "at": self._clock()})
+                           "state": self._undo_state(), "at": self._clock(), **({"ai": entry["ai"]} if entry.get("ai") else {})})
+        if entry.get("ai"):
+            from app import aichats
+            aichats.settle(entry["ai"], "kept")
         self._restore_state(entry["state"])
         self._redo_label = (self._redo[-1].get("label")
                             or self._redo[-1]["action"] if self._redo else "")
@@ -539,6 +584,11 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         out of every other handler: they all share the output thread.
         """
         name = str(action)
+        careful = self.__dict__.get("_careful")
+        if careful:                       # (an AI request at work, shown in the 3D first: app/aipreview.py)
+            guard = careful.get(threading.get_ident())
+            if guard is not None and not guard.inside:
+                return guard.act(name, params)
         if name in SELF_LOCKED_ACTIONS:
             return self._act_self_locked(name, params)
         with self.lock:
@@ -552,7 +602,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
             # one, for the same reason: an undo step that undoes nothing
             # is a press of Ctrl+Z the operator loses.
             try:
-                self._lock_check(name)
+                self._lock_check(name, params)
                 self._hold_check(name, params)
             except ValueError as exc:
                 res = self._result(name, False, str(exc))
@@ -662,7 +712,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         # feature is worse than no safety feature.
         with self.lock:
             try:
-                self._lock_check(name)
+                self._lock_check(name, params)
                 self._hold_check(name, params)
             except ValueError as exc:
                 res = self._result(name, False, str(exc))
@@ -1466,6 +1516,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                             **({"colour": g["colour"]} if g.get("colour") else {})} for g in self.groups],
                 "palettes": {k: [dict(p) for p in v]
                              for k, v in self.palettes.items()},
+                "palettes_on": self._palettes_on(),
                 "presets": [dict(p) for p in self.presets],
                 "playbacks": [self._pb_public(pb) for pb in self.playbacks],
                 "history": list(reversed(self.history[-15:])),
@@ -1473,6 +1524,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "universes": self._universe_count(),
                 "shows": self._show_names(),
                 "show_file": self.show_file,
+                "ai": self._ai_public(),
                 "venue": self.venue,
                 "venue_orient": venue_mod.orientation(self.venue),
                 "vis_source": dict(self._vis()),
@@ -1571,6 +1623,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 # entries; the feed already ships the whole playback list.
                 "palettes": {k: [dict(p) for p in v]
                              for k, v in self.palettes.items()},
+                "palettes_on": self._palettes_on(),
                 "presets": [dict(p) for p in self.presets],
                 "groups": [{"n": g["n"], "name": g["name"], "heads": list(g["heads"]),
                             **({"colour": g["colour"]} if g.get("colour") else {})} for g in self.groups],

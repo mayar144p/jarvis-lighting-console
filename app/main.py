@@ -761,31 +761,16 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/gdtf/logout":
                 return self._json(gdtf_share().logout())
             if route == "/api/fixtures/from_manual":
-                # A manual's DMX chart -> a DRAFT for the operator to check;
+                # A manual (its chart's words, a PDF, a photo, a link) -> a
+                # DRAFT for the operator to check, with what to look at;
                 # nothing is stored until they save it.
-                try:
-                    draft = manual.read(str(body.get("text", "")),
-                                        str(body.get("manufacturer", "")),
-                                        str(body.get("model", "")),
-                                        offline=bool(body.get("offline")))
-                except ValueError as exc:
-                    return self._json({"error": str(exc)}, 400)
-                return self._json({"draft": draft})
+                got = manual.draft(str(body.get("text") or ""), body.get("file"), str(body.get("url") or ""),
+                                   str(body.get("manufacturer") or ""), str(body.get("model") or ""),
+                                   offline=bool(body.get("offline")))
+                return self._json(got, 200 if got["ok"] else 400)
             if route == "/api/fixtures/from_manual/save":
-                try:
-                    parsed = manual.to_parsed(body.get("draft") or {})
-                except ValueError as exc:
-                    return self._json({"error": str(exc)}, 400)
-                item = parsed[0]
-                slug = re.sub(r"[^a-z0-9]+", "-", f"{item['manufacturer']} {item['model']}".lower()).strip("-")
-                done = fixtures.store_parsed(config.DB_PATH, parsed, f"manual:{slug}")
-                fixtures.invalidate_cache()
-                engine_mod._FIXTURE_CACHE.clear()
-                first = (done.get("imported") or [{}])[0]
-                fixture = fixtures.get(config.DB_PATH, int(first["fixture_id"])) \
-                    if first.get("fixture_id") else None
-                return self._json({"fixture": fixture,
-                                   "summary": f"saved {item['manufacturer']} {item['model']} to your library"})
+                done = manual.save(body.get("draft") or {})
+                return self._json(done, 200 if done["ok"] else 400)
             if route == "/api/howto":
                 # "Not this" on an answer, or clear the list of unanswered questions
                 from app import howto
@@ -1258,10 +1243,11 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("stop"):
                 # the operator's Stop: it ends at its next step
                 return self._json(assistant.stop(session))
+            if body.get("chats"):
+                return self._json(_ai_noted(assistant.chats(eng, str(body["chats"]), session, body)))
             if body.get("confirm"):
-                # the operator's tap on something the AI prepared (A13)
-                from app import aitools
-                return self._json(aitools.confirm(eng, str(body.get("confirm")), body.get("yes") is not False))
+                # the operator's tap on something the AI prepared
+                return self._json(assistant.confirm(eng, str(body.get("confirm")), body.get("yes") is not False))
             if body.get("example") is not None:
                 # the operator's verdict on a request (kept / thrown away),
                 # and the examples' counts / export for the fine-tuning kit
@@ -1277,12 +1263,24 @@ class Handler(BaseHTTPRequestHandler):
                 # undo, take back a Keep, pause learning, start again
                 from app import aiexamples, ailearn
                 op = str(body.get("op") or "")
+                said = {}
                 if op in ("keep", "drop"):
                     ailearn.decide(str(body.get("id") or ""), op == "keep")
-                elif op == "add":
-                    r = ailearn.add(str(body.get("text") or ""), True, typed=True)
-                    if not r.get("ok"):
-                        return self._json(r)
+                elif op in ("add", "change", "put_back"):
+                    # (only this show: its name is the desk's word, never the page's)
+                    if body.get("here") and not eng.show_file:
+                        return self._json({"ok": False, "error": "save the show first, so the note knows which one it is for"})
+                    where = str(eng.show_file) if body.get("here") else ""
+                    if op == "add":
+                        said = ailearn.add(str(body.get("text") or ""), True, typed=True, show=where)
+                    elif op == "change":
+                        said = ailearn.change(str(body.get("id") or ""), body.get("text"), where if "here" in body else None)
+                    else:
+                        said = ailearn.put_back(body.get("note") or {})
+                    if not said.get("ok"):
+                        return self._json(said)
+                elif op in ("only_new", "both"):
+                    ailearn.settle_like(str(body.get("id") or ""), op == "only_new")
                 elif op == "forget_habit":
                     ailearn.dismiss_habit(str(body.get("id") or ""))
                 elif op == "forget_undo":
@@ -1296,7 +1294,7 @@ class Handler(BaseHTTPRequestHandler):
                 st = ailearn.state()
                 lr = showkit.learning(eng)
                 return self._json({
-                    "ok": True, "paused": st["paused"],
+                    "ok": True, "paused": st["paused"], "show": str(eng.show_file or ""), "said": said,
                     "notes": [n for n in st["notes"] if n["status"] == "kept"],
                     "pending": [n for n in st["notes"] if n["status"] == "pending"],
                     "habits": lr["habits"], "one_off": lr["one_off"][:20],
@@ -1315,9 +1313,8 @@ class Handler(BaseHTTPRequestHandler):
                 if what == "stop":
                     return self._json({"ok": True, "operator": ai_operator.stop(eng, "you took over")})
                 return self._json({"ok": True, "operator": ai_operator.status(eng)})
-            if not llm.available():
-                return self._json({"ok": False, "no_key": True,
-                                   "error": "no AI yet - add a key or the offline AI in Settings -> AI (the offline copilot still works)"})
+            if body.get("live_voice") and not llm.available():
+                return self._json({"ok": False, "no_key": True, "error": "talking out loud needs an AI: Settings -> AI"})
             if body.get("live_voice"):
                 # a pass for one live talk with the copilot (the key stays here)
                 try:
@@ -1337,7 +1334,8 @@ class Handler(BaseHTTPRequestHandler):
                                                                   light=body.get("light"))))
             return self._json(_ai_noted(assistant.run_turn(eng, str(body.get("message") or ""), session,
                                                  image=body.get("image"), preview=body.get("preview") is not False,
-                                                 can_see=bool(body.get("can_see")), screen=body.get("screen"))))
+                                                 can_see=bool(body.get("can_see")), screen=body.get("screen"),
+                                                 view=bool(body.get("view")), file=body.get("file") if isinstance(body.get("file"), dict) else None)))
         if route == "/api/console/media_frame":
             # A video playing in a browser, ~25 frames a second, shrunk to
             # at most 96 x 96: not an action, the engine keeps the latest.
@@ -1369,18 +1367,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"result": {"ok": True, **info}})
             result = eng.act("venue_build", spec=spec, keep_mounts=bool(body.get("keep_mounts")))
             result.update(info)
-            return self._console_result(eng, result)
-        if route == "/api/console/generate":
-            # Brief -> 2-3 concepts; the engine is only touched when the
-            # operator confirms via /api/console/import_show.  Designing is
-            # the AI's (the desk's templates alone gave the same few looks)
-            if not llm.available():
-                return self._json({"error": "Designing concepts needs the AI: choose it in the list at the top "
-                                            "of the Copilot (Settings -> AI)"}, 400)
-            result = console_ai.generate(
-                str(body.get("prompt", "")),
-                variant=int(body.get("variant", 0) or 0),
-                offline=False, eng=eng)
             return self._console_result(eng, result)
 
     def _stream(self) -> None:
@@ -1864,6 +1850,13 @@ def main() -> None:
         dmxin.start_from_config(config)
     midi.start_from_config(engine_mod.ENGINE, config)
     engine_mod.ENGINE.ensure_venue("club")      # a fresh desk opens in a club
+    # the desktop app starts Haze again after it stopped by itself: what
+    # played, plays on (app/engine_standby.py)
+    try:
+        if engine_mod.ENGINE.running_start(os.environ.get("HAZE_AGAIN", "")):
+            print("* carried on where Haze stopped")
+    except Exception as exc:                # noqa: BLE001 - never block boot
+        print(f"* couldn't carry on: {exc}")
     # the installer's "Include the offline AI" tick: the model downloads now,
     # in the background (Settings -> AI shows its progress)
     try:

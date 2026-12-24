@@ -182,11 +182,14 @@ console.log("Faders");
   check("moving a group's fader sets that group's master at the desk", Object.values(g2).includes(40) && JSON.stringify(g) !== JSON.stringify(g2), JSON.stringify(g2));
   check("no sideways scroll on the Faders tab", !(await pf.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
   // hidden on this phone from the ⋯ menu, and still hidden after a reload
+  await pf.setViewportSize({ width: 390, height: 844 }); await sleep(400);
   await pf.locator("#rm-more").click(); await sleep(300);
   await pf.locator(".rm-menu .rm-tabtoggle", { hasText: "Faders" }).click(); await sleep(400);
   const before = ((await lite()).quick_active || []).length;
-  // (a tile clear of the menu, which opens at the top right)
-  const tileUnder = await pf.locator("#rm-grid .rm-btn").first().boundingBox();
+  // (a tile clear of the menu, which comes up from the bottom)
+  const tileUnder = await pf.locator("#rm-grid .rm-btn").first().boundingBox(), menuBox = await pf.locator(".rm-menu").boundingBox();
+  check("the ⋯ menu comes up from the bottom, in reach of a thumb, whole on the screen",
+    menuBox.y > 0 && Math.abs(menuBox.y + menuBox.height - pf.viewportSize().height) < 2 && tileUnder.y + tileUnder.height / 2 < menuBox.y, JSON.stringify([tileUnder, menuBox]));
   await pf.mouse.click(tileUnder.x + tileUnder.width / 2, tileUnder.y + tileUnder.height / 2); await sleep(500);
   check("a tap outside the ⋯ menu closes it without pressing the button under it",
     await pf.locator(".rm-menu").count() === 0 && ((await lite()).quick_active || []).length === before);
@@ -486,6 +489,124 @@ console.log("Matching the lights to the real room from the phone");
     check(`${name}: ...ended on the desk, the phone is back at its buttons`, (await mp.locator(".rm-mr").count()) === 0 && (await mp.locator(".rm-btn").count()) > 0 && !errs.length, errs.join(" | "));
     await mctx.close();
   }
+}
+// With real fingers (the browser's own touches, not made-up events): a swipe
+// or a scroll never plays the button it starts on, a held button stays held
+// however the finger slides, and GO plays once.
+console.log("Played with a thumb");
+{
+  await act("quick_release_all"); await act("blackout", { state: false });
+  const cue = async (name, colour) => { await act("clear_programmer"); await act("select_heads", { heads: [1, 2, 3, 4] }); await act("set_intensity", { level: 100 }); await act("set_colour", { hex: colour }); await act("record_cue", { playback: 1, name, fade: 0 }); };
+  for (const [name, colour] of [["Doors", "#0040ff"], ["First song", "#ff8000"], ["Chorus", "#ff0080"], ["Encore", "#ffffff"]]) await cue(name, colour);
+  await act("clear_programmer"); await act("clear_selection"); await act("playback_release", { playback: 1 });
+  const tctx = await browser.newContext(dev(390, 844));
+  const tp = await tctx.newPage();
+  await tp.addInitScript(() => { try { localStorage.setItem("haze.remote.autofull", "0"); } catch (e) { /* fine */ } });   // (the tip: never seen)
+  const errs = [], sent = [];
+  tp.on("pageerror", (e) => errs.push(e.message));
+  tp.on("request", (r) => { if (r.url().endsWith("/api/console") && r.method() === "POST") { try { sent.push(JSON.parse(r.postData())); } catch {} } });
+  await tp.goto(BASE + "remote.html"); await sleep(2200);
+  const cdp = await tctx.newCDPSession(tp);
+  const touch = (type, ...pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y, id = 1]) => ({ x, y, id })) });
+  const mid = async (sel) => { const r = await tp.locator(sel).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const slide = async (a, b, n = 12) => { for (let i = 1; i <= n; i++) { await touch("touchMove", [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); await sleep(12); } };
+  const presses = (id, down) => sent.filter((x) => x.action === "quick_press" && x.params.id === id && !!x.params.down === down).length;
+  const isOn = async (id) => ((await lite()).quick_active || []).includes(id);
+  const pageOn = () => tp.evaluate(() => (document.querySelector("#rm-pages .rm-tab.on") || {}).dataset?.p);
+
+  const lay = await tp.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect(), v = r("#rm-views"), d = r("#rm-strip"), g = r("#rm-grid");
+    return { tabs: Math.abs(v.bottom - innerHeight) < 2, dock: Math.abs(d.bottom - v.top) < 2, room: g.height / innerHeight, over: g.bottom <= d.top + 1,
+      small: [...document.querySelectorAll("#rm-views button, #rm-strip button, .rm-tab, #rm-more, #rm-lock")].filter((e) => { const b = e.getBoundingClientRect(); return b.width < 44 || b.height < 44; }).map((e) => e.textContent) };
+  });
+  check("the tabs are at the bottom with Blackout, the master and Release all over them, nothing under 44 px", lay.tabs && lay.dock && lay.over && lay.room > 0.75 && !lay.small.length, JSON.stringify(lay));
+  check("the home-screen tip isn't on the first page: ⋯ carries a dot for it", await tp.locator("#rm-tip").count() === 0 && await tp.locator("#rm-more.new").count() === 1);
+
+  const F = '.rm-btn[data-id="q1-13"]', L = '.rm-btn[data-id="q1-14"]';
+  let at = await mid(L);
+  await touch("touchStart", at); await sleep(15); await touch("touchEnd"); await sleep(400);
+  check("a quick tap reaches the desk, once", await isOn("q1-14") && presses("q1-14", true) === 1, JSON.stringify(sent));
+  await touch("touchStart", at); await sleep(15); await touch("touchEnd"); await sleep(400);
+  check("...and the next one turns it off", !(await isOn("q1-14")));
+
+  sent.length = 0;
+  at = [330, (await mid(F))[1]];
+  const under = await tp.evaluate(([x, y]) => (document.elementFromPoint(x, y).closest(".rm-btn") || { dataset: {} }).dataset.id, at);
+  await touch("touchStart", at); await sleep(10); await slide(at, [120, at[1] + 6]);
+  const shift = await tp.evaluate(() => [...document.querySelectorAll(".rm-page")].map((e) => Math.round(new DOMMatrix(getComputedStyle(e).transform).m41)));
+  await touch("touchEnd"); await sleep(700);
+  check("a swipe that starts on a button turns the page, following the finger, and plays nothing",
+    !!under && await pageOn() === "2" && shift.some((x) => x < -100) && !sent.some((x) => x.action === "quick_press"), JSON.stringify([under, shift, await pageOn(), sent]));
+  await touch("touchStart", [100, 500]); await sleep(10); await slide([100, 500], [320, 505]); await touch("touchEnd"); await sleep(700);
+  check("...and back again", await pageOn() === "1");
+
+  sent.length = 0;
+  at = await mid(F);
+  await touch("touchStart", at); await sleep(250); await slide(at, [at[0] + 160, at[1] + 180]); await sleep(300);
+  check("a held button stays held however far the finger slides", await isOn("q1-13") && await pageOn() === "1" && presses("q1-13", true) === 1 && presses("q1-13", false) === 0, JSON.stringify(sent));
+  const l2 = await mid(L), far = [at[0] + 160, at[1] + 180];
+  await touch("touchStart", [...far, 1], [...l2, 2]); await sleep(60); await touch("touchEnd", [...l2, 2]); await sleep(400);
+  check("...a second finger plays another button meanwhile", await isOn("q1-13") && await isOn("q1-14"), JSON.stringify((await lite()).quick_active));
+  await touch("touchEnd"); await sleep(400);
+  check("...and lifting lets go of it, once", !(await isOn("q1-13")) && presses("q1-13", false) === 1, JSON.stringify(sent));
+  await touch("touchStart", at); await sleep(200); await touch("touchCancel"); await sleep(400);
+  check("a touch the phone takes away lets go too", presses("q1-13", true) === 2 && !(await isOn("q1-13")));
+  sent.length = 0;
+  for (let i = 0; i < 12; i++) { await touch("touchStart", at); await sleep(12); await touch("touchEnd"); await sleep(18); }
+  await sleep(600);
+  check("twelve fast taps: twelve presses, twelve lets-go, nothing stuck", presses("q1-13", true) === 12 && presses("q1-13", false) === 12 && !(await isOn("q1-13")), JSON.stringify([presses("q1-13", true), presses("q1-13", false)]));
+  await act("quick_release_all");
+
+  // the picture of the rig folds away, and stays so
+  await tp.locator("#rm-show").tap(); await sleep(400);
+  const folded = await tp.locator("#rm-rig").isHidden();
+  await tp.reload(); await sleep(2000);
+  check("a tap on the show's name folds the live picture away, remembered", folded && await tp.locator("#rm-rig").isHidden());
+  await tp.locator("#rm-show").tap(); await sleep(500);
+  check("...and brings it back, drawn", await tp.evaluate(() => { const c = document.querySelector("#rm-rig canvas"); return c.width > 300 && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v) => v > 0); }));
+
+  // cues: one list leads, one GO
+  await tp.locator("#rm-views .rm-view", { hasText: "Cues" }).tap(); await sleep(700);
+  sent.length = 0;
+  const go = await tp.locator(".rm-go").boundingBox();
+  check("one big GO within reach of the thumb, with what it brings on it", await tp.locator(".rm-go").count() === 1 && go.width > 240 && go.height >= 90 && go.y > 844 * 0.6 && /Doors/.test(await tp.locator(".rm-go").innerText()), JSON.stringify(go));
+  await tp.locator(".rm-go").tap(); await sleep(500);
+  const pb = async () => (await lite()).playbacks.find((x) => x.n === 1) || {};
+  check("GO plays the first cue, once", (await pb()).active && (await pb()).index === 0 && sent.filter((x) => x.action === "cue_go").length === 1, JSON.stringify(sent));
+  await tp.locator(".rm-cue", { hasText: "Encore" }).tap(); await sleep(300);
+  check("a tap on a cue in the list only sets it up: nothing plays", (await pb()).index === 0 && /Encore/.test(await tp.locator(".rm-go").innerText()));
+  await tp.locator(".rm-go").tap(); await sleep(500);
+  check("...and GO then plays it", (await pb()).index === 3, JSON.stringify(await pb()));
+  await tp.locator(".rm-gosmall button", { hasText: "Back" }).tap(); await sleep(400);
+  check("Back goes back", (await pb()).index === 2, JSON.stringify(await pb()));
+  await tp.locator(".rm-gosmall button", { hasText: "Release" }).tap(); await sleep(500);
+  check("Release lets go of the list", !(await pb()).active);
+
+  // a fader is moved, not jumped to
+  await tp.locator("#rm-views .rm-view", { hasText: "Faders" }).tap(); await sleep(600);
+  const val = () => tp.locator('.rm-fader[data-key^="g"] input').first().evaluate((e) => +e.value);
+  const f = await tp.locator('.rm-fader[data-key^="g"]').first().boundingBox(), fx = f.x + f.width / 2;
+  await touch("touchStart", [fx, f.y + f.height * 0.7]); await sleep(150); await touch("touchEnd"); await sleep(500);
+  const stay = await val();
+  await touch("touchStart", [fx, f.y + 100]); await slide([fx, f.y + 100], [fx, f.y + 260]); await touch("touchEnd"); await sleep(400);
+  const low = await val();
+  await touch("touchStart", [fx, f.y + 200]); await slide([fx, f.y + 200], [fx, f.y + 206], 3); await slide([fx, f.y + 206], [fx + 150, f.y + 206], 6); await slide([fx + 150, f.y + 206], [fx + 150, f.y + 246]); await touch("touchEnd"); await sleep(500);
+  const fine = low - await val();
+  await touch("touchStart", [fx, f.y + 200]); await sleep(40); await touch("touchEnd"); await sleep(80); await touch("touchStart", [fx, f.y + 200]); await sleep(40); await touch("touchEnd"); await sleep(500);
+  check("a fader isn't moved by a mere touch, goes along with the finger, finer when it slides off sideways, and two taps bring 100%",
+    stay === 100 && low < 80 && low > 20 && fine >= 1 && fine < 8 && await val() === 100, JSON.stringify([stay, low, fine, await val()]));
+  check("...the desk has it", Object.values((await lite()).group_masters || {}).every((v) => v === 100 || v === 40), JSON.stringify((await lite()).group_masters));
+
+  check("no page errors", !errs.length, errs.join(" | "));
+  await tctx.close();
+
+  const wide = await browser.newContext(dev(1180, 820));
+  const wp = await wide.newPage();
+  await wp.addInitScript(() => { try { localStorage.setItem("haze.remote.tip", "1"); localStorage.setItem("haze.remote.autofull", "0"); } catch (e) { /* fine */ } });
+  await wp.goto(BASE + "remote.html"); await sleep(2000);
+  const both = await wp.evaluate(() => { const g = document.querySelector("#rm-grid").getBoundingClientRect(), c = document.querySelector("#rm-side .rm-go"); return { go: !!c && c.getBoundingClientRect().left >= g.right - 1, tiles: document.querySelectorAll("#rm-grid .rm-btn").length, tab: [...document.querySelectorAll(".rm-view")].map((e) => e.textContent) }; });
+  check("a big tablet shows the cues beside the buttons", both.go && both.tiles >= 3 && !both.tab.includes("Cues"), JSON.stringify(both));
+  await wide.close();
 }
 await browser.close();
 

@@ -908,6 +908,12 @@ def test_limits_and_lock(tmp: Path) -> None:
               "hunter2" not in e._lock_hash
               and len(e._lock_hash) == 64, str(getattr(e, "_lock_hash", ""))[:20])
         e.act("set_lock", state="locked")
+        for want in ("design", "operate"):
+            r = e.act("set_lock", state=want)
+            check(f"a command straight to the engine doesn't get past the password either (to {want})",
+                  not r.get("ok") and "password" in r["error"] and e.lock_state == "locked", r.get("error"))
+        r = e.act("set_lock", state="locked", password="mine")
+        check("...and nobody puts a password of their own on it", not r.get("ok") and not e.act("unlock", password="mine").get("ok"), r.get("error"))
         r = e.act("unlock", password="wrong")
         check("the wrong password is refused", not r.get("ok")
               and "wrong password" in r["error"], r.get("error"))

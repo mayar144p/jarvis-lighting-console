@@ -48,7 +48,7 @@ def main() -> None:
 
     rows = load(args.data)
     if len(rows) < 50:
-        raise SystemExit(f"only {len(rows)} usable examples - keep using the copilot (Keep / 👍) until there are a few hundred")
+        raise SystemExit(f"only {len(rows)} usable examples - keep using the Copilot (Keep, or Keep as an example) until there are a few hundred")
     random.seed(7)
     random.shuffle(rows)
     hold = max(5, len(rows) // 20)                 # a few kept back to see it learning, not memorising

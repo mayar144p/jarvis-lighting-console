@@ -72,14 +72,14 @@ class RoamMixin:
         v = venue_mod.normalise(getattr(_ZONES_TL, "venue", None) or self.venue)
         all_z = v.get("zones") or []
         if not all_z:
-            raise ValueError("draw a zone first (a dance floor, a DJ booth...) on the Room page (Arrange the room → Draw)")
+            raise ValueError("draw a zone first (a dance floor, a DJ booth...) on the Room page (Zones…)")
         want = zones if isinstance(zones, list) else [zones] if zones else ["dancefloor"]
         out = []
         for w in want:
             w = str(w).lower().replace(" ", "")
             alias = {"dancefloor": "dancefloor", "floor": "dancefloor", "dj": "dj", "djbooth": "dj", "booth": "dj",
                      "stage": "dj", "bar": "bar", "audience": "standing", "crowd": "standing"}.get(w, w)
-            hit = [z for z in all_z if z["id"].lower() == w or z["kind"] == alias
+            hit = [z for z in all_z if z["id"].lower() == w or z["kind"] in (alias, w)
                    or str(z.get("name") or "").lower().replace(" ", "") == w]
             if not hit and alias in ("standing", "seating"):
                 # "the crowd": where the people are - standing, seating or the dance floor

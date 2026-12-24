@@ -281,8 +281,19 @@
 .man section > h3 i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--text-2); font-size: var(--t-s); font-style: normal; }
 .man-in { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; margin-bottom: 10px; }
 .man-in textarea { width: 100%; }
+.man-review, .man .man-editor { display: grid; gap: 16px; }
+.man section > .form-grid { margin-bottom: 16px; }
+.man .chan-table { table-layout: fixed; }
+.man .chan-table th:nth-child(1) { width: 40px; }
+.man .chan-table th:nth-child(3) { width: 220px; }
+.man .chan-table th:nth-child(4) { width: 38%; }
+.man .chan-table th:nth-child(5) { width: calc(120px * var(--ctl)); }
+.man .chan-table select.select { max-width: none; }
+.man .chan-table td.mono { padding-top: 12px; color: var(--text-3); }
+.man .chan-table textarea { display: block; width: 100%; min-height: 0; padding: 6px 10px; line-height: 1.35; field-sizing: content; }
 /* a fixture built by hand: what it is on the left, its channels beside it */
 .build { display: grid; grid-template-columns: calc(270px * var(--ctl)) minmax(0, 1fr); gap: 28px; align-items: start; }
+.build > .ai-doubts { grid-column: 1 / -1; }
 .build-what, .build-chans { display: grid; gap: 14px; min-width: 0; }
 .kind-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .kind-tiles button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px 7px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text-2); font-size: var(--t-xs); }
@@ -488,15 +499,6 @@
 .ww-side.left { grid-area: 2 / 1; padding: 0 6px; writing-mode: vertical-rl; transform: rotate(180deg); }
 .ww-side.right { grid-area: 2 / 3; padding: 0 6px; writing-mode: vertical-rl; }
 .ww-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.teach { display: grid; grid-template-columns: minmax(0, 1fr) calc(360px * var(--ctl)); gap: 24px; }
-.teach-map { display: grid; align-content: start; gap: 8px; }
-.teach-map p { margin: 0; }
-.teach-plan { display: block; width: 100%; height: min(60vh, 520px); border-radius: var(--r); background: var(--well); }
-.teach-side { display: grid; align-content: start; gap: 14px; min-width: 0; }
-.teach-side .field .select { width: 100%; }
-.teach-pane { display: grid; align-content: start; gap: 10px; min-height: calc(190px * var(--ctl)); }
-.teach-pane p { margin: 0; }
-.teach-side .lineup-pad { justify-content: center; }
 
 /* ------------------------------------------------------ draw on the panels */
 .pd { display: grid; grid-template-columns: minmax(0, 1fr) calc(280px * var(--ctl)); gap: 26px; }

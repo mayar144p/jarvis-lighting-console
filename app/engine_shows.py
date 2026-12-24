@@ -201,6 +201,7 @@ class ShowMixin:
             if (self._autosave_dirty and time.monotonic() - self._autosave_at
                     >= self.AUTOSAVE_MIN_INTERVAL):
                 self._autosave()
+            self._running_save()
             while not self._writer_stop.is_set():
                 with self._writer_lock:
                     text, path = self._writer_pending, self._writer_path
@@ -403,6 +404,7 @@ class ShowMixin:
         self.quick_active = {}
         self.several_runs = {}
         self.show_file = ""
+        self._ai_over()
         self.blackout = False
         return {"summary": "a new, empty show"}
 
@@ -465,7 +467,10 @@ class ShowMixin:
                 "meta": {"master": self.master, **self._tempo_saved()},
             }
             text = json.dumps(payload, indent=2)
-            self.show_file = label
+            was, self.show_file = self.show_file, label
+        if not was:
+            from app import aichats
+            aichats.follow("", label)                   # (what was talked about before it had a name)
         self.show_dir.mkdir(parents=True, exist_ok=True)
         path = self.show_dir / f"{label}.json"
         kept = self._keep_version(path, text)
@@ -535,7 +540,7 @@ class ShowMixin:
         rows = []
         seen = set()
         by_addr = {(h["universe"], h["address"]): h for h in self.patch}
-        for d in devices or []:
+        for d in [d for d in (devices if isinstance(devices, list) else []) if isinstance(d, dict)]:
             u, a = int(d.get("universe") or 1), d.get("address")
             name = " ".join(x for x in (d.get("manufacturer"), d.get("model")) if x) or d.get("uid")
             row = {**d, "name": name}
@@ -696,6 +701,11 @@ class ShowMixin:
             raise ValueError(f"there is already a show called {taken!r}")
         return src, dst
 
+    def _ai_over(self) -> None:
+        """Another show is on the desk: the AI's open preview was of the last one."""
+        from app import aipreview
+        aipreview.forget(self)
+
     def _a_show_rename(self, name="", new="", **_):
         """Rename a saved show (its earlier versions go with it)."""
         src, dst = self._show_pair(name, new)
@@ -706,6 +716,9 @@ class ShowMixin:
             os.replace(self._versions_dir(src), self._versions_dir(dst))
         if self.show_file == src:
             self.show_file = dst
+        from app import aichats, ailearn
+        aichats.follow(src, dst)
+        ailearn.follow(src, dst)
         return {"show": dst, "summary": f"renamed {src!r} to {dst!r}"}
 
     def _a_show_copy(self, name="", new="", **_):
@@ -934,6 +947,7 @@ class ShowMixin:
             self.master = master
             self._tempo_restore(payload.get("meta") or {})
             self.show_file = label
+            self._ai_over()
             self.quick = quick
             self.quick_names = {str(k): str(v)[:16] for k, v in
                                 (payload.get("quick_names") or {}).items()} \

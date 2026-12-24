@@ -1067,6 +1067,7 @@ def _club(v, W, D, H):
     v["stage"] = {"x": 0.0, "z": 0.0, "width": sw, "depth": sd, "height": 0.8,
                   "colour": "#1f2026"}
     top = H - 0.7
+    bar = max(sd + D * 0.6, D - 1.5 - 1.6)       # the bar: room for the staff between it and the wall
     rigs = [
         _truss(v, "Upstage truss", -sw / 2, sw / 2, top - 0.3, 0.4),
         _truss(v, "Front truss", -W * 0.4, W * 0.4, top, sd + 0.6),
@@ -1079,13 +1080,13 @@ def _club(v, W, D, H):
         _obj(v, "dj_booth", "DJ booth", 0, sd * 0.5, 3.0, 1.0, 1.05, y=0.8),
         _obj(v, "speaker", "Stack SL", -sw / 2 - 0.9, sd - 0.4, 1.1, 1.0, 2.3),
         _obj(v, "speaker", "Stack SR", sw / 2 + 0.9, sd - 0.4, 1.1, 1.0, 2.3),
-        _obj(v, "bar", "Bar", 0, sd + D * 0.78, min(10.0, W * 0.6), 0.8, 1.1),
+        _obj(v, "bar", "Bar", 0, bar, min(10.0, W * 0.6), 0.8, 1.1),
         _obj(v, "mark", "DJ", 0, sd * 0.25, 0.5, 0.5, 0.02, y=0.8),
     ]
     zones = [
         _zone(v, "dj", "DJ", -sw / 2, 0, sw / 2, sd),
         _zone(v, "dancefloor", "Dance floor", -W * 0.44, sd + 0.8, W * 0.44, sd + D * 0.55, 0.7),
-        _zone(v, "bar", "Bar", -W * 0.44, sd + D * 0.62, W * 0.44, sd + D * 0.74, 0.35),
+        _zone(v, "bar", "Bar", -W * 0.44, bar - 2.2, W * 0.44, bar - 0.5, 0.35),
     ]
     return rigs, objs, zones
 
@@ -1293,9 +1294,14 @@ def _ballroom(v, W, D, H):
     rigs = [_tower(v, "Stand SL", -4.0, 3.4, 3.2, "stand"),
             _tower(v, "Stand SR", 4.0, 3.4, 3.2, "stand"),
             _truss(v, "Stage truss", -3.5, 3.5, H - 1.0, 3.2)]
-    objs = [_obj(v, "table", f"Table {i + 1}", x, z, 1.8, 1.8, 0.75)
-            for i, (x, z) in enumerate([(-6, 12), (-2, 13), (2, 13), (6, 12),
-                                        (-6, 16), (-2, 17), (2, 17), (6, 16)])]
+    # two rows of round tables, the middle ones a metre further back: as many
+    # as the room has space for, clear of its walls
+    n = max(1, min(4, int((W - 2.0) / 2.6)))
+    step = min(4.0, (W - 2.8 - 1.8) / max(1, n - 1))
+    last = D - 1.0 - 0.6 - 0.9 - 1.0
+    rows = [12.0, min(16.0, last)] if last >= 14.3 else [min(12.0, last)]
+    objs = [_obj(v, "table", f"Table {r * n + i + 1}", (i - (n - 1) / 2) * step, z + (0 < i < n - 1), 1.8, 1.8, 0.75)
+            for r, z in enumerate(rows) for i in range(n)]
     zones = [_zone(v, "dancefloor", "Dance floor", -4, 4.5, 4, 9.5, 0.5),
              _zone(v, "seating", "Tables", -W * 0.42, 10.5, W * 0.42, D - 3, 0.35)]
     return rigs, objs, zones
@@ -1373,7 +1379,18 @@ def template(name: str, width=None, depth=None, height=None) -> dict:
     v["rigging"] = [r for r in rigs if r]
     v["objects"] = [o for o in objs if o]
     v["zones"] = [z for z in zones if z]
-    return normalise(copy.deepcopy(v))
+    v = normalise(copy.deepcopy(v))
+    # the DJ's place, the bar and the VIP corners: where their furniture stands
+    from .zonefinder import suggest
+    found = [z for z in suggest({**v, "zones": []}) if z["kind"] in ("dj", "bar", "vip")]
+    for z in v["zones"]:
+        cx, cz = zone_centroid(z)
+        mine = [f for f in found if f["kind"] == z["kind"]]
+        if mine:
+            near = min(mine, key=lambda f: math.hypot(zone_centroid(f)[0] - cx, zone_centroid(f)[1] - cz))
+            z["points"] = [list(p) for p in near["points"]]
+            found.remove(near)
+    return v
 
 
 def template_list() -> list[dict]:
@@ -1422,8 +1439,10 @@ def update_item(v: dict, ident: str, changes: dict) -> tuple[dict, dict]:
     if not where:
         raise ValueError(f"no venue item {ident!r}")
     key, i = where
+    # (what a zone is for can change: a VIP corner that becomes a dance floor)
+    fixed = ("id",) if key == "zones" else ("id", "kind")
     merged = {**v[key][i], **{k: val for k, val in (changes or {}).items()
-                              if k not in ("id", "kind")}, "id": ident}
+                              if k not in fixed}, "id": ident}
     clean = {"rigging": _clean_rig, "objects": _clean_object,
              "zones": _clean_zone}[key](merged, v)
     if not clean:

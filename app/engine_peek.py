@@ -59,6 +59,7 @@ class PeekMixin:
             for k, v in list(d.items()):
                 if type(v) in (dict, list, set):
                     d[k] = copy.copy(v)
+            d["_careful"] = None                     # (nor held for an AI request's preview)
             d["matching"] = None                     # (matching the lights is the desk's, not a picture's)
             d["prog_refs"] = copy.deepcopy(d.get("prog_refs") or {})
             s.programmer = {} if bare else {n: dict(r) for n, r in self.programmer.items()}
@@ -495,6 +496,18 @@ class PeekMixin:
                 a = self._aim_span(h)
                 out[str(h["head_no"])] = [a[0] + p, a[1] + p, a[2] + t, a[3] + t]
         return out
+
+    def lights_now(self) -> list[list]:
+        """The rig as it stands - the preview, when one is open - as the rows
+        of a picture; [] with nothing lit."""
+        s = self._stand_in()
+        s.blackout, s.master = False, 100
+        now, rows = time.monotonic(), []
+        for at in (0.0, 0.15, 0.4) if s.fx else (0.0,):          # (a strobe just then in its dark part: a little later)
+            rows = s._looks(now + at)
+            if any(r["a"] > 0.02 for r in rows):
+                return [self._peek_row(r) for r in rows]
+        return []
 
     def _look_pic(self, what: dict) -> list[list]:
         s = self._stand_in(bare=True)

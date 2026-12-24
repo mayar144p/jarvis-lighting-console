@@ -511,7 +511,7 @@ export function openHelp() {
     keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
     cmd: () => h("div", h("p.small", "Type it in the box at the top: a command runs straight away."),
       h("section.help-card", rows(SYNTAX)),
-      h("p.muted.small", "Anything else, such as “slow blue wash on the movers”, goes to the Copilot. It shows what it would do before it touches a light.")),
+      h("p.muted.small", "Anything else, such as “slow blue wash on the movers”, goes to the Copilot. You see what it does in the 3D before it touches a light.")),
   };
   const tabs = h("div.seg.help-tabs");
   const pane = h("div.help-pane");

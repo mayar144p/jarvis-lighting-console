@@ -543,8 +543,8 @@ function drawStart(d) {
       d.audio ? null : way("music", "From the music", "Add the song. The desk finds its tempo and its parts, and you place cues against them.", "Add music…", () => $("#tl-audio-file").click()),
       way("cues", "From a cue list", "Every cue in a row, timed by its own fades. Then drag them where you want them.", "Use a cue list…",
         (e) => (lists.length === 1 ? lists[0].run() : menu(e.currentTarget, lists)), lists.length ? "" : "No cue list has cues yet. Record one on the Cues page first."),
-      way("spark", "With the Copilot", d.audio ? "It listens to the parts of this song and builds a show for it. You change what you like." : "Say what the show should be and it builds one. You change what you like.", "Build a show…",
-        () => import("./copilot.js").then((m) => m.openCopilot("design"))),
+      way("spark", "With the Copilot", d.audio ? "It listens to the parts of this song and builds a show for it. You change what you like." : "Say what the show should be and it builds one. You change what you like.", "Ask for a show…",
+        () => import("./copilot.js").then((m) => m.openCopilot(d.audio ? "Design a show for the song on the timeline: " : "Design me a show: "))),
     ].filter(Boolean)),
     h("p.muted.small", "Or add an empty track with + Track."));
 }

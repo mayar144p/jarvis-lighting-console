@@ -511,7 +511,8 @@ def design(eng, brief: str = "", offline: bool = False, variants: int = 1) -> di
     note = None
     # a theme, an event or a genre: what the web says about lighting it
     web = websearch.inspiration(brief) if not offline and llm.available() else ""
-    sysmsg = SYSTEM + "\n\n" + describe(a) + ("\n\n" + web if web else "")
+    from app import ailearn
+    sysmsg = "\n\n".join(x for x in (SYSTEM, describe(a), web, ailearn.told(eng)) if x)
     if not offline and llm.available() and int(variants or 1) > 1:
         designs = []
         for title, how in TAKES[:max(2, min(3, int(variants)))]:
@@ -554,6 +555,7 @@ def design(eng, brief: str = "", offline: bool = False, variants: int = 1) -> di
 CRITIC = """You are a senior lighting designer checking a junior's show design before it is
 built.  Check it against the brief, the room's rules and good design:
 - does it answer the brief (theme, colours, mood, what to avoid)?
+- does it keep every standing wish of the operator that has to do with it (if there are any above)?
 - contrast: calm parts really calmer (dimmer, slower, fewer lights) than the drops?
 - 2-3 colours per look, one leading; not a rainbow on everything;
 - strobes / flashes only on drops and the ends of builds, only over the dance floor;
@@ -839,9 +841,9 @@ def build(eng, d: dict, playback: int = 1) -> dict:
     res = eng.act_batch(calls, label="auto show")
     if not res.get("ok"):
         raise ValueError(res.get("error") or "the show could not be built")
-    return {"summary": f"built \"{d['name']}\": {summary['cues']} cues, "
-                       f"{summary['fx_clips']} effect clips, {summary['hits']} hits, "
-                       f"{summary['length']:.0f} s on the timeline", "built": summary}
+    long = int(round(summary["length"]))
+    return {"summary": f"Built \u201c{d['name']}\u201d: {summary['cues']} cues, {summary['fx_clips']} effects and "
+                       f"{summary['hits']} hits on the timeline, {long // 60}:{long % 60:02d} long", "built": summary}
 
 
 # ---------------------------------------------------------------------------
@@ -981,10 +983,10 @@ def refine_offline(d: dict, ask: str, a: dict) -> tuple[dict, str]:
     return d, f"{', '.join(did) or 'fades'} in {names}"
 
 
-def refine(eng, ask: str, offline: bool = False) -> dict:
+def refine(eng, ask: str, offline: bool = False, how: str = "") -> dict:
     """Change the show on the timeline as asked; the rest stays as it is:
     {design, changed, analysis, source}.  Nothing is built until it is
-    applied (build), like a new show."""
+    applied (build), like a new show.  `how`: the way this version goes."""
     ask = str(ask or "").strip()[:400]
     if not ask:
         raise ValueError("say what to change, e.g. \"make the second drop harder\"")
@@ -993,17 +995,18 @@ def refine(eng, ask: str, offline: bool = False) -> dict:
         raise ValueError("patch some lights first - there is nothing to design for")
     cur = (eng.timeline or {}).get("design")
     if not isinstance(cur, dict):
-        raise ValueError("there is no designed show on the timeline to change: make one first (Copilot -> Build a show)")
+        raise ValueError("there is no designed show on the timeline to change: ask the Copilot to design one first")
     cur = validate(cur, a)
     note = None
     if not offline and llm.available():
+        from app import ailearn
         try:
             raw = llm.structured(
-                [{"role": "system", "content": SYSTEM + "\n\n" + describe(a)
+                [{"role": "system", "content": "\n\n".join(x for x in (SYSTEM, describe(a), ailearn.told(eng)) if x)
                   + REFINE.format(design=json.dumps(cur, separators=(",", ":")))},
-                 {"role": "user", "content": ask}],
+                 {"role": "user", "content": ask + (f"\n\nThis version: {how}" if how else "")}],
                 "show_design", "The whole show, with only the asked-for change.",
-                REFINE_SCHEMA, temperature=0.3)
+                REFINE_SCHEMA, temperature=0.8 if how else 0.3)
             new = validate({**raw, "brief": cur.get("brief", ""), "playback": cur.get("playback")}, a)
             changed = changed_sections(cur, new)
             if not changed:
@@ -1021,3 +1024,36 @@ def refine(eng, ask: str, offline: bool = False) -> dict:
     if note:
         out["note"] = note
     return out
+
+
+# three ways to do one change (versions=3)
+WAYS = (("Just that", "do what is asked, clearly but no more than that"),
+        ("Bigger", "take the same idea much further: this part becomes a moment nobody misses"),
+        ("Another way", "reach it by other means than the obvious one: contrast with the part before, which lights "
+                        "play, movement and colour, rather than only level and strobes"))
+
+
+def versions(eng, ask: str, want: int = 3, offline: bool = False, tell=None) -> dict:
+    """One change to the show on the timeline, in one or three versions:
+    {list: [{title, design, changed, summary}], analysis, playback}.
+    Nothing is built.  `tell(text)` hears how far it is."""
+    ways = WAYS if want > 1 and not offline and llm.available() else ((WAYS[0][0], ""),)
+    rows, first, seen = [], None, set()
+    for i, (title, how) in enumerate(ways):
+        if tell and len(ways) > 1:
+            tell(f"Drawing version {i + 1} of {len(ways)}")
+        try:
+            r = refine(eng, ask, offline=offline, how=how)
+        except ValueError:
+            if rows or i + 1 < len(ways):
+                continue
+            raise
+        first = first or r
+        same = json.dumps([s for s in r["design"]["sections"] if s["name"] in r["changed"]], sort_keys=True, default=str)
+        if same in seen:                          # (two ways that came out alike are one)
+            continue
+        seen.add(same)
+        rows.append({"title": title, "design": r["design"], "changed": r["changed"], "summary": r["summary"]})
+    if not rows or first is None:
+        raise ValueError("the change couldn't be made this time - say it another way")
+    return {"list": rows, "analysis": first["analysis"], "playback": rows[0]["design"].get("playback") or 1}

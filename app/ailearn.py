@@ -9,9 +9,14 @@ Seeq's reviewable memories, the "memory poisoning" guidance):
   * What the AI only noticed waits for your OK ("Keep it?"), and a
     suggestion nobody answers is dropped after two weeks.  Only kept notes
     reach the AI.
-  * A note that says much the same as an older one replaces it instead of
-    piling up beside it (so "strobes on the drops" and "no strobes" don't
-    both stand).
+  * A note counts in every show, or only in the one it is about ("the bar
+    stays dim blue" is no rule for the wedding next week).
+  * A note that says the opposite, or the same with other numbers, replaces
+    the older one (so "strobes on the drops" and "no strobes" don't both
+    stand).  One that is merely much alike ("warm white for speeches", "warm
+    white for dinner") stays beside it: the operator is asked which counts.
+  * Every part of the desk that uses an AI is told the same words (told()):
+    the chat, the show designer, and the AI that runs the lights live.
   * Habits learnt from your edits to the AI's shows are worked out LIVE from
     the shows as they are now - never written down - so undoing an edit, or
     deleting the show, unlearns it.  A habit you don't want: Forget it, and
@@ -38,10 +43,13 @@ PENDING_DAYS = 14
 SIMILAR = 0.5                 # word overlap at which a new note replaces an old one
 _lock = threading.Lock()
 # a request in these words means the operator asked for it to be remembered
-ASKED = re.compile(r"\b(remember|from now on|always|never(?!\s*mind)|every time|in future|i (?:like|prefer|want|hate|don'?t like)|"
+ASKED = re.compile(r"\b(remember|from now on|always|never(?!\s*mind)|every time|in future|i (?:like|prefer|hate|don'?t like)|"
                    r"don'?t ever|make sure you)\b", re.I)
 # an auto-learnt line from before (it's worked out live now)
 OLD_AUTO = re.compile(r"^(Habit \(in |For the .+ show only: )")
+# words that only turn a wish round; without them and its numbers two notes that
+# are the same are about the same thing
+_TURN = frozenset("no not never always only without don't dont ever avoid less more than".split())
 _STOP = frozenset("a an the and or to of on in at for with me my it this that is are be do make set some all "
                   "please can you i want would like just them they".split())
 
@@ -71,7 +79,8 @@ def _load() -> dict:
         out["notes"].append({"id": nid, "text": str(n["text"])[:200],
                              "source": n.get("source") if n.get("source") in ("you", "ai") else "you",
                              "status": n.get("status") if n.get("status") in ("kept", "pending") else "kept",
-                             "at": float(n.get("at") or 0), **({"replaces": n["replaces"]} if n.get("replaces") else {})})
+                             "at": float(n.get("at") or 0), "show": str(n.get("show") or "")[:80],
+                             **{k: str(n[k]) for k in ("replaces", "like") if n.get(k)}})
     for k in ("dismissed_habits", "dismissed_undos"):
         out[k] = [str(x)[:300] for x in raw.get(k) or [] if x][-200:]
     # a suggestion nobody answered goes after two weeks
@@ -97,18 +106,40 @@ def _alike(a: str, b: str) -> float:
     return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
 
 
+def _same_thing(a: str, b: str) -> bool:
+    """The same wish, turned round or with other numbers: only one can count."""
+    ca, cb = ({w for w in _words(t) - _TURN if not w.isdigit()} for t in (a, b))
+    return bool(ca) and ca == cb
+
+
 # -- reading -----------------------------------------------------------------
 def state() -> dict:
     with _lock:
         return _load()
 
 
-def kept() -> list[dict]:
-    return [n for n in state()["notes"] if n["status"] == "kept"]
+def kept(show: str | None = None) -> list[dict]:
+    """The notes that count: in this show ("" = one with no name yet), those for
+    every show first; with no show given, all there are."""
+    ks = [n for n in state()["notes"] if n["status"] == "kept"]
+    return ks if show is None else [n for n in ks if not n["show"]] + [n for n in ks if n["show"] and n["show"] == show]
 
 
-def kept_texts() -> list[str]:
-    return [n["text"] for n in kept()]
+def kept_texts(show: str | None = None) -> list[str]:
+    return [n["text"] for n in kept(show)]
+
+
+def told(eng) -> str:
+    """The notes as every AI on the desk is told them, or nothing."""
+    ks = kept(str(getattr(eng, "show_file", "") or ""))
+    if not ks:
+        return ""
+    return ("THE OPERATOR'S STANDING WISHES (they said these, or said yes to them).  Follow every one that has to do "
+            "with what you make or play, without being asked again.  Only what they ask for right now goes before one; "
+            "then say in a few words that you went past it.  If two disagree, one for this show counts before one for "
+            "every show, and the later one before the earlier.\n"
+            + "\n".join(f"  {i + 1}. {n['text']}" + (" (for this show)" if n["show"] else "") for i, n in enumerate(ks))
+            + time.strftime("\n(It is now %H:%M on %A, %d %B.)"))
 
 
 def pending() -> list[dict]:
@@ -120,9 +151,11 @@ def paused() -> bool:
 
 
 # -- learning ------------------------------------------------------------------
-def add(text: str, asked: bool, typed: bool = False) -> dict:
+def add(text: str, asked: bool, typed: bool = False, show: str = "", instead: str = "") -> dict:
     """A note: kept at once when the operator asked for it, else waiting for
-    their OK.  {ok, note, status, replaces?} - or {ok: False, error}."""
+    their OK.  `show`: it counts only there.  `instead`: the id of the note it
+    takes the place of.  {ok, note, status, replaces?, like?} - or {ok: False, error}."""
+    show = str(show or "")[:80]
     text = " ".join(str(text or "").split())[:200]
     if len(text) < 4:
         return {"ok": False, "error": "say what to remember"}
@@ -130,7 +163,7 @@ def add(text: str, asked: bool, typed: bool = False) -> dict:
         d = _load()
         if d["paused"] and not typed:          # (a note the operator types in still goes in)
             return {"ok": False, "error": "learning is paused (Settings -> AI) - nothing new is remembered"}
-        same = next((n for n in d["notes"] if n["text"].lower() == text.lower()), None)
+        same = next((n for n in d["notes"] if n["text"].lower() == text.lower() and n["show"] == show), None)
         if same is not None:
             if asked and same["status"] == "pending":
                 same["status"] = "kept"          # (suggested before, now asked for: kept)
@@ -138,10 +171,15 @@ def add(text: str, asked: bool, typed: bool = False) -> dict:
                 _save(d)
                 return {"ok": True, "status": "kept", "note": text, "id": same["id"]}
             return {"ok": True, "status": "already", "note": text}
-        old = max((n for n in d["notes"] if n["status"] == "kept"), key=lambda n: _alike(n["text"], text), default=None)
-        replaces = old if old is not None and _alike(old["text"], text) >= SIMILAR else None
+        here = [n for n in d["notes"] if n["status"] == "kept" and n["show"] == show]
+        old = max(here, key=lambda n: _alike(n["text"], text), default=None)
+        replaces = next((n for n in d["notes"] if instead and n["id"] == instead), None) \
+            or next((n for n in here if _same_thing(n["text"], text)), None)
+        like = old if replaces is None and old is not None and _alike(old["text"], text) >= SIMILAR else None
         note = {"id": os.urandom(4).hex(), "text": text, "source": "you" if asked else "ai",
-                "status": "kept" if asked else "pending", "at": time.time()}
+                "status": "kept" if asked else "pending", "at": time.time(), "show": show}
+        if like is not None:
+            note["like"] = like["id"]
         if replaces is not None:
             note["replaces"] = replaces["id"]
             if asked:
@@ -152,7 +190,75 @@ def add(text: str, asked: bool, typed: bool = False) -> dict:
     out = {"ok": True, "status": note["status"], "note": text, "id": note["id"]}
     if replaces is not None:
         out["replaces"] = replaces["text"]
+        out["was"] = replaces                      # (to put it back: "keep both")
+    if like is not None:
+        out["like"] = like["text"]
+    if show:
+        out["show"] = show
     return out
+
+
+def change(nid: str, text: str | None = None, show: str | None = None) -> dict:
+    """Other words for a note, or where it counts ("" = in every show)."""
+    with _lock:
+        d = _load()
+        n = next((x for x in d["notes"] if x["id"] == str(nid)), None)
+        if n is None:
+            return {"ok": False, "error": "that note is gone"}
+        if text is not None:
+            text = " ".join(str(text).split())[:200]
+            if len(text) < 4:
+                return {"ok": False, "error": "say what to remember"}
+            n["text"], n["source"] = text, "you"
+            n.pop("like", None)
+        if show is not None:
+            n["show"] = str(show)[:80]
+        _save(d)
+    return {"ok": True}
+
+
+def settle_like(nid: str, only_new: bool) -> dict:
+    """Two notes much alike: only the newer counts, or both do."""
+    with _lock:
+        d = _load()
+        n = next((x for x in d["notes"] if x["id"] == str(nid)), None)
+        if n is None:
+            return {"ok": False, "error": "that note is gone"}
+        old = n.pop("like", None)
+        if only_new:
+            d["notes"] = [x for x in d["notes"] if x["id"] != old]
+        _save(d)
+    return {"ok": True}
+
+
+def put_back(note: dict) -> dict:
+    """Undo for Forget (and for a note that was replaced)."""
+    with _lock:
+        d = _load()
+        text = str((note or {}).get("text") or "").strip()[:200]
+        if not text or any(n["id"] == note.get("id") for n in d["notes"]):
+            return {"ok": False, "error": "that note is there"}
+        at = note.get("at")
+        n = {"id": str(note.get("id") or os.urandom(4).hex())[:16], "text": text, "source": "ai" if note.get("source") == "ai" else "you",
+             "status": "pending" if note.get("status") == "pending" else "kept", "at": float(at) if isinstance(at, (int, float)) else time.time(), "show": str(note.get("show") or "")[:80]}
+        d["notes"].append(n)
+        d["notes"].sort(key=lambda x: x["at"])
+        _trim(d)
+        _save(d)
+    return {"ok": True}
+
+
+def follow(old: str, new: str) -> None:
+    """A show has another name: its notes go with it."""
+    if not old or old == new:
+        return
+    with _lock:
+        d = _load()
+        if any(n["show"] == old for n in d["notes"]):
+            for n in d["notes"]:
+                if n["show"] == old:
+                    n["show"] = str(new)[:80]
+            _save(d)
 
 
 def _trim(d: dict) -> None:
@@ -187,9 +293,15 @@ def decide(nid: str, keep: bool) -> dict:
     return {"ok": True}
 
 
-def forget_text(number: int) -> dict:
+def numbered(number, show: str = "") -> dict | None:
+    """The note with this number, as the AI was told them in this show."""
+    ks = kept(show)
+    return ks[int(number) - 1] if str(number).isdigit() and 1 <= int(number) <= len(ks) else None
+
+
+def forget_text(number: int, show: str = "") -> dict:
     """Forget the kept note with this number (1 = the first, as the AI sees them)."""
-    ks = kept()
+    ks = kept(show)
     if not 1 <= int(number) <= len(ks):
         return {"ok": False, "error": f"there is no note {number}"}
     return decide(ks[int(number) - 1]["id"], False)

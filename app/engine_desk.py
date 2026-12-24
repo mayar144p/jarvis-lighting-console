@@ -11,6 +11,7 @@ import time
 
 from app.engine_base import _truthy
 from app.engine_support import HTP_ROLES
+from app.merge import FX_OUTPUT_ROLES
 
 
 class DeskMixin:
@@ -194,7 +195,9 @@ class DeskMixin:
                 o["level"] = o["cap"] = int(level)
             o.pop("kill", None)
             o.pop("scale", None)
-            o["set"] = {r: v for r, v in vals.items() if r not in HTP_ROLES}
+            # (whether an effect or a laser may come out stays the FX layer's: armed, fired)
+            fx = {r: v for r, v in (o.get("set") or {}).items() if r.startswith("_") or r in FX_OUTPUT_ROLES}
+            o["set"] = {**{r: v for r, v in vals.items() if r not in HTP_ROLES and r not in FX_OUTPUT_ROLES}, **fx}
 
     # -- colour matching ----------------------------------------------------
     # LEDs differ between brands: one maker's "red" is orange next to

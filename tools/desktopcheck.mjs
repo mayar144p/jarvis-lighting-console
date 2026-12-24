@@ -192,7 +192,7 @@ try { await app.close(); } catch { /* already closed */ }
 // its window, the desk starts again and answers the network, locked with the
 // code the window shows; a "phone" page that opens the address with the code
 // typed in lower case gets in; a new code signs it out; off is off
-const app2 = await _electron.launch({ executablePath: exe, args, env, timeout: 90000 });
+const app2 = await _electron.launch({ executablePath: exe, args, env: { ...env, CONSOLE_AUTOSAVE: "true" }, timeout: 90000 });
 let win2 = await app2.firstWindow({ timeout: 90000 });
 await win2.waitForSelector("#app", { timeout: 60000 });
 const shot = async (name) => { if (process.env.SHOTS) await win2.screenshot({ path: join(process.env.SHOTS, `desktop-${name}.png`) }); };
@@ -241,18 +241,28 @@ await win2.click(".oth-top input");
 await win2.locator(".modal button", { hasText: "Stop letting them in" }).click();
 await win2.waitForFunction(() => { const e = document.querySelector(".modal .oth-top input"); return e && !e.checked; }, null, { timeout: 45000 }).catch(() => {});
 check("switched off: the desk no longer answers the network", (await othersOpen()) && !(await win2.isChecked(".oth-top input")) && (await st("")) !== 401, String(await st("")));
-// the engine stops by itself (a crash in a show): Haze's own window says so and
-// nothing starts by itself; "Start it again" brings the desk back
+// the engine stops by itself (a crash in a show): it starts again by itself,
+// once; when it stops again soon after, Haze's own window asks
 if (process.platform !== "win32") {
   const mine = () => spawnSync("pgrep", ["-P", String(app2.process().pid), "-f", "app/main.py"], { encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean);
+  const kill = () => { for (const pid of mine()) process.kill(+pid, "SIGKILL"); };
+  const isBack = async () => { for (let i = 0; i < 80; i++) { if (mine().length === 1 && await win2.evaluate(() => /connected/i.test((document.querySelector("#st-feed") || {}).textContent || "")).catch(() => false)) return true; await sleep(500); } return false; };
+  const was = mine().join();
+  kill();
+  await sleep(1500);
+  check("the engine stopped: it starts again by itself, nobody has to press anything", await isBack() && mine().join() !== was, mine().join());
+  check("...and says so in a line at the top, in nobody's way", /Haze stopped at .* and started again/.test(await win2.waitForSelector('#hintbars [data-key="carried"]', { timeout: 15000 }).then((e) => e.innerText()).catch((e) => String(e)))
+    && !(await win2.evaluate(() => !!document.querySelector(".modal"))));
+  if (process.env.SHOTS) await win2.screenshot({ path: join(process.env.SHOTS, "dk-again.png") });
+  await sleep(1000);
   const seen = app2.waitForEvent("window", { timeout: 15000 }).catch(() => null);
-  for (const pid of mine()) process.kill(+pid, "SIGKILL");
+  kill();
   const box = await seen;
   const said = box ? await box.waitForSelector("button.lit", { timeout: 10000 }).then(() => box.evaluate(() => document.body.innerText)).catch((e) => String(e)) : "";
-  check("the engine stopped: Haze's own window says so, with Start it again", /Haze stopped\. The lights hold their last look\./.test(said) && /Start it again/.test(said) && /Close Haze/.test(said), said);
+  check("stopped again soon after: Haze's own window asks, with Start it again", /Haze stopped again\. The lights hold their last look\./.test(said) && /Start it again/.test(said) && /Close Haze/.test(said), said);
   if (process.env.SHOTS && box) await box.screenshot({ path: join(process.env.SHOTS, "dk-stopped.png") });
   await sleep(2500);
-  check("...and it doesn't start by itself", !mine().length, mine().join());
+  check("...and it doesn't start by itself this time", !mine().length, mine().join());
   if (box) await box.evaluate(() => document.querySelector("button.lit").click()).catch(() => {});
   let back = false;
   for (let i = 0; i < 80 && !back; i++) { back = mine().length === 1 && await win2.evaluate(() => /connected/i.test((document.querySelector("#st-feed") || {}).textContent || "")).catch(() => false); if (!back) await sleep(500); }

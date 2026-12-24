@@ -189,6 +189,8 @@ async function changeSong(x, act) {
   const ld = await run("song_load", { id: x.id }, { silentError: true });
   if (!ld.ok) { toast(ld.error || "couldn't open the song", "bad"); return; }
   const offline = !((state.status || {}).llm_configured);
+  // with an AI: in the Copilot, as three versions to pick from (it keeps the picked one in the song)
+  if (!offline) { import("./copilot.js").then((m) => m.askCopilot(`Three versions of a change to the song “${x.name}”: ${ask}`)); return; }
   const d = await post("/api/console/autoshow", { refine: ask, offline }).catch((e) => ({ error: e.message }));
   const r = d.result || d;
   if (d.error || r.error || !r.design) {

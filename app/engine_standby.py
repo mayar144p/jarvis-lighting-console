@@ -29,7 +29,8 @@ import time
 import urllib.error
 import urllib.request
 
-from app.engine_base import _truthy
+from app.engine_base import _clamp, _truthy
+from app.merge import FX_OUTPUT_ROLES
 
 POLL_S = 0.5
 TIMEOUT_S = 1.5
@@ -43,6 +44,135 @@ def _host_ok(host: str) -> str:
 
 
 class StandbyMixin:
+    def _live_now(self) -> dict:
+        """What plays this moment (with the lock held)."""
+        return {
+            "playbacks": [{"n": pb["n"], "index": pb["index"], "active": bool(pb["active"]),
+                           "level": pb.get("level", 100)} for pb in self.playbacks],
+            "master": self.master, "blackout": bool(self.blackout),
+            "programmer": {str(k): dict(v) for k, v in self.programmer.items()},
+            "timeline": {"playing": bool(self.tl["playing"]), "pos": round(self._tl_now(), 3)},
+            "buttons": sorted(k for k in self.quick_active
+                              if (next((b for b in self.quick if b["id"] == k), {}) or {}).get("mode") == "toggle"),
+            "output": bool(self.live)}
+
+    # -- carrying on after Haze stopped ----------------------------------------
+    # While a show runs, what plays is kept beside the autosave, twice a
+    # second.  A desk that is closed takes the file away; one that stopped by
+    # itself leaves it, and the desktop app starts Haze again with HAZE_AGAIN:
+    # same cue, same levels, same lock, output on.  Nothing that fires (fire,
+    # fog, lasers) ever comes back by itself: Arm FX starts off.
+    RUNNING_EVERY = 0.5
+
+    def _running_file(self):
+        return self.autosave_path.with_name("running.json") if self.autosave_path else None
+
+    def _running_save(self) -> None:
+        now = time.monotonic()
+        if not self.__dict__.get("_running_on") or now - self.__dict__.get("_running_at", 0.0) < self.RUNNING_EVERY:
+            return
+        self._running_at = now
+        with self.lock:
+            hand = [{**{k: v for k, v in f.items() if k != "t0"}, "age": round(now - float(f.get("t0") or now), 2)}
+                    for f in self._programmer_fx() if not (f.get("role") in FX_OUTPUT_ROLES)]
+            state = {"live": self._live_now(), "real": not self.dry_run, "fx": hand,
+                     "lock": self.lock_state, "lock_hash": getattr(self, "_lock_hash", "")}
+        try:
+            text = json.dumps(state)
+        except (TypeError, ValueError):
+            return
+        ages = json.dumps({**state, "fx": [{**f, "age": 0} for f in hand]})
+        if ages == self.__dict__.get("_running_was"):
+            return
+        self._running_was = ages
+        path = self._running_file()
+        try:
+            path.with_name("running.tmp").write_text(json.dumps({"at": time.time(), **json.loads(text)}), encoding="utf-8")
+            path.with_name("running.tmp").replace(path)
+        except OSError:
+            self._running_was = None
+
+    def running_start(self, again: str = "") -> bool:
+        """At the start: carry on (`again` "1", or "2": its lock alone) or
+        take an old file away; only then is what plays kept (kept earlier,
+        this desk's empty state would be written over what was playing)."""
+        try:
+            if again:
+                return self.carry_on(play=again == "1")
+            self._running_drop()
+            return False
+        finally:
+            self._running_on = self.autosave_path is not None
+
+    def _running_drop(self) -> None:
+        self._running_on = False
+        path = self._running_file()
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+    def carry_on(self, play: bool = True) -> bool:
+        """Haze stopped by itself and is running again: what played, plays
+        on (`play` False: only the lock is back, the operator does the rest).
+        True when there was something to carry on with."""
+        path = self._running_file()
+        try:
+            was = json.loads(path.read_text(encoding="utf-8"))
+            live, at = dict(was["live"]), float(was["at"])
+        except (AttributeError, OSError, ValueError, KeyError, TypeError):
+            return False
+        gone = max(0.0, time.time() - at)
+        with self.lock:
+            lock = was.get("lock")
+            if lock in self.LOCK_STATES:
+                self.lock_state, self._lock_hash = lock, str(was.get("lock_hash") or "")
+            now = self._clock()
+            if gone > 600 or not play:             # (hours later: a new evening, the lock alone)
+                return False
+            for pb in self.playbacks:              # (the cue as it stood, without its fade)
+                row = next((r for r in live.get("playbacks") or [] if r.get("n") == pb["n"]), {})
+                pb["level"] = row.get("level", pb.get("level", 100))
+                idx = int(row.get("index", -1))
+                if row.get("active") and 0 <= idx < len(pb["stack"]):
+                    self._standby_goto(pb, idx, now)
+                    if pb.get("fade"):
+                        pb["fade"] = {**pb["fade"], "dur": 0.0, "parts": {}}
+                    self._arm_follow(pb, now)
+                elif pb["active"]:
+                    self._a_playback_release(playback=pb["n"])
+            self.master = _clamp(live.get("master", self.master), 0, 100)
+            self.blackout = bool(live.get("blackout"))
+            patched = {h["head_no"] for h in self.patch}
+            for f in was.get("fx") or []:
+                if isinstance(f, dict) and set(f.get("heads") or []) & patched:
+                    self._fx_seq += 1
+                    self.fx.append({**{k: v for k, v in f.items() if k != "age"}, "id": self._fx_seq,
+                                    "t0": time.monotonic() - float(f.get("age") or 0) - gone})
+            for bid in live.get("buttons") or []:
+                try:
+                    if bid not in self.quick_active:
+                        self._a_quick_press(id=bid, down=True, immediate=True)
+                except (ValueError, KeyError, TypeError):
+                    pass
+            tl = live.get("timeline") or {}
+            if tl.get("playing"):
+                self._a_timeline_play(at=float(tl.get("pos") or 0) + gone)
+            sends = False
+            if live.get("output"):
+                try:
+                    if was.get("real"):
+                        self._a_set_dry_run(state=False, confirm=True)
+                    self._a_set_output(state=True, confirm=True)
+                    self.__dict__["_ramp_t0"] = None         # the lights held their look: no fade up from black
+                    sends = True
+                except ValueError as exc:
+                    self._log("carry_on", False, f"couldn't start the output: {exc}"[:200])
+            self.boot_notice = {
+                "id": "carried_on", "title": "Haze stopped and started again", "at": at, "away": round(gone),
+                "text": ("Same cue, same levels." if sends else "Same cue, same levels. The output was off: press Go live.")
+                        + (" Arm FX is off." if any(FX_OUTPUT_ROLES & set(h.get("map") or []) for h in self.patch) else "")}
+            self.act_rev += 1
+        return True
+
     # -- the main desk's side --------------------------------------------------
     def standby_feed(self, have: str = "") -> dict:
         """The show (when it isn't the one the backup has) and the live state."""
@@ -51,16 +181,7 @@ class StandbyMixin:
             if not cache or cache[0] != self.act_rev:
                 text = self._autosave_payload()
                 cache = self._standby_cache = (self.act_rev, hashlib.sha1(text.encode()).hexdigest()[:16], text)
-            live = {
-                "playbacks": [{"n": pb["n"], "index": pb["index"], "active": bool(pb["active"]),
-                               "level": pb.get("level", 100)} for pb in self.playbacks],
-                "master": self.master, "blackout": bool(self.blackout),
-                "programmer": {str(k): dict(v) for k, v in self.programmer.items()},
-                "timeline": {"playing": bool(self.tl["playing"]), "pos": round(self._tl_now(), 3)},
-                "buttons": sorted(k for k in self.quick_active
-                                  if (next((b for b in self.quick if b["id"] == k), {}) or {}).get("mode") == "toggle"),
-                "output": bool(self.live)}
-            out = {"show_hash": cache[1], "show_file": self.show_file or "", "live": live, "at": time.time()}
+            out = {"show_hash": cache[1], "show_file": self.show_file or "", "live": self._live_now(), "at": time.time()}
             if have != cache[1]:
                 out["show"] = json.loads(cache[2])
             return out

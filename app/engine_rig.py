@@ -339,7 +339,7 @@ class RigMixin:
         "add_heads", "remove_heads", "patch_clear", "auto_patch", "change_type",
         "set_address", "patch_from_csv", "import_scan",
         "remap_heads", "patch_list", "rename_head",
-        "set_limits", "clear_limits", "set_orient", "match_room", "match_here", "match_forget", "keep_out_here", "stay_in", "room_fit",
+        "set_limits", "clear_limits", "set_orient", "match_room", "match_here", "match_forget", "keep_out_here", "stay_in", "room_fit", "venue_zones",
         "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
         "venue_room", "venue_stage", "venue_add", "venue_set", "venue_set_move", "venue_set_apart", "venue_update", "keep_facing", "venue_rig", "venue_orient",
@@ -367,10 +367,14 @@ class RigMixin:
     LOCKED_PLAY = frozenset({"quick_page", "tempo_tap", "tempo_set", "tempo_phrase", "tempo_nudge", "tempo_sync",
                              "speed_master", "select_heads", "select_all", "select_group", "select_step", "select_split"})
 
-    def _lock_check(self, name: str) -> None:
+    def _lock_check(self, name: str, params: dict | None = None) -> None:
         """Refuse an action the current lock state forbids, saying why."""
         state = getattr(self, "lock_state", "design")
         if state == "design" or name in self.LOCK_ACTIONS:
+            return
+        # going live is playing the show: a locked desk that came back after a
+        # stop can be put on the lights again (stopping the output can't)
+        if name == "set_output" and not self.live and (params or {}).get("state") in (True, 1, "1", "true", "on", "start"):
             return
         if name in self.LOCK_PATCH and state == "locked":
             raise ValueError(
@@ -385,6 +389,7 @@ class RigMixin:
                 "Operate: the show can't be edited, only played. "
                 "To edit it: the lock at the top right -> Design.")
 
+    LOCK_LOOSE = {"design": 0, "operate": 1, "locked": 2}
     LOCK_ACTIONS = frozenset({"set_lock", "unlock", "status"})
 
     def _a_set_lock(self, state=None, password=None, **_):
@@ -401,6 +406,14 @@ class RigMixin:
             raise ValueError(
                 f"lock state must be one of {', '.join(self.LOCK_STATES)}"
                 f" - not {state!r}")
+        # A lock with a password opens only with it: neither a looser state
+        # nor a new password gets past it (each would let anybody in).
+        now = getattr(self, "lock_state", "design")
+        if now != "design" and getattr(self, "_lock_hash", "") and (
+                self.LOCK_LOOSE[want] < self.LOCK_LOOSE[now] or (password is not None and str(password).strip())):
+            got = hashlib.sha256(str(password or "").encode("utf-8")).hexdigest()
+            if not _secrets_equal(got, self._lock_hash):
+                raise ValueError("this lock has a password: unlock with it first")
         if password is not None and str(password).strip():
             self._lock_hash = hashlib.sha256(
                 str(password).encode("utf-8")).hexdigest()
@@ -431,7 +444,7 @@ class RigMixin:
                 str(password).encode("utf-8")).hexdigest()
             if not _secrets_equal(got, self._lock_hash):
                 raise ValueError("wrong password")
-        return self._a_set_lock(state=want)
+        return self._a_set_lock(state=want, password=password if getattr(self, "_lock_hash", "") else None)
 
     # ------------------------------------------------------------------
     # the venue (app/venue.py): room, stage, zones, rigging, objects
@@ -692,12 +705,15 @@ class RigMixin:
         res["summary"] = f"{roomshape.SHAPES[roomshape.normalise_shape(shape)].split(' (')[0]} room: " + res["summary"]
         return res
 
-    def _a_venue_build(self, spec=None, keep_mounts=False, **_):
+    def _a_venue_build(self, spec=None, keep_mounts=False, plan=None, **_):
         """A whole venue from a spec (see app/roomshape.py): what the room
-        is, its size and shape, and what is in it."""
+        is, its size and shape, and what is in it.  `plan`: the floor plan
+        its walls were traced from, left lying on the floor."""
         if not isinstance(spec, dict):
             raise ValueError("spec is a dict: shape, width, depth, height, dj, bar, stage, ...")
         v = roomshape.build(spec)
+        if plan:
+            v["underlay"] = venue_mod.clean_underlay(plan)
         old = venue_mod.normalise(self.venue)
         got = self._rehang(old, v)
         self._set_venue_doc(v)
@@ -1016,11 +1032,12 @@ class RigMixin:
 
     def _a_venue_room(self, width=None, depth=None, height=None, back=None,
                       ceiling=None, floor=None, wall=None, wall_colour=None,
-                      outline=None, name=None, sky=None, sky_turn=None, **_):
+                      outline=None, name=None, sky=None, sky_turn=None, plan=None, **_):
         """The room's size, shape and surfaces (`wall`: plaster, brick,
         concrete, wood, drape, metal or tiles, in `wall_colour`); `sky` over a room with no
         roof (ceiling "none"): night, city, dusk, overcast, day, or
-        "picture:upload:<id>"; `sky_turn` turns it (degrees)."""
+        "picture:upload:<id>"; `sky_turn` turns it (degrees); `plan`: the floor
+        plan its walls were traced from (as venue_underlay)."""
         v = venue_mod.normalise(self.venue)
         room = dict(v["room"])
         if sky is not None and str(sky) not in venue_mod.SKIES and not str(sky).startswith("picture:"):
@@ -1038,6 +1055,8 @@ class RigMixin:
             if val is not None:
                 room[key] = val
         v["room"] = room
+        if plan:
+            v["underlay"] = venue_mod.clean_underlay(plan)
         if name is not None:
             v["name"] = str(name)
         v["auto"] = False

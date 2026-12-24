@@ -49,7 +49,7 @@ const PARTS = {
   playbacks: { q: "playbacks", title: "Haze - Cue lists and buttons" },
 };
 
-let engine = null, base = "", quitting = false, restarting = false, saved = {};
+let engine = null, base = "", quitting = false, restarting = false, again = "", saved = {};
 let engineUp = false;                         // it has answered since it was started
 let key = TOKEN;                              // what the engine's requests must carry
 const open = new Map();                       // part -> BrowserWindow
@@ -292,22 +292,31 @@ async function startAsking(box = null) {
 }
 
 // The engine ended by itself, perhaps in the middle of a show: said in
-// Haze's own window over the desk.  It never starts again by itself - the
-// operator presses it.
-let stoppedBox = null;
+// Haze's own window over the desk.  It starts again by itself, on the same
+// cue (app/engine_standby.py carry_on), once: stopping again within a few
+// minutes means it would go on doing so, and then the operator decides.
+let stoppedBox = null, againAt = 0;
 async function engineStopped() {
   if (stoppedBox) return;
   try { fs.copyFileSync(LOG(), OLD_LOG()); } catch { /* no log */ }    // (starting again writes a new one)
   stoppedBox = hazeBox();
+  if (!againAt || Date.now() - againAt > 5 * 60000) {
+    againAt = Date.now();
+    stoppedBox.say("Haze stopped. Starting it again…");
+    const box = stoppedBox;
+    await restartEngine(box, "1");
+    stoppedBox = null;
+    return;
+  }
   for (let pick = ""; pick !== "again";) {
-    pick = await stoppedBox.ask({ title: "Haze stopped. The lights hold their last look.", text: "Your show is saved. Start it again, then press Go live.",
+    pick = await stoppedBox.ask({ title: "Haze stopped again. The lights hold their last look.", text: "Your show is saved. Start it again, then press Go live.",
       buttons: [["report", "Report it", "small"], ["close", "Close Haze"], ["again", "Start it again", "lit"]] });
     if (pick === "report") reportEngine("Haze stopped by itself", OLD_LOG());
     if (pick === "close") { stoppedBox.close(); stoppedBox = null; quitting = true; app.quit(); return; }
   }
   stoppedBox.say("Starting Haze…");
   const box = stoppedBox;
-  await restartEngine(box);
+  await restartEngine(box, "2");          // (its lock comes back, playing is up to the operator)
   stoppedBox = null;
 }
 
@@ -375,7 +384,7 @@ async function startEngine() {
     // HOST: this computer only (or the network, for phones).  CONSOLE_TOKEN:
     // the key.  The engine shuts down cleanly when our end of its stdin closes.
     env: { ...process.env, ...userFolders(), HOST: remote ? "0.0.0.0" : "127.0.0.1", PORT: String(port),
-      CONSOLE_TOKEN: key, HAZE_DESKTOP: "1", PYTHONUNBUFFERED: "1",
+      CONSOLE_TOKEN: key, HAZE_DESKTOP: "1", PYTHONUNBUFFERED: "1", HAZE_AGAIN: again || "",
       // this app's version, and that it's the installed one: the desk checks
       // whether a newer Haze is out (app/updates.py)
       HAZE_VERSION: app.getVersion(), HAZE_PACKED: PACKED ? "1" : "",
@@ -976,11 +985,12 @@ function quietDownloads() {
 }
 
 // the engine started again with new settings; the windows follow it
-async function restartEngine(box = null) {
+async function restartEngine(box = null, carryOn = "") {
   restarting = true;
   await stopEngine();
+  again = carryOn;
   let up = false;
-  try { up = await startAsking(box); } finally { restarting = false; }
+  try { up = await startAsking(box); } finally { restarting = false; again = ""; }
   if (!up) { quitting = true; app.quit(); return; }
   trustEngine();
   for (const [part, w] of open) { pageUp.delete(w.webContents); w.loadURL(base + (PARTS[part].q ? `?window=${PARTS[part].q}` : "")); }

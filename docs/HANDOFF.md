@@ -158,7 +158,9 @@ for the other tools (`gigcheck`, `libsweep`, `vischeck`, `brands.py`...).
 - **Screen:** `web/app/*.js` (programmer, fxpanel, quickbuttons,
   venuepanel, lightdialogs...), the 3D in `web/js/stage/`, styles in
   `web/app/app.css`.
-- **AI:** `app/console_ai.py`, `app/aitools.py`, `app/assistant.py`,
+- **AI:** `app/assistant.py` (a request), `app/aiskills.py` (its tools),
+  `app/aiprompt.py` (what it is told), `app/aipreview.py` (nothing real before
+  Keep), `app/aichats.py`, `app/aitools.py` (what it may do), `app/console_ai.py`,
   `app/autoshow.py` (shows per song); rekordbox import in
   `app/rekordbox.py`.
 - **Docs:** `docs/ARCHITECTURE.md`, `docs/DEVELOPING.md`, `docs/GUIDE.md`

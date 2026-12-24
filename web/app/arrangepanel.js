@@ -1,6 +1,6 @@
 // Arrange's one side panel: Add, Draw and Room, and in the same place the
 // settings of whatever is picked in the room - so the room is always in
-// view.  A form that would be a window anywhere else (Shape and size, the
+// view.  A form that would be a window anywhere else (the
 // rigging library, the plot check...) opens in the panel while arranging:
 // `sheet()` takes what `modal()` takes and picks the right one.
 import { $, $$, h, modal } from "./ui.js";

@@ -1,16 +1,23 @@
-// The copilot drawer: plain English -> a plan you can read -> apply as one
-// undoable edit, with a picture of the rig as it would look.  Also: design a
-// show from a brief.
-import { get, post, act } from "./api.js";
-import { state, on } from "./store.js";
+// The Copilot: one box to ask in, and the chats that came of it.
+//
+// A chat is kept with the show it was had in (app/aichats.py) and drawn from
+// what the desk keeps, so it looks the same on every screen and after a
+// restart (aicards.js draws what is said).  The job a chat is about stays on
+// top of it; what the AI changed stands in the 3D only until it is kept (the
+// bar over the box).
+import { post } from "./api.js";
+import { state, on, outputState } from "./store.js";
 import { run } from "./actions.js";
-import { count, $, $$, h, toast, confirmBox, menu } from "./ui.js";
+import { $, h, toast, menu, confirmBox, promptBox, hintBar, closeHintBar } from "./ui.js";
 import { aiModes, setAiMode } from "./aisettings.js";
 import { stagePanel } from "./view3d.js";
 import { currentPage, lastButton } from "./quickbuttons.js";
-import { guideCard, replyView } from "./guidecard.js";
-import { rigThumb, lookThumb, playThumb } from "./rigthumb.js";
+import { rigThumb } from "./rigthumb.js";
 import { icon } from "./icons.js";
+import { itemView, workingView, jobView, chatRow } from "./aicards.js";
+
+const ask = (body) => post("/api/console/assistant", body);
+const op = (what, more = {}) => ask({ chats: what, session: chat.id, ...more }).catch((e) => ({ ok: false, error: e.message }));
 
 // What the operator is looking at, for "this button", "this page", "here":
 // the screen, the tab, the buttons page, the last button touched, open windows
@@ -28,161 +35,8 @@ function screenContext() {
   return out;
 }
 
-const history = [];            // [{role, content}] for follow-ups ("warmer")
 
-// a step in words: [what it does, its colours, the lights it is for]
-const cap = (t) => t[0].toUpperCase() + t.slice(1);
-function targetWords(step) {
-  const t = String(step.target || "auto"), n = ((state.snap && state.snap.selected) || []).length;
-  if (/^(auto|selection|selected)$/.test(t)) return n ? `the ${n} picked` : "all lights";
-  if (/^(all|everyone|everything|rig)$/.test(t)) return "all lights";
-  if (t === "type movers") return "moving lights";
-  const g = t.match(/^group (\d+)/);
-  if (g) return (((state.snap && state.snap.groups) || []).find((x) => x.n === +g[1]) || { name: t }).name;
-  return t.replace(/^type /, "").replace(/^heads /, "light ").replace(/^rig /, "").replace(/^playback /, "cue list ").replace(/^programmer$/, "");
-}
-function label(step) {
-  const a = { ...(step.attributes || {}), ...(step.fx || {}), ...(step.timing || {}) };
-  const p = a.params || {}, to = targetWords(step), fade = a.fade ? ` over ${a.fade} s` : "";
-  switch (step.action) {
-    case "set_intensity": return [`Level ${a.level}%${fade}`, [], to];
-    case "set_colour": return [`Colour${fade}`, [a.hex || a.colour], to];
-    case "set_position": return [`Aim, pan ${a.pan ?? "as it is"}, tilt ${a.tilt ?? "as it is"}`, [], to];
-    case "set_attribute": return [`${cap(String(a.attribute))} ${a.value}`, [], to];
-    case "run_fx": return [`${cap(String(a.name || `${a.attribute || ""} ${a.kind || "wave"}`).replace(/_/g, " ").trim())}${p.speed || a.speed ? `, ${(p.speed || a.speed) < 0.6 ? "slow" : (p.speed || a.speed) > 2 ? "fast" : `${p.speed || a.speed} times a second`}` : ""}`, p.colours || [], to];
-    case "stop_fx": return ["Stop the effects", [], ""];
-    case "roam": return [`Roam over the ${(a.zones || ["dance floor"]).join(", ").replace("dancefloor", "dance floor")}`, [], to];
-    case "locate": return ["Full up and centred", [], to];
-    case "clear_programmer": return ["Clear what is in the programmer", [], ""];
-    case "blackout": return [a.state ? "Blackout" : "Release blackout", [], ""];
-    case "master": return [`Master to ${a.level}%`, [], ""];
-    case "playback_level": return [`Cue list ${a.playback} to ${a.level}%`, [], ""];
-    case "add_heads": return [`Add ${a.qty || 1} × ${a.query || "light"}`, [], ""];
-    case "record_cue": return [`Record cue${a.name ? ` “${a.name}”` : ""}`, [], `cue list ${a.playback || 1}`];
-    case "cue_go": return ["GO", [], a.playback ? `cue list ${a.playback}` : ""];
-    case "quick_defaults": return [`Make ${a.count || "a page of"} ${a.focus ? a.focus + " " : ""}buttons${a.page ? ` on page ${a.page}` : ""}`, [], ""];
-    case "timeline_build": return [`${a.bars || 16}-bar build-up on the timeline${a.start != null ? ` at ${a.start} s` : ` before the ${a.before || "drop"}`}`, [], ""];
-    case "chase_colours": return [`Chase${a.beats ? `, ${a.beats} beat${a.beats === 1 ? "" : "s"} a step` : ""}${a.section ? `, in the ${a.section}` : ""}`, a.colours || [], a.rig || to];
-    default: return [cap(step.action.replace(/_/g, " ")), [], to];
-  }
-}
-
-// a "See also" topic asked as if typed
-function askAbout(text) {
-  const ta = $("#ai-text");
-  if (!ta) return;
-  ta.value = text;
-  $("#ai-send").click();
-}
-
-function say(kind, text, extra) {
-  const log = $("#ai-log");
-  const box = h("div.msg." + kind, text);
-  if (extra) box.append(extra);
-  log.append(box);
-  // a long answer is read from its top (the question stays over it)
-  const asked = [...log.querySelectorAll(".msg.user")].pop();
-  const over = box.offsetHeight > log.clientHeight - 60;
-  log.scrollTop = over ? log.scrollTop + (asked || box).getBoundingClientRect().top - log.getBoundingClientRect().top : log.scrollHeight;
-  if (kind === "user") {
-    talked = true;                              // (the conversation has started: the suggestions go)
-    renderSuggest();
-  }
-  return box;
-}
-
-// Steps the 3D-only preview can't hold back: these reach the rig at once.
-const LIVE_ALWAYS = new Set(["cue_go", "cue_back", "cue_forward", "playback_level", "playback_release",
-  "playback_activate", "blackout", "master", "timeline_play", "timeline_seek", "timeline_from_playback"]);
-
-function planView(plan, onApply) {
-  const steps = plan.steps || [];
-  if (!steps.length) return null;
-  const list = h("div.plan", ...steps.map((s, i) => {
-    const [what, colours, to] = label(s);
-    return h("div.plan-step", h("span.n", i + 1), h("span.plan-what", what, ...colours.map((x) => h("i.plan-sw", { style: { background: x } }))), to ? h("span.plan-to", to) : null);
-  }));
-  // your rig as it would look, moving when the plan moves; the pointer on it
-  // shows it on the big picture too (peek.js)
-  const pic = rigThumb({ steps }, ".plan-pic");
-  pic.dataset.peek = JSON.stringify({ steps });
-  let still = () => {};
-  requestAnimationFrame(() => { still = playThumb(pic, { steps }); });
-  const apply = h("button.btn.primary.small", "Apply");
-  const preview = h("button.btn.small.plan-preview", {
-    title: "Run it in the 3D view only - the real lights keep what they have until you press Keep",
-  }, "Preview in 3D");
-  const discard = h("button.btn.small", "Discard");
-  discard.classList.add("ghost");
-  const bar = h("div.plan-actions", apply, preview, discard);
-  const mark = (res) => {
-    still();
-    const runs = (res && res.steps_run) || [];
-    [...list.children].forEach((row, i) => row.classList.add(runs[i] ? (runs[i].ok ? "ok" : "bad") : "bad"));
-  };
-  apply.addEventListener("click", async () => {
-    apply.disabled = preview.disabled = discard.disabled = true;
-    const res = await onApply();
-    mark(res);
-    bar.replaceChildren(h("span.muted.small", res && res.ok ? "Applied. Undo takes all of it back." : `Nothing changed: ${(res && res.error) || "failed"}`));
-  });
-  preview.addEventListener("click", async () => {
-    if (state.snap && state.snap.blind && state.snap.blind.on) { toast("Already in preview - Apply runs it in 3D only"); return; }
-    apply.disabled = preview.disabled = discard.disabled = true;
-    const on = await act("blind", { state: true });
-    if (!on.ok) { toast(on.error || "Can't preview", "bad"); apply.disabled = preview.disabled = discard.disabled = false; return; }
-    const res = await onApply();
-    mark(res);
-    if (!(res && res.ok)) {
-      await act("blind", { state: false });
-      bar.replaceChildren(h("span.muted.small", `Nothing changed: ${(res && res.error) || "failed"}`));
-      return;
-    }
-    const live = steps.filter((s) => LIVE_ALWAYS.has(s.action)).length;
-    const keep = h("button.btn.primary.small", "Keep");
-    const drop = h("button.btn.small", "Throw away");
-    const done = (text) => bar.replaceChildren(h("span.muted.small", text));
-    keep.addEventListener("click", async () => {
-      keep.disabled = drop.disabled = true;
-      await act("blind", { state: false, keep: true });
-      done("Kept - the rig has it now. Undo takes all of it back.");
-    });
-    drop.addEventListener("click", async () => {
-      keep.disabled = drop.disabled = true;
-      await act("undo");
-      await act("blind", { state: false });
-      done("Thrown away - the rig never saw it.");
-    });
-    bar.replaceChildren(h("span.small.plan-previewing", "Previewing in 3D only - the real lights haven't changed."
-      + (live ? ` (${count(live, "step")} - cues, blackout, master, timeline - went live anyway.)` : "")), keep, drop);
-  });
-  discard.addEventListener("click", () => { still(); bar.replaceChildren(h("span.muted.small", "Discarded.")); });
-  return h("div.plan-card", pic, list, bar);
-}
-
-// ---------------------------------------------------------- the assistant
-// With an AI key: a loop of tools on the desk (it looks, acts, checks the
-// real lights, asks, remembers).  Without one: the plan-first copilot below.
-let session = "";
-try { session = sessionStorage.getItem("haze.ai.session") || ""; } catch (e) { /* ignore */ }
-if (!session) {
-  session = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  try { sessionStorage.setItem("haze.ai.session", session); } catch (e) { /* ignore */ }
-}
-let attached = null;           // a photo to match (data URL), for the next message
-
-function showAi(st) {
-  const ai = (st && st.ai) || {};
-  const mode = { online: "Online", local: "Local", auto: "Auto" }[ai.mode] || "";
-  const on2 = !!(st && st.llm_configured);
-  $("#ai-status").replaceChildren(h("span.lamp" + (on2 ? ".go" : "")), h("span", on2 ? `${st.model}${mode ? " · " + mode : ""}` : "No AI: short requests only"), icon("caret"));
-}
-
-// no AI set up (or the key was refused): the desk's own offline planner
-// answers; the AI is chosen in the list above (Online / Local / Auto)
-let noKey = false;
-const assistantOn = () => !!(state.status && state.status.llm_configured) && !noKey;
-
+// -------------------------------------------------------------- the pictures
 // a small JPEG: the 3D view, or a photo, shrunk to at most `side` pixels
 function shrink(url, side = 768) {
   return new Promise((ok) => {
@@ -228,447 +82,508 @@ export function aiSees() {
 }
 const BLIND = "The AI answering now can't see pictures - choose one that does in Settings → AI (the online AI, or an offline model marked \"sees pictures\").";
 
-function setAttached(url) {
-  attached = url;
-  if (url && !aiSees()) toast(BLIND, "bad");
-  const el = $("#ai-att");
-  el.hidden = !url;
-  el.replaceChildren(...(url ? [h("img", { src: url, alt: "" }), h("button.x", { title: "Remove the photo", onclick: () => setAttached(null) }, "×")] : []));
+
+// ------------------------------------------------------------- the open chat
+const newId = () => "c" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+const fresh = () => ({ id: newId(), title: "", show: showNow(), job: null, items: [], running: false });
+const showNow = () => String((state.snap && state.snap.show_file) || "");
+let chat = { id: "", title: "", show: "", job: null, items: [], running: false };
+const mine = new Map();                  // chats this screen waits for an answer in: id -> what was asked
+let talk = [];                           // what was said out loud (not kept)
+let working = null;                      // the lines of what it is doing now
+let jobOpen = false, listOpen = false, seenRev = -1, justSaid = "";
+const DAY_PART = 12 * 3600;              // a chat this fresh is gone on with after a restart
+
+const isBusy = () => chat.running || mine.has(chat.id);
+const assistantOn = () => !!(state.status && state.status.llm_configured);
+
+function remember() {
+  try { sessionStorage.setItem("haze.ai.chat", chat.id); localStorage.setItem("haze.ai.chat", chat.id); } catch (e) { /* a private window */ }
 }
 
-async function assist(text) {
-  const btn = $("#ai-send");
-  btn.disabled = true;
-  const t0 = performance.now();
-  const thinking = say("bot", "Working…");
-  // live: what it's doing now, the steps done so far, and Stop
-  const live = h("div.ai-live");
-  const stopBtn = h("button.btn.small.danger", { type: "button", title: "Stop: it ends at its next step; what it did so far stays in the preview",
-    onclick: async () => { stopBtn.disabled = true; stopBtn.textContent = "Stopping…"; await post("/api/console/assistant", { stop: true, session }).catch(() => {}); } }, "■ Stop");
-  thinking.append(live, stopBtn);
-  let polling = false;
-  const tick = setInterval(async () => {
-    const s = Math.round((performance.now() - t0) / 1000);
-    if (polling) return;
-    polling = true;
-    const p = await post("/api/console/assistant", { progress: true, session }).catch(() => null);
-    polling = false;
-    if (!thinking.isConnected) return;
-    thinking.firstChild.textContent = `${(p && p.running && p.now) || "Working"}… ${s} s`;
-    if (p && p.steps) live.replaceChildren(...p.steps.slice(-6).map((x) => h("div.plan-step" + (x.ok ? ".ok" : ".bad"), h("span.n", x.ok ? "✓" : "✕"), x.summary || "")));
-  }, 800);
-  try {
-    const image = attached || ($("#ai-see").checked ? await viewShot() : null);
-    setAttached(null);
-    let r = await post("/api/console/assistant", { message: text, session, image, preview: true, can_see: !!(window.hazeStage && !window.hazeStage.failed), screen: screenContext() });
-    // the AI asked to see its changes (a picture) or to measure the light
-    // (lux readings): let the 3D take them in, then send what it asked for
-    while (r.ok && (r.need_view || r.need_light)) {
-      thinking.firstChild.textContent = r.need_light ? "Measuring the light…" : "Looking at the 3D…";
-      await new Promise((ok) => setTimeout(ok, 900));
-      const shot = r.need_view ? await viewShot().catch(() => null) : null;
-      const light = r.need_light ? await lightReadings(r.spots).catch(() => null) : null;
-      r = await post("/api/console/assistant", { resume: r.turn, image: shot, light });
-    }
-    clearInterval(tick);
-    thinking.remove();
-    if (r.no_key) { noKey = true; say("bot", r.error); plan(text); return; }
-    if (r.ai_note) toast(r.ai_note, "", 6000);          // "Gemini limit reached - using the offline AI"
-    if (!r.ok) { say("bot", "The AI couldn't do that: " + (r.error || "no answer")); return; }
-    if (r.stopped) toast("Stopped", "", 3000);
-    // notes it would like to remember: only kept when you say so
-    const asks = (r.learned || []).filter((n) => n.status === "pending");
-    const extra = h("div");
-    for (const n of asks) {
-      const box = h("div.ai-q", h("b", `Remember this? “${n.note}”`), n.replaces ? h("div.muted.small", `Replaces: “${n.replaces}”`) : null);
-      const answer = (keep) => post("/api/console/assistant", { learning: true, op: keep ? "keep" : "drop", id: n.id })
-        .then(() => box.replaceChildren(h("span.muted.small", keep ? "Remembered." : "Not remembered.")));
-      box.append(h("div.chip-row", h("button.chip", { onclick: () => answer(true) }, "Keep"), h("button.chip", { onclick: () => answer(false) }, "No")));
-      extra.append(box);
-    }
-    if (r.steps && r.steps.length) {
-      extra.append(h("details.ai-steps", h("summary", `What I did (${r.steps.length})`),
-        ...r.steps.map((s) => h("div.plan-step" + (s.ok ? ".ok" : ".bad"), h("span.n", s.ok ? "✓" : "✕"), s.summary || s.action))));
-      // what it looked up online, and where it read it
-      const web = r.steps.filter((s) => s.ok && (s.action === "search_web" || s.action === "read_web"));
-      const links = [...new Set(web.flatMap((s) => s.sources || []))].slice(0, 6);
-      if (web.length) {
-        extra.append(h("div.ai-web.muted.small", "🔎 " + web.filter((s) => s.action === "search_web").length + " look-up(s) online",
-          ...links.map((u) => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ""); } catch (e) { /* as is */ }
-            return h("a", { href: u, target: "_blank", rel: "noopener noreferrer", title: u, style: { marginLeft: "8px" } }, host); })));
-      }
-    }
-    if (r.plan) {
-      // the plan for a big job, before anything is changed
-      extra.append(h("div.ai-plan",
-        h("b", r.plan.summary || "The plan"),
-        (r.plan.colours || []).length ? h("div.sw", ...r.plan.colours.map((c) => h("i", { title: c, style: { background: c } }))) : null,
-        h("ol", ...(r.plan.steps || []).map((s) => h("li", s)))));
-    }
-    if (r.question) {
-      extra.append(h("div.ai-q", h("b", r.question),
-        h("div.chip-row", ...(r.options || []).map((o) => h("button.chip", { onclick: () => {
-          if (r.plan && o === "Change something") { $("#ai-text").focus(); $("#ai-text").placeholder = "What should be different?"; return; }
-          say("user", o); assist(r.plan && o === "Go ahead" ? "Go ahead with the plan, exactly as shown." : o);
-        } }, o)))));
-    }
-    // what the AI prepared but only the operator may do: going live, ARM,
-    // firing effects, saving / opening, deleting - one tap each
-    for (const c of r.confirm || []) {
-      const yes = h("button.btn.primary.small", "Do it");
-      const no = h("button.btn.small", "No");
-      const row = h("div.plan-actions.ai-confirm", h("span.small", c.label), yes, no);
-      const answer = async (ok) => {
-        yes.disabled = no.disabled = true;
-        const res = await post("/api/console/assistant", { confirm: c.id, yes: ok }).catch((e) => ({ error: e.message }));
-        row.replaceChildren(h("span.muted.small", res.error ? `Not done: ${res.error}` : (res.summary || (ok ? "Done" : "Not done"))));
-      };
-      yes.addEventListener("click", () => answer(true));
-      no.addEventListener("click", () => answer(false));
-      extra.append(row);
-    }
-    if (r.preview) {
-      const keep = h("button.btn.primary.small", "Keep");
-      const drop = h("button.btn.small", "Throw away");
-      const bar = h("div.plan-actions", h("span.small.plan-previewing", "Previewing in 3D only - the real lights haven't changed."), keep, drop);
-      const done = (t) => bar.replaceChildren(h("span.muted.small", t));
-      // (kept = a good example for teaching the offline AI, thrown away = a bad one)
-      const verdict = (good) => r.example && post("/api/console/assistant", { example: r.example, good }).catch(() => {});
-      keep.addEventListener("click", async () => { keep.disabled = drop.disabled = true; await act("blind", { state: false, keep: true }); verdict(true); done("Kept - the rig has it now. Undo takes all of it back."); });
-      drop.addEventListener("click", async () => { keep.disabled = drop.disabled = true; await act("undo"); await act("blind", { state: false }); verdict(false); done("Thrown away - the rig never saw it."); });
-      extra.append(bar);
-    } else if (r.example && !r.changed) {
-      // an answer: was it right? (teaches the offline AI)
-      const rate = (good) => (e) => { post("/api/console/assistant", { example: r.example, good }).catch(() => {});
-        e.currentTarget.parentElement.replaceChildren(h("span.muted.small", good ? "Thanks - noted as a good answer." : "Noted - it'll learn from it.")); };
-      extra.append(h("div.ai-rate", h("button.btn.small.ghost", { title: "A good answer", onclick: rate(true) }, "👍"),
-        h("button.btn.small.ghost", { title: "Not right", onclick: rate(false) }, "👎")));
-    } else if (r.changed) {
-      extra.append(h("div.muted.small", "Done - Undo takes all of it back."));
-    }
-    if (r.guide_card) {
-      // it looked it up: the guide's own steps, one tap away
-      const det = h("details.gc-from", h("summary.muted.small", `From the guide: ${r.guide_card.topic}`));
-      det.addEventListener("toggle", () => { if (det.open && det.children.length < 2) det.append(guideCard(r.guide_card, [], askAbout, text)); }, { once: false });
-      extra.prepend(det);
-    }
-    // its answer laid out: steps as steps, button names as buttons
-    const box = say("bot", "", replyView(r.reply || (r.question ? "" : "Done.")));
-    box.classList.add("has-card");
-    box.append(extra);
-  } catch (err) {
-    clearInterval(tick);
-    thinking.remove();
-    say("bot", "Could not reach the AI: " + err.message);
-  } finally {
-    clearInterval(tick);
-    thinking.remove();
-    btn.disabled = false;
+function take(d) {
+  chat = { id: d.id, title: d.title || "", show: d.show || "", job: d.job || null, items: d.items || [], running: !!d.running };
+  let asked = "";
+  for (const x of chat.items) {
+    if (x.k === "you") asked = x.text; else x.asked = asked;
+    if (x.versions && x.versions.turn) x.usedState = ((chat.items.find((y) => y.pv && y.pv.id === x.versions.turn) || {}).pv || {}).state;
   }
 }
 
-// what the AI has learnt, and your say over it (keep / forget / pause)
-function showMemory() {
-  import("./ailearning.js").then((m) => m.openLearning());
-}
-
-async function plan(text) {
-  const offline = !assistantOn();
-  const btn = $("#ai-send");
-  btn.disabled = true;
-  const thinking = say("bot", "Planning…");
-  try {
-    const d = await post("/api/console/ai", { message: text, offline, history: history.slice(-8) });
-    const r = d.result || {};
-    thinking.remove();
-    history.push({ role: "user", content: text }, { role: "assistant", content: r.reply || "" });
-    if (r.source === "guide") {
-      // a how-to question: the guide's own steps, laid out - nothing to apply
-      const view = r.glossary
-        ? h("div.guide-card", h("h3.gc-topic", r.glossary.term), h("p.gc-summary", r.glossary.text))
-        : r.guide ? guideCard(r.guide, r.also || [], askAbout, text) : replyView(r.reply || "");
-      const box = say("bot", "", view);
-      box.classList.add("has-card");
-      return;
-    }
-    const view = planView(r, async () => {
-      const a = await post("/api/console/ai", { steps: r.steps, reply: r.reply, apply: true });
-      return (a.result && a.result.run) || { ok: false, error: "no result" };
-    });
-    // (made by the desk itself: the card says its steps already, so only
-    // what it could not do is said over it)
-    const words = r.source === "llm" || !(r.steps || []).length ? r.reply || "Here is the plan."
-      : ["On your rig it would look like this.", ...(String(r.reply).match(/I left out .*$/) || [])].join(" ");
-    const box = say("bot", words, view);
-    if (view) box.classList.add("has-card");
-    if (r.note) box.append(h("div.muted.small", r.note));
-    if (r.answer) box.append(h("div", { style: { marginTop: "6px" } }, r.answer));
-  } catch (err) {
-    thinking.remove();
-    say("bot", "Could not plan that: " + err.message);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/** A picture sent with a request (Arrange → Draw → Room from a photo or
- *  sketch): the online AI looks at it.  False when no online AI is set up. */
-export async function askWithPhoto(file, text) {
-  if (!assistantOn()) return false;
-  if (!aiSees()) return "blind";
-  openCopilot("chat");
-  setAttached(await shrink(URL.createObjectURL(file), 1024));
-  say("user", text);
-  assist(text);
+async function load(id = chat.id) {
+  const d = await ask({ chats: "chat", session: id }).catch(() => null);
+  if (!d || !d.ok) return false;
+  if (id !== chat.id && d.items.length === 0) return false;
+  take(d);
+  remember();
+  render();
   return true;
 }
 
-export function askCopilot(text) {
-  openCopilot("chat");
-  say("user", text);
-  plan(text);
+async function openChat(id) {
+  showList(false);
+  talk = [];
+  jobOpen = false;
+  chat = { ...fresh(), id };
+  drawn.clear();
+  $("#ai-log").replaceChildren();
+  if (!(await load(id))) { chat = fresh(); render(); toast("That chat is no longer here", "bad"); }
 }
 
-// What it can do, and what to ask next - for this desk as it is now (no
-// lights yet: add some; no room: draw it; no show: design one...).  Shown
-// until the conversation starts; a tap puts the words in the box.
-// (the welcome line isn't the conversation: the suggestions stay until
-// something is asked - they used to vanish before they were ever seen)
-let talked = false;
+function newChat(focus = true) {
+  showList(false);
+  talk = [];
+  jobOpen = false;
+  chat = fresh();
+  drawn.clear();
+  $("#ai-log").replaceChildren();
+  render();
+  if (focus) $("#ai-text").focus();
+}
+
+// the chat to come back to: this window's own, else one from the last hours
+async function pickUp() {
+  let here = "", last = "";
+  try { here = sessionStorage.getItem("haze.ai.chat") || ""; last = localStorage.getItem("haze.ai.chat") || ""; } catch (e) { /* a private window */ }
+  chat = fresh();
+  for (const id of new Set([here, last])) {
+    if (!id) continue;
+    const d = await ask({ chats: "chat", session: id }).catch(() => null);
+    const at = d && d.ok && d.items.length ? d.at || 0 : 0;
+    if (!at || d.show !== showNow()) continue;
+    if (id !== here && Date.now() / 1000 - at > DAY_PART && !(d.job && d.job.state === "going")) continue;
+    take(d);
+    remember();
+    break;
+  }
+  render();
+}
+
+// ------------------------------------------------------------ drawing it
+const drawn = new Map();                 // item -> {sig, el}
+const taps = {
+  say: (text) => send(text),
+  chat: (id) => openChat(id),
+  window: (key) => import("./cmdbar.js").then((m) => m.openWindow(key)),
+  option: (x, o) => {
+    if (x.plan && /^change/i.test(o)) { const ta = $("#ai-text"); ta.placeholder = "What should be different in the plan?"; ta.focus(); return; }
+    send(o);
+  },
+  use: async (x, n) => {
+    const id = chat.id;
+    mine.set(id, "");
+    render();
+    say("Building it");
+    const r = await op("use", { id: x.id, n });
+    mine.delete(id);
+    if (!r.ok) toast(r.error || r.reply || "It couldn't be built", "bad");
+    await load(id);
+  },
+  confirm: async (id, yes) => {
+    const r = await ask({ confirm: id, yes }).catch((e) => ({ error: e.message }));
+    if (r.error) toast(r.error, "bad");
+    await load();
+  },
+  learn: async (id, keep) => { await ask({ learning: true, op: keep ? "keep" : "drop", id }).catch(() => {}); if (keep) toast("Remembered", "ok"); await load(); },
+  saveLight: async (x, draft) => {
+    const r = await op("save_light", { id: x.id, draft });
+    if (r.ok) toast(r.summary || "In your library", "ok"); else toast(r.error || "It couldn't be saved", "bad");
+    await load();
+    return r;
+  },
+  savedLight: () => load(),
+  take: async (x) => {
+    const r = await op("take_back", { id: x.pv.id });
+    if (r.later) {
+      if (!(await confirmBox("Take it back", `After it you did more: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. Undo goes one step at a time, so ${r.later.length === 1 ? "that goes" : "those go"} too.`, { ok: "Undo all of it" }))) return;
+      for (let i = 0; i <= r.later.length; i++) if (!(await run("undo", {}, { silentError: true })).ok) break;
+      toast("Taken back. Redo brings it back", "ok");
+    } else if (!r.ok) toast(r.error || "It couldn't be taken back", "bad");
+    else toast("Taken back", "ok");
+    await load();
+  },
+};
+
+function atBottom(log) { return log.scrollHeight - log.scrollTop - log.clientHeight < 90; }
+
+function render() {
+  const log = $("#ai-log"), was = atBottom(log), items = [...chat.items, ...talk], talked = items.length > 0 || isBusy();
+  $("#ai-pane").classList.toggle("talked", talked);
+  $("#ai-title").textContent = listOpen ? "Chats" : chat.title || "Copilot";
+  $("#ai-new").hidden = !talked && !listOpen;
+  // the job on top
+  const top = $("#ai-top"), job = chat.job && chat.job.state !== "plan" ? chat.job : null;
+  top.hidden = !job || listOpen;
+  top.replaceChildren(...(job ? [jobView(job, { open: jobOpen, toggle: () => { jobOpen = !jobOpen; render(); }, drop: async () => { await op("job_end"); jobOpen = false; await load(); } })] : []));
+  // what was said: only what changed is drawn again (its pictures and what is folded open stay)
+  const undo = ((state.snap || {}).ai || {}).undo || [], keep = new Set(), last = items[items.length - 1];
+  let at = null, grew = null;
+  for (const x of items) {
+    keep.add(x.id);
+    const newest = x === last && !isBusy();
+    const sig = JSON.stringify([x, newest, x.pv && undo.includes(x.pv.id)]);
+    let row = drawn.get(x.id);
+    if (!row || row.sig !== sig) {
+      const el = itemView(x, taps, { last: newest, fresh: x === last });
+      if (row) row.el.replaceWith(el); else grew = el;
+      if (!row && x.k === "ai" && drawn.size) el.classList.add("new");
+      row = { sig, el };
+      drawn.set(x.id, row);
+    }
+    if (at ? at.nextSibling !== row.el : log.firstChild !== row.el) { if (at) at.after(row.el); else log.prepend(row.el); }
+    at = row.el;
+  }
+  for (const [id, row] of drawn) if (!keep.has(id)) { row.el.remove(); drawn.delete(id); }
+  if (isBusy()) { if (!working) working = workingView(); log.append(working.el); tick(); } else if (working) { working.el.remove(); working = null; }
+  // (a long answer is read from its top, with the question over it)
+  const asked = [...log.querySelectorAll(".msg.user")].pop();
+  if (grew && grew.offsetHeight > log.clientHeight - 60 && asked) log.scrollTop += asked.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+  else if (grew || was || justSaid) log.scrollTop = log.scrollHeight;
+  justSaid = "";
+  $("#ai-suggest").hidden = talked || listOpen;
+  log.hidden = !talked || listOpen;
+  renderBox();
+  renderPreview();
+  renderSuggest();
+}
+
+const say = (now) => { if (working) working.set({ now, steps: [], seconds: 0 }); };
+
+// while it works: what it does now, its steps, the job's ticks
+let ticking = 0;
+function tick() {
+  if (ticking) return;
+  ticking = setTimeout(async () => {
+    const id = chat.id, waiting = mine.has(id);
+    const p = await ask({ progress: true, session: id }).catch(() => null);
+    ticking = 0;
+    if (id !== chat.id || !isBusy()) return;
+    if (p && p.running) {
+      const log = $("#ai-log"), down = atBottom(log);
+      if (working) working.set(p);
+      if (down) log.scrollTop = log.scrollHeight;
+      if (p.job && JSON.stringify(p.job) !== JSON.stringify(chat.job)) { chat.job = p.job; render(); }
+    } else if (!waiting) { chat.running = false; await load(id); return; }          // (asked from another screen, or before a reload)
+    tick();
+  }, 700);
+}
+
+// ------------------------------------------------------------- the box
+let given = null;                        // {name, url, image, file}: what goes with the next message
+let stopTalk = null, hearing = false;
+
+function renderBox() {
+  const busy = isBusy(), ta = $("#ai-text"), empty = !ta.value.trim() && !given, stop = busy && empty;
+  const key = $("#ai-send");
+  key.classList.toggle("stop", stop);
+  key.title = stop ? "Stop: it ends at its next step, and what it did so far stays in the preview" : busy ? "Add this while it works (Enter)" : "Send (Enter)";
+  key.setAttribute("aria-label", stop ? "Stop" : "Send");
+  if (key.dataset.is !== (stop ? "stop" : "send")) { key.dataset.is = stop ? "stop" : "send"; key.replaceChildren(icon(key.dataset.is)); }
+  if (document.activeElement !== ta || !ta.placeholder.startsWith("What should be different")) {
+    ta.placeholder = hearing ? "Listening…" : busy ? "Add something while it works" : given ? "What should it do with it?"
+      : chat.items.length ? "Ask, or say what to change" : assistantOn() ? "Ask, or give it a job" : "Say what you want the lights to do";
+  }
+}
+function grow() {
+  const ta = $("#ai-text");
+  ta.style.height = "auto";
+  ta.style.height = `${Math.min(200, ta.scrollHeight)}px`;
+  renderBox();
+}
+function write(text) { const ta = $("#ai-text"); ta.value = text; grow(); ta.focus(); ta.setSelectionRange(text.length, text.length); }
+
+const isPhoto = (f) => f.type.startsWith("image/");
+const dataUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+
+/** What goes with the next message: a photo, or a file with words in it. */
+async function give(f) {
+  if (!f) { given = null; renderGiven(); return; }
+  if (f.size > 24e6) { toast("That file is too big: up to 24 MB", "bad"); return; }
+  if (isPhoto(f)) {
+    const url = URL.createObjectURL(f);
+    const [image, sharp] = [await shrink(url, 1024), await shrink(url, 2000)];
+    URL.revokeObjectURL(url);
+    if (!image) { toast("Couldn't read that picture", "bad"); return; }
+    given = { name: f.name || "photo.jpg", image, file: { name: f.name || "photo.jpg", data: sharp } };
+    if (!aiSees()) toast(BLIND, "bad", 6000);
+  } else if (/\.(pdf|txt)$/i.test(f.name) || f.type === "application/pdf") {
+    given = { name: f.name, file: { name: f.name, data: await dataUrl(f) } };
+  } else { toast("It takes a photo, a PDF or a text file", "bad"); return; }
+  renderGiven();
+  $("#ai-text").focus();
+}
+const GIVEN = {
+  photo: [["Match this look", "Make the lights look like this photo, with my lights."], ["Set up these lights", "Set up the lights you see in this photo: how many, what kind and where they hang."], ["Read its DMX chart", "Make this light from the DMX chart in the picture."]],
+  file: [["Make this light", "Make this light from its manual."], ["Read this rider", "Read this rider: what does it ask of the lights tonight?"]],
+};
+function renderGiven() {
+  const el = $("#ai-att");
+  el.hidden = !given;
+  el.replaceChildren(...(given ? [
+    h("div.ai-att-row", given.image ? h("img", { src: given.image, alt: "" }) : h("span.ai-att-ic", icon("file")), h("span.grow", given.name),
+      h("button.icon-x", { type: "button", title: "Take it out", "aria-label": "Take it out", onclick: () => give(null) }, "×")),
+    h("div.chip-row", ...GIVEN[given.image ? "photo" : "file"].map(([t, words]) => h("button.chip", { type: "button", onclick: () => send(words) }, t)))] : []));
+  renderBox();
+}
+
+async function send(text) {
+  text = String(text || "").trim();
+  const with_ = given;
+  if (!text && with_) text = GIVEN[with_.image ? "photo" : "file"][0][1];
+  if (!text) return;
+  showList(false);
+  const id = chat.id;
+  if (isBusy() && !with_) {                       // said while it works: it hears it at its next step
+    const r = await op("more", { text });
+    if (!r.over) { if (!r.ok) toast(r.error || r.reply || "It didn't hear that", "bad"); justSaid = text; await load(id); return; }
+    for (let i = 0; i < 60 && mine.has(id); i++) await new Promise((ok) => setTimeout(ok, 100));      // (it had just finished)
+  } else if (isBusy()) { toast("It is still working: send the file when it is done", "bad"); return; }
+  if (given === with_) await give(null);
+  chat.items.push({ id: "tmp" + Date.now(), k: "you", text, photo: !!(with_ && with_.image) || undefined, file: with_ && !with_.image ? with_.name : undefined });
+  mine.set(id, text);
+  justSaid = text;
+  if (!chat.show) chat.show = showNow();
+  remember();
+  render();
+  let r;
+  try {
+    const eyes = assistantOn() && aiSees();
+    const shot = !with_ && eyes && seesView() ? await viewShot() : null;
+    r = await ask({ message: text, session: id, image: with_ ? with_.image || null : shot, view: !with_ && !!shot, file: with_ ? with_.file : null, preview: true,
+      can_see: eyes && !!(window.hazeStage && !window.hazeStage.failed), screen: screenContext() });
+    // it asked to see its changes, or to measure the light: the 3D takes them in first
+    while (r.ok && (r.need_view || r.need_light)) {
+      if (id === chat.id) say(r.need_light ? "Measuring the light" : "Looking at the 3D view");
+      await new Promise((ok) => setTimeout(ok, 900));
+      const image = r.need_view ? await viewShot().catch(() => null) : null;
+      const light = r.need_light ? await lightReadings(r.spots).catch(() => null) : null;
+      r = await ask({ resume: r.turn, image, light });
+    }
+  } catch (e) { r = { ok: false, error: `Couldn't reach the desk: ${e.message}` }; }
+  mine.delete(id);
+  if (r.ai_note) toast(r.ai_note, "", 6000);                // "Gemini limit reached - using the offline AI"
+  if (!r.item) {                                            // it never got as far as an answer: the words go back in the box
+    toast(r.error || "No answer", "bad", 6000);
+    if (id === chat.id && !$("#ai-text").value) write(text);
+  }
+  if (id !== chat.id) { if (r.item) toast(`“${(r.item.text || "The Copilot is done").slice(0, 60)}”`, r.ok ? "ok" : "", 6000, { label: "Open the chat", run: () => { openCopilot(); openChat(r.moved || id); } }); return; }
+  if (r.moved) await openChat(r.moved); else await load(id);
+  if (r.item && r.item.open) taps.window(r.item.open.key);
+  if (!copilotOpen() && r.item) toast(r.item.question || r.item.text || "The Copilot is done", "", 6000, { label: "Open the Copilot", run: () => openCopilot() });
+}
+
+const seesView = () => { try { return localStorage.getItem("haze.ai.view") !== "off"; } catch (e) { return true; } };
+
+// ----------------------------------------------- the preview, over the box
+let notNow = "";
+async function keepIt(id) {
+  const r = await op("keep", { id });
+  if (r.ok) toast(r.summary || "Kept", (r.failed || []).length ? "bad" : "ok"); else toast(r.error, "bad");
+  await load();
+}
+async function throwIt(id, last) {
+  let r = await op("throw", { id, last });
+  if (r.later) {
+    if (!(await confirmBox("Throw it away", `You did more after it: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. ${r.later.length === 1 ? "That goes" : "Those go"} too.`, { ok: "Throw it all away", danger: true }))) return;
+    r = await op("throw", { id, last, anyway: true });
+  }
+  if (r.ok) toast(r.summary || "Thrown away", "ok"); else toast(r.error, "bad");
+  await load();
+}
+function renderPreview() {
+  const pv = ((state.snap || {}).ai || {}).preview, box = $("#ai-pv"), busy = isBusy();
+  const live = outputState() === "live", n = pv ? pv.ids.length : 0;
+  const words = live ? "Only in the 3D so far" : n > 1 ? `${n} changes to try` : "A change to try";
+  const more = pv && pv.held.length ? `Keep also does: ${pv.held.join(", ")}` : live ? "The real lights haven't changed" : "";
+  const drop = (e) => (n > 1 ? menu(e.currentTarget, [
+    { label: "Only the last change", run: () => throwIt(pv.id, true) }, { label: `All ${n} changes`, run: () => throwIt(pv.id, false) }]) : throwIt(pv.id, false));
+  box.hidden = !pv || listOpen;
+  const sig = pv ? JSON.stringify([pv, words, more, busy]) : "";
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.replaceChildren(...(pv ? [icon("eye"), h("div.grow", h("b", words), more ? h("small", more) : null),
+      h("button.btn.primary", { type: "button", disabled: busy, onclick: () => keepIt(pv.id) }, n > 1 ? `Keep all ${n}` : "Keep"),
+      h("button.btn", { type: "button", disabled: busy, ...(n > 1 ? { "aria-haspopup": "menu" } : {}), onclick: drop }, "Throw away")] : []));
+  }
+  // with the Copilot closed it is said over the page
+  if (pv && !copilotOpen() && !busy && notNow !== pv.id) {
+    hintBar("ai-preview", live ? "The Copilot's change is only in the 3D so far" : "The Copilot's change is a preview", [
+      { label: "Keep", primary: true, run: () => keepIt(pv.id) }, { label: "Throw away", run: () => throwIt(pv.id, false) }, { label: "Open", run: () => openCopilot() }], { onClose: () => { notNow = pv.id; } });
+  } else if (!pv || copilotOpen()) { notNow = ""; closeHintBar("ai-preview"); if (!pv || copilotOpen()) notNow = ""; }
+}
+
+// ------------------------------------------------------------- the chats
+async function showList(open) {
+  if (listOpen === open) return;
+  listOpen = open;
+  $("#ai-chats").setAttribute("aria-expanded", String(open));
+  $("#ai-list").hidden = !open;
+  render();
+  if (open) await drawList();
+}
+let find = "";
+async function drawList() {
+  const box = $("#ai-list"), d = await op("list"), all = d.chats || [];
+  if (!listOpen) return;
+  const paint = () => {
+    const hits = all.filter((c) => c.title.toLowerCase().includes(find.toLowerCase()));
+    const here = hits.filter((c) => c.here), rest = hits.filter((c) => !c.here), name = showNow();
+    rows.replaceChildren(...[
+      here.length ? h("h3", name ? `In “${name}”` : "In this show") : null, ...here.map((c) => chatRow(c, chat.id, rowTaps)),
+      rest.length ? h("h3", "In other shows") : null, ...rest.map((c) => h("div.ai-chat-far", chatRow(c, chat.id, rowTaps), h("small", c.show || "A show with no name yet"))),
+      hits.length ? null : h("p.ai-note", all.length ? "No chat with that name." : "Nothing here yet. What you ask is kept with the show.")].filter(Boolean));
+  };
+  const rows = h("div.ai-rows");
+  const q = h("input.input", { type: "search", placeholder: "Find a chat", "aria-label": "Find a chat", value: find, oninput: () => { find = q.value; paint(); } });
+  box.replaceChildren(...(all.length > 7 ? [q, rows] : [rows]));
+  if (all.length <= 7) find = "";
+  paint();
+}
+const rowTaps = {
+  open: (c) => openChat(c.id),
+  more: (e, c) => menu(e.currentTarget, [
+    { label: "Rename…", icon: "pen", run: async () => {
+      const t = await promptBox("Rename the chat", "Name", c.title, { ok: "Rename" });
+      if (t && (await ask({ chats: "rename", session: c.id, title: t })).ok) { if (c.id === chat.id) await load(); drawList(); }
+    } },
+    { label: "Delete", icon: "clear", danger: true, run: async () => {
+      const r = await ask({ chats: "delete", session: c.id }).catch((x) => ({ error: x.message }));
+      if (!r.ok) { toast(r.error || "It couldn't be deleted", "bad"); return; }
+      if (c.id === chat.id) { chat = fresh(); drawn.clear(); $("#ai-log").replaceChildren(); render(); }
+      drawList();
+      toast(`“${c.title}” deleted`, "", 6000, { label: "Undo", run: async () => { await ask({ chats: "restore", session: c.id }); if (listOpen) drawList(); else render(); } });
+    } }]),
+};
+
+// ------------------------------------------------- nothing said yet
+// What it can do for this desk as it is now (no lights yet: add some; no
+// room: draw it; no show: design one...), and the chats to go on with.
 let sugKey = "";
-function renderSuggest() {
+async function renderSuggest() {
   const box = $("#ai-suggest");
-  if (!box) return;
-  box.closest(".ctab").classList.toggle("talked", talked);
-  $("#ai-new").hidden = !talked;
+  if (box.hidden) return;
   const s = state.snap || {}, ai = assistantOn();
   const lights = (s.patch || []).length, movers = (s.patch || []).some((x) => (x.map || []).includes("pan"));
   const zones = ((s.venue || {}).zones || []).length;
   const shows = (s.playbacks || []).some((p) => (p.stack || []).length) || ((s.quick || {}).buttons || []).length > 12;
-  const key = JSON.stringify([talked, ai, !!lights, movers, !!zones, shows]);
-  if (key === sugKey && (talked || box.firstChild)) return;          // (its pictures stay)
+  const key = JSON.stringify([ai, !!lights, movers, !!zones, shows, showNow(), (s.ai || {}).rev]);
+  if (key === sugKey && box.firstChild) return;                       // (its pictures stay)
   sugKey = key;
-  if (talked) { box.replaceChildren(); return; }
+  const d = await op("list"), before = (d.chats || []).filter((c) => c.here).slice(0, 3);
   // looks, each as a picture of this rig: [what is asked, what its picture shows]
   const looks = !lights ? [] : ai ? [["Warm and calm for the speeches", "everything warm white at 60%"], ["The drop needs to hit harder", "chase red and white fast across the rig"],
     ["Slow purple movement on the dance floor", movers ? "movers circle slowly in purple" : "breathe in purple across the rig"], ["Rainbow across the rig", "rainbow across the rig"]]
     : [["Everything warm white at 60%"], ["Chase red and white across the rig"], [movers ? "Movers circle slowly in blue" : "Pars breathe in blue"], ["Rainbow across the rig"]];
-  const asks = [];
-  if (!lights) asks.push(["bulb", ai ? "Add 4 moving heads and 8 LED PARs on the truss" : "Add 8 LED PARs"], ...(ai ? [["camera", "Here's a photo of my rig, set it up"]] : [["bulb", "Add 4 moving heads"]]));
-  if (ai && lights && !zones) asks.push(["cube", "Draw the dance floor, the VIP, the bar and the DJ booth"]);
-  if (ai && lights) asks.push(...(shows ? [["music", "Run the show to the music"], ["update", "Christmas with the same programming as this show"], ["warn", "Check the show before doors"]]
-    : [["music", "Design me a Halloween show"], ["button", "Only buttons for tonight, no cues or timeline"]]));
-  if (!ai && lights) asks.push(["button", "Make 8 colour buttons"]);
-  asks.push(...(ai ? (lights ? [] : [["help", "What can you do?"]]) : [["help", "How do I record a cue?"], ["help", "How do I match the lights to the real room?"]]));
-  const pick = (t) => { const ta = $("#ai-text"); ta.value = t; ta.focus(); };
-  box.replaceChildren(
-    h("div.ai-can", h("h3", "What should the lights do?"),
-      h("p", ai ? "I can run the whole desk: looks, shows and buttons, the rig and the room, or an answer. You see a big job as a plan first, and one Undo takes it back."
-        : "Say it in a few plain words. You see it on your rig before anything changes, and one Undo takes it back.")),
-    looks.length ? h("div.ai-looks", ...looks.map(([t, pic]) => h("button.ai-look", { type: "button", onclick: () => pick(t) }, rigThumb({ ask: pic || t }), h("span", t)))) : null,
-    h("div.ai-asks", ...asks.map(([ic, t]) => h("button.ai-ask", { type: "button", onclick: () => pick(t) }, icon(ic), h("span", t))),
-      ai ? null : h("button.ai-ask.set", { type: "button", onclick: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
-        icon("talk"), h("span", "Set up an AI: it designs whole shows, reads a photo of your rig and talks with you…"))));
-}
-
-// ---------------------------------------------------------- show design
-async function design() {
-  const text = $("#design-text").value.trim();
-  if (!text) { toast("Describe the show first"); return; }
-  const box = $("#concepts");
-  box.replaceChildren(h("p.muted", "Designing…"));
-  try {
-    const d = await post("/api/console/generate", { prompt: text, offline: !assistantOn() });
-    const r = d.result || {};
-    const concepts = (r.design && r.design.concepts) || [];
-    box.replaceChildren(...concepts.map((c) => h("div.concept",
-      h("h4", c.name || "Concept"),
-      h("div.muted.small", c.tagline || c.summary || ""),
-      h("div.sw", ...(c.palette || []).map((p) => h("i", { title: p.name || p.hex, style: { background: p.hex || p } }))),
-      h("ol", ...(c.cues || []).slice(0, 6).map((q) => h("li", `${q.name || "cue"}${q.fade_s !== undefined ? ` · ${q.fade_s}s` : ""}`))),
-      h("button.btn.primary.small", {
-        onclick: async () => {
-          if (!(await confirmBox("Load this idea", `Load “${c.name}” in cue list 1? It replaces the cues there. Nothing plays until you press GO.`, { ok: "Load" }))) return;
-          const res = await post("/api/console/import_show", { concept: c, playback: 1, name: c.name }).catch((e) => ({ error: e.message }));
-          const rr = res.result || {};
-          if (res.error || !rr.ok) toast(res.error || rr.error || "failed", "bad");
-          else toast(rr.summary || "Loaded in cue list 1: press GO", "ok");
-        },
-      }, "Load in cue list 1"))));
-    if (!concepts.length) box.replaceChildren(h("p.muted", "No ideas came back: describe the event a little more."));
-    if (r.design && r.design.assumptions && r.design.assumptions.length) {
-      box.prepend(h("p.muted.small", r.design.assumptions.join(" · ")));
-    }
-  } catch (err) {
-    box.replaceChildren(h("p.muted", err.message));
-  }
-}
-
-// ------------------------------------------------------------ whole show
-let autoDesign = null;
-
-// "Put its cues on": each playback (a GO fader on the Live page), and
-// whether it's empty or what would be replaced
-function fillPlaybacks() {
-  const sel = $("#auto-pb");
-  if (!sel) return;
-  const pbs = (state.snap && state.snap.playbacks) || [];
-  const keep = sel.value;
-  const list = pbs.length ? pbs : Array.from({ length: 10 }, (_, i) => ({ n: i + 1 }));
-  sel.replaceChildren(...list.map((p) => {
-    const n = (p.stack || p.cues || []).length || p.count || 0;
-    const name = p.name && !/^(PB|Playback) ?\d+$/i.test(p.name) ? ` "${p.name}"` : "";
-    return h("option", { value: String(p.n) }, `List ${p.n}${name}: ${n ? `replaces ${n} cue${n > 1 ? "s" : ""}` : "empty"}`);
-  }));
-  const firstEmpty = list.find((p) => !((p.stack || p.cues || []).length || p.count));
-  sel.value = keep && list.some((p) => String(p.n) === keep) ? keep : String((firstEmpty || list[0]).n);
-}
-
-// the song's shape: a block per part, as long as it lasts, as high as its
-// energy, in the colours the lights have in it
-function sectionBar(sections) {
-  return h("div.auto-bar", ...sections.map((s) => {
-    const cols = [...new Set((s.looks || []).filter((lk) => lk.intensity > 0).sort((x, y) => y.intensity - x.intensity).map((lk) => lk.colour).filter(Boolean))].slice(0, 3);
-    return h("div.auto-part", { title: `${s.name} · ${s.start.toFixed(0)}-${s.end.toFixed(0)} s`, style: { flexGrow: String(Math.max(0.5, s.end - s.start)) } },
-      h("i", { style: { height: `${Math.round(18 + s.energy * 82)}%`, background: cols.length > 1 ? `linear-gradient(90deg, ${cols.join(", ")})` : cols[0] || "var(--text-3)" } }),
-      h("span", s.name));
-  }));
-}
-
-/** A part of a designed show as a picture of the rig. */
-function sectionPic(sec, groups, cls = "") {
-  const by = new Map();
-  for (const lk of sec.looks || []) for (const n of (groups[lk.group] || {}).heads || []) by.set(n, [n, (+lk.intensity || 0) / 100, lk.colour || "#ffffff"]);
-  return lookThumb([...by.values()], cls);
-}
-
-async function autoshow() {
-  const text = $("#auto-text").value.trim();
-  const box = $("#auto-plan");
-  box.replaceChildren(h("p.muted", "Reading the rig and designing…"));
-  let r;
-  try {
-    const d = await post("/api/console/autoshow", { prompt: text, variants: 3 });
-    r = d.result || {};
-  } catch (err) { box.replaceChildren(h("p.muted", err.message)); return; }
-  if ((r.designs || []).length > 1) showTakes(r); else showPlan(r);
-}
-
-// Three takes on the brief: each a card (its colours, its parts by energy);
-// open one to see it whole and build it
-function showTakes(r) {
-  const box = $("#auto-plan");
-  const bpm = (r.analysis && r.analysis.bpm) || 120;
-  box.replaceChildren(h("p.muted.small", "Three ways to do it. Open one to see it whole, then build it."),
-    h("div.auto-takes", ...r.designs.map((d, i) => {
-      let t = 0;
-      const rough = d.sections.map((s) => { const start = t; t += s.bars * 240 / bpm; return { name: s.name, start, end: t, energy: s.energy, looks: s.looks }; });
-      return h("div.auto-take",
-        h("div.auto-take-head", h("b", String.fromCharCode(65 + i)), h("span", d.take || d.name)),
-        // its calm, its middle and its biggest part
-        h("div.auto-pics", ...[...new Set([0, Math.floor((d.sections.length - 1) / 2), d.sections.length - 1])].map((k) => [...d.sections].sort((x, y) => x.energy - y.energy)[k])
-          .map((x) => h("figure", sectionPic(x, (r.analysis && r.analysis.groups) || {}), h("figcaption", x.name)))),
-        h("div.sw", ...(d.palette || []).map((c) => h("i", { style: { background: c }, title: c }))),
-        sectionBar(rough),
-        h("span.muted.small", `${d.sections.length} parts · ${d.sections.reduce((n, s) => n + s.hits.length, 0)} hits`),
-        h("button.btn.small.primary", { onclick: () => showPlan({ ...r, design: d, designs: null }) }, "Open this one"));
-    })));
-}
-
-/** Change part of the show on the timeline, as asked: previewed like a new one. */
-async function changeShow() {
-  const ask = $("#auto-ask").value.trim();
-  if (!ask) { $("#auto-ask").focus(); return; }
-  const box = $("#auto-plan");
-  box.replaceChildren(h("p.muted", `Changing: “${ask}”…`));
-  let r;
-  try {
-    const d = await post("/api/console/autoshow", { refine: ask, offline: !assistantOn() });
-    r = d.result || {};
-  } catch (err) { box.replaceChildren(h("p.muted", err.message)); return; }
-  showPlan(r, ask);
-}
-
-function showPlan(r, ask = "") {
-  const box = $("#auto-plan");
-  if (r.error || !r.design) { box.replaceChildren(h("p.muted", r.error || "No design came back")); return; }
-  autoDesign = r.design;
-  const changed = new Set(r.changed || []);
-  const groups = (r.analysis && r.analysis.groups) || {};
-  const bpm = (r.analysis && r.analysis.bpm) || 120;
-  const spb = 240 / bpm;
-  let t = 0;
-  const rough = autoDesign.sections.map((s) => { const start = t; t += s.bars * spb; return { name: s.name, start, end: t, energy: s.energy, looks: s.looks }; });
-  const by = r.source === "llm" ? "the AI" : "the desk's own designer";
+  const jobs = [];
+  if (!lights) jobs.push(["bulb", "Hang the lights", ai ? "Add 4 moving heads and 8 LED PARs on the truss" : "Add 8 LED PARs"]);
+  if (ai && !lights) jobs.push(["camera", "Set up my rig from a photo", null]);
+  if (ai && lights) jobs.push(["spark", shows ? "Another show like this one" : "Build a whole show", shows ? "Christmas, programmed the same way as this show" : "Design me a show: "]);
+  if (ai && lights && shows) jobs.push(["update", "Change one part, in three versions", "Give me three versions of the drop: "]);
+  if (ai && lights && !zones) jobs.push(["cube", "Draw the room", "Draw the dance floor, the VIP, the bar and the DJ booth"]);
+  if (ai) jobs.push(["file", "Make a light from its manual", null]);
+  if (!ai && lights) jobs.push(["button", "Make 8 colour buttons", "Make 8 colour buttons"]);
+  if (ai && lights) jobs.push(["check", "Check the show before doors", "Check the show before doors"]);
+  else jobs.push(["help", "How do I record a cue?", "How do I record a cue?"], ["help", "How do I match the lights to the real room?", "How do I match the lights to the real room?"]);
+  const row = ([ic, t, words]) => h("button.ai-ask", { type: "button", onclick: () => (words === null ? $("#ai-photo").click() : write(words)) }, icon(ic), h("span", t));
+  if (key !== sugKey) return;
   box.replaceChildren(...[
-    h("div.auto-head", h("b", autoDesign.name), h("span.muted.small", ask ? `changed by ${by}` : `designed by ${by}`),
-      h("div.sw", ...(autoDesign.palette || []).map((c) => h("i", { style: { background: c }, title: c })))),
-    r.note ? h("p.muted.small", r.note) : null,
-    ask ? h("p.small", `“${ask}”: ${r.summary || ""} - the rest stays as it is.`) : null,
-    sectionBar(rough),
-    h("ol.auto-sections", ...autoDesign.sections.map((s) => h("li" + (changed.has(s.name) ? ".changed" : ""), sectionPic(s, groups),
-      h("b", s.name), h("span.muted.small", ` ${s.bars} bars · energy ${Math.round(s.energy * 100)}%`),
-      changed.has(s.name) ? h("span.auto-changed", "changed") : null,
-      h("ul", ...s.looks.map((lk) => h("li",
-        lk.colour ? h("i.dot", { style: { background: lk.colour } }) : h("i.dot.none"),
-        `${(groups[lk.group] || {}).name || lk.group}: ${lk.intensity}%`
-        + (lk.aim ? ` → ${lk.aim.replace("_", " ")}` : "") + (lk.fx ? ` · ${lk.fx.replace("_", " ")}` : "")
-        + (lk.gobo ? " · gobo" : "") + (lk.zoom ? ` · ${lk.zoom}` : ""))),
-        ...s.hits.map((hit) => h("li.hit", `${cap(hit.kind)} on ${(groups[hit.group] || {}).name || hit.group} every ${hit.every}`
-          + (hit.last_bars ? ` in the last ${hit.last_bars} bars` : ""))))))),
-    h("div.row-btns",
-      h("button.btn.primary", { onclick: async () => {
-        const pb = ask ? (autoDesign.playback || +$("#auto-pb").value || 1) : (+$("#auto-pb").value || 1);
-        if (!(await confirmBox(ask ? "Build the change" : "Build the show", `Build “${autoDesign.name}”? It replaces the cues in cue list ${pb} and the tracks an earlier build made. Your own tracks stay. Undo takes it back.`, { ok: "Build" }))) return;
-        // a change to the show rebuilds its cues and timeline; its buttons stay
-        // (it used to make a new button profile - "Halloween 2" - every time)
-        const res = await post("/api/console/autoshow", { apply: true, design: autoDesign, playback: pb, buttons: !ask }).catch((e) => ({ error: e.message }));
-        const rr = res.result || {};
-        if (res.error || rr.error || !rr.built) { toast(res.error || rr.error || "failed", "bad"); return; }
-        toast(rr.summary || "Show built", "ok", 6000);
-        // earlier builds made "Auto · ..." copies of groups; this one doesn't
-        const copies = rr.built.auto_groups || 0;
-        if (copies) box.append(h("div.row-btns", h("button.btn", { title: "The show selects its lights directly now; your own groups stay", onclick: (e) => {
-          e.currentTarget.disabled = true;
-          run("group_delete", { auto: true }, { toast: true });
-        } }, `Tidy away the ${copies} “Auto ·” group copies earlier builds made`)));
-        // a song on the timeline: keep the new show in it too
-        const sg = (state.snap && state.snap.songs) || {};
-        const song = (sg.songs || []).find((x) => x.id === sg.current);
-        if (song) box.append(h("div.row-btns", h("button.btn", { onclick: (e) => {
-          e.currentTarget.disabled = true;
-          run("song_save", { id: song.id }, { toast: true });
-        } }, `Keep it in the song “${song.name}”`)));
-        const tlBtn = document.querySelector('#pb-mode button[data-mode="timeline"]');
-        if (tlBtn) tlBtn.click();
-      } }, ask ? "Build the change" : "Build it on the timeline"),
-      ask ? null : h("button.btn", { onclick: autoshow }, "Another take")),
-  ].filter(Boolean));
+    h("div.ai-can", h("h3", ai ? "What are we doing tonight?" : "What should the lights do?"),
+      h("p", ai ? "Ask for a look, or give it a whole job. You see it in the 3D first, and keep it or throw it away."
+        : "Say it in a few plain words. You see it in the 3D first, and keep it or throw it away.")),
+    before.length ? h("div.ai-before", h("h4", "Go on with"), ...before.map((c) => chatRow(c, "", { open: rowTaps.open }))) : null,
+    looks.length ? h("div.ai-looks", ...looks.map(([t, pic]) => h("button.ai-look", { type: "button", onclick: () => write(t) }, rigThumb({ ask: pic || t }), h("span", t)))) : null,
+    h("div.ai-asks", ...jobs.map(row),
+      ai ? null : h("button.ai-ask.set", { type: "button", onclick: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
+        icon("talk"), h("span", "Set up an AI: it designs whole shows, reads a manual or a photo of your rig, and talks with you…")))].filter(Boolean));
 }
 
-export function openCopilot(tab = "chat") {
+// --------------------------------------------------------- which AI answers
+function showAi() {
+  const st = state.status || {}, ai = st.ai || {}, mode = { online: "Online", local: "On this computer", auto: "Both" }[ai.mode] || "", yes = assistantOn();
+  $("#ai-status").replaceChildren(h("span.lamp" + (yes ? ".go" : "")), h("span", yes ? mode || st.model : "No AI: short requests only"), icon("caret"));
+  $("#ai-status").title = yes ? `Which AI answers: ${st.model || ""}` : "Which AI answers";
+  const mic = $("#ai-mic");
+  mic.hidden = !yes && !(window.SpeechRecognition || window.webkitSpeechRecognition);
+  mic.title = yes ? "Tap to talk with it out loud, or hold it to say one thing" : "Hold it and say what you want";
+}
+
+// ------------------------------------------------------------- out loud
+async function startTalk() {
+  if (stopTalk) { endTalk(); return; }
+  const bar = $("#ai-talking"), says = h("b", "Connecting…");
+  bar.replaceChildren(h("i.ai-pulse"), h("div.grow", says, h("small", "What you ask out loud happens at once, on the lights")), h("button.btn", { type: "button", onclick: endTalk }, "End"));
+  bar.hidden = false;
+  $("#ai-mic").classList.add("on");
+  let n = 0;
+  const line = (k, text, steps = []) => { if (!text && !steps.length) return; talk.push({ id: `t${Date.now()}.${n++}`, k, text, steps }); justSaid = text; render(); };
+  stopTalk = () => {};
+  try {
+    const m = await import("./voicelive.js");
+    stopTalk = await m.startLive({
+      state: (t) => { if (t) says.textContent = t; }, heard: (t) => line("you", t), said: (t) => line("ai", t), did: (x) => line("ai", x.text || "", x.steps),
+      error: (t) => { toast(`The talk stopped: ${t}`, "bad", 6000); endTalk(); },
+    });
+  } catch (e) { toast(`Couldn't start talking: ${e.message}. Hold the microphone to say one thing instead.`, "bad", 7000); endTalk(); }
+}
+function endTalk() {
+  const stop = stopTalk;
+  stopTalk = null;
+  if (stop) stop();
+  $("#ai-talking").hidden = true;
+  $("#ai-mic").classList.remove("on");
+}
+
+// ------------------------------------------------------------ from elsewhere
+/** A picture sent with a request (a room or a look from a photo).  False when
+ *  no AI is set up, "blind" when it can't see pictures. */
+export async function askWithPhoto(file, text) {
+  if (!assistantOn()) return false;
+  if (!aiSees()) return "blind";
+  openCopilot();
+  if (chat.items.length && !isBusy()) newChat(false);
+  await give(file);
+  send(text);
+  return true;
+}
+
+export function askCopilot(text) { openCopilot(); send(text); }
+
+/** Open it; `words` go in the box, for you to finish. */
+export function openCopilot(words = "") {
   $("#copilot").classList.remove("hidden");
-  document.body.classList.add("cop-open");                  // its column (shell.css)
+  settle();
   window.dispatchEvent(new Event("resize"));
   $("#ai-btn").classList.add("on");
-  $$("#copilot-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.ctab === tab)));
-  $$("#copilot .ctab").forEach((p) => { p.hidden = p.dataset.cpane !== tab; });
-  renderSuggest();
-  if (tab === "chat") setTimeout(() => $("#ai-text").focus(), 20);
+  render();
+  if (words && typeof words === "string") write(words);
+  else setTimeout(() => { if (copilotOpen() && !listOpen) $("#ai-text").focus(); }, 20);
 }
 
-export function closeCopilot() {
+/** A column of its own beside the page (shell.css) - or, with the big touch
+ *  controls on a small screen, over it: the page keeps its room. */
+function settle() {
+  const open = copilotOpen(), over = open && document.body.classList.contains("gig") && innerWidth < 1800;
+  document.body.classList.toggle("cop-open", open && !over);
+  document.body.classList.toggle("cop-over", over);
+}
+
+function shut() {
   $("#copilot").classList.add("hidden");
-  document.body.classList.remove("cop-open");
+  settle();
   window.dispatchEvent(new Event("resize"));
   $("#ai-btn").classList.remove("on");
+  renderPreview();
 }
+/** Esc: the list of chats first, then the Copilot. */
+export function closeCopilot() { if (listOpen) showList(false); else shut(); }
 
 export const copilotOpen = () => !$("#copilot").classList.contains("hidden");
 
 // its left edge sizes it (kept on this computer); double-click: back to normal
 function wireCopilotWidth() {
   const box = $("#copilot");
+  window.addEventListener("resize", settle);
+  new MutationObserver(settle).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   const keep = (w) => { try { if (w) localStorage.setItem("haze.copilotW", String(w)); else localStorage.removeItem("haze.copilotW"); } catch (e) { /* private window */ } };
   // (on the page, so the work area's grid gives its column the same width)
   const root = document.documentElement.style;
@@ -685,114 +600,92 @@ function wireCopilotWidth() {
   grip.addEventListener("dblclick", () => { set(0); keep(0); });
 }
 
+
 export function initCopilot() {
   wireCopilotWidth();
-  $("#ai-btn").addEventListener("click", () => (copilotOpen() ? closeCopilot() : openCopilot()));
-  $("#copilot-close").addEventListener("click", closeCopilot);
-  $$("#copilot-tabs button").forEach((b) => b.addEventListener("click", () => openCopilot(b.dataset.ctab)));
+  $("#ai-btn").addEventListener("click", () => (copilotOpen() ? shut() : openCopilot()));
+  $("#copilot-close").addEventListener("click", shut);
+  $("#ai-chats").append(icon("caret"));
+  $("#ai-chats").addEventListener("click", () => showList(!listOpen));
+  $("#ai-new").append(icon("newchat"));
+  $("#ai-new").addEventListener("click", () => newChat());
+  $("#ai-attach").append(icon("clip"));
+  $("#ai-mic").append(icon("mic"));
+  const box = $("#ai-text");
   $("#ai-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const text = $("#ai-text").value.trim();
-    if (!text) return;
-    $("#ai-text").value = "";
-    say("user", text);
-    if (assistantOn()) assist(text); else plan(text);
+    const text = box.value.trim();
+    if (!text && !given && isBusy()) { say("Stopping"); ask({ stop: true, session: chat.id }).catch(() => {}); return; }
+    if (!text && !given) return;
+    box.value = "";
+    grow();
+    send(text);
   });
+  box.addEventListener("input", grow);
+  box.addEventListener("focus", renderBox);
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (box.value.trim() || given) $("#ai-form").requestSubmit(); }
+  });
+  // a photo or a PDF: picked, pasted, or dropped anywhere on the Copilot
   $("#ai-attach").addEventListener("click", () => $("#ai-photo").click());
-  $("#ai-attach").append(icon("camera"));
-  $("#ai-see").after(icon("eye"));
-  $("#ai-send").append(icon("send"));
-  $("#ai-new").append(icon("newchat"));
+  $("#ai-photo").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) give(f); });
+  const fileOf = (list) => [...(list || [])].find((f) => isPhoto(f) || f.type === "application/pdf" || /\.(pdf|txt)$/i.test(f.name));
+  box.addEventListener("paste", (e) => { const f = fileOf(e.clipboardData && e.clipboardData.files); if (f) { e.preventDefault(); give(f); } });
+  const panel = $("#copilot");
+  panel.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); panel.classList.add("dropping"); } });
+  panel.addEventListener("dragleave", (e) => { if (!panel.contains(e.relatedTarget)) panel.classList.remove("dropping"); });
+  panel.addEventListener("drop", (e) => { panel.classList.remove("dropping"); if (!e.dataTransfer.files.length) return; e.preventDefault(); const f = fileOf(e.dataTransfer.files); if (f) give(f); else toast("It takes a photo, a PDF or a text file", "bad"); });
+  // one microphone: held, one thing said and done; tapped, a talk back and forth
+  import("./voice.js").then((m) => m.wireMic($("#ai-mic"), (text) => send(text), {
+    tap: () => (assistantOn() && ((state.status.ai || {}).mode !== "local") ? startTalk : stopTalk ? endTalk : null),
+    hearing: (on2) => { hearing = on2; renderBox(); } }));
   $("#ai-more").addEventListener("click", (e) => menu(e.currentTarget, [
-    { label: "Let it run the lights…", hint: "it changes them live with the music; touch the desk to take over", disabled: !assistantOn(),
+    { label: "Let it run the lights…", icon: "itself", hint: "it changes them live with the music; touch the desk to take over", disabled: !assistantOn(),
       run: () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); } },
-    { label: "DJ requests…", hint: "a link for the DJ or the host to ask for things from their phone", disabled: !assistantOn(), run: () => import("./djreq.js").then((m) => m.openRequestsLink()) },
-    { label: "What I've learned", hint: "how you like things: see, keep, forget or pause it", run: showMemory },
+    { label: "DJ requests…", icon: "phone", hint: "a link for the DJ or the host to ask for things from their phone", disabled: !assistantOn(), run: () => import("./djreq.js").then((m) => m.openRequestsLink()) },
+    "-",
+    { label: "What it has learned…", icon: "book", hint: "how you like things: tell it, change it or take it away", run: () => import("./ailearning.js").then((m) => m.openLearning()) },
+    { label: seesView() ? "Stop showing it the 3D view" : "Show it the 3D view", icon: "eye", hint: seesView() ? "each message takes a small picture of it along" : "it answers better when it sees what you see", disabled: !assistantOn() || !aiSees(),
+      run: () => { try { localStorage.setItem("haze.ai.view", seesView() ? "off" : "on"); } catch (x) { /* a private window */ } } },
+    { label: "AI settings…", icon: "setup", run: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
   ]));
-  // talk with it, live (online AI): it hears, answers out loud, and has the
-  // desk do what's asked; what was said goes in the conversation
-  let stopTalk = null;
-  const talkBtn = $("#ai-talk");
-  if (talkBtn) talkBtn.addEventListener("click", async () => {
-    if (stopTalk) { stopTalk(); stopTalk = null; talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); return; }
-    if (!assistantOn()) { toast("Talking needs the online AI (Settings -> AI)", "bad"); return; }
-    talkBtn.classList.add("on"); talkBtn.textContent = "Stop talking";
-    const status = say("bot", "Connecting…");
-    try {
-      const m = await import("./voicelive.js");
-      stopTalk = await m.startLive({
-        state: (t) => { if (t) status.firstChild.textContent = t; },
-        heard: (t) => say("user", t),
-        said: (t) => say("bot", t),
-        did: (t) => { if (t) say("bot", "✓ " + t); },
-        error: (t) => { say("bot", "The talk stopped: " + t); talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); stopTalk = null; },
-      });
-    } catch (e) {
-      status.firstChild.textContent = "Couldn't start talking: " + e.message + ". Hold the microphone key to say one request instead.";
-      talkBtn.classList.remove("on"); talkBtn.replaceChildren(icon("talk"), "Talk"); stopTalk = null;
-    }
-  });
-  // hold to talk: the words go in as if typed, and are sent
-  import("./voice.js").then((m) => m.wireMic($("#ai-mic"), (text) => {
-    say("user", text);
-    if (assistantOn()) assist(text); else plan(text);
-  }));
-  $("#ai-photo").addEventListener("change", async (e) => {
-    const f = e.target.files[0];
-    e.target.value = "";
-    if (f) setAttached(await shrink(URL.createObjectURL(f)));
-  });
-  $("#ai-text").addEventListener("paste", async (e) => {
-    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find((x) => x.type.startsWith("image/"));
-    if (f) { e.preventDefault(); setAttached(await shrink(URL.createObjectURL(f))); }
-  });
-  $("#ai-text").addEventListener("drop", async (e) => {
-    const f = [...(e.dataTransfer ? e.dataTransfer.files : [])].find((x) => x.type.startsWith("image/"));
-    if (f) { e.preventDefault(); setAttached(await shrink(URL.createObjectURL(f))); }
-  });
-  $("#ai-new").addEventListener("click", async () => {
-    await post("/api/console/assistant", { reset: true, session });
-    $("#ai-log").replaceChildren();
-    talked = false;
-    renderSuggest();
-  });
-  const syncTools = () => {
-    const ai = assistantOn();
-    $("#ai-tools").hidden = $("#ai-talk").hidden = !ai;
-    $("#design-noai").hidden = ai;
-    $('[data-cpane="design"]').classList.toggle("no-ai", !ai);
-    for (const x of document.querySelectorAll("#copilot .needs-ai button, #copilot .needs-ai textarea")) x.disabled = !ai;
-    renderSuggest();
-  };
-  $("#ai-text").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#ai-form").requestSubmit(); }
-  });
-  $("#design-btn").addEventListener("click", design);
-  $("#auto-btn").addEventListener("click", autoshow);
-  $("#auto-ask-form").addEventListener("submit", (e) => { e.preventDefault(); changeShow(); });
-  $("#design-ai").addEventListener("click", () => import("./settings.js").then((m) => m.openSettingsAt("ai")));
-  let hadAi = null;
-  on("snapshot", () => { if (hadAi !== assistantOn()) { hadAi = assistantOn(); showAi(state.status); syncTools(); } if (copilotOpen()) renderSuggest(); fillPlaybacks(); });
-  fillPlaybacks();
-  const st = state.status;
-  showAi(st);
-  // the AI switch: Online / Local / Auto, and the AI's settings
+  // Online / On this computer / Both
   $("#ai-status").addEventListener("click", (e) => {
     const cur = (state.status && state.status.ai && state.status.ai.mode) || "";
     menu(e.currentTarget, [
-      ...aiModes.map(([k, label, hint]) => ({ label: (k === cur ? "✓ " : "") + label, hint, run: async () => {
+      ...aiModes.map(([k, label, hint]) => ({ label, hint, icon: k === cur ? "check" : "blank", run: async () => {
         const d = await setAiMode(k);
-        if (d && state.status) {
-          state.status.ai = d;
-          state.status.llm_configured = d.available;
-          if (d.available) noKey = false;
-          showAi(state.status);
-          syncTools();
-        }
+        if (d && state.status) { state.status.ai = d; state.status.llm_configured = d.available; showAi(); render(); }
       } })),
       "-",
-      { label: "AI settings…", run: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
+      { label: "AI settings…", icon: "setup", run: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
     ]);
   });
-  syncTools();
+  // the desk's news: an answer from another screen, a preview kept or undone, another show
+  let hadAi = null, show = null, sayingFor = "";
+  on("snapshot", async () => {
+    if (hadAi !== assistantOn()) { hadAi = assistantOn(); showAi(); renderBox(); }
+    const rev = ((state.snap || {}).ai || {}).rev, now = showNow();
+    if (show === null) { show = now; seenRev = rev; await pickUp(); return; }
+    if (show !== now) {
+      show = now;
+      const d = chat.items.length ? await ask({ chats: "chat", session: chat.id }).catch(() => null) : null;
+      if (d && d.ok && d.show === now) take(d);              // (the show got its name: its chat went with it)
+      else if (!isBusy()) { newChat(false); }
+      seenRev = rev;
+      render();
+      return;
+    }
+    renderPreview();
+    if (rev !== seenRev && !mine.has(chat.id) && sayingFor !== chat.id) {
+      seenRev = rev;
+      sayingFor = chat.id;
+      if (chat.items.length) await load(chat.id);
+      else renderSuggest();
+      if (listOpen) drawList();
+      sayingFor = "";
+    } else if (copilotOpen() && !chat.items.length) renderSuggest();
+  });
+  showAi();
+  grow();
 }

@@ -42,7 +42,9 @@ function fit(cam, dir, pts) {
 
 /** A picture of the room, `w` x `h` pixels: {canvas, at([x, y, z]) -> [x, y,
  *  in front], pick(px, py) -> [x, y, z] | null, land(from, dir) -> {at, n}}.
- *  `view`: "audience", "dj" or "above" (`turn`: degrees, which way is up). */
+ *  floor(px, py) -> [x, z] on the floor, whatever stands there.
+ *  `view`: "audience", "dj", "high" (all of the floor, from up behind the
+ *  audience) or "above" (`turn`: degrees, which way is up). */
 export function photoRoom(venue, patch, { w, h, view = "audience", turn = 0, booth = null } = {}) {
   const job = line.then(() => shoot(venue, patch, { w, h, view, turn, booth }));
   line = job.catch(() => null);
@@ -80,18 +82,20 @@ async function shoot(venue, patch, { w, h, view, turn, booth }) {
   else if (view === "dj" && booth) {
     const f = (booth.front * Math.PI) / 180;
     dir = new THREE.Vector3(-Math.sin(f), 0.62, -Math.cos(f)).normalize();
-  } else dir = new THREE.Vector3(0, 0.38, 1).normalize();
+  } else dir = new THREE.Vector3(0, view === "high" ? 1.15 : 0.38, 1).normalize();
   // what is in the picture: the lights, the stage and every place that has a
   // name (all of the room when it has none, or from above)
   const pts = [], v3 = (x, y, z) => pts.push(new THREE.Vector3(x, y, z)), st = built.venue.stage;
   const zones = (built.venue.zones || []).filter((z) => z.kind !== "keepout" && (z.points || []).length);
-  if (view !== "above" && zones.length) for (const z of zones) for (const q of z.points) v3(q[0], 0, q[1]);
+  if (view !== "above" && view !== "high" && zones.length) for (const z of zones) for (const q of z.points) v3(q[0], 0, q[1]);
   else for (const [x, z] of built.outline) v3(x, 0, z);
   if (st) { v3(st.x - st.width / 2, st.height || 0, st.z); v3(st.x + st.width / 2, st.height || 0, st.z); }
-  if (view !== "above") for (const f of patch || []) if (typeof f.x === "number") pts.push(new THREE.Vector3(f.x, (+f.y || 0) + (view === "above" ? 0 : 1.1), +f.z || 0));
+  if (view !== "above" && view !== "high") for (const f of patch || []) if (typeof f.x === "number") pts.push(new THREE.Vector3(f.x, (+f.y || 0) + (view === "above" ? 0 : 1.1), +f.z || 0));
   fit(cam, dir, pts);
   cutaway(built, cam.position);
   if (built.ceiling) built.ceiling.visible = false;
+  // (the thin lines of the ceiling's edge would cross the floor from up there)
+  if (view === "high") built.group.traverse((o) => { if (o.isLineSegments) o.visible = false; });
   try {
     r.setSize(w, h, false);
     await r.compileAsync(scene, cam);
@@ -113,6 +117,12 @@ async function shoot(venue, patch, { w, h, view, turn, booth }) {
         if (!out.kind) return null;
         o.addScaledVector(d, t);
         return out.kind === "floor" && !inside(built.outline, o.x, o.z) ? null : [o.x, Math.max(0, o.y), o.z];
+      },
+      floor(px, py) {
+        d.set(px * 2 - 1, 1 - py * 2, 0.5).applyMatrix4(back).sub(eye);
+        if (d.y > -1e-6) return null;
+        const t = -eye.y / d.y;
+        return [eye.x + d.x * t, eye.z + d.z * t];
       },
       land(from, to) {
         o.set(from[0], from[1], from[2]); d.set(to[0], to[1], to[2]);

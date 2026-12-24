@@ -7,7 +7,9 @@ import json
 import math
 import random
 import re
+import shutil
 import socket
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -124,6 +126,117 @@ def test_midi_monitor() -> None:
     check("browser MIDI hands every message to the monitor", "onAnyMidi" in wj, "")
 
 
+def test_carry_on() -> None:
+    """Haze stopped by itself in a show and was started again: what played
+    plays on - the cue without its fade, the faders, the lock, the output -
+    and nothing that fires.  Closed on purpose, there is nothing to carry on."""
+    print("Haze starts again by itself and carries on where it was")
+    from app import engine as eng
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        make = lambda **kw: eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s", autosave_path=tmp / "autosave.json", **kw)  # noqa: E731
+        run = tmp / "running.json"
+        a = make()
+        b = c = d = None
+        try:
+            a.running_start()
+            a.act("add_heads", query="LED PAR 4ch", qty=3)
+            a.act("select_all")
+            for lvl, name in ((40, "House"), (90, "Club")):
+                a.act("set_intensity", level=lvl)
+                a.act("record_cue", playback=1, name=name, fade=5)
+            a.act("clear_programmer")
+            a.act("cue_go", playback=1)
+            a.act("cue_go", playback=1)
+            a.act("master", level=80)
+            a.act("select_heads", heads=[1])
+            a.act("run_fx", name="breathe")
+            a.act("set_lock", state="operate", password="guest")
+            check("a locked desk can go live, but not be stopped", a.act("set_output", state="on", confirm=True).get("ok") and not a.act("set_output", state="off").get("ok"), "")
+            a._autosave(force=True)
+            a._running_at = 0.0
+            a._running_save()
+            check("what plays is kept beside the autosave", run.is_file() and json.loads(run.read_text(encoding="utf-8"))["live"]["output"] is True, "")
+            a._running_on = False              # (it stopped)
+            kept = run.read_text(encoding="utf-8")
+            check("...the password only as its hash", "guest" not in kept, "")
+            b = make(restore=True)
+            time.sleep(0.6)
+            check("a desk that just started doesn't write over it", run.read_text(encoding="utf-8") == kept, "")
+            b.running_start("1")
+            pb = b._playback(1)
+            check("started again: the same cue, at once", pb["active"] and pb["index"] == 1 and pb["fade"]["dur"] == 0.0, str(pb.get("fade"))[:120])
+            check("...the same master and effects", b.master == 80 and any(f.get("lib") == "breathe" for f in b.fx), str(b.fx)[:160])
+            check("...the output on, without fading up from black", b.live and b.__dict__.get("_ramp_t0") is None, "")
+            check("...the same lock, with its password", b.lock_state == "operate" and not b.act("set_lock", state="design").get("ok") and b.act("unlock", password="guest", to="design").get("ok"), "")
+            check("...and one line says so", (b.snapshot().get("notice") or {}).get("id") == "carried_on", str(b.snapshot().get("notice")))
+            check("...Arm FX is off", not b._sfx_public().get("armed"), str(b._sfx_public())[:120])
+            b._running_drop()
+            run.write_text(kept, encoding="utf-8")
+            c = make(restore=True)
+            check("stopped twice: only the lock comes back, the operator does the rest", c.running_start("2") is False and c.lock_state == "operate" and not c.live, "")
+            c.shutdown()
+            check("closed on purpose: nothing is left to carry on with", not run.is_file(), "")
+            run.write_text("{cut sho", encoding="utf-8")
+            d = make(restore=True)
+            check("a file cut short is no trouble", d.running_start("1") is False and not d.live, "")
+        finally:
+            for x in (a, b, c, d):
+                if x is not None:
+                    x.shutdown()
+    mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
+    check("the desktop app starts it once by itself, and asks when it stops again within five minutes",
+          "Date.now() - againAt > 5 * 60000" in mj and "Haze stopped again." in mj, "")
+
+
+def test_colours_fit_every_light() -> None:
+    """A colour saved on red / green / blue lights, given to lights that
+    make colours with cyan / magenta / yellow or a wheel - by hand, in a
+    look, and when a light becomes another type."""
+    print("Saved colours on lights that mix another way")
+    from app import engine as eng
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        db = tmp / "f.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
+        try:
+            e.act("add_heads", query="LED PAR 4ch", qty=2)
+            e.act("select_heads", heads=[1, 2])
+            e.act("set_colour", hex="#ff4000")
+            e.act("record_palette", kind="colour", name="Fire")
+            e.act("record_preset", name="Look")
+            e.act("record_cue", playback=1, name="One")
+            cmy = {"head_no": 9, "map": ["dimmer", "cyan", "magenta", "yellow"], "channels": 4, "name": "Spot", "model": "Spot", "manufacturer": "Test",
+                   "mode": "4ch", "mapped": True, "universe": 2, "address": 1, "role": "moving", "x": 0, "y": 3, "z": 0}
+            e.patch.append(cmy)
+            e.patch_rev += 1
+            e.act("clear_programmer")
+            e.act("select_heads", heads=[1, 9])
+            r = e.act("include_palette", kind="colour", palette="Fire")
+            got = {k: e.programmer.get(9, {}).get(k) for k in ("cyan", "magenta", "yellow")}
+            check("a saved RGB colour on a CMY light: the same colour, the other way round", r.get("ok") and got == {"cyan": 0, "magenta": 191, "yellow": 255}, f"{r} {got}")
+            check("...its tile is lit on a mixed selection", ["colour", 1] in e.snapshot()["palettes_on"], str(e.snapshot()["palettes_on"]))
+            e.act("set_colour", hex="#00ff00", heads=[9])
+            check("...and not any more once the colour is changed", ["colour", 1] not in e.snapshot()["palettes_on"], "")
+            e.act("clear_programmer")
+            e.act("select_heads", heads=[9])
+            r = e.act("include_preset", preset="Look")
+            check("a look's colour too", r.get("ok") and e.programmer[9].get("magenta") == 191, str(e.programmer.get(9)))
+            was = next(h for h in e.patch if h["head_no"] == 1)
+            turned = e._recolour(was, {**cmy, "head_no": 1})
+            row = e.playbacks[0]["stack"][0]["values"][1]
+            check("a light that becomes a CMY light keeps its colours in the cues", {"red", "green", "blue"} <= turned and row.get("magenta") == 191 and "red" not in row
+                  and "dimmer" in row or "magenta" in row, str(row))
+            check("white stays white on a CMY light: every flag out", e._fit_colour(cmy, {"red": 255, "green": 255, "blue": 255}) == {"cyan": 0, "magenta": 0, "yellow": 0}, "")
+            check("...and a CMY colour goes back to red, green and blue", {k: v for k, v in e._fit_colour(was, {"cyan": 0, "magenta": 191, "yellow": 255}).items() if k in ("red", "green", "blue")} == {"red": 255, "green": 64, "blue": 0}, "")
+            check("a light that takes the colour as it is gets it as it is", e._fit_colour(was, {"red": 1, "green": 2, "blue": 3}) == {}, "")
+        finally:
+            e.shutdown()
+
+
 def test_room_making() -> None:
     """Rooms made without drawing: a shape with its sizes, words, a
     starter layout that fits the shape; and drawing walls like a plan
@@ -190,6 +303,30 @@ def test_room_making() -> None:
             check("a preview shows the room without making it", r.get("ok") and len(r["preview"]["room"]["outline"]) == 24
                   and len(e.venue["rigging"]) == rigs and e.act_rev == rev, str(r.get("error")))
             r = e.act("venue_shape", shape="l", width=16, depth=22, height=5.5)
+            check("words: one length across a round room is both ways", [r2 := e.act("venue_preview", text="round ballroom 24 m across, tables")["spec"]]
+                  and r2["width"] == r2["depth"] == 24, str(r2)[:200])
+            drawn = [[2, 3], [14, 3], [14, 9], [8, 9], [8, 13], [2, 13]]
+            r = e.act("venue_preview", spec={"outline": drawn, "height": 4.6, "kind": "club"})
+            room = r["preview"]["room"]
+            check("walls drawn by hand: kept as drawn, put where a room stands, and filled to fit",
+                  [[round(x - 8, 2), round(z - 4, 2)] for x, z in drawn] == room["outline"] and room["height"] == 4.6
+                  and all(rs.inside(o["x"], o["z"], room["outline"]) for o in r["preview"]["objects"] if o["kind"] != "door")
+                  and r["preview"]["objects"], str(r)[:300])
+            plan = {"id": "abc123", "x": 0, "z": 4, "width": 12, "aspect": 1.5, "opacity": 0.6}
+            e.act("venue_build", spec={"outline": drawn, "height": 4.6}, plan=plan)
+            check("...its floor plan comes with it, in the same step", e.venue["underlay"]["width"] == 12 and len(e.venue["room"]["outline"]) == 6, str(e.venue["underlay"]))
+            e.act("undo")
+            check("...and one undo takes both back", not e.venue.get("underlay") and len(e.venue["rigging"]) == rigs, str(e.venue.get("underlay")))
+            r = e.act("venue_room", outline=drawn, height=5, plan=plan)
+            check("...or only the walls, with what was in it", r.get("ok") and len(e.venue["rigging"]) == rigs and e.venue["underlay"]["id"] == "abc123", str(r.get("error")))
+            e.act("undo")
+            check("a room a hand wide is refused, in plain words", "too small" in str(e.act("venue_build", spec={"outline": [[0, 0], [0.4, 0], [0.4, 5]]}).get("error")), "")
+            for name in venue_mod.TEMPLATES:
+                for size in ((None, None), (12, 18), (24, 34)):
+                    t = venue_mod.template(name, *size)
+                    rr = t["room"]
+                    out = [o["name"] for o in t["objects"] if o["z"] > rr["back"] + rr["depth"] - 0.1 and o["kind"] in ("bar", "table", "couch", "speaker")]
+                    check(f"{name} {size}: nothing stands behind its back wall", not out, str(out))
             check("a new shape keeps the rigging (moved inside)", r.get("ok") and len(e.venue["rigging"]) == rigs
                   and len(e.venue["room"]["outline"]) == 6, str(r.get("error")))
             r = e.act("venue_describe", text="a 12 x 8 m club, bar on the left, DJ booth on a 40 cm riser")
@@ -204,11 +341,28 @@ def test_room_making() -> None:
             check("copies of a truss, numbered on", r.get("ok") and len(names) == rigs + 3 and len(set(names)) == len(names), str(names))
         finally:
             e.shutdown()
+    # the drawing board's sums (web/app/roomgeo.js), run by node
+    node = shutil.which("node")
+    if node:
+        js = (f"const G=await import('{(ROOT / 'web' / 'app' / 'roomgeo.js').as_uri()}');"
+              "const r=[[0,0],[10,0],[10,6],[0,6]],near=(a,b)=>Math.abs(a-b)<0.01;"
+              "const ring=Array.from({length:24},(_,i)=>[8*Math.cos(i*Math.PI/12),8*Math.sin(i*Math.PI/12)]);"
+              "const L=G.setLength(r,0,8),P=G.pushWall(r,1,1),R=G.roundCorner(r,2,2);"
+              "console.log(JSON.stringify({square:near(G.lengthOf(L[2],L[3]),8)&&near(G.areaOf(L),48),push:near(Math.abs(G.areaOf(P)-60),6),"
+              "round:Math.abs(G.areaOf(R)-59.14)<0.3,"
+              "cross:!!G.crossing([[0,0],[4,4],[4,0],[0,4]])&&!G.crossing(r)&&!G.crossing(ring),tidy:G.tidy([[0,0],[5,0],[10,0],[10,6],[0,6]]).length===4,"
+              "area:[G.areaOf(L),G.areaOf(P),G.areaOf(R)]}))")
+        got = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=60)
+        said = json.loads(got.stdout.strip() or "{}")
+        for key, what in (("square", "a typed length keeps a square room square"), ("push", "a wall pushed in or out takes its neighbours along"),
+                          ("round", "a corner made round"), ("cross", "walls that cross are found"),
+                          ("tidy", "a corner in the middle of a straight wall is dropped")):
+            check(f"the drawing board: {what}", said.get(key) is True, got.stderr[:300] or str(said))
     rd = (ROOT / "web" / "app" / "roomdialog.js").read_text(encoding="utf-8")
     ed = (ROOT / "web" / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
     vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
-    check("the room dialog: shape, words, template, draw, floor plan - drawn from the engine's preview",
-          all(k in rd for k in ('"venue_preview"', '"/api/console/room"', '"venue_shape"', '"venue_template"', "startDrawRoom", "startPlanUpload")), "")
+    check("the room dialog: a ready-made one, a drawing board, words - what stands in it drawn from the engine's preview",
+          all(k in rd for k in ('"venue_preview"', '"/api/console/room"', '"venue_room"', '"venue_build"', '"venue_template"', "roomBoard(", "fileToImage")), "")
     check("walls are drawn like a plan: right angles, typed lengths",
           "_placeTyped" in ed and "d.typed" in ed and "openRoomDialog" in vp, "")
 
@@ -2247,9 +2401,11 @@ def test_ai_assistant() -> None:
                 return chat(messages, tools) if calls["n"] == 1 else broken()
             depth = len(e._undo)
             r = assistant.run_turn(e, "everything up", session="t", chat=flaky)
-            check("the AI failing half way: nothing left behind", not r["ok"] and "503" in r["error"]
-                  and not e.blind_public()["on"] and len(e._undo) == depth
-                  and not any((e.programmer.get(n) or {}).get("dimmer") for n in (3, 4)), str(r)[:200])
+            check("the AI failing half way: what it did stays in the preview, and it says so", not r["ok"] and "503" in r["error"]
+                  and "half way" in r["reply"] and r["preview"] and e.blind_public()["on"] and len(e._undo) == depth + 1, str(r)[:300])
+            t = assistant.throw(e, r["item"]["pv"]["id"])
+            check("...thrown away, nothing is left behind", t["ok"] and not e.blind_public()["on"] and len(e._undo) == depth
+                  and not any((e.programmer.get(n) or {}).get("dimmer") for n in (3, 4)), str(t)[:200])
             check("the extra actions are all real", not [a for a in assistant.EXTRA if a not in eng.ACTIONS])
             from app import llm as _llm
             body = ('{"error": {"code": 429, "message": "Quota exceeded ... limit: 15 ... Please retry in 46.8s.", '
@@ -2697,7 +2853,7 @@ def test_ai_sees_3d() -> None:
             e.shutdown()
             cfg.DATA = saved
     cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
-    check("the copilot sends a picture when the AI asks to see", "r.need_view" in cj and "resume: r.turn" in cj and "can_see:" in cj, "")
+    check("the copilot sends a picture when the AI asks to see", "r.need_view" in cj and "resume: r.turn" in cj and "can_see:" in cj and "view: " in cj, "")
 
 
 def test_venue_sky() -> None:
@@ -3245,6 +3401,29 @@ def test_beam_switch_lasers() -> None:
             r = e.act("fx_laser", heads=[1], down=True)
             check("a laser whose file doesn't say what switches it on: flagged, and the key says why it can't fire",
                   e._laser_unlocked(h) and not r.get("ok") and "what switches this laser on" in str(r.get("error")), str(r))
+            e.patch_rev += 1
+            e.act("select_heads", heads=[1])
+            e.act("set_attribute", attribute="laser_colour", value=255)
+            e.act("set_attribute", attribute="fx_mode", value=255)
+            check("...armed, what it is set to goes out", wire()[col] == 255, str(wire()))
+            e.act("park", heads=[1], mode="hold")
+            e.act("record_cue", name="laser")
+            e.act("fx_arm", state=False)
+            check("...disarmed, nothing at all is sent to it: not the programmer, not a parked look", not any(wire()), str(wire()))
+            e.act("go")
+            check("...nor from a cue", not any(wire()), str(wire()))
+            e.act("fx_arm", state=True)
+            e.act("blackout", state=1)
+            check("...and nothing in a blackout, armed or not", not any(wire()), str(wire()))
+            e.act("blackout", state=0)
+            check("...a blackout disarms: still nothing until it is armed again", not any(wire()), str(wire()))
+            e.act("fx_arm", state=True)
+            check("...then it is back", wire()[col] == 255, str(wire()))
+            e.act("fx_kill")
+            check("...Kill FX: nothing", not any(wire()), str(wire()))
+            e.act("unpark")
+            e.act("clear_programmer")
+            e.patch_rev += 1
             e.head_ranges = named
             e.act("fx_kill")
             check("killed: 'No beam' again", wire()[col] <= 63 and not drawn(), str(wire()))
@@ -3258,7 +3437,11 @@ def test_beam_switch_lasers() -> None:
                 r = e.act("fx_fog", heads=[h["head_no"]], level=80, seconds=5)
                 check(f"{q}: the fog button drives it (no ARM needed)",
                       r.get("ok") and e.build_frames()[1][at] > rest, f"{r.get('error')} {rest}")
+                e.act("fx_fog", heads=[h["head_no"]], level=80, seconds=5)
+                e.act("park", heads=[h["head_no"]], mode="hold")
                 e.act("fx_kill")
+                check(f"{q}: frozen as it is while it sprays, and still Kill FX stops it",
+                      e.build_frames()[1][at] == rest, str(e.build_frames()[1][at]))
         finally:
             e.shutdown()
 
@@ -6800,7 +6983,7 @@ def test_show_backup() -> None:
         finally:
             e2.shutdown()
     from app import aitools
-    check("the AI never touches backups", {"backup", "backup_now", "backup_shows", "backup_restore"} <= set(aitools.NEVER))
+    check("where the backups go is never the AI's; bringing a show back waits for a tap", "backup" in aitools.NEVER and "backup_restore" in aitools.CONFIRM and not {"backup", "backup_restore"} & set(aitools.MORE))
     st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
     dj = dialogs_js()
     check("Settings -> Show backups, and the show's name -> Backup -> Restore from backup…", '"backup", "Show backups"' in st and "Restore from backup…" in dj)
@@ -7537,7 +7720,11 @@ def test_look_and_reach() -> None:
                  "patch_from_csv", "patch_list", "rdm_compare", "remap_heads", "save_show", "set_venue",
                  "songs_import", "venue_build", "venue_info",
                  # (a room in words: the Room dialog asks /api/console/room, which has the AI read it too)
-                 "venue_describe"}
+                 "venue_describe",
+                 # (the Copilot's own building blocks: "chase red and white", "next cue", "put it on the timeline")
+                 "chase_colours", "cue_forward", "timeline_build",
+                 # (a plain shape by its sizes: the AI's short way; the Room window draws the walls)
+                 "venue_shape"}
     missing = sorted(a for a in engine_base.ACTIONS if a not in named and a not in elsewhere)
     check("every desk action has a button, menu or setting (a new one needs a way in on screen)", not missing, missing)
 
@@ -7838,15 +8025,14 @@ def test_ai_shows_listen_import_change() -> None:
                 autoshow.refine(e, "harder", offline=True)
                 ok = False
             except ValueError as exc:
-                ok = "make one first" in str(exc)
+                ok = "ask the Copilot to design one first" in str(exc)
             check("with no designed show there is nothing to change (it says how to start)", ok, "")
         finally:
             llm.available, llm.structured = real_av, real_st
             e.close() if hasattr(e, "close") else None
-    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
     check("the screen: change part of the show (Copilot, and each song), songs from a rekordbox USB",
-          'id="auto-ask-form"' in html and "refine: ask" in cj and "changeSong(" in sj
+          "Change one part, in three versions" in cj and "changeSong(" in sj and "askCopilot(`Three versions of a change to the song" in sj
           and "openRekordboxImport" in sj and "/api/console/rekordbox" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
 
 
@@ -8019,7 +8205,7 @@ def test_b2_groups() -> None:
         finally:
             e.shutdown()
     fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "aicards.js").read_text(encoding="utf-8")
     check("drag lights onto a group in the Groups list; the selection's Group… adds them to one or takes them out",
           "function dragStart" in fx and "function dropTarget" in fx and '"group_edit", { group: t.to, add: d.heads }' in fx
           and "function selGroupMenu" in fx and '"group_edit", { group: g.n, remove: heads.filter(' in fx
@@ -8754,7 +8940,7 @@ def test_programmer_pages() -> None:
     check("Laser and Special FX: Arm FX in the line that says it is locked is the one in the output column; fog asks for no arming",
           "onclick: toggleArm }, st.armed ? \"Disarm\" : \"Arm FX\")" in fp and "fire.length ? [armedLine(st, \"fire\")] : []" in fp and '"Other channels"' in fp, "")
     check("...a laser the desk can't lock is never called locked; the tab sets only its own machines",
-          "canFire ? [armedLine(st)] : []" in fp and "Haze can't lock" in fp and "heads: tabHeads()" in fp, "")
+          'armedLine(st, none ? "keyless" : "laser")' in fp and "unlockedLine(open, !canFire, st)" in fp and "heads: tabHeads()" in fp, "")
     check("a colour on cyan, magenta and yellow flags shows in the box, the swatches and the foot of the programmer",
           '["cyan", "magenta", "yellow"].map(progValue)' in pj and 'const cmy = ["cyan", "magenta", "yellow"];' in (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8"), "")
 
@@ -10676,6 +10862,82 @@ def test_council_fixes() -> None:
 
 
 
+def test_zones_window() -> None:
+    """Zones as a whole: put in one go and taken back in one Undo, their ids
+    kept so lights stay kept in them; what a zone is for can change; lights
+    kept in one more zone or let out of just one; the zones a room asks for
+    found from its furniture; the sums of the board."""
+    print("Zones: all at once, one Undo, found from the furniture; the board's sums")
+    from app import engine as eng
+    from app import venue as vm
+    from app import zonefinder
+    from app.engine_roam import _inside
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        fixtures.seed_generics(tmp / "f.db")
+        e = eng.Engine(db_path=tmp / "f.db", dry_run=True, show_dir=tmp / "s")
+        try:
+            e.act("venue_template", name="lounge")
+            e.act("add_heads", query="Moving Head", qty=2)
+            was = json.loads(json.dumps(e.venue["zones"]))
+            e.act("stay_in", heads=[1], zones=["dancefloor"])
+            zs = json.loads(json.dumps(was))
+            zs[0]["points"][0][0] -= 0.5
+            zs.append({"kind": "keepout", "name": "Mirror", "points": [[-2, 20], [0, 20], [0, 22], [-2, 22]]})
+            r = e.act("venue_zones", zones=zs)
+            check("the zones go in as a whole, the ones there keep their ids", r.get("ok") and [z["id"] for z in e.venue["zones"]][:len(was)] == [z["id"] for z in was]
+                  and len(e.venue["zones"]) == len(was) + 1 and "Mirror" in r["summary"], str(r.get("summary")))
+            check("...a light kept in one stays kept in it", e.patch[0]["stay"] == [next(z["id"] for z in was if z["kind"] == "dancefloor")], "")
+            e.act("undo")
+            check("...one Undo takes it all back", e.venue["zones"] == was, "")
+            bad = e.act("venue_zones", zones="all")
+            check("...and nonsense is refused", not bad["ok"] and e.venue["zones"] == was, str(bad))
+            bar = next(z for z in was if z["kind"] == "bar")
+            e.act("venue_update", id=bar["id"], changes={"kind": "seating"})
+            check("what a zone is for can be changed", next(z for z in e.venue["zones"] if z["id"] == bar["id"])["kind"] == "seating", "")
+            e.act("venue_update", id=e.venue["objects"][0]["id"], changes={"kind": "plant"})
+            check("...what a piece of furniture is can't", e.venue["objects"][0]["kind"] != "plant", "")
+            e.act("stay_in", heads=[1], zones=[bar["id"]], add=True)
+            two = list(e.patch[0]["stay"])
+            e.act("stay_in", heads=[1], zones=[two[0]], clear=True)
+            check("a light can be kept in one more zone, and let out of just one", len(two) == 2 and e.patch[0]["stay"] == [bar["id"]], str(two))
+            e.act("stay_in", heads=[1], clear=True)
+            check("...or let go anywhere", "stay" not in e.patch[0], "")
+            n = len(e._undo)
+            f = e.act("zones_suggest")
+            check("asking what zones the room needs changes nothing", f["ok"] and n == len(e._undo), "")
+        finally:
+            e.shutdown()
+    for name in vm.TEMPLATES:
+        v = vm.template(name)
+        b = vm.bounds(v)
+        got = zonefinder.suggest({**v, "zones": []})
+        kinds = [z["kind"] for z in got]
+        inside = all(b["x0"] - .01 <= x <= b["x1"] + .01 and b["z0"] - .01 <= z <= b["z1"] + .01 for q in got for x, z in q["points"])
+        floor = next((z for z in got if z["kind"] == "dancefloor"), None)
+        clear = floor and not any(_inside(floor["points"], o["x"], o["z"]) for o in v["objects"] if o["kind"] in ("bar", "bar_curve", "dj_booth", "couch", "vip_booth", "table"))
+        check(f"{name}: its zones are found from what stands in it, inside the walls, the dance floor clear of the furniture",
+              inside and clear and all((k in kinds) == any(o["kind"] in w for o in v["objects"]) for k, w in (("dj", ("dj_booth",)), ("bar", ("bar", "bar_curve")), ("vip", ("couch", "vip_booth")))), f"{kinds} {inside} {clear}")
+        for z in v["zones"]:
+            if z["kind"] in ("bar", "dj"):
+                thing = [o for o in v["objects"] if o["kind"] in (("bar", "bar_curve") if z["kind"] == "bar" else ("dj_booth",))]
+                check(f"{name}: the ready-made {z['kind']} zone lies where it stands", not thing or any(_inside(z["points"], o["x"], o["z"]) for o in thing), "")
+    check("an empty venue asks for none", zonefinder.suggest(vm.empty()) == [], "")
+    node = shutil.which("node")
+    if node:
+        js = (f"const Z=await import('{(ROOT / 'web' / 'app' / 'zoneshape.js').as_uri()}');"
+              "const box=Z.boxPoints(0,0,4,3), oval=Z.ovalPoints({x0:0,x1:4,z0:0,z1:2});"
+              "const xs=oval.map(p=>p[0]), zs=oval.map(p=>p[1]);"
+              "console.log(JSON.stringify([Z.isBox(box),Z.isBox([[0,0],[4,1],[4,3],[0,3]]),Z.isBox(oval),"
+              "Math.min(...xs)===0&&Math.max(...xs)===4&&Math.min(...zs)===0&&Math.max(...zs)===2,"
+              "Z.rest([1.95],[2,9],0.1,0.5).line,Z.rest([1.6],[2,9],0.1,0.5).d.toFixed(2),Z.ZONES.map(z=>z[0]),"
+              "Z.zoneOutline({kind:'keepout',wall:'left',points:[[0,0]]},{width:10,depth:8,cx:0,back:0})[1]]))")
+        out = subprocess.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=30)
+        r = json.loads(out.stdout or "[]")
+        check("the board's sums: boxes, ovals, resting on a line or on the grid, a wall as a band", r[:6] == [True, False, False, True, 2, "-0.10"] and r[7] == [-4.65, 0], str(r) + out.stderr[:200])
+        check("...every kind the desk knows is on the board", sorted(r[6]) == sorted(vm.ZONE_KINDS), "")
+
+
 def test_room_by_pointing() -> None:
     """The room the lights know, taught by pointing: where a beam lands is
     the exact reverse of aiming (every hang, with Line up); pointed corners
@@ -10746,11 +11008,11 @@ def test_room_by_pointing() -> None:
                   e.patch[1].get("stay") and sum(z["kind"] == "keepout" for z in e.venue["zones"]) >= 3, "")
         finally:
             e.shutdown()
-    rt = (ROOT / "web" / "app" / "roomteach.js").read_text(encoding="utf-8")
-    check("the Teach the room box: point, add corners, Not here, stay in", '"beam_spot"' in rt and '"keep_out_here"' in rt
-          and '"stay_in"' in rt and '"room_fit"' in rt and "Add this corner" in rt, "")
-    check("...on the Room page and the command bar", "roomteach.js" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "roomteach.js" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+    rt = (ROOT / "web" / "app" / "zones.js").read_text(encoding="utf-8")
+    check("the Zones window: draw them, or point a light at the corners; keep beams off a place; keep lights in one", '"beam_spot"' in rt and '"keep_out_here"' in rt
+          and '"stay_in"' in rt and '"room_fit"' in rt and "is here`" in rt and '"venue_zones"' in rt and '"zones_suggest"' in rt, "")
+    check("...on the Room page and the command bar", "zones.js" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
+          and "zones.js" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8") and not (ROOT / "web" / "app" / "roomteach.js").exists(), "")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     check("keep-out zones always show in the 3D, a wall as a band along it", 'buildZones(v, (z) => z.kind === "keepout")' in vj
           and "zoneOutline" in vj, "")
@@ -10833,10 +11095,11 @@ def test_room_by_pointing() -> None:
 
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     rd = (ROOT / "web" / "app" / "roomdialog.js").read_text(encoding="utf-8")
-    rt = (ROOT / "web" / "app" / "roomteach.js").read_text(encoding="utf-8")
+    rb = (ROOT / "web" / "app" / "roomboard.js").read_text(encoding="utf-8")
+    zb = (ROOT / "web" / "app" / "zoneboard.js").read_text(encoding="utf-8")
     check("which end is which: the 3D writes DJ / STAGE END, AUDIENCE END, LEFT, RIGHT on the floor while arranging; the plans and Make the room say it",
           "function sideLabels(R, orient, outline)" in st and '"AUDIENCE END"' in st and "this.sideLabels.visible = this.editing" in st
-          and "DJ / stage end" in rd and "audience end</text>" in rd and "left (looking at the DJ)" in rd and "function roomSides" in rt and '"audience end"' in rt, "")
+          and '"STAGE / DJ END"' in rb and '"AUDIENCE END"' in rb and '"STAGE / DJ END"' in zb and '"AUDIENCE END"' in zb, "")
 
 
 def test_show_safety_speed() -> None:
@@ -11184,11 +11447,13 @@ def test_shapes_drawn_palettes_fit() -> None:
     dv = (web / "palettes.js").read_text(encoding="utf-8")
     css = desk_css()
     check("a shape is drawn with one stroke, turned into key points (no clicking point by point)",
-          "function fromStroke(raw)" in se and "Drag to draw. Drag a point to move it, double-click to remove it." in se and "s.points.splice(best + 1, 0, p)" not in se, "")
+          "function fromStroke(raw)" in se and "Draw the path in one stroke. Drag a point to move it, tap the line to add one." in se and "const takeOut = (i) =>" in se and "undoKey" in se and "s.points.splice(best + 1, 0, p)" not in se, "")
     check("...the box says its degrees, which way is pan and tilt, and shows the motors' tracks",
-          "▲ tilt up" in se and "pan ▶" in se and 'track(zone ? "Across" : "Pan")' in se and "now: pan ${fmt(x)}, tilt ${fmt(y)}" in se, "")
-    check("...and whether the path stays inside the box (Fit inside the box)", "function overshoot(pts, smooth)" in se
-          and "Fit inside the box" in se and "The whole path stays inside the box." in se, "")
+          "`Up ${deg}°`" in se and "`Right ${deg}°`" in se and 'track(zone ? "Across" : "Pan")' in se and "now: pan ${fmt(x)}, tilt ${fmt(y)}" in se, "")
+    check("...it says when the curve swings out of the box, with a way to fit it in (and nothing when it is fine)", "function overshoot(pts, smooth)" in se
+          and "Fit it in" in se and "status.hidden = !(over > 0.01);" in se, "")
+    check("...beside the board the room shows the lights that would play it, without moving the real ones",
+          "photoRoom(" in se and "beam(photo, ctx, px, hd, look, 1);" in se and "The real ones stay still." in se and "run(\"set" not in se, "")
     check("a palette the selected lights can't take is dimmed and says why", "export function paletteFits(p)" in dv
           and '(fits === false ? ".na" : "")' in dv and ".pool-tile.na {" in css, "")
     pj = (web / "programmer.js").read_text(encoding="utf-8")
@@ -11204,9 +11469,10 @@ def test_shapes_drawn_palettes_fit() -> None:
     check("Which way round: the DJ at a side of the plan, or tapped, or worked out", "export function openWhichWay()" in vp
           and 'line("Which way round…"' in vp and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
     cp = (web / "copilot.js").read_text(encoding="utf-8")
-    check("the Copilot: wider (its edge sizes it), each part a card, no example chips",
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    check("the Copilot: wider (its edge sizes it), one box, one microphone, no tabs",
           "function wireCopilotWidth()" in cp and "Techno warehouse" not in cp and ".drawer.copilot { width: var(--copilot-w," in css
-          and 'class="autoshow cp-card' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
+          and "data-ctab" not in html and html.count('id="ai-mic"') == 1 and 'id="ai-talk"' not in html, "")
 
 
 def test_fx_own_colours() -> None:
@@ -11409,11 +11675,12 @@ def test_show_review() -> None:
 
 
 def test_voice() -> None:
-    """Hold to talk: the browser's speech, or the AI writes down a recording."""
+    """The microphone: held, one thing said (the browser's speech, or the AI
+    writes down a recording); tapped, a talk back and forth."""
     from app import llm
     v = (ROOT / "web" / "app" / "voice.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("a hold-to-talk mic beside Send", 'id="ai-mic"' in html and "export function wireMic(btn, onText)" in v, "")
+    check("one microphone beside Send", html.count('id="ai-mic"') == 1 and "export function wireMic(btn, onText, { tap" in v, "")
     check("the browser's own speech first, a 16 kHz WAV for the AI otherwise",
           "window.SpeechRecognition || window.webkitSpeechRecognition" in v and "const to = 16000" in v, "")
     online = llm._online
@@ -11576,8 +11843,8 @@ def test_three_takes() -> None:
             check("three takes, each its own direction", len(r["designs"]) == 3
                   and [d["take"] for d in r["designs"]] == [t for t, _ in autoshow.TAKES]
                   and all(t in q for (t, _), q in zip(autoshow.TAKES, asked)), str([d.get("take") for d in r["designs"]]))
-            js = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
-            check("the copilot shows them as cards to open and build", "function showTakes(r)" in js and "variants: 3" in js, "")
+            js = (ROOT / "web" / "app" / "aicards.js").read_text(encoding="utf-8")
+            check("the copilot shows them as cards to open and build", "function versionsView(x, on)" in js and "Use this one" in js, "")
         finally:
             llm.available, llm.structured = avail, real
             e.shutdown()
@@ -11845,7 +12112,7 @@ def test_ai_control() -> None:
                 n[0] += 1
                 time.sleep(0.15)
                 return {"role": "assistant", "content": "", "tool_calls": [{"id": str(n[0]), "type": "function", "function": {
-                    "name": "do", "arguments": json.dumps({"action": "select_heads", "params": {"heads": [1 + n[0] % 2]}})}}]}
+                    "name": "do", "arguments": json.dumps({"action": "set_intensity", "params": {"heads": [1], "level": 30 + n[0]}})}}]}
             out: dict = {}
             th = threading.Thread(target=lambda: out.update(assistant.run_turn(e, "keep going", session="st", chat=busy)))
             th.start()
@@ -13692,8 +13959,8 @@ def test_run_by_clock() -> None:
     check("it reads in words", ck.describe(e1) == "09:05 weekends: master to 100%", ck.describe(e1))
     fri = dt.datetime(2026, 12, 18, 21, 0)          # a Friday
     check("its next time: the day it runs on", ck.next_run(e1, fri) == dt.datetime(2026, 12, 19, 9, 5), str(ck.next_run(e1, fri)))
-    check("the action is the desk's, never the AI's", "schedule" in ACTIONS and "schedule" in aitools.NEVER
-          and "schedule" in console_ai.DENY_ACTIONS, "")
+    check("the AI may only prepare a change to the clock: it waits for a tap", "schedule" in ACTIONS and "schedule" in aitools.CONFIRM
+          and "schedule" not in aitools.MORE and "schedule" in console_ai.DENY_ACTIONS, "")
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -13998,8 +14265,8 @@ def test_runs_by_itself() -> None:
             e.act("by_itself", state=True)
             check("...and Start again brings back what it stopped", e.by_itself_public()["on"] == ["ai", "clock"], str(e.by_itself_public()))
             check("touching the desk hands the lights back, the clock goes on", op.take_over(e, "set_colour") and e.by_itself_public()["on"] == ["clock"], "")
-            check("an AI may not hand itself the lights, nor stop the clock", "by" not in assistant.ALLOWED["autopilot"]
-                  and "by_itself" in aitools.NEVER, "")
+            check("an AI may not hand itself the lights; what runs by itself it may stop, never start", "by" not in assistant.ALLOWED["autopilot"]
+                  and aitools.ONLY["by_itself"] == {"state": False}, "")
         finally:
             e.shutdown()
     app = ROOT / "web" / "app"
@@ -14417,7 +14684,7 @@ console.log(JSON.stringify(mainColours(px)));
     check("put on or spread across the selected lights", 'run("set_colour", { hex: c.hex }' in src
           and "Spread them over the selected lights" in src, "")
     check("a seeing AI copies the whole look, and the copilot is told how",
-          "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "assistant.py").read_text(encoding="utf-8"), "")
+          "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "aiprompt.py").read_text(encoding="utf-8"), "")
     check("the screen: Program's colour tab and the command box open it",
           'id="photo-look"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "openPhotoLook" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")

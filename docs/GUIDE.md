@@ -326,7 +326,7 @@ one step back; **Done** leaves.
   length and Enter for an exact wall, lines lock square, Shift for any angle,
   **R** rounds the next corner), walls with rounded corners, rounding the
   corners of the room there is, a **Truss** or **Pipe** in two clicks at its
-  height, **Measure** (the distance stays on the plan), zones, doors,
+  height, **Measure** (the distance stays on the plan), **Zones…**, doors,
   pillars, a balcony, a lower ceiling over part of the room, and
   **A floor plan to trace** (an image, a **PDF** or a CAD **DXF**). Set a picture's
   scale by clicking two points and typing the real distance, then trace it.
@@ -349,7 +349,15 @@ one step back; **Done** leaves.
   bars, speakers, subs, pillars, LED screens, risers, tables, seating,
   marks), **your saved trusses, with their lights**, and circles, arcs,
   spirals, frames and goal posts of truss.
-* **Room** has **Shape and size**, **Set up step by step** (room, stage and DJ, rigging,
+* **Room → Draw the room…** opens **Make the room**: a ready-made room, one you
+  draw, or one you describe in a few words. The board shows your room from
+  above with what stands in it. Drag a wall and its neighbours follow; drag a
+  corner, or tap one to round it or take it out; tap a length to type it. For
+  a new shape tap corner after corner (typed lengths work too), and tap the
+  first corner to close it. Drop a picture, PDF or DXF of the floor plan on
+  the board to trace it. *Keep what is in it* changes only the walls; *Fill it*
+  puts a stage and truss in. One undo takes it all back.
+* **Room** also has **Set up step by step** (room, stage and DJ, rigging,
   lights, check), **Check the plot** (lights outside the room, above the
   ceiling or not hung, lights pointing into a wall, trusses too low over the
   stage: a card for each light or truss, with **Show it** and a fix), the **Rigging report** (a
@@ -822,7 +830,7 @@ your own looks.
 *Where:* Timeline
 
 An empty timeline offers three ways to start: **Add music…**, **Use a cue
-list…** (every cue in a row, timed by its fades) or **Build a show…** (the
+list…** (every cue in a row, timed by its fades) or **Ask for a show…** (the
 Copilot makes one). Then the show runs against the music:
 
 * **The light.** The first row is what your lights do along the song: a line
@@ -865,8 +873,8 @@ A song can keep its own show, so the same track looks the same every night:
    to how loud each 8-bar phrase is and puts *Intro, Build, Drop, Breakdown,
    Outro* markers on the timeline (move or rename them if it guessed wrong;
    your own markers named *verse, chorus, bridge…* work too).
-2. **Copilot → Build a show → Design the show** now builds one section per part, at those very bars: the
-   drop hits where the drop is.
+2. Ask the **Copilot**: *"design me a show for this song"*. It builds one section per part, at those very
+   bars: the drop hits where the drop is.
 3. **By itself → Songs → Add songs → Keep the timeline as a song…**. The song keeps the timeline
    (music, markers, tracks) and the cue lists its cue tracks play.
 
@@ -931,12 +939,12 @@ rekordbox's beat 1 by itself. Read from the analysis format as Deep Symmetry
 documents it; checked against files built to that description, not yet
 against a real stick.
 
-**Change part of a show by asking.** Copilot → Build a show → **Change part
-of it**, or **Change it by asking…** in a song's ⋯: “make the second drop harder”, “the
+**Change part of a show by asking.** Tell the **Copilot**, or press **Change it
+by asking…** in a song's ⋯: “make the second drop harder”, “the
 breakdown in blue and white”, “no strobes in the intro”, “movers on the crowd
 in drop 2”. The AI gets the show as it is and changes only what you name; the
-desk checks it like a new show. You see the parts that changed before
-building; one Undo takes it back. With no AI the desk's own rules understand
+desk checks it like a new show. You get three versions as pictures and pick
+one; one Undo takes it back. With no AI the desk's own rules understand
 harder / softer, strobes or no strobes, colours, where the movers aim, and
 slower or snappier fades - and say so when they don't understand. A show
 made before this version has no design kept with it: make it once more
@@ -1093,31 +1101,41 @@ hangs somewhere else than drawn, the desk says by how much and allows for it.
 A light you hang somewhere else in Arrange has to be matched again. **Forget
 the matches**, under the list, puts these lights back as they are drawn.
 
-### The room the lights know: teach it by pointing
+### Zones: what each part of the room is for
 
-*Where:* Room → Teach by pointing…
+*Where:* Room → Zones…
 
-Once a light is matched, the desk knows exactly where its beam lands on the
-floor - so the light itself can show the desk the room. **Room → Zones →
-Teach by pointing…** (or the command bar, or Arrange → Add):
+A zone says what a part of the room is for: the dance floor, the VIP, the bar,
+the DJ. The AI, the ready-made shows and roaming beams go by them (the show on
+the dance floor, soft light on the VIP, nothing in the DJ's eyes). **Room →
+Zones…** (or Arrange → Draw → Zones…, or the search at the top) shows them on a
+picture of your own room, or on its plan: **In the room** and **Plan**, under
+the picture.
 
-- **Mark out a zone.** Pick the kind (Dance floor, Bar, VIP...), aim the light
-  at each corner with the arrows and press **Add this corner**; three corners
-  or more, in order round the edge, then **Make the zone**. A rectangle, a
-  square or any shape. Corners outside the room drawn mean the room is bigger
+- **Find them for me** puts them in from what stands in the room: the DJ round
+  the booth, the bar with room for the staff, the VIP round its couches, the
+  dance floor as the biggest open piece of floor.
+- **Add one yourself.** Press a kind and it goes where it belongs, or carry it
+  onto the room. Drag it to move it, pull its corners and edges: they come to
+  rest on the walls, the furniture and the other zones (hold Alt for anywhere).
+  Its card has its name, its size in metres, **Box**, **Round** or **Draw it**
+  (corner by corner, any shape), and how full of people it is.
+- **Point a light.** Once a light is matched, the desk knows exactly where its
+  beam lands, so a real light can mark the room out: press the room and the
+  light goes there, the arrows do the last bit, and "Corner 1 is here" puts a
+  corner where the beam is. Corners outside the room as drawn mean it is bigger
   than the desk thinks: **Make the room fit**.
-- **Not here (keep out).** Aim at what a beam must never hit - a wall, a
-  mirror, the bar staff, the DJ's eyes - and press **Not here**. Pointed again
-  nearby, the area grows. Aimed past a wall, the whole wall is kept out.
-  Every light keeps off it, whatever it plays: cues, saved positions,
-  effects, roams, the programmer. A beam that would cross it stops at its edge.
-- **Keep lights in a zone.** Pick lights and zones: those beams stay inside
-  (the floor spots on the dance floor, the bar wash on the bar), whatever
-  they play.
+- **Keep out.** No beam ever lands there, whatever a light plays: cues, saved
+  positions, effects, roams, the programmer. A beam that would cross it stops at
+  its edge. Draw it like any zone, or aim a light at what must never be hit (a
+  mirror, a camera, the bar staff) and press **Keep beams off here**: do it
+  again close by and the area grows; on a wall, the whole wall is kept out.
+- **Keep lights in it…**, on a zone's card, keeps the lights you choose inside
+  it (the floor spots on the dance floor), whatever they play.
 
-Keep-out zones show red in the 3D and on the plot; the programmer keeps what
-you set (only what goes to the lights is held). **Effects → Roam** makes
-lights wander inside the zones you picked.
+Each kind has its colour here, on the plan and in the 3D; keep-outs are red. The
+programmer keeps what you set: only what goes to the lights is held. **Effects →
+Roam** makes lights wander inside the zones you picked.
 
 ### Point the lights at a spot
 
@@ -1219,10 +1237,13 @@ and settings are on its Laser or Special FX tab.
   1 to the last, and on a
   light with a tilt per head a bar of tilt sliders in degrees and a *Wave*
   through the heads.
-* **Effects → Draw a path….** Draw your own movement: key points round where
-  the lights aim, a smooth curve or straight lines, starting from a
-  triangle, square, star, wave or zig-zag if you like. It runs with the
-  movement's size, speed, direction and wave.
+* **Effects → Draw a path….** Draw your own movement in one stroke. The square
+  is the way the lights can swing round where they aim, with its degrees at
+  the edges. Drag a point to move it, tap the line to add one, tap a point to
+  take it out; curved or straight lines; or start from a triangle, square,
+  star, wave or zig-zag. Beside it your room shows the selected lights moving
+  that way, while the real ones stay still. It runs with the movement's size,
+  speed, direction and spread.
 * Cues record what is running, including gradients, pictures, shapes and
   step effects, and GO plays them again. An effect button can run one of
   your step effects, on the beat if you like.
@@ -1455,10 +1476,12 @@ and come back as they were when it leaves full screen.
 leaves the show: Windows asks for an administrator's OK once, and it starts
 after you sign out and back in.
 
-If Haze itself ever stops in the desktop app, a small window says **Haze stopped**.
-The lights hold their last look and the show is saved: press **Start it again**,
-then **Go live…** Haze never starts again by itself. **Report it** opens a report
-in your browser and shows the log to drag in.
+If Haze itself ever stops in the desktop app, it starts again by itself in a few
+seconds and carries on: the same cue, faders, buttons and timeline, the same lock,
+the output on if it was on. The lights hold their last look meanwhile. Arm FX is
+always off afterwards. If it stops a second time within five minutes, a small
+window asks instead: press **Start it again**, then **Go live…**. **Report it**
+opens a report in your browser and shows the log to drag in.
 
 ### The show surface: your buttons on a touch screen
 
@@ -1527,38 +1550,147 @@ title bar.
 
 ### Command bar
 
-**Ask, or type a command…** in the title bar opens it: one box for the AI and the desk (plain English goes to the copilot, plan first). It searches every action and also takes desk syntax:
+**Ask, or type a command…** in the title bar opens it: one box for the AI and the desk (plain English goes to the Copilot). It searches every action and also takes desk syntax:
 `1-4 red`, `1-8 at 60`, `all dimmer 40`, `1-4 pan 90`, `cue 3 go`.
 `at` (or `@`) is the level, as on other desks: `1 thru 6 at 70`,
 `3 @ full`, `1-4 at out`. `1-4 aim 90 -30` points them (pan, then
 tilt); `cue 3 at 50` runs cue 3 at half.
 
-## The copilot
+## The Copilot
 
-### The AI assistant (with an AI key)
+### The Copilot: your AI assistant
 
 *Where:* Copilot (top bar)
 
-With `LLM_API_KEY` in `.env`, the copilot's Ask tab is an assistant
-that works the desk itself. It looks at the rig, does things, then
-**checks the real lights** (level, colour, which zone each beam lands in)
-and fixes what isn't right, in as many rounds as it needs. Ask for a feeling
-(*"the drop needs to hit harder"*, *"calmer for the speeches"*, *"this looks
-cheap, fix it"*) or ask a question (*"why is head 7 dark?"*). It asks you
-when something is unclear, with answers to tap. It remembers your
-preferences (Settings → AI → **What the AI has learned…**: keep, forget or pause). The eye under
-the box (**AI sees the 3D view**) sends a small picture of the view with each
-message, and the camera (**Photo…**, or paste / drop) gives it a picture to match.
+**Copilot** in the top bar opens it, in a column of its own beside the master
+(the master and **BLACKOUT** stay in reach; drag its left edge to make it
+wider). Say what you want in plain words and it works the desk for you. It
+looks at the rig, does the work, then **checks the real lights** (level,
+colour, which zone each beam lands in) and puts right what isn't.
 
-**Pictures and which AI sees them.** The online AI sees pictures. Of the
-offline models in Settings → AI, the ones marked **sees pictures** (Gemma 3)
-do, and the text-only ones (Qwen3, the better planners) don't. Settings → AI
-says whether the AI answering now can. A picture is never sent to an AI
-that can't see: the desk takes it out and the AI says in one line that it
-can't see it, without guessing. If an online model refuses a picture, the
-desk remembers that and stops sending it pictures. An offline model that
-sees comes with a second small file (its picture part), downloaded with it
-and removed with it.
+1. Type in the box at the bottom, or press one of the pictures: they show
+   your own rig in that look.
+2. Watch it work: its steps are ticked off as they are done. You can add
+   something while it works, and the red key stops it.
+3. Look at the 3D. What it changed is only there so far.
+4. **Keep** it, or **Throw away**. Both stand over the box until you choose.
+   After Keep it is one step of Undo, and **Take it back** stands under the
+   answer.
+
+Ask for a feeling (*"the drop needs to hit harder"*, *"calmer for the
+speeches"*, *"this looks cheap, fix it"*), for something to be made (*"8
+buttons for the DJ"*, *"a slow walk-in cue list"*), or ask a question (*"why is
+light 7 dark?"*). When something is unclear it asks you, with answers to tap.
+The picture in an answer is your rig as that answer left it.
+
+Short, plain commands are done at once, on the real lights when you are live:
+*"blackout"*, *"go"*, *"master 50"*, *"release all"*, *"undo"*.
+
+### Give it a whole job
+
+*"Prepare a Halloween night at the club"* gets a plan first: its steps and its
+colours. **Go ahead** starts it, **Change something** lets you say what should
+be different. While the job runs it stands on top of the chat, with its steps
+ticked off. Press it to see every step.
+
+Ask something else in between and it answers, then goes back to the job
+(**Go on with the job**). It stays with lighting and with your show, and it
+searches the web only for what the job needs.
+
+### Chats
+
+Every job has its own chat, kept on this computer with the show it belongs to.
+Press the name at the top of the panel to see them all, this show's first.
+Search them, open an old one and go on where you stopped, or use its **⋯** to
+rename or delete it. The pen beside the name starts a new one. They are still
+there after you close Haze.
+
+### Three versions to pick from
+
+Ask for a whole show (*"design me a techno night"*) or for a change to one
+part of the show on the timeline (*"three versions of the drop"*), and it
+draws three versions: pictures of your rig, the colours, and the shape of the
+song. Nothing is built until you press **Use this one**. Then it is in the
+preview, and **Use this instead** swaps it for another one.
+
+- **It reads the rig and the song**: what each light is, where it hangs, what
+  it can do, the zones, and the parts of the song on the timeline.
+- **It builds** a cue per part, the effects the lights can really run, hits on
+  the beat, the master's fades, and a set of buttons to play the same show by
+  hand. Your own tracks on the timeline stay.
+- **Every part of it** opens the list: each part, its lights, colours and hits.
+
+The change to one part leaves the rest of the show as it was. A song's own
+show works the same: **By itself → Songs → ⋯ → Change it by asking…**.
+
+### Make a light from its manual
+
+A light that is in no library:
+
+1. Press the paper clip and choose the manual's PDF, or a photo of the page
+   with the DMX chart (or drop it on the panel).
+2. **Make this light**. It reads every mode and channel.
+3. Read **Look at these before you save it**: what the manual doesn't say, or
+   what it wasn't sure of.
+4. **Save to the library**, or **Check every channel…** first. Then **Add it
+   to the rig…**.
+
+You can also ask for a light by name; it then looks for the manual on the web.
+
+### What it may do
+
+- **By itself, in the 3D first:** looks, cues, effects, buttons, groups,
+  palettes, the timeline, adding and hanging lights, trusses, zones and
+  furniture, starter looks, songs. It also opens the right window for you.
+- **Only when you tap Do it:** going live, arming and firing confetti / CO2 /
+  lasers / haze, saving or opening a show, every delete, the limits and how
+  lights are turned, anything that runs by the clock. These stand in the
+  answer with **Do it** and **No**.
+- **Never:** the lock and its password, where the DMX goes, the spare desk,
+  matching the real room, tests on the real lights, pairing Philips Hue.
+
+It knows what each light can really do, from its own file, and says what it
+couldn't: *"the 6 PARs can't tilt, so they stay"*.
+
+When it reads something on the web, the pages stand under the answer with
+their links. It never opens addresses on your own network.
+
+### Pictures and photos
+
+The paper clip (or paste, or drop) gives it a photo: a rig to copy, a room to
+draw, a look to match, a rider to read. With every message it also gets a small
+picture of the 3D view; **⋯ → Stop showing it the 3D view** turns that off.
+
+Settings → AI says whether the AI answering now can see pictures. Of the AIs
+for this computer, those marked **sees pictures** can. A picture is never sent
+to one that can't: it says so in one line, without guessing.
+
+### Talking with the copilot (voice)
+
+*Where:* Copilot → the microphone
+
+**Hold** the microphone and say one thing: your words go in as if typed. **Tap**
+it to talk back and forth (with the online AI): you talk, it answers out loud,
+and you can talk over it. Tap it again to stop.
+
+Talking out loud changes the real lights at once when you are live, without
+the preview, because your hands are busy. The room's rules hold, and each
+thing it did is one step of Undo.
+
+### Without an AI
+
+With no AI set up, the box still does short, plain requests: levels, colours,
+named effects (rainbow, circle, figure eight, breathe, chase, sparks), where
+the lights point, the beam, and kinds of light such as *movers*, *washes*,
+*spots*, *bars* or *pars*. It answers questions from this guide, and it says
+when it left something out. It also reads a manual's PDF.
+
+### Choosing the AI
+
+*Where:* HAZE → Settings → AI
+
+Under the box stands which AI answers: **Online**, **On this computer** or
+both; press it to change it.
 
 **Keeping up with new models.** Settings → AI → **Advanced** reads the list of
 models the online service offers and lets you pick from it. If the service stops
@@ -1580,109 +1712,40 @@ read (no internet), the list the desk has stays. The line under the models
 says where the list came from and when it was last checked. Turning off
 update checks (Settings → Screen & 3D) turns off this daily check too.
 The recommended model is the biggest text model that runs well on this
-computer.
+computer. An offline model that sees pictures comes with a second small file
+(its picture part), downloaded with it and removed with it.
 
 To offer a new model: add it to `app/ai_models.json`, change `updated` to
 today's date, and push it to `main`.
 
-It works the whole desk in words: it adds lights from the library (*"add a
-Chauvet Intimidator Spot 260"*; it asks when several fit and says so when a
-model isn't there), places them (*"middle of the front truss"*, *"both
-ends"*, *"hang the rear truss at 4 m"*), changes the room (trusses, poles,
-zones, marks, its size), and makes, edits, renames and deletes groups, cues,
-playbacks, buttons, the timeline and palettes. It knows what each light can
-really do, from its own file, and says what it couldn't: *"the 6 PARs can't
-tilt, so they stay"*. It talks about the desk and nothing else.
-
-Everything it does runs in 3D first (**Keep** / **Throw away**) and is one
-Undo. Going live, arming, firing confetti / CO2 / lasers / haze, saving or
-opening a show and every delete are only **prepared**: each shows up with
-**Do it** / **No**, and nothing happens until you tap. Calibration, the
-network, locks and undo stay yours. **New chat**, at the top of the panel, starts over.
-
-`python tools/aicheck.py` asks your AI (Settings -> AI; `--mode local` or
-`--mode online`) about 50 real sentences on a scratch rig and checks the
-desk after each one.
-With no AI set up, the Copilot still does the short, plain requests
-described below.
-
-**Copilot** in the top bar opens it, in a column of its own beside the master (the master and **BLACKOUT** stay in reach; drag its left edge to make it wider). With nothing asked yet it shows looks to start from, as pictures of your own rig. **⋯** at its top has **Let it run the lights…**, **DJ requests…** and **What I've learned**. Two tabs:
-
-* **Ask.** *“Warm wash on the pars at 70%, then a slow rainbow on the
-  movers.”* The request, your rig (types, groups, palettes, cues, selection)
-  and recent turns go to the model, which returns a structured plan through a
-  forced tool call. You see your rig as it would look, and the steps under it;
-  hold the pointer on the picture to see it on the big one. **Apply** runs them as
-  **one** undo step labelled *copilot*, and if any step fails the whole plan
-  rolls back. Without an AI the desk itself
-  handles common requests: levels, colours, named effects (rainbow, circle,
-  figure eight, pan sweep, breathe, dimmer chase, sparks), aim, beam, fades,
-  and targets like *movers*, *washes*, *spots*, *bars* or *pars*. The copilot also knows the room: it can
-  aim at a spot or mark, hang lights on a named truss, pick a venue template
-  and play the timeline. It also programs:
-  * *"The back truss chases red and white on the beat during the drop"*: a
-    step effect of the show on the lights of that truss (back = rear =
-    upstage), placed as a clip over the drop on the timeline (a marker, or
-    a section of an AI show).
-  * *"Build me 8 buttons"*: the most useful buttons for the rig on the
-    first empty page, or a focus (*"6 strobe buttons"*).
-  * *"A 32-bar build-up"*: a chase that doubles its speed every quarter,
-    pulsing in sixteenths in the last bar, with the master climbing. It ends
-    where the drop starts.
-
-  **Preview in 3D** runs a plan in blind: the 3D view shows it, effects
-  included, and the real lights keep what they have. **Keep** hands it to
-  the rig, **Throw away** drops it. Cues, blackout, the master and the
-  timeline still go live.
-* **Build a show → Build the whole show.** The copilot reads the rig in the
-  3D view and the song on the timeline, then designs and builds the whole
-  show:
-  * **What it reads:** what each light is, where it hangs (front truss movers,
-    stage-lip PARs, tower strobes…), what it can do, and the room's aim
-    targets (DJ, dance floor, crowd, back wall).
-  * **The design:** song sections (intro, build, drop, breakdown…), with a look
-    per group, effects the group can actually run, strobe and flash hits on
-    the beat, and master fades.
-  * **What it builds:** a cue per section, a track per group of effects, the
-    hits on the beat grid and the master automation, all laid out on bars
-    and stretched to fit the song.  It makes no groups of its own: each look
-    picks its lights directly, and when one of your groups has exactly those
-    lights the timeline and the buttons use your group's name.  Copies made
-    by earlier versions (*Auto · …*) can be tidied away in one go (Lights →
-    ⋯ → *Tidy … auto group copies*).
-
-  You see the plan first. Building it is one Undo, and
-  your own timeline tracks are kept. It works offline too, with a style-aware
-  designer; pick a style chip (techno, house, EDM, hip hop, lounge, wedding,
-  latin) or describe it.
-* **Build a show → Ideas for one cue list.** A brief (*winter wedding, slow and elegant,
-  warm whites, avoid red*) returns two or three concepts, each with a
-  palette and cue list, for one playback.
-
-**The allowlist.** The model can only call a fixed list of non-destructive
-actions with validated parameters. It cannot arm output, load or save show
-files, import, replace the patch or delete heads; those stay on your own
-buttons.
-
-### Talking with the copilot (voice)
-
-*Where:* Copilot → Talk
-
-With the online AI (Settings → AI → your key), **Talk** in the copilot
-starts a spoken conversation: you talk, it answers out loud, and you can talk
-over it. What you ask it to do goes to the copilot as if typed - the room's
-rules, the preview and one Undo all hold. Press it again to stop. Without
-the online AI, hold the microphone key to speak one request.
+`python tools/aicheck.py` asks your AI (`--mode local` or `--mode online`)
+about 50 real sentences on a scratch rig and checks the desk after each one.
 
 ### What the AI has learned
 
-*Where:* HAZE → Settings → AI → What the AI has learned…
+*Where:* Copilot → ⋯ → What it has learned…
 
-Settings → AI → **What the AI has learned…** shows everything it uses:
-notes you gave it ("never strobe the VIP"), things it noticed and wants you to
-OK (**Keep** or **Forget**), habits from your shows, and requests you undid.
-**Pause learning** stops it learning anything new; **Forget all notes…** starts
-again (your shows stay).
+Everything it uses about you, in one list. It keeps to it in the chat, in the
+shows it designs, and when it runs the lights by itself.
+
+1. Say how you like things in the box at the top: *"warm white for speeches"*,
+   *"no strobe before midnight"* (it knows the time from this computer). Or say
+   it in the chat: *"remember: …"*.
+2. Pick where it counts: **In every show**, or **Only in this show** for what
+   belongs to one night or one room (*"the bar stays dim blue"*). Save the show
+   first, so it has a name.
+3. **Remember**. Say the opposite of something it knew, and the new one takes
+   its place; **Keep both** in the notice brings the old one back. Is it only
+   much like another, it asks which counts.
+
+Click the words to change them. **⋯** has where it counts, **Forget** takes it
+away (**Undo** in the notice brings it back).
+
+Below are the things it learned by itself: what it noticed and would like to
+remember (**Remember** or **No**), habits from your own changes to its shows,
+the examples you kept, and what you took back. **Learn from what I do** off:
+it notices nothing new, what is there still counts. **⋯** on an answer in the
+chat has **Keep as an example** and **Not a good example**.
 
 ### DJ requests from a phone
 
@@ -1703,10 +1766,11 @@ blackout for the intro) and you decide.
 
 *Where:* HAZE → Phones and other computers…
 
-Play the show from a phone or tablet: your button pages, **Faders** (the grand
-master and a fader per group, in the groups' colours), **Cues** and
-**Timeline** (when the show has them), and **Blackout**, the **Master** and
-**Release all** along the bottom. The remote can't edit the show.
+Play the show from a phone or tablet: **Buttons** (your button pages),
+**Cues**, **Faders** (the grand master and a fader per group, in the groups'
+colours) and **Timeline**, each on a tab at the bottom when the show has it,
+with **Blackout**, the **Master** and **Release all** just above. The remote
+can't edit the show.
 
 1. **HAZE → Phones and other computers…** and switch it on (**Only this
    computer can use the desk** becomes **Other devices are let in**). The desk
@@ -1717,7 +1781,8 @@ master and a fader per group, in the groups' colours), **Cues** and
    Screen**; on Android Chrome ⋮ → **Add to Home screen**. It's named after the
    venue (or the show) - type another name in that box if you like. On Android
    it goes full screen at your first touch (⋯ → *Full screen at the
-   first touch* turns that off).
+   first touch* turns that off). The remote has the steps too: ⋯ → **Put it on
+   the home screen**.
 
 **One icon for every venue.** A desk letting phones in also answers to the
 name **haze.local** on the network, whatever its address there. The remote,
@@ -1729,12 +1794,31 @@ code again at a new venue. A Wi-Fi that keeps its devices apart (some hotel and
 venue guest networks) hides the name; use your own router or a hotspot. A
 second Haze desk on the same network becomes haze-2.local.
 
-On a phone the buttons are big tiles under their headings, three across.
-With the phone on its side the tabs and pages go down the left and Blackout,
-the Master (standing up) and Release all down the right, so the buttons get
-the whole height. Swipe left or right to change page. A tablet
-on its side shows each page in your own grid, the same as on the desk; held
-upright it puts four or five across.
+**At the top** is a small live picture of what your lights do right now, with
+the name of the cue that is on. Tap the show's name to fold it away or bring it
+back. The word beside the name says whether the desk is **Live**, **Blind** or
+**Ready**.
+
+**Buttons.** Big tiles under their headings, three across on a phone. Swipe
+left or right to change page, or tap the page's name. A swipe or a scroll never
+plays the button it starts on, and a button you hold stays held wherever your
+finger slides. The small sign in a tile's corner says how it plays: a ring with
+a dot plays while you hold it, a switch stays on until the next tap.
+
+**Cues.** One cue list leads: what is on now, one big **GO** with the picture
+and name of what comes next, and the cues still to come. Tap a cue in the list
+to put it on GO (nothing plays yet); tap it again to go back to the usual next
+one. More than one cue list? They stand along the top, each with where it is.
+
+**Faders.** They stand side by side like on a desk; slide them sideways for
+more. A fader moves along with your finger and never jumps to it. Slide off
+sideways while you hold it to move finer. Two taps bring a group to 100%.
+
+With the phone on its side the tabs go down the left and Blackout, the Master
+(standing up) and Release all down the right, so the rest gets the whole
+height. A tablet on its side shows each page in your own grid, the same as on
+the desk, with the cues beside it; held upright it puts four or five across.
+
 **CO2, confetti, sparks, flames, fog and lasers** play on a tap, the same as on
 the desk: fire and lasers go only while the desk is armed (**Arm FX**).
 **Release all** is a hold. **Arm FX** and **Kill FX** are in the ⋯ menu (only
@@ -2376,10 +2460,12 @@ beams programmed, firing lights them all.
   STOP, quick shots, tank levels, and for fog how much, for how long and a
   steady haze. While nothing is armed a line across the top says so, with
   **Arm FX** in it. Fog and haze need no arming.
-- **"Haze can't lock this laser"** on the Laser tab: its fixture file doesn't
-  say what switches the beam on, so what you set may light it even while
-  nothing is armed. Change it to a mode or a file that names its channels
-  (another library often has one), or enter its manual's chart.
+- **"This laser has no on/off key"** on the Laser tab: its fixture file doesn't
+  name what switches the beam on. Haze sends it nothing at all until **Arm FX**
+  is on; from then on, what you set goes straight out, until you disarm, press
+  **Kill FX** or black out. For a proper **Hold** key, change it to a mode or a
+  file that names its channels (another library often has one), or enter its
+  manual's chart.
 - **Recording:** patterns and other settings are recorded in cues like any
   attribute. Output never is.
 - **3D view:** laser fans, confetti bursts, CO₂ plumes, flames, sparks and
@@ -2387,6 +2473,6 @@ beams programmed, firing lights them all.
 
 **Adding a fixture that isn't in any library.** In **Add lights**, click
 **From its manual…**, then paste the DMX chart or drop the manual's PDF.
-With an AI key the copilot reads it; without one the offline reader
+With an AI the Copilot reads it, a photo of the page too; without one the offline reader
 handles the usual chart layouts, including multi-language manuals. You
 check the table, then save it to your library.

@@ -220,6 +220,12 @@ class FxLayerMixin:
                     out.setdefault(h["head_no"], {}).update({"fx_arm": int(d.get("on_value") or 255), "_heater": 1})
             elif armed:
                 out.setdefault(h["head_no"], {})["fx_arm"] = int(d.get("on_value") or 255)
+        if armed:
+            # (a laser that can't be switched by itself: what it is set to
+            # goes out only now, merge.py)
+            for n, rest in self._rests().items():
+                if rest.get("_laser_free"):
+                    out.setdefault(n, {})["_laser_free"] = 1
         for run in self.fx_runs.values():
             if now >= run["until"] or (run["kind"] != "fog" and not armed):
                 continue
@@ -355,7 +361,7 @@ class FxLayerMixin:
         vals = {str(k): int(_clamp(v, 0, 255)) for k, v in (values or {}).items()
                 if str(k) in LASER_ROLES}
         if not self._sfx_start(key, "laser", nums, owner, seconds=seconds, values=vals):
-            raise ValueError("Haze doesn't know what switches this laser on: its fixture file doesn't say"
+            raise ValueError("Haze doesn't know what switches this laser on: its fixture file doesn't say. While armed it does what you set"
                              if any(self._laser_unlocked(h) for h in self.patch if h["head_no"] in nums) else "no laser selected")
         return {"summary": f"laser ON ({len(self.fx_runs[key]['heads'])})"}
 
@@ -394,8 +400,9 @@ class FxLayerMixin:
         return out
 
     def _laser_unlocked(self, h: dict) -> bool:
-        """A laser whose file doesn't say what switches its beam on: the desk
-        can't fire it, nor hold it dark while disarmed (the Laser tab says so)."""
+        """A laser whose file doesn't say what switches its beam on: there is no
+        key to fire it with.  Nothing at all is sent to it while disarmed; armed,
+        it does what it is set to (the Laser tab says so)."""
         return self._head_class(h) == "laser" and "laser_on" not in h["map"] \
             and not any(r.startswith("laser_beam") for r in h["map"]) and not self._laser_switch(h)
 

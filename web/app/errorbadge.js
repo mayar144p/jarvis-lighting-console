@@ -2,7 +2,7 @@
 // error in the page, a desk error, a request that got no answer.  They used
 // to be collected quietly for a bug report and nobody knew until a
 // screenshot.  Click: what happened, Report it (attached), or Clear.
-import { count, $, h, menu, modal } from "./ui.js";
+import { count, $, h, hintBar, menu, modal } from "./ui.js";
 import { icon } from "./icons.js";
 import { act, noteError, recentErrors, clearErrors, onErrors } from "./api.js";
 import { on } from "./store.js";
@@ -34,6 +34,11 @@ const hm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: 
 async function showNotice(n) {
   if (!n || !n.id || noticeShown === n.id) return;
   noticeShown = n.id;
+  if (n.id === "carried_on") {                 // (the show runs: a line at the top, nothing in the way)
+    hintBar("carried", `Haze stopped at ${hm(n.at * 1000)} and started again ${n.away > 1 ? `${n.away} seconds` : "a second"} later.`, [{ label: "OK", primary: true }],
+      { detail: n.text || "", onClose: () => act("notice_seen", {}).catch(() => {}) });
+    return;
+  }
   const spare = n.id === "standby_took_over", empty = n.id === "autosave_broken";
   let way = null;
   if (spare) {

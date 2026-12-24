@@ -14,7 +14,7 @@ import { CASTER_LAYER } from "./shadows.js";
 import { furnish } from "./furniture.js";
 import { WALL_FINISH } from "./surfaces.js";
 import { personGeo, chairGeo, DANCING, STANDING, SEATED, AT_DECKS } from "./people.js";
-import { zoneOutline } from "../../app/zoneshape.js";
+import { DUTY_HEX, zoneOf, zoneOutline } from "../../app/zoneshape.js";
 import { ndiFeed } from "../ndi.js";
 
 // things that stand in a beam's way cast a shadow (shadows.js)
@@ -809,12 +809,6 @@ function buildPerformers(v) {
 // ---------------------------------------------------------------------------
 // zones: a tinted floor patch and an outline, shown while editing
 // ---------------------------------------------------------------------------
-export const ZONE_COLOURS = {
-  dancefloor: 0xa855f7, standing: 0x3b82f6, seating: 0x22c55e, bar: 0xf59e0b,
-  dj: 0xef4444, foh: 0x14b8a6, vip: 0xeab308, backstage: 0x64748b, stage: 0xf97316,
-  keepout: 0xff2d2d,
-};
-
 function buildZones(v, only = null) {
   const group = new THREE.Group();
   for (const z of v.zones || []) {
@@ -823,7 +817,7 @@ function buildZones(v, only = null) {
     const shape = new THREE.Shape(outline.map(([x, zz]) => new THREE.Vector2(x, -zz)));
     const geo = new THREE.ShapeGeometry(shape);
     geo.rotateX(-Math.PI / 2);
-    const col = ZONE_COLOURS[z.kind] ?? 0x94a3b8;
+    const col = DUTY_HEX[zoneOf(z.kind)[2]];
     const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
       color: col, transparent: true, opacity: z.kind === "keepout" ? 0.28 : 0.13, depthWrite: false, toneMapped: false,
       polygonOffset: true, polygonOffsetFactor: -3,

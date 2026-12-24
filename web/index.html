@@ -77,7 +77,7 @@
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
         <span>Ask for a look, find anything, or type a command…</span><kbd id="palette-key" hidden>Ctrl K</kbd>
       </button>
-      <button class="tb-btn ai" id="ai-btn" title="The AI's panel: the conversation so far, Build a show. (What you type in the box beside it goes here too.)" aria-label="Copilot"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M6.5 1.8l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7L1.5 6.8l3.7-1.3zM12.2 9.7l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></svg><span>Copilot</span></button>
+      <button class="tb-btn ai" id="ai-btn" title="The Copilot: ask it, or give it a job. (What you type in the box beside it goes here too.)" aria-label="Copilot"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M6.5 1.8l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7L1.5 6.8l3.7-1.3zM12.2 9.7l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></svg><span>Copilot</span></button>
       <!-- a notice stands exactly over this box while it asks, never over a control -->
       <div class="hintbars" id="hintbars"></div>
     </div>
@@ -605,72 +605,38 @@
       <kbd>Enter</kbd>
     </div>
     <div class="cmd-results" id="cmd-results"></div>
-    <div class="cmd-foot muted small">Commands run at once. Anything else shows you a plan first.</div>
+    <div class="cmd-foot muted small">Commands run at once. Anything else goes to the Copilot, and shows in the 3D before it reaches the lights.</div>
   </div>
 </div>
 
-<aside class="drawer copilot hidden" id="copilot" aria-label="AI copilot">
+<aside class="drawer copilot hidden" id="copilot" aria-label="Copilot">
   <div class="drawer-head">
-    <h2>Copilot</h2>
-    <button class="ai-status" id="ai-status" title="Which AI: Online, Local or Auto"></button>
-    <button class="btn ghost icon" id="ai-new" type="button" title="New chat" aria-label="New chat" hidden></button>
+    <button class="ai-title" id="ai-chats" type="button" title="Every chat of this show" aria-haspopup="true" aria-expanded="false"><h2 id="ai-title">Copilot</h2></button>
+    <button class="btn ghost icon" id="ai-new" type="button" title="New chat" aria-label="New chat"></button>
     <button class="btn ghost icon" id="ai-more" type="button" title="Let it run the lights, DJ requests, what it has learned" aria-label="More for the Copilot" aria-haspopup="menu">⋯</button>
     <button class="icon-x" id="copilot-close" aria-label="Close">×</button>
   </div>
-  <nav class="tabs cp-tabs" id="copilot-tabs" aria-label="Copilot">
-    <button data-ctab="chat" aria-selected="true" title="Ask for a look, a change, an answer: it shows you the plan first">Ask</button>
-    <button data-ctab="design" title="The whole show to the music, or ideas for one cue list">Build a show</button>
-  </nav>
-  <div class="ctab" data-cpane="chat">
-    <div class="ai-log" id="ai-log"></div>
+  <div class="ai-top" id="ai-top" hidden></div>
+  <div class="ctab" id="ai-pane">
+    <div class="ai-list" id="ai-list" hidden></div>
+    <div class="ai-log" id="ai-log" aria-live="polite"></div>
     <div class="ai-suggest" id="ai-suggest"></div>
+  </div>
+  <div class="ai-dock">
+    <div class="ai-pv" id="ai-pv" hidden></div>
+    <div class="ai-pv ai-talking" id="ai-talking" hidden></div>
     <form class="ai-input" id="ai-form">
-      <span class="ai-att" id="ai-att" hidden></span>
-      <textarea id="ai-text" rows="2" placeholder="Say what you want the lights to do" spellcheck="false"></textarea>
+      <div class="ai-att" id="ai-att" hidden></div>
+      <textarea id="ai-text" rows="1" placeholder="Say what you want the lights to do" aria-label="Ask the Copilot" spellcheck="false"></textarea>
       <div class="ai-keys">
-        <span class="ai-tools" id="ai-tools">
-          <button class="btn ghost icon" id="ai-attach" type="button" title="Photo: a look to match, or your rig to set up (“patch these lights”). You can also paste or drop one in the box" aria-label="Photo…"></button>
-          <label class="btn ghost icon ai-eye" title="AI sees the 3D view: each message takes a small picture of it along"><input type="checkbox" id="ai-see" aria-label="AI sees the 3D view" checked></label>
-          <input type="file" id="ai-photo" accept="image/*" hidden>
-        </span>
+        <button class="btn ghost icon" id="ai-attach" type="button" title="A photo to match, your rig to set up, or a light's manual (PDF). You can also drop it here or paste it" aria-label="Add a photo or a PDF…"></button>
+        <input type="file" id="ai-photo" accept="image/*,.pdf,.txt" hidden>
+        <button class="ai-status" id="ai-status" type="button" title="Which AI answers" aria-haspopup="menu"></button>
         <span class="grow"></span>
-        <button class="btn ghost ai-talk" id="ai-talk" type="button" title="Talk with it: a conversation out loud. It answers, you can talk over it (online AI)" aria-label="Talk with the copilot">🗣 Talk</button>
-        <button class="btn ghost ai-mic" id="ai-mic" type="button" title="Hold to talk: say it, let go (the copilot does it)" aria-label="Hold to talk">🎙 <span>Hold to talk</span></button>
+        <button class="btn ghost icon ai-mic" id="ai-mic" type="button" title="Hold it and say what you want" aria-label="Speak"></button>
         <button class="btn primary icon" id="ai-send" title="Send (Enter)" aria-label="Send"></button>
       </div>
     </form>
-  </div>
-  <div class="ctab" data-cpane="design" hidden>
-    <div class="cp-noai" id="design-noai" hidden>
-      <div><b>Building a show needs an AI</b><span>One online with your key, or a free one that runs on this computer.</span></div>
-      <button class="btn primary" id="design-ai" type="button">Set up the AI…</button>
-    </div>
-    <section class="autoshow cp-card needs-ai">
-      <h4>Build the whole show</h4>
-      <p class="muted small">It reads your rig and the song on the timeline and programs every part of it. You see it first, and one Undo takes it back.</p>
-      <textarea id="auto-text" rows="3" placeholder="The style, the colours, how hard it hits…" spellcheck="false"></textarea>
-      <div class="cp-row">
-        <label class="field inline small" title="Where the show's cues go. The timeline plays them; the buttons are made too."><span>Cues into</span><select id="auto-pb"></select></label>
-        <span class="grow"></span>
-        <button class="btn primary" id="auto-btn">Design the show</button>
-      </div>
-      <div class="auto-plan" id="auto-plan"></div>
-    </section>
-    <section class="cp-card needs-show">
-      <h4>Change part of it</h4>
-      <p class="muted small">The show on the timeline, changed only where you say.</p>
-      <form class="cp-row" id="auto-ask-form">
-        <input class="input" id="auto-ask" placeholder="What to change…" spellcheck="false">
-        <button class="btn" id="auto-ask-btn" type="submit">Change it</button>
-      </form>
-    </section>
-    <section class="cp-card needs-ai">
-      <h4>Ideas for one cue list</h4>
-      <p class="muted small">Describe the event and get two or three different ideas, each with its colours and cues. Nothing plays until you load one and press GO.</p>
-      <textarea id="design-text" rows="3" placeholder="The event, the mood, what to avoid…" spellcheck="false"></textarea>
-      <div class="cp-row"><span class="grow"></span><button class="btn" id="design-btn">Give me ideas</button></div>
-      <div class="concepts" id="concepts"></div>
-    </section>
   </div>
 </aside>
 

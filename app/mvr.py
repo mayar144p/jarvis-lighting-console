@@ -669,8 +669,8 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
             if abs(float(lt.get("yaw") or 0)) > 0.5:
                 eng.act("keep_facing", heads={n: float(lt["yaw"])})     # the way it faces in the plot
     # one undo step for the whole plot
-    from .assistant import _collapse
-    _collapse(eng, top, before, "Import MVR" if heads else None)
+    from .aipreview import one_step
+    one_step(eng, top, before, "Import MVR" if heads else None)
     skipped = len(plot["lights"]) - len(heads)
     summary = f"MVR: {len(heads)} light(s) patched and placed" + (f", {trusses} truss(es)" if trusses else "") \
         + (f", {objects} object(s)" if objects else "") + (f"; {skipped} not imported" if skipped else "")

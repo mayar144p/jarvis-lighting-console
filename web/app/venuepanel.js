@@ -3,6 +3,7 @@
 // two-point scale.  Every change is one engine action, so Undo takes it back.
 import { cards, venuePic } from "./winparts.js";
 import { openRoomDialog } from "./roomdialog.js";
+import { ZONE_KINDS, zoneOf, zoneTint } from "./zoneshape.js";
 import { VenueEditor } from "/js/stage/editor.js";
 import { outlineOf } from "/js/stage/venue.js";
 import { fillet, sharpCorners } from "/js/stage/fillet.js";
@@ -45,14 +46,10 @@ const OBJECT_ADD = [
   ["projector", "Projector (throws a video or picture)"],
 ];
 const CURVED = new Set(["bar_curve", "vip_booth", "half_table"]);
+const openZones = (at) => import("./zones.js").then((m) => m.openZones(at));
 // a kind in the words of the library: "dj_booth" is a DJ booth
 const kindName = (k) => ([...RIG_ADD, ...OBJECT_ADD, ["door", "Door"]].find((x) => x[0] === k) || [0, String(k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())])[1].replace(/ [-(].*/, "");
 const inWords = (k) => kindName(k).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
-export const ZONE_KINDS = [
-  ["dancefloor", "Dance floor"], ["standing", "Standing"], ["seating", "Seating"], ["bar", "Bar"],
-  ["vip", "VIP"], ["dj", "DJ / stage area"], ["foh", "FOH / tech"], ["backstage", "Backstage"],
-  ["keepout", "Keep out (no beams)"],
-];
 
 // the engine's venue as soon as a snapshot brings it (the 3D rebuilds a
 // moment later); the drawn one (an automatic room) when there is none yet
@@ -133,7 +130,7 @@ async function addSet(kind, at) {
 }
 
 // ------------------------------------------------------------ floor plan
-async function fileToImage(file) {
+export async function fileToImage(file) {
   if (/\.dxf$/i.test(file.name)) {
     const { dxfToPlan } = await import("./dxf.js");
     return dxfToPlan(await file.text());
@@ -427,9 +424,6 @@ async function onDrawn(kind, pts, opts) {
     const hgt = parseFloat(String(got || "").replace(",", "."));
     if (!(hgt > 0)) return;
     await run("venue_ceiling", { points: pts, height: hgt }, { toast: true });
-  } else if (kind === "zone") {
-    const r = await run("venue_add", { item: { kind: opts.kind, name: opts.label || "", points: pts } }, { toast: true });
-    if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
   }
 }
 
@@ -466,17 +460,6 @@ function drawRoom(radius = 0) {
   toPlan();
   draw("outline", radius > 0 ? { radius } : {}, "Click each corner, then the first one again to close the room", radius > 0 ? "round" : "walls",
     [EXACT, ANY, ["R", radius > 0 ? "sharp corners" : "round corners"], UNDO]);
-}
-
-/** From the room dialog: draw the walls / upload a plan, in Arrange. */
-export function startDrawRoom() {
-  if (!arranging) setArranging(true);
-  drawRoom();
-}
-
-export function startPlanUpload(file) {
-  if (!arranging) setArranging(true);
-  if (file) uploadPlan(file); else $("#plan-file").click();
 }
 
 const DRAFT_HINT = {
@@ -527,12 +510,6 @@ function editArea(ar) {
         if (r.ok) close();
       } }, "Set")],
   });
-}
-
-function drawZone(kind, label) {
-  toPlan();
-  stage.setOptions({ zones: true });
-  draw("zone", { kind, label }, `${label}: click its corners, then the first one again`, `zone-${kind}`, [EXACT, ["Shift", "straight"], UNDO]);
 }
 
 // ------------------------------------------------------------ inspector
@@ -703,7 +680,7 @@ function renderInspector(sel) {
     const z = (venue().zones || []).find((x) => x.id === s.id);
     if (!z) { gone(); return; }
     const upd = (changes) => run("venue_update", { id: s.id, changes }).then((r) => { askTurned(r); return r; });
-    const zoneName = (k) => (ZONE_KINDS.find((x) => x[0] === k) || [0, k])[1];
+    const zoneName = (k) => zoneOf(k)[1];
     const kind = h("select.select.small", ...ZONE_KINDS.map(([k, l]) => h("option", { value: k }, l)));
     kind.value = z.kind;
     kind.addEventListener("change", () => upd({ kind: kind.value }));
@@ -712,8 +689,8 @@ function renderInspector(sel) {
     const area = Math.abs(z.points.reduce((a, p, i) => { const q = z.points[(i + 1) % z.points.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
     body.push(h("div.vi-title", z.name || zoneName(z.kind)), h("div.vi-sub", `${zoneName(z.kind)} · ${Math.round(area)} m²`), field("Name", name), field("What it is", kind),
       field("How full of people", ends("Empty", "Packed", z.density >= 0 ? z.density : 0.5, (v) => upd({ density: v }))),
-      h("div.row-btns.vi-acts", del(s.id)),
-      h("p.muted.small", "Drag the yellow corners to change its shape."));
+      h("p.muted.small", `${zoneOf(z.kind)[3]}. Drag its corners to change its shape.`),
+      h("div.row-btns.vi-acts", h("button.btn.small", { type: "button", onclick: () => openZones() }, "All zones…"), del(s.id)));
   } else if (s.type === "stage") {
     const st = venue().stage;
     if (!st) { gone(); return; }
@@ -985,7 +962,7 @@ async function paintAdd(box) {
     { k: "scurve", l: "S curve", run: () => rigShapes("scurve") },
     { k: "library", l: "Corner, frame, goal post", hint: "the rigging library: real pieces, sizes and trim", run: () => rigShapes("frame") },
   ];
-  const special = [...(split[2] || []), { k: "point", l: "Mark out by pointing a light…", run: () => import("./roomteach.js").then((m) => m.openRoomTeach()) }];
+  const special = [...(split[2] || []), { k: "zones", l: "Zones…", hint: "Dance floor, bar, VIP, keep out", run: () => openZones() }];
   let pods = [];
   const find = h("input.lib-find", { type: "search", value: findText, placeholder: "Search: truss, bar, screen…", "aria-label": "Search the library" });
   const list = h("div.arr-lib");
@@ -1042,7 +1019,7 @@ function paintDraw(box) {
       tool("truss", "truss", "Truss", "Two clicks: where it starts and where it ends", () => drawRig("truss"), small(drawAt.truss ?? usualHeight("truss"), "Height", (v) => { drawAt.truss = v; }, "How high the truss hangs, in metres")),
       tool("pipe", "pipe", "Pipe", "Two clicks: where it starts and where it ends", () => drawRig("pipe"), small(drawAt.pipe ?? usualHeight("pipe"), "Height", (v) => { drawAt.pipe = v; }, "How high the pipe hangs, in metres"))),
     h("h3", "Zones"),
-    h("div.arr-chips", ...ZONE_KINDS.map(([k, l]) => h("button.chip.arr-tool" + (drawing === `zone-${k}` ? ".on" : ""), { type: "button", dataset: { tool: `zone-${k}` }, onclick: () => drawZone(k, l) }, l))),
+    line("Zones…", ((n) => (n ? `${count(n, "zone")}: what each part of the room is for` : "dance floor, bar, VIP, keep out: what each part is for"))((venue().zones || []).length), () => openZones()),
     h("h3", "Parts of the room"),
     h("div.arr-grid",
       tool("door", "door", "Door", "Two clicks along a wall", () => drawDraft("door")),
@@ -1073,7 +1050,7 @@ function paintDraw(box) {
  *  only the ones clicked on the plan. */
 async function roundCorners() {
   const pts = outlineOf(venue());
-  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Shape and size…)", "bad"); return; }
+  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Draw the room…)", "bad"); return; }
   const got = await promptBox("Round the corners", "How round (metres)", "1", { ok: "Next" });
   const r = parseFloat(String(got || "").replace(",", "."));
   if (!(r > 0)) return;
@@ -1154,7 +1131,7 @@ function paintRoom(box) {
       h("span", `${n("rigging")} rigging · ${n("objects")} object${n("objects") === 1 ? "" : "s"} · ${n("zones")} zone${n("zones") === 1 ? "" : "s"} · ${((state.snap && state.snap.patch) || []).length} lights`)),
     h("h3", "The room"),
     line("Choose a room…", "ten ready-made rooms, picked by picture", () => openRoomDialog()),
-    line("Shape and size…", "type its sizes, describe it in words, draw it or trace a plan", () => openRoomDialog("shape")),
+    line("Draw the room…", "its walls on a board, over a floor plan if you have one", () => openRoomDialog("shape")),
     line("Name, floor, walls and sky…", "how it looks", (e) => openVenueSettings(tools(e))),
     line("Which way round…", "where the DJ is: the names on the floor follow it", () => openWhichWay()),
     h("h3", "Set up and check"),
@@ -1212,7 +1189,7 @@ export function openWhichWay() {
     const o = or();
     svg.replaceChildren(el("polygon", { points: pts.map((p) => p.join(",")).join(" "), class: "ww-room" }));
     for (const z of v.zones || []) if (z.points && z.points.length > 2) {
-      svg.append(el("polygon", { points: z.points.map((p) => p.join(",")).join(" "), class: "ww-zone" }));
+      svg.append(el("polygon", { points: z.points.map((p) => p.join(",")).join(" "), class: "ww-zone", style: zoneTint(z.kind) }));
       const [cx, cz] = [z.points.reduce((a, p) => a + p[0], 0) / z.points.length, z.points.reduce((a, p) => a + p[1], 0) / z.points.length];
       const t = el("text", { x: cx, y: cz, class: "ww-zt", "font-size": Math.max(W, D) / 30 });
       t.textContent = z.name || z.kind;

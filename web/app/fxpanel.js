@@ -181,19 +181,22 @@ const colourPic = (s) => { const el = h("span.bm-pic", h("i.fx-hue")); if (s.hex
 // needs no arming, and says nothing.
 function armedLine(st, what = "laser") {
   // (said for what is selected: a spark machine has no laser, a laser no heater)
-  const words = !st.armed ? { laser: ["The laser is locked.", "It lights only while the effects are armed."], fire: ["Firing is locked.", "Nothing fires until the effects are armed."] }[what]
+  const words = !st.armed ? { laser: ["The laser is locked.", "It lights only while the effects are armed."],
+    keyless: ["The laser is locked.", "Its fixture file doesn't name what switches the beam on, so nothing is sent until the effects are armed. Then what you set goes straight out."], fire: ["Firing is locked.", "Nothing fires until the effects are armed."] }[what]
     : [st.armed_forever ? "Armed until you disarm." : `Armed for ${mmss(st.armed_left || 0)}.`, what === "fire" ? "Ready: nothing fires until you fire it." : "Ready: a laser stays on until you stop it."];
   return h(st.armed ? "div.fx-armed" : "div.fx-disarmed", { dataset: { what }, role: "status" }, icon("warn"),
     h("span", h("b", words[0]), " ", words[1]),
     h("button.btn.small", { type: "button", title: st.armed ? "Lock lasers and special effects again" : "Arm FX: lasers and special effects can fire (it asks first)", onclick: toggleArm }, st.armed ? "Disarm" : "Arm FX"));
 }
 
-// A laser whose file doesn't say what switches its beam on: arming can't
-// hold it dark, so the line never says that it is locked.
-function unlockedLine(open, all) {
-  const who = all ? (open.length === 1 ? "this laser" : "these lasers") : `laser ${open.map((x) => x.head_no).join(", ")}`;
-  return h("div.fx-disarmed.fx-unlocked", { role: "alert" }, icon("warn"),
-    h("span", h("b", `Haze can't lock ${who}.`), " ", `The fixture file doesn't say what switches the beam on: what you set below may light it, armed or not.`));
+// A laser whose file doesn't say what switches its beam on: it has no key,
+// and gets nothing at all until the desk is armed (app/merge.py).
+function unlockedLine(open, all, st) {
+  const one = open.length === 1, who = all ? (one ? "This laser" : "These lasers") : `${one ? "Laser" : "Lasers"} ${open.map((x) => x.head_no).join(", ")}`;
+  return h((st.armed ? "div.fx-armed" : "div.fx-disarmed") + ".fx-unlocked", { role: st.armed ? "alert" : "status" }, icon("warn"),
+    h("span", h("b", `${who} ${one ? "has" : "have"} no on/off key.`), " ",
+      st.armed ? "The fixture file doesn't name what switches the beam on: what you set below goes straight out."
+        : "The fixture file doesn't name what switches the beam on, so nothing is sent until Arm FX is on. Then what you set below goes straight out."));
 }
 
 // A beam bar's diodes: tap one to switch it in the look, or lay a
@@ -316,9 +319,10 @@ function renderLaser(attrState) {
             const name = await promptBox("Make a laser button", "Name", "Laser look", { ok: "Make button" });
             if (name !== null) run("quick_from_laser", { heads, label: name }, { toast: true });
           } }, "Make a laser button…")),
-      h("p.attr-note", "A cue keeps the pattern, colour, size and movement." + (open.length ? "" : " The laser itself only lights from the keys here or an FX button, and only while armed.")))];
+      h("p.attr-note", "A cue keeps the pattern, colour, size and movement." + (open.length ? " The laser gets it only while armed." : " The laser itself only lights from the keys here or an FX button, and only while armed.")))];
   const body = h("div.fx-two", h("div", ...left.filter(Boolean)), h("div", ...right.filter(Boolean)));
-  box.replaceChildren(...(canFire ? [armedLine(st)] : []), ...(open.length ? [unlockedLine(open, !canFire)] : []), body);
+  const none = open.length && !canFire && !st.armed;                    // (one line says both)
+  box.replaceChildren(armedLine(st, none ? "keyless" : "laser"), ...(open.length && !none ? [unlockedLine(open, !canFire, st)] : []), body);
 }
 
 // -------------------------------------------------------------- Special FX tab

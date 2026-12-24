@@ -625,7 +625,8 @@ class PatchMixin:
                     new[k] = was.get(k, new.get(k))
                 used = {r for pb in self.playbacks for c in pb["stack"]
                         for r in (c.get("values") or {}).get(n, {})}
-                lost |= {r.split("@", 1)[0] for r in used} - set(new["map"])
+                kept = self._recolour(was, new)          # (its colours in the way the new light makes them)
+                lost |= {r.split("@", 1)[0] for r in used} - set(new["map"]) - kept
                 self.patch.append(new)
             self.patch.sort(key=lambda h: h["head_no"])
             self._validate_patch()
@@ -642,6 +643,50 @@ class PatchMixin:
         if lost:
             msg += f"; cues set {', '.join(sorted(lost)[:6])} it doesn't have"
         return {"heads": nums, "moved": moved, "lost": sorted(lost), "summary": msg}
+
+    def _recolour(self, was: dict, new: dict) -> set:
+        """A light became another type: its colours in the cues, the looks
+        and the saved colours, for the way the new one makes them (red /
+        green / blue as cyan / magenta / yellow; a wheel's slot as the same
+        colour on the new wheel).  Returns the roles that were turned."""
+        from app.engine_support import ROLE_HEX
+        n, old_way, way = was["head_no"], self._colour_way(was["map"]), self._colour_way(new["map"])
+        turned: set = set()
+        if not old_way or not way or (old_way == way and "wheel" not in way):
+            return turned
+        plain = ROLE_HEX.get(was.get("role") or "generic", ROLE_HEX["generic"])
+
+        def turn(row):
+            hit = {r for r in row or {} if str(r).split("@", 1)[0] in old_way}
+            if not hit:
+                return None
+            hexc = self._hex_for(was, row)
+            if "wheel" in old_way and hexc == plain:            # (a slot nobody knows the colour of)
+                return None
+            got = self._colour_values(new, hexc)
+            if not got:
+                return None
+            turned.update(str(r).split("@", 1)[0] for r in hit)
+            return {**{r: v for r, v in row.items() if r not in hit}, **got}
+
+        for pb in self.playbacks:
+            for cue in pb.get("stack") or []:
+                vals = cue.get("values") or {}
+                row = turn(vals.get(n))
+                if row is None:
+                    continue
+                cue["values"] = {**vals, n: row}
+                refs = (cue.get("refs") or {}).get(str(n)) or {}
+                ref = next((v for r, v in refs.items() if r in old_way), None)
+                if ref:                                          # (still made from its saved colour)
+                    cue["refs"] = {**cue["refs"], str(n): {**{r: v for r, v in refs.items() if r not in old_way},
+                                                           **{r: ref for r in self._colour_values(new, "#ffffff")}}}
+        for rows, field in ((self.presets, "each"), (self.palettes.get("colour") or [], "per")):
+            for i, entry in enumerate(rows):
+                row = turn((entry.get(field) or {}).get(str(n)))
+                if row is not None:
+                    rows[i] = {**entry, field: {**entry[field], str(n): row}}
+        return turned
 
     def _a_stand_in(self, head=None, query="", universe=None, address=None, **_):
         """At a venue: the light found at universe.address (it answered over

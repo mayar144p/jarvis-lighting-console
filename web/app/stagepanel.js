@@ -99,7 +99,7 @@ function syncRig() {
       : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
 }
 
-async function loadUnderlay(id) {
+export async function loadUnderlay(id) {
   const t = token();
   const r = await fetch("/api/console/underlay?id=" + encodeURIComponent(id),
     { headers: t ? { "X-Haze-Token": t } : {} });

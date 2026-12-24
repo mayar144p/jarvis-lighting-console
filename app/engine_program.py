@@ -1123,13 +1123,26 @@ class ProgrammerMixin:
             raise ValueError(f"no {key}s to add: they are there already, or no light here can do them")
         return {"kind": key, "made": made, "summary": f"saved {len(made)} {key}s: {', '.join(made)}"}
 
-    @staticmethod
-    def _palette_row(entry: dict, head: dict) -> dict:
+    def _palette_row(self, entry: dict, head: dict) -> dict:
         """What a palette gives one light: its own values when it was
-        recorded on it, else the palette's own - only the channels it has."""
+        recorded on it, else the palette's own - only the channels it has,
+        a colour in the way this light makes its colours."""
         own = (entry.get("per") or {}).get(str(head["head_no"]))
         src = own if own else (entry.get("values") or {})
-        return {r: v for r, v in src.items() if r in (head.get("map") or [])}
+        return {**{r: v for r, v in src.items() if r in (head.get("map") or [])}, **self._fit_colour(head, src, entry.get("hex"))}
+
+    def _palettes_on(self) -> list:
+        """The palettes the whole selection holds right now, [kind, n]: each
+        light with what it was given (a tile is lit by it)."""
+        refs = self.__dict__.get("prog_refs") or {}
+        heads = [h for h in self.patch if h["head_no"] in set(self.selected)]
+        out = []
+        for ref in sorted({tuple(r) for h in heads for r in (refs.get(h["head_no"]) or {}).values()}):
+            entry = next((p for p in self.palettes.get(ref[0]) or [] if p["n"] == ref[1]), None)
+            rows = [(self.programmer.get(h["head_no"]) or {}, self._palette_row(entry, h)) for h in heads] if entry else []
+            if any(row for _, row in rows) and all(prog.get(r) == v for prog, row in rows for r, v in row.items()):
+                out.append(list(ref))
+        return out
 
     def _palette_refs(self, values: dict) -> dict:
         """{head: {role: [kind, n]}} for the values that still are what a
@@ -1365,8 +1378,9 @@ class ProgrammerMixin:
         applied, skipped = 0, []
         each = entry.get("each") or {}
         for h in heads:
-            row = {r: v for r, v in {**(entry.get("values") or {}), **(each.get(str(h["head_no"])) or {})}.items()
-                   if v is not None and r.split("@", 1)[0] in (h.get("map") or [])}
+            src = {**(entry.get("values") or {}), **(each.get(str(h["head_no"])) or {})}
+            row = {r: v for r, v in src.items() if v is not None and r.split("@", 1)[0] in (h.get("map") or [])}
+            row.update(self._fit_colour(h, src, None if str(h["head_no"]) in each else next(iter(entry.get("hexes") or []), None)))
             if not row:
                 continue
             self.programmer.setdefault(h["head_no"], {}).update(row)
@@ -1383,7 +1397,7 @@ class ProgrammerMixin:
             except ValueError:
                 pass
         for h in heads:
-            if not any(r in (h.get("map") or []) for r in (entry.get("values") or {})):
+            if not any(r in (h.get("map") or []) for r in (entry.get("values") or {})) and not self._fit_colour(h, entry.get("values") or {}):
                 skipped.append(h["head_no"])
         if not applied and not started:
             raise ValueError(

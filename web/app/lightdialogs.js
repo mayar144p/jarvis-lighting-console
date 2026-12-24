@@ -10,6 +10,7 @@ import { dropZone } from "./dropzone.js";
 import { lightFace, notLive, roleWord } from "./lightwin.js";
 import { fold } from "./itemform.js";
 import { lightPic } from "./lightpics.js";
+import { icon } from "./icons.js";
 
 // ===================================================== movement speed
 // Time the REAL light, so the visualiser moves it at the same pace: the
@@ -147,9 +148,9 @@ export async function openLightOutput(hd) {
 // ================================================= fixture from a manual
 // Any light or effect no library has: paste the DMX chart or drop the
 // manual's PDF, check the table, save.  Nothing is stored until Save.
-const FIXTURE_FUNCTIONS = ["dimmer", "red", "green", "blue", "white", "amber", "uv", "cyan", "magenta", "yellow",
+const FIXTURE_FUNCTIONS = ["dimmer", "dimmer fine", ...["red", "green", "blue", "white", "amber", "uv", "cyan", "magenta", "yellow"].flatMap((c) => [c, `${c} fine`]),
   "pan", "pan fine", "tilt", "tilt fine", "pan/tilt speed", "shutter", "strobe", "colour wheel", "colour macro",
-  "gobo wheel", "gobo rotation", "prism", "zoom", "focus", "frost", "iris",
+  "gobo wheel", "gobo rotation", "gobo rotation fine", "prism", "zoom", "zoom fine", "focus", "focus fine", "frost", "iris", "iris fine",
   "fx fire", "fx arm", "fx fan", "fog output", "fx height", "fx mode",
   "laser output", "laser pattern", "laser size", "laser rotation", "laser x", "laser y", "laser speed", "laser colour", "laser beam",
   "setting", "unused"];
@@ -240,7 +241,7 @@ export function modesEditor(draft, { kinds = true, changed = null } = {}) {
         const fn = h("select.select", { "aria-label": `Channel ${i + 1} does` }, ...FIXTURE_FUNCTIONS.map((f) => h("option", { value: f }, fnWord(f))));
         fn.value = c.function;
         fn.addEventListener("change", () => { c.function = fn.value; if (!nm.value.trim()) { nm.value = c.name = fn.value.replace(/\b\w/g, (x) => x.toUpperCase()); } });
-        const rg = h("textarea", { rows: Math.min(4, Math.max(1, (c.ranges || []).length)), placeholder: "0-9 Off", title: "Only where the numbers matter: one range a line, e.g. 0-9 Off",
+        const rg = h("textarea", { rows: Math.min(4, Math.max(1, (c.ranges || []).length)), placeholder: "all of it", title: "Only where the numbers matter: one range a line, e.g. 0-9 Off",
           "aria-label": `Channel ${i + 1} values` });
         rg.value = (c.ranges || []).map(([lo, hi, l]) => `${lo}-${hi} ${l}`).join("\n");
         rg.addEventListener("change", () => { c.ranges = parseRanges(rg.value); });
@@ -309,8 +310,13 @@ const STARTS = [
 /** Build it yourself: a fixture no library has and with no manual to read -
  *  its brand, model, kind and every channel typed in (or a starting point
  *  adjusted).  Saved through the same checks as one read from a manual. */
-export function openFixtureBuilder(onSaved, from = null) {
+/** `from`: a light to go on with.  `doubts`: what to look at in it; `save(draft)`:
+ *  who keeps it (the Copilot's chat, which then says so). */
+export function openFixtureBuilder(onSaved, from = null, { title = "Build a fixture yourself", doubts = [], save: keeps = null } = {}) {
   const draft = from ? JSON.parse(JSON.stringify(from)) : { manufacturer: "", model: "", type: "light", modes: [{ name: "Mode 1", channels: [] }] };
+  // (names the manual didn't give are left to be filled in)
+  if (draft.manufacturer === "Unknown") draft.manufacturer = "";
+  if (draft.model === "Fixture") draft.model = "";
   const maker = h("input", { type: "text", placeholder: "e.g. Generic", value: draft.manufacturer || "" });
   const model = h("input", { type: "text", placeholder: "e.g. 7x10W RGBW PAR", value: draft.model || "" });
   const start = h("select.select", ...STARTS.map(([k, l]) => h("option", { value: k }, l)));
@@ -320,9 +326,9 @@ export function openFixtureBuilder(onSaved, from = null) {
     if (empty >= 0) { toast(`${draft.modes[empty].name || "A mode"} has no channels: add one, or remove the mode`, "bad"); return; }
     draft.manufacturer = maker.value.trim();
     draft.model = model.value.trim();
-    const d = await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
-    if (d.error) { toast(d.error, "bad"); return; }
-    toast(d.summary, "ok");
+    const d = keeps ? await keeps(draft) : await post("/api/fixtures/from_manual/save", { draft }).catch((e) => ({ error: e.message }));
+    if (d.error) { if (!keeps) toast(d.error, "bad"); return; }
+    if (!keeps) toast(d.summary, "ok");
     close();
     if (onSaved) onSaved(d.fixture);
   } }, "Save to library");
@@ -346,12 +352,13 @@ export function openFixtureBuilder(onSaved, from = null) {
   paintKinds();
   paintEditor();
   const close = modal({
-    title: "Build a fixture yourself", wide: true,
+    title, wide: true,
     body: h("div.build",
+      doubts.length ? h("div.ai-doubts", h("b", icon("warn"), "Look at these before you save it"), h("ul", ...doubts.map((t) => h("li", t)))) : null,
       h("div.build-what",
         h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Name"), model),
         h("div.field", h("span", "Kind"), kinds)),
-      h("div.build-chans", h("label.field", h("span", "Start from the nearest layout"), start), editorBox)),
+      h("div.build-chans", from ? null : h("label.field", h("span", "Start from the nearest layout"), start), editorBox)),
     foot: [h("span.muted.small.grow", "Saved to your library like any other fixture; then add it to the rig."),
       h("button.btn", { onclick: () => close() }, "Cancel"), save],
   });
@@ -363,24 +370,37 @@ export function openManualFixture(onSaved) {
   const model = h("input", { type: "text", placeholder: "e.g. Funfetti Shot" });
   const text = h("textarea", { rows: 7, placeholder: "Or paste its DMX chart here, e.g.\n1 Off/On\n000-009 Off\n010-255 On" });
   const status = h("div.muted.small");
-  const review = h("div.man-review", h("p.muted.small", "The channels show here once the chart is read."));
+  const review = h("div.man-review");
   let draft = null;
-  const file = dropZone({ accept: ".pdf,.txt", title: "Drop its manual here", hint: "a PDF, or a text file", onFile: async (f) => {
-    text.value = f.name.toLowerCase().endsWith(".pdf") ? await pdfText(f) : await f.text();
+  let given = null;                                       // {f, data}: a PDF, or a photo of the chart
+  const file = dropZone({ accept: ".pdf,.txt,image/*", title: "Drop its manual here", hint: "a PDF, or a photo of the page with the DMX chart", onFile: async (f) => {
+    if (/\.txt$/i.test(f.name)) { given = null; text.value = await f.text(); }
+    else {
+      given = { f, data: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); }) };
+      text.value = "";
+    }
     readBtn.click();
-    return "Read. Press to choose another";
+    return "Press to choose another";
   } });
   const readBtn = h("button.btn.primary", {
     onclick: async () => {
       status.textContent = "Reading the DMX chart…";
-      const d = await post("/api/fixtures/from_manual", { text: text.value, manufacturer: maker.value, model: model.value }).catch((e) => ({ error: e.message }));
+      const read = () => post("/api/fixtures/from_manual", { text: text.value, file: text.value.trim() || !given ? null : given.data, manufacturer: maker.value, model: model.value }).catch((e) => ({ error: e.message }));
+      let d = await read();
+      if (d.error && given && /\.pdf$/i.test(given.f.name) && !text.value.trim()) {
+        // (a PDF the desk can't get words out of: this browser may)
+        const words = await pdfText(given.f).catch(() => "");
+        if (words.trim().length > 40) { text.value = words; d = await read(); }
+      }
       if (d.error) { status.textContent = d.error; return; }
       draft = d.draft;
       status.textContent = (draft.via === "ai" ? "Read by the AI." : "Read by the offline reader.")
-        + " Check every channel against the manual before saving." + ((draft.warnings || []).length ? " " + draft.warnings.join(" ") : "");
+        + " Check every channel against the manual before saving.";
       renderReview();
       readBtn.classList.remove("primary");
+      check.hidden = false;
       save.disabled = false;
+      check.scrollIntoView({ block: "nearest", behavior: "smooth" });
     },
   }, "Read the chart");
 
@@ -400,15 +420,16 @@ export function openManualFixture(onSaved) {
     if (!draft || !(draft.modes || []).length) { review.replaceChildren(); return; }
     if (draft.manufacturer && draft.manufacturer !== "Unknown" && !maker.value) maker.value = draft.manufacturer;
     if (draft.model && draft.model !== "Fixture" && !model.value) model.value = draft.model;
-    review.replaceChildren(modesEditor(draft));
+    const doubts = draft.doubts || [];
+    review.replaceChildren(...(doubts.length ? [h("div.ai-doubts", h("b", icon("warn"), "Look at these first"), h("ul", ...doubts.map((t) => h("li", t))))] : []), modesEditor(draft));
   }
 
+  // (its name comes from the manual where it says it, so it is asked with the rest, once read)
+  const check = h("section", { hidden: true }, h("h3", h("i", "2"), "Check it against the manual"),
+    h("div.form-grid", h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Model"), model)), review);
   const close = modal({
-    title: "Fixture from its manual", wide: true,
-    body: h("div.man",
-      h("section", h("h3", h("i", "1"), "Which light"), h("div.form-grid", h("label.field", h("span", "Maker"), maker), h("label.field", h("span", "Model"), model))),
-      h("section", h("h3", h("i", "2"), "Its DMX chart"), h("div.man-in", file, text), h("div.row-btns", readBtn, status)),
-      h("section", h("h3", h("i", "3"), "Check it against the manual"), review)),
+    title: "A light from its manual", wide: true,
+    body: h("div.man", h("section", h("h3", h("i", "1"), "Its manual, or its DMX chart"), h("div.man-in", file, text), h("div.row-btns", readBtn, status)), check),
     foot: [h("span.muted.small.grow", "It is kept exactly as the table shows. Effects still fire only while armed."),
       h("button.btn", { onclick: () => close() }, "Cancel"),
       save],

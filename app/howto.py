@@ -159,7 +159,7 @@ def is_howto(text: str) -> bool:
 # what an operator calls a thing -> the guide's words for it (before single words)
 PHRASES: dict[str, str] = {
     "go live": "go live art-net output connecting rig", "next cue": "go cue playback", "fade time": "fade cue",
-    "dmx address": "address patch fixture library", "dance floor": "dance floor zone", "keep out": "keep-out zone",
+    "dmx address": "address patch fixture library", "dance floor": "dance floor zone", "keep out": "keep-out zone", "lights out of": "keep-out zone beam", "beams off": "keep-out zone beam",
     "voice control": "voice talk copilot", "keyboard shortcuts": "keyboard", "stream deck": "stream deck",
     "get help": "getting help what's this explain hints", "find help": "getting help",
     "what a button does": "getting help what's this explain", "several changes": "undo history getting help",

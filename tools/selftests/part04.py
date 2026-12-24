@@ -1166,9 +1166,9 @@ def test_console_only() -> None:
     # calls a route which 404s is not an AI capability.
     check("with the plain-text compiler and the offline fallback",
           "console_ai.plan" in main_src and "offline=" in main_src, "")
-    check("and show-from-a-prompt, which is /api/console/generate",
-          "console_ai.generate(" in main_src
-          and "/api/console/generate" in main_src, "")
+    skills_src = (ROOT / "app" / "aiskills.py").read_text(encoding="utf-8")
+    check("and show-from-a-prompt, one of the Copilot's own tools",
+          '@_tool("design_show"' in skills_src and "autoshow.design(" in skills_src and "/api/console/assistant" in main_src, "")
     check("and the allowlist still keeps the AI away from arming output, "
           "show files and destructive edits",
           all(x in (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8")

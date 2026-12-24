@@ -55,6 +55,7 @@ const closeModals = async () => { for (const x of await p.locator(".modal .icon-
 console.log("Match the real room");
 await p.evaluate(() => { import("/app/matchroom.js").then((m) => m.openMatchRoom([1])); });
 await sleep(1500);
+await p.waitForFunction(() => document.querySelectorAll(".mr-mark").length >= 4, null, { timeout: 10000 }).catch(() => {});   // (a busy computer takes longer)
 check("first the crosses, each with how far it is from the wall and the stage", (await p.locator(".mr-mark").count()) === 4
   && /m from the (left|right) wall/.test(await p.locator(".mr-mark").first().innerText()), await p.locator(".mr-side").innerText().catch(() => "no window"));
 { // a cross dragged on the plan is measured anew
@@ -101,23 +102,30 @@ if (opened) {
   check("it opens with what it can do and suggestions for this desk", /What should the lights do/.test(sug) && (await p.locator("#ai-suggest .ai-look .rig-thumb").count()) >= 3 && (await p.locator("#ai-suggest .ai-ask").count()) >= 2, sug.slice(0, 120));
   await p.locator("#ai-suggest .ai-look").first().click();
   check("a suggestion tapped is put in the box, not sent", ((await p.locator("#ai-text").inputValue()) || "").length > 5, "");
-  const pb = await p.locator("#auto-pb option").allInnerTexts();
-  check("'Put its cues on' says which faders are empty and which would be replaced",
-    pb.some((t) => /List 1.*replaces/.test(t)) && pb.some((t) => /empty/.test(t)), pb.slice(0, 3).join(" | "));
-  // a request without an AI: the rig as it would look, nothing changed until Apply
+  // a request without an AI: a preview on the desk, the picture of it in the answer, and Throw away puts it all back
   const held = () => fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, (s.fx || []).length]));
   const was = await held();
   await p.locator("#ai-text").fill("everything red at 40%"); await p.locator("#ai-send").click();
-  await p.waitForSelector(".plan-card", { timeout: 8000 }).catch(() => {});
-  const steps = await p.locator(".plan-card .plan-step").allInnerTexts();
-  check("a plan is shown as a picture of the rig and its steps, with the colour and the lights it is for", steps.length === 2 && /all lights/.test(steps.join(" "))
-    && (await p.locator(".plan-card .plan-pic").count()) === 1 && (await p.locator(".plan-card .plan-sw").count()) === 1, steps.join(" | "));
-  check("...and nothing changes before Apply", (await held()) === was, "");
-  await p.locator(".plan-card button", { hasText: "Apply" }).click(); await sleep(700);
-  check("...Apply does it", (await held()) !== was, "");
-  await act("undo");
+  await p.waitForSelector(".msg.bot:not(.ai-working) .ai-did", { timeout: 8000 }).catch(() => {});
+  await p.waitForSelector("#ai-pv:not([hidden])", { timeout: 4000 }).catch(() => {});
+  const said = await p.locator(".msg.bot").last().innerText().catch(() => "");
+  check("the answer shows the rig as it is now and what was done, in plain words", (await p.locator(".msg.bot .ai-pic").count()) === 1 && /Colour/.test(said) && /40%/.test(said) && !/head\(s\)|select_|#ff0000/i.test(said), said);
+  check("...it is a preview, with Keep and Throw away over the box", (await p.locator("#ai-pv").isVisible()) && (await p.locator("#ai-pv .btn").allInnerTexts()).join() === "Keep,Throw away" && /In the preview/.test(said), JSON.stringify([await p.locator("#ai-pv").innerText(), await p.locator("#ai-pv .btn").allInnerTexts(), said]));
+  await p.locator("#ai-pv .btn", { hasText: "Throw away" }).click(); await sleep(700);
+  check("...Throw away puts everything back", (await held()) === was && !(await p.locator("#ai-pv").isVisible()) && /Thrown away/.test(await p.locator(".msg.bot").last().innerText()), "");
+  await p.locator("#ai-text").fill("everything blue at 60%"); await p.keyboard.press("Enter"); await p.waitForSelector("#ai-pv:not([hidden])", { timeout: 8000 }).catch(() => {});
+  await p.locator("#ai-pv .btn", { hasText: "Keep" }).click(); await sleep(700);
+  check("...Keep keeps it", (await held()) !== was && /Kept/.test(await p.locator(".msg.bot").last().innerText()), "");
+  await p.locator(".msg.bot .ai-take").last().click(); await sleep(700);
+  check("...and Take it back undoes it", (await held()) === was && /Undone/.test(await p.locator(".msg.bot").last().innerText()), "");
+  await p.locator("#ai-new").click(); await sleep(400);
+  check("New chat starts again from the suggestions", (await p.locator("#ai-suggest .ai-look").count()) >= 3 && !(await p.locator("#ai-log").isVisible()), "");
+  check("...with the chat before to go on with", (await p.locator(".ai-before .ai-chat").count()) === 1, "");
+  await p.locator("#ai-chats").click(); await sleep(500);
+  check("the chats: listed under this show", (await p.locator("#ai-list .ai-chat").count()) === 1, "");
+  await p.locator("#ai-list .ai-chat-go").first().click(); await sleep(600);
+  check("...opened again, everything said is there", (await p.locator("#ai-log .msg.user").count()) === 2 && (await p.locator("#ai-log .msg.bot").count()) === 2, "");
   await p.locator("#ai-new").click(); await sleep(300);
-  check("New chat starts again from the suggestions", (await p.locator("#ai-suggest .ai-look").count()) >= 3 && (await p.locator(".plan-card").count()) === 0, "");
 }
 
 // -- Cues: a cue that goes on by itself, the others still wait for GO -------
@@ -226,12 +234,16 @@ await closeModals();
 console.log("What the AI has learned");
 await p.evaluate(() => import("/app/ailearning.js").then((m) => m.openLearning())); await sleep(1000);
 await p.locator(".ai-learn input.input").fill("warm white for speeches");
-await p.locator(".ai-learn button", { hasText: "Add" }).click(); await sleep(800);
+await p.locator(".ai-learn-tell button", { hasText: "Remember" }).click(); await sleep(800);
 check("a note typed in is kept and shown", /warm white for speeches/.test(await p.locator(".ai-learn").innerText()), "");
-await p.locator(".ai-learn input[type=checkbox]").first().check(); await sleep(600);
-check("Pause learning reaches the desk", (await post("api/console/assistant", { learning: true })).paused === true, "");
+check("...for every show, and this one has no name yet: only this show can't be picked", (await p.locator(".ai-learn-box option").nth(1).isDisabled()) && /In every show/.test(await p.locator(".ai-learn-all").innerText()), "");
+await p.locator(".modal label.check", { hasText: "Learn from what I do" }).locator("input").uncheck(); await sleep(600);
+check("Learn from what I do, switched off, reaches the desk", (await post("api/console/assistant", { learning: true })).paused === true, "");
 await p.locator(".ai-learn-row button", { hasText: "Forget" }).first().click(); await sleep(600);
 check("Forget takes the note away", !(await post("api/console/assistant", { learning: true })).notes.length, "");
+await p.locator("#toasts .btn", { hasText: "Undo" }).first().click(); await sleep(600);
+check("...and Undo in the notice, clicked with the mouse, brings it back", (await post("api/console/assistant", { learning: true })).notes.length === 1, "");
+await post("api/console/assistant", { learning: true, op: "forget_all" });
 await closeModals();
 
 // -- Settings: strobe safety; the update check ---------------------------------
@@ -248,11 +260,12 @@ check("a newer Haze shows by the name", /Haze 9\.9\.0 is out/.test(await p.locat
 
 // -- talking with the copilot (Google's side stood in for) ----------------------
 console.log("Talking with the copilot");
-check("Talk and the photo are offered only once there is an AI to use them", !(await p.locator("#ai-talk").isVisible()) && !(await p.locator("#ai-attach").isVisible()), "");
+await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot())); await sleep(300);
+check("with no AI the box says so, and what it can still do", /No AI: short requests only/.test(await p.locator("#ai-status").innerText()), "");
 await p.route("**/api/console/assistant", async (route) => {
   const b = JSON.parse(route.request().postData() || "{}");
   if (b.live_voice) return route.fulfill({ json: { ok: true, ws: "wss://stand-in.invalid/live", setup: { setup: { model: "models/x" } } } });
-  if (b.session === "voice") return route.fulfill({ json: { ok: true, reply: "Amber on the VIP.", steps: [{ summary: "colour amber" }] } });
+  if (b.session === "voice") return route.fulfill({ json: { ok: true, reply: "Amber on the VIP.", steps: [{ action: "set_colour", ok: true, summary: "Colour amber on 4 head(s)" }] } });
   return route.continue();
 });
 await p.evaluate(() => {
@@ -273,18 +286,19 @@ await p.evaluate(() => {
     }
     close() { this.readyState = 3; }
   };
-  return import("/app/store.js").then((s) => { if (s.state.status) s.state.status.llm_configured = true; s.emit("snapshot", s.state.snap); });
+  return import("/app/store.js").then((s) => { if (s.state.status) { s.state.status.llm_configured = true; s.state.status.ai = { ...(s.state.status.ai || {}), mode: "online" }; } s.emit("snapshot", s.state.snap); });
 });
 await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot()));
-await p.locator("#ai-talk").click(); await sleep(2500);
+await p.locator("#ai-mic").click(); await sleep(2700);
 const log = await p.locator("#ai-log").innerText();
 const sent = await p.evaluate(() => window.__sent);
 check("a talk: what you said, what the desk did, and its answer show in the conversation",
-  /warm on the VIP please/.test(log) && /Amber on the VIP/.test(log) && /Done - amber on the VIP/.test(log), log.slice(-300));
+  /warm on the VIP please/.test(log) && /Colour amber on 4 lights/.test(log) && /Done - amber on the VIP/.test(log), log.slice(-300));
 check("...the voice got the desk's answer back, and the microphone is going out",
   sent.includes("toolResponse") && sent.includes("realtimeInput"), sent.join(","));
-await p.locator("#ai-talk").click(); await sleep(300);
-check("...and Stop talking ends it", /Talk/.test(await p.locator("#ai-talk").innerText()) && !/Stop/.test(await p.locator("#ai-talk").innerText()), "");
+check("...a line over the box says it is listening, with End", /End/.test(await p.locator("#ai-talking").innerText()), "");
+await p.locator("#ai-mic").click(); await sleep(500);
+check("...and the microphone tapped again ends it", !(await p.locator("#ai-talking").isVisible()) && !(await p.locator("#ai-mic").evaluate((x) => x.classList.contains("on"))), "");
 await p.unroute("**/api/console/assistant");
 
 // -- a sparkle machine: its own Sparks section, its heights by name, a shot at the one picked --
@@ -376,7 +390,7 @@ const cmd = async (text) => {
 };
 check("the command bar finds a guide topic ('strobe safety')", /How to: Strobe safety/.test(await cmd("strobe safety")), "");
 check("...a lighting word ('gobo')", /What is .gobo.\?/.test(await cmd("gobo")), "");
-check("...and a button on the screen now ('teach')", /Show me: Teach/.test(await cmd("teach")), "");
+check("...and a button on the screen now ('arrange')", /Show me: Arrange/.test(await cmd("arrange")), await p.locator(".cmdbar, .modal").last().innerText().catch(() => ""));
 await p.evaluate(() => import("/app/helpmode.js").then((m) => m.whatsThis())); await sleep(300);
 await p.getByRole("button", { name: "Arrange the room", exact: true }).first().click(); await sleep(1200);
 const wt = await p.locator(".modal .guide-card").innerText().catch(() => "");

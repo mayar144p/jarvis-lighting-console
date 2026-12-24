@@ -56,7 +56,7 @@ TOPICS: list[tuple[str, list[str]]] = [
     (r"Connecting a rig", ["connect to my artnet node", "send dmx to my lights", "go live", "use sacn",
                            "find my dmx node", "connect a usb dmx box"]),
     (r"The venue|Arrange", ["build my room", "add a truss", "move a truss", "change the room size", "add a stage"]),
-    (r"room the lights know|Arrange", ["make a vip zone", "draw the dance floor", "keep lights out of the bar",
+    (r"^Zones|Arrange", ["make a vip zone", "draw the dance floor", "keep lights out of the bar",
                                "make a keep out zone", "teach the room by pointing"]),
     (r"Lasers and special effects", ["fire the confetti", "set up the sparkle machine", "use the fog machine",
                                      "arm the effects", "turn the lasers on", "fire co2 on the drop", "set the spark height"]),

@@ -8,8 +8,8 @@ your changes to its shows.  This folder is the next step: teaching the
 ## 1. Collect examples (just use the desk)
 
 Every copilot request is written down on your computer (`data/ai_examples.jsonl`).
-When you press **Keep** on what it did, or 👍 on an answer, that's a good
-example; **Throw away** / 👎 is a bad one.  Settings → AI → *Teaching the
+When you press **Keep** on what it did, or **⋯ → Keep as an example** on an answer, that's a good
+example; **Throw away** / **Not a good example** is a bad one.  Settings → AI → *Teaching the
 offline AI* shows how many good ones there are.
 
 You want **a few hundred** good examples, across everything you do: shows,

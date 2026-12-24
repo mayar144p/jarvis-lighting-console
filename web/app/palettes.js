@@ -30,7 +30,7 @@ export function paletteFits(p) {
     const own = p.per ? p.per[String(n)] : p.values;
     if (!own) continue;
     const map = head.map || [];
-    if (roles(own).some((r) => map.includes(r)) || (own.hex && map.some((r) => ["red", "cyan", "wheel", "colour_macro"].includes(r)))) return true;
+    if (roles(own).some((r) => map.includes(r)) || (p.hex && map.some((r) => ["red", "cyan", "wheel", "colour_macro"].includes(r)))) return true;
   }
   return false;
 }
@@ -39,6 +39,8 @@ export function paletteFits(p) {
 export function paletteOn(kind, p) {
   const sel = selected();
   if (!sel.length) return false;
+  // (the desk knows it for lights that make the colour another way)
+  if (((state.snap && state.snap.palettes_on) || []).some(([k, n]) => k === kind && n === p.n)) return true;
   const vals = progVals();
   let any = false;
   for (const n of sel) {

@@ -26,6 +26,7 @@ import math
 
 from app import fixture_kind
 from app import venue as venue_mod
+from app import zonefinder
 from app.engine_base import _truthy, attr_domain
 from app.engine_roam import _inside
 
@@ -217,21 +218,60 @@ class ZoneMixin:
         self._set_venue_doc(v)
         return self._venue_result(f"{made.get('name')}: no beams there now", id=made["id"])
 
-    def _a_stay_in(self, heads=None, zones=None, clear=False, **_):
+    def _a_venue_zones(self, zones=None, **_):
+        """The room's zones as a whole: the ones given take the place of what
+        was there (each keeps its id, so lights kept in one stay in it)."""
+        if not isinstance(zones, list):
+            raise ValueError("zones is a list of {kind, name, points}")
+        v = venue_mod.normalise(self.venue)
+        was = v.get("zones") or []
+        v["zones"] = [dict(z) for z in zones[:200] if isinstance(z, dict)]
+        v = venue_mod.normalise(v)
+        if venue_mod.dims(v)[0]:
+            v["auto"] = False
+        self._set_venue_doc(v)
+        now, n = v["zones"], len(v["zones"])
+        say = "no zones in the room now" if not n else f"{n} zone{'' if n == 1 else 's'} in the room"
+        new = [z for z in now if z["id"] not in {x["id"] for x in was}]
+        gone = [z for z in was if z["id"] not in {x["id"] for x in now}]
+        if len(new) == 1 and not gone:
+            say = f"{new[0]['name'] or new[0]['kind']} marked out"
+        elif len(gone) == 1 and not new:
+            say = f"{gone[0]['name'] or gone[0]['kind']} is no longer a zone"
+        return self._venue_result(say, ids=[z["id"] for z in now])
+
+    def _a_zones_suggest(self, **_):
+        """The zones this room asks for, worked out from what stands in it (see
+        zonefinder.py); `new`: the ones it doesn't have yet."""
+        found = zonefinder.suggest(venue_mod.normalise(self.venue))
+        new = [z for z in found if not z["there"]]
+        return {"zones": found, "new": len(new),
+                "summary": ", ".join(z["name"] for z in new) or "nothing to add: every place in the room has its zone"}
+
+    def _a_stay_in(self, heads=None, zones=None, clear=False, add=False, **_):
         """These lights' beams stay inside these zones, whatever they play
-        (cues, palettes, effects, the programmer).  clear=true lets them go."""
+        (cues, palettes, effects, the programmer).  add=true: as well as the
+        zones they stay in already.  clear=true lets them go (with zones: out
+        of just those)."""
         rows = self._cmd_rows(heads) if heads else self._require_selection()
         rows = [h for h in rows if "pan" in h["map"] and "tilt" in h["map"]]
         if not rows:
             raise ValueError("select moving lights")
         if _truthy(clear):
+            only = {z["id"] for z in self._roam_zones(zones)} if zones else None
             for h in rows:
-                h.pop("stay", None)
+                left = [i for i in h.get("stay") or [] if only is not None and i not in only]
+                if left:
+                    h["stay"] = left
+                else:
+                    h.pop("stay", None)
             self.patch_rev += 1
             return {"heads": [h["head_no"] for h in rows], "summary": f"{len(rows)} light(s) free to go anywhere (but the keep-out zones)"}
         zs = self._roam_zones(zones)
+        have = {z["id"] for z in (self.venue or {}).get("zones") or []}
         for h in rows:
-            h["stay"] = [z["id"] for z in zs]
+            before = [i for i in h.get("stay") or [] if i in have] if _truthy(add) else []
+            h["stay"] = before + [z["id"] for z in zs if z["id"] not in before]
         self.patch_rev += 1
         where = " and ".join(z["name"] for z in zs)
         return {"heads": [h["head_no"] for h in rows], "zones": [z["id"] for z in zs],

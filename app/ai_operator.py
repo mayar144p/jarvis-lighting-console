@@ -20,7 +20,7 @@ import math
 import threading
 import time
 
-from . import assistant, console_ai, llm, roomsense
+from . import aipreview, assistant, console_ai, llm, roomsense
 from .engine_base import _READ_ONLY
 
 BARS = (8, 16, 32)
@@ -206,9 +206,10 @@ def _system(eng, st: dict) -> str:
     text = SYSTEM.format(brief=_brief_text(st) + (f" Tonight's rider: {rider}" if rider else ""), actions=ref,
                          colours=", ".join(n for n, _h in assistant.showdesign.COLOR_NAMES[:24]),
                          effects=", ".join(sorted(console_ai.fxlib.FX)))
-    mem = assistant.notes()
-    if mem:
-        text += "\nWhat this operator likes:\n" + "\n".join(f"  - {n}" for n in mem)
+    from app import ailearn
+    wishes = ailearn.told(eng)
+    if wishes:
+        text += "\n\n" + wishes
     return text + "\n\nTHE RIG:\n" + console_ai.rig_context(eng) + "\n\n" + roomsense.describe(roomsense.plan(eng))
 
 
@@ -305,7 +306,8 @@ def decide(eng, why: str, chat=None, now: float | None = None) -> dict | None:
         st["last_at"] = time.monotonic() if now is None else now
         steps = rules_decide(eng, why)
         st["decisions"] += 1
-        _log(st, why, ", ".join(s["summary"] for s in steps) or "Found no button to play: with no AI set up it needs buttons (Buttons → Suggest buttons)", steps, ok=bool(steps))
+        _log(st, why, ", ".join(s["summary"] for s in steps) or ("Nothing new to press just now" if any(b["kind"] not in ("label", "page", "folder") for b in eng.quick)
+             else "Found no button to play: with no AI set up it needs buttons (Buttons → Suggest buttons)"), steps, ok=bool(steps))
         return st["log"][-1]
     chat = chat or llm.chat
     gen = st["gen"]
@@ -360,7 +362,7 @@ def decide(eng, why: str, chat=None, now: float | None = None) -> dict | None:
                 reply = str(msg.get("content") or "").strip()
                 break
         done = [s for s in steps if s["ok"]]
-        assistant._collapse(eng, top, before, f"AI operator: {why}" if done else None)
+        aipreview.one_step(eng, top, before, f"AI operator: {why}" if done else None)
         st["decisions"] += 1
         st["error"] = None
         said = reply or ("; ".join(str(x.get("summary") or x["action"]) for x in done

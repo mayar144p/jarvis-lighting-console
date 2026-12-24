@@ -365,6 +365,8 @@ from tools.selftests.part09 import (  # noqa: E402
     test_product_fit,
     test_ai_fixture_library,
     test_midi_monitor,
+    test_carry_on,
+    test_colours_fit_every_light,
     test_room_making,
     test_sound_analysis,
     test_sound_reactive,
@@ -381,6 +383,30 @@ from tools.selftests.part10 import (  # noqa: E402
     test_rooms_and_sets,
     test_starter_looks,
     test_point_at,
+)
+from tools.selftests.part11 import (  # noqa: E402
+    test_light_from_manual,
+    test_manual_ai,
+    test_manual_safe_roles,
+    test_pdf_text,
+    test_web_guard,
+    test_web_reading,
+)
+from tools.selftests.part12 import (  # noqa: E402
+    test_ai_chats,
+    test_ai_job,
+    test_ai_preview,
+    test_ai_plain_moves,
+    test_ai_while_it_works,
+    test_ai_web_rules,
+    test_ai_versions,
+    test_ai_light_from_manual,
+    test_ai_windows,
+    test_ai_said_plainly,
+    test_ai_wishes,
+    test_ai_permissions,
+    test_ai_offline_answers,
+    test_ai_short_instructions,
 )
 
 
@@ -432,6 +458,12 @@ def _suites():
 
 def _standalone_suites():
     return (
+    ("web guard", test_web_guard),
+    ("web reading", test_web_reading),
+    ("a pdf's text", test_pdf_text),
+    ("light from its manual", test_light_from_manual),
+    ("manual safe roles", test_manual_safe_roles),
+    ("manual by the ai", test_manual_ai),
     ("simulated scan", test_scan_simulated),
     ("colour on the wire", test_colour_picker),
     ("single app", test_console_only),
@@ -490,6 +522,8 @@ def _standalone_suites():
     ("desktop only: no phone / tablet parts; reconnects at once", test_desktop_only),
     ("virtual node: the whole output and RDM with no hardware", test_virtual_node),
     ("MIDI monitor: every message and what it did", test_midi_monitor),
+    ("starts again by itself and carries on", test_carry_on),
+    ("saved colours on every kind of light", test_colours_fit_every_light),
     ("making a room: shapes, words, starter layouts, drafting", test_room_making),
     ("beat clock: taps, MIDI clock, CDJs; effects locked to the beat", test_beat_clock),
     ("sound-reactive: links, triggers, the room's tempo, never dark without sound", test_sound_reactive),
@@ -635,7 +669,7 @@ def _standalone_suites():
     ("Ideas from the internet", test_web_inspiration),
     ("The AI busks the show's buttons", test_busker),
     ("The show judged before doors", test_show_review),
-    ("Hold to talk", test_voice),
+    ("The microphone", test_voice),
     ("DJ requests from a phone", test_dj_requests),
     ("A show for every song of the night", test_design_night),
     ("The rig from a photo", test_rig_from_photo),
@@ -725,6 +759,20 @@ def _standalone_suites():
     ("Lasers switched by a colour channel", test_beam_switch_lasers),
     ("Product fit: 3D body, effects machines", test_product_fit),
     ("AI: find and add fixtures from the library", test_ai_fixture_library),
+    ("Copilot: conversations kept, per show", test_ai_chats),
+    ("Copilot: the job on top, ticked off, come back to", test_ai_job),
+    ("Copilot: nothing real before Keep; Throw away puts it all back", test_ai_preview),
+    ("Copilot: plain moves done at once", test_ai_plain_moves),
+    ("Copilot: words added while it works", test_ai_while_it_works),
+    ("Copilot: the internet, for the job only", test_ai_web_rules),
+    ("Copilot: one part of a show, three versions", test_ai_versions),
+    ("Copilot: a light from its manual", test_ai_light_from_manual),
+    ("Copilot: opens the right window", test_ai_windows),
+    ("Copilot: said plainly on the screen", test_ai_said_plainly),
+    ("Copilot: how you like things", test_ai_wishes),
+    ("Copilot: what it may do", test_ai_permissions),
+    ("Copilot: without an AI", test_ai_offline_answers),
+    ("Copilot: short instructions for the offline AI", test_ai_short_instructions),
     )
 
 

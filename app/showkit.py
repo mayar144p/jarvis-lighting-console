@@ -415,7 +415,7 @@ def build(eng, d: dict, playback: int | None = 1) -> dict:
     _remember(eng, profile, d, playback)
     pages = [c["params"]["name"] for c in cs if c["action"] == "quick_page"]
     return {"profile": profile, "pages": pages,
-            "summary": f"buttons for a live show in the “{profile}” profile: {', '.join(pages)} pages"}
+            "summary": f"{'button page' if len(pages) == 1 else 'button pages'} {', '.join(pages)} in the profile “{profile}”"}
 
 
 def _swap(obj, cmap: dict):

@@ -370,7 +370,7 @@ const STEPS = [
   ["25-zones", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("Zones")'); await p.waitForTimeout(500); }],
   ["26-arrange-add", arrTab("add"), { click: "#arr-tab", again: arrTab("add") }],
   // (Arrange's own pages open in its panel, beside the room)
-  ["27-room-shape", arrSheet("room", "Shape and size…"), { click: "#arr-sheet", again: arrSheet("room", "Shape and size…") }],
+  ["27-room-shape", arrSheet("room", "Draw the room…"), { click: ".modal", again: arrSheet("room", "Draw the room…") }],
   ["27a-choose-room", arrSheet("room", "Choose a room…"), { click: "#arr-sheet", again: arrSheet("room", "Choose a room…") }],
   ["28-rigging", arrSheet("add", "Corner, frame"), { click: "#arr-sheet", again: arrSheet("add", "Corner, frame") }],
   ["29-arrange-draw", arrTab("draw"), { click: "#arr-tab", again: arrTab("draw") }],
@@ -383,10 +383,10 @@ const STEPS = [
   ["34-help", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.click("#help-btn"); await p.waitForTimeout(500); }],
   ["35-cmdbar", async (p) => { await closeAll(p); await p.click("#palette-btn"); await p.waitForTimeout(400); await p.keyboard.type("red"); await p.waitForTimeout(500); }],
   ["36-copilot", async (p) => { await p.keyboard.press("Escape"); await closeAll(p); await p.click("#ai-btn"); await p.waitForTimeout(600); }],
-  ["37-copilot-design", async (p) => { await p.click('#copilot-tabs [data-ctab="design"]'); await p.waitForTimeout(400); }],
-  // a plan: the rig as it would look, its steps, Apply / Preview / Discard
-  ["38-copilot-plan", async (p) => { await p.click('#copilot-tabs [data-ctab="chat"]'); await p.fill("#ai-text", "everything warm white at 60%"); await p.click("#ai-send"); await p.waitForSelector(".plan-card", { timeout: 5000 }); await p.waitForTimeout(500); }],
-  ["39-ai-memory", async (p) => { await p.click('#copilot-tabs [data-ctab="chat"]'); await p.click("#ai-more"); await p.getByRole("menuitem", { name: /learned/ }).click(); await p.waitForTimeout(500); }],
+  // an answer: the rig as it left it, its steps, and Keep / Throw away over the box
+  ["37-copilot-answer", async (p) => { await p.fill("#ai-text", "everything warm white at 60%"); await p.click("#ai-send"); await p.waitForSelector("#ai-pv:not([hidden])", { timeout: 6000 }); await p.waitForTimeout(500); }],
+  ["38-copilot-chats", async (p) => { await p.locator("#ai-pv .btn", { hasText: "Throw away" }).click(); await p.waitForTimeout(500); await p.click("#ai-chats"); await p.waitForTimeout(500); }],
+  ["39-ai-memory", async (p) => { if (await p.locator("#ai-list").isVisible()) await p.click("#ai-chats"); await p.click("#ai-more"); await p.getByRole("menuitem", { name: /learned/ }).click(); await p.waitForTimeout(500); }],
   ["40-copilot-close", async (p) => { await closeAll(p); await p.click("#copilot-close"); await p.waitForTimeout(400); }],
   ["41-cue-dialog", async (p) => mod(p, "dialogs.js", "openCueDialog", 1), { click: ".modal-scrim:last-of-type .modal" }],
   ["42-cue-list", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openCueList", 1); }, { click: ".modal-scrim:last-of-type .modal" }],

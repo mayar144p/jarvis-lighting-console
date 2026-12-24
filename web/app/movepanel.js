@@ -325,7 +325,7 @@ const ownPic = (on) => drawnPicture((g, w, hh, t, k) => {
 
 // Where the beams may go: the room's keep-out zones and the lights told to
 // stay in a zone (app/engine_zones.py) - every cue, palette, effect and roam
-// is held by them.  Taught by pointing a light (roomteach.js).
+// is held by them (zones.js).
 function zonesBlock() {
   const snap = state.snap || {};
   const zs = (snap.venue && snap.venue.zones) || [];
@@ -334,7 +334,7 @@ function zonesBlock() {
   return section("Keep lights in a zone",
     h("p.muted.small", (staying.length ? `${staying.length} light${staying.length === 1 ? " stays" : "s stay"} in ${[...new Set(staying.flatMap((x) => x.stay.map(name)))].join(" / ")}.` : "No light is held in a zone.")
       + " Everything a held light plays stays inside: cues, saved positions, effects, roams."),
-    h("div.row-btns", h("button.btn", { title: "These lights' beams stay inside the zones you pick", onclick: () => import("./roomteach.js").then((m) => m.openRoomTeach("stay")) }, "Keep lights in a zone…")));
+    h("div.row-btns", h("button.btn", { title: "These lights' beams stay inside the zones you pick", onclick: () => import("./zones.js").then((m) => m.openZones("stay")) }, "Keep lights in a zone…")));
 }
 
 // Movements fit the dance floor: every mover's own pan/tilt range for the

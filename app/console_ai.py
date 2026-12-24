@@ -446,8 +446,9 @@ def plan(message: str, offline: bool = False, eng=None, history=None) -> dict:
                 "guide": a.get("card"), "also": a.get("also") or []}
     if not offline and llm.available():
         try:
+            from . import ailearn
             messages = [{"role": "system",
-                         "content": SYSTEM + "\n\n" + rig_context(eng)}]
+                         "content": "\n\n".join(x for x in (SYSTEM, ailearn.told(eng), rig_context(eng)) if x)}]
             messages += _history(history)
             messages.append({"role": "user", "content": text})
             raw = llm.structured(messages, "plan",

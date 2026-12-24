@@ -221,6 +221,8 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   works both out in `app/engine_peek.py`, on a copy of itself with no outputs.
   (`app/engine_rehang.py` gives every light its place when the room changes.)
   The phone remote uses `rigthumb.js` too, on the same state.
+  Its own files: `web/remote/remote.js` (the pages), `livepic.js` (the rig as it is now), `cuedeck.js`
+  (one cue list with its GO), `fader.js` (faders that never jump to the finger).
 * Windows and Connect pages share drawn parts: `lightwin.js` (one light's face,
   the lights found when asked), `winparts.js` (cards to choose by, a page of
   buttons in small, a saved room from above, a panel's wiring), `dropzone.js`
