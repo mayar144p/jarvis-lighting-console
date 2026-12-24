@@ -7,6 +7,7 @@
 import { state, on, patch, selectionHeads } from "./store.js";
 import { addView, now, wake } from "./rigfeed.js";
 import { beam, landing as landingIn, rgba } from "./roombeam.js";
+import { lensOf } from "./rigpic.js";
 import { cssVar, h } from "./ui.js";
 import { icon } from "./icons.js";
 
@@ -245,7 +246,7 @@ function thumb(it) {
   for (const hd of lights) {
     const p = to[hd.head_no];
     if (!p) continue;
-    const a = px([+hd.x || 0, +hd.y || 0, +hd.z || 0]), b = px(p), r = 3.4 * dpr, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const a = px(lensOf(hd)), b = px(p), r = 3.4 * dpr, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = (-(b[1] - a[1]) / d) * r, ny = ((b[0] - a[0]) / d) * r, g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
     g.addColorStop(0, `rgba(255,250,238,${A})`); g.addColorStop(1, `rgba(255,250,238,${A * 0.35})`);
     ctx.fillStyle = g;
@@ -287,7 +288,7 @@ function draw() {
   const list = rings();
   ctx.lineWidth = 1;
   for (const r of list) {
-    const hd = patch().find((x) => x.head_no === r.n), a = px([+hd.x || 0, +hd.y || 0, +hd.z || 0]), b = px(r.at);
+    const hd = patch().find((x) => x.head_no === r.n), a = px(lensOf(hd)), b = px(r.at);
     ctx.strokeStyle = line; ctx.globalAlpha = 0.45;
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     ctx.globalAlpha = 1;
@@ -319,7 +320,7 @@ function bodies(ctx, px, sel, move) {
   const tags = [];
   for (const hd of patch()) {
     if (typeof hd.x !== "number") continue;
-    const q = px([+hd.x || 0, +hd.y || 0, +hd.z || 0]), mine = sel.has(hd.head_no);
+    const q = px(lensOf(hd)), mine = sel.has(hd.head_no);
     if (q[2] <= 0.1) continue;
     // as big as it is from there, so that a full rig far away isn't one blot
     const m = px([hd.x + 0.5, +hd.y || 0, +hd.z || 0]), o = px([hd.x, (+hd.y || 0) + 0.5, +hd.z || 0]), size = 2 * Math.max(Math.hypot(m[0] - q[0], m[1] - q[1]), Math.hypot(o[0] - q[0], o[1] - q[1]));

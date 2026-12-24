@@ -25,10 +25,11 @@ export function beam(photo, ctx, px, hd, look, k) {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
   const u = norm(cross(d, u0)), v = cross(d, u);
-  const a = px(p), edge = [];
+  const a = px(p), edge = [], foot = [];
   for (let i = 0; i < RAYS; i++) {
     const t = (i / RAYS) * Math.PI * 2, c = Math.cos(t) * s, q = Math.sin(t) * s;
     const hit = photo.land(p, norm([d[0] + u[0] * c + v[0] * q, d[1] + u[1] * c + v[1] * q, d[2] + u[2] * c + v[2] * q]));
+    foot.push(hit.cut);
     edge.push(px(hit.cut ? [hit.at[0], 0, hit.at[2]] : hit.at));   // (not up a wall you look through: it ends at its foot)
   }
   const mid = px(at);
@@ -36,7 +37,7 @@ export function beam(photo, ctx, px, hd, look, k) {
   const c = look.rgb, A = Math.pow(look.a, 0.75) * k, narrow = Math.max(0.5, Math.min(1.5, 0.22 / Math.max(0.05, half)));
   // The haze it goes through: its outline seen from here.  It thins out by the
   // metre, as a real beam does - so a long throw through a big room doesn't
-  // come at you as a white wedge.
+  // come at you as a white wedge - and melts into the pool where it lands.
   const far = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) || 0.1, sx = mid[0] - a[0], sy = mid[1] - a[1], len = sx * sx + sy * sy;
   if (len > 4) {
     const g = ctx.createLinearGradient(a[0], a[1], mid[0], mid[1]);
@@ -45,10 +46,10 @@ export function beam(photo, ctx, px, hd, look, k) {
       const m = far * f, q = px([p[0] + d[0] * m, p[1] + d[1] * m, p[2] + d[2] * m]);
       const t = f === 1 ? 1 : Math.max(last, Math.min(1, ((q[0] - a[0]) * sx + (q[1] - a[1]) * sy) / len));
       last = t;
-      g.addColorStop(t, rgba(c, (0.46 * A * narrow) / (1 + Math.pow(m / 3, 1.35))));
+      g.addColorStop(t, rgba(c, ((0.23 * A * narrow) / (1 + Math.pow(m / 3, 1.35))) * (f === 1 ? 0.12 : f === 0.75 ? 0.75 : 1)));
     }
     ctx.fillStyle = g;
-    for (const f of [1, 0.55]) {
+    for (const f of [1, 0.82, 0.62, 0.4]) {
       const hull = outline([[a[0], a[1]], ...edge.map((e) => [mid[0] + (e[0] - mid[0]) * f, mid[1] + (e[1] - mid[1]) * f])]);
       ctx.beginPath(); hull.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
     }
@@ -69,7 +70,11 @@ export function beam(photo, ctx, px, hd, look, k) {
     gr.addColorStop(0, rgba(c, B)); gr.addColorStop(0.55, rgba(c, 0.62 * B)); gr.addColorStop(1, rgba(c, 0.16 * B));
     ctx.fillStyle = gr; ctx.fillRect(-big * 3, -big * 60, big * 6, big * 120);
     ctx.restore();
-    if (big > 9) { path(); ctx.lineWidth = 1; ctx.strokeStyle = rgba(c, 0.4 * A); ctx.stroke(); }
+    if (big > 9) {                                         // (no edge along the foot of a wall you look through)
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (!(foot[i] && foot[j])) { ctx.moveTo(edge[i][0], edge[i][1]); ctx.lineTo(edge[j][0], edge[j][1]); } }
+      ctx.lineWidth = 1; ctx.strokeStyle = rgba(c, Math.min(0.4 * A, 0.7 * B)); ctx.stroke();
+    }
   }
   const gl = ctx.createRadialGradient(a[0], a[1], 0, a[0], a[1], 9);
   gl.addColorStop(0, rgba(c.map((x) => x + (255 - x) * 0.7), 0.9 * A)); gl.addColorStop(1, rgba(c, 0));
