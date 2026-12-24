@@ -57,20 +57,19 @@ export function openVideoDialog(stage) {
   let still = "";
   try { still = stage.photo(900); } catch (e) { /* no picture: the words do */ }
   const close = modal({
-    title: "Record a video",
-    body: h("div.small-win",
-      still ? h("img.video-still", { src: still, alt: "The 3D view as it is now" }) : null,
-      h("p", "This picture, as a video. To film from somewhere else, close this and move the camera first."),
-      h("section", h("h3", "What plays"), modes, secsRow),
-      h("section", h("h3", "Quality"), qualities, h("div.two", ...liveRows, ...bestRows.slice(0, 2)), bestRows[2]),
-      saved),
+    title: "Record a video", wide: true,
+    body: h("div.video-win",
+      h("div", still ? h("img.video-still", { src: still, alt: "The 3D view as it is now" }) : null,
+        h("p", "This picture, as a video. To film from somewhere else, close this and move the camera first."), bestRows[2], saved),
+      h("div", h("section", h("h3", "What plays"), modes, secsRow),
+        h("section", h("h3", "Quality"), qualities, h("div.two", ...liveRows, ...bestRows.slice(0, 2))))),
     foot: [
       h("button.btn", { onclick: () => close() }, "Cancel"),
       h("button.btn.primary", { onclick: () => {
         close();
         if (quality.value === "best") startFilm(stage, { mode: mode.value, secs: +secs.value, size: filmSize.value, fps: +fps.value });
         else startVideo(stage, { mode: mode.value, secs: +secs.value, size: size.value, fmt });
-      } }, "● Record"),
+      } }, h("i.rec-dot"), "Record"),
     ],
   });
 }

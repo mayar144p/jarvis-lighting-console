@@ -15,7 +15,7 @@ WINDOWS: dict[str, str] = {
     "page_program": "Program", "page_cues": "Cues", "page_buttons": "Buttons", "page_timeline": "Timeline", "page_play": "Play",
     # lights
     "add_lights": "Add lights", "build_light": "Build a fixture yourself", "library": "Fixture library", "dmx_map": "DMX map",
-    "find_nodes": "Find nodes", "rdm": "Ask the lights (RDM)", "test_light": "Test a light", "match_colours": "Match colours across brands",
+    "find_nodes": "Find nodes", "rdm": "Ask the lights", "test_light": "Test a light", "match_colours": "Match colours across brands",
     "import_plot": "Import a plot (MVR)", "import_patch": "Import a patch (CSV)", "import_qlc": "Open a QLC+ show",
     # the room
     "arrange": "Arrange the room", "room_templates": "Make the room", "draw_room": "Make the room: draw it", "where_dj": "Where the DJ is",
@@ -23,7 +23,7 @@ WINDOWS: dict[str, str] = {
     "keep_out": "Keep beams off a place", "truss": "Add truss", "rig_report": "Rigging report", "match_room": "Match the real room",
     # the show
     "record_cue": "Record cue", "starter_looks": "Starter looks", "photo_colours": "Colours from a photo", "songs": "Songs",
-    "check_show": "Check the show", "check_in": "Venue check-in", "rider": "Tonight's rider", "recap": "The night's recap",
+    "check_show": "Check the show", "rider": "Tonight's rider", "recap": "The night's recap",
     "sound": "Sound: listen to the room", "practise": "Practise with a recorded set", "autopilot": "Autopilot", "clock": "Run by the clock", "hand_over": "Hand over to a guest",
     # connecting and settings
     "output": "Output", "decks": "Tempo and DJ decks", "requests": "Requests from the DJ", "midi": "MIDI controllers", "midi_monitor": "MIDI monitor", "osc": "Stream Deck and OSC",

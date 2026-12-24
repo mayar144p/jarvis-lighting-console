@@ -202,15 +202,22 @@
 .shows { display: grid; gap: 12px; }
 .shows > input { width: 100%; }
 .show-files { display: grid; align-content: start; gap: 2px; max-height: min(60vh, 560px); overflow: auto; }
-.show-file { display: flex; align-items: center; gap: 12px; min-height: calc(56px * var(--ctl)); padding-right: 8px; border-radius: var(--r); }
+.show-file { display: flex; align-items: center; gap: 12px; min-height: calc(72px * var(--ctl)); padding-right: 8px; border-radius: var(--r); }
 .show-file:hover { background: var(--raised); }
 .show-file.open { background: var(--select); }
-.sf-name { display: grid; flex: 1; align-content: center; justify-items: start; gap: 2px; align-self: stretch; min-width: 0; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; }
+.sf-name { display: grid; flex: 1; align-content: center; justify-items: start; gap: 2px 14px; align-self: stretch; min-width: 0; padding: 6px 12px; border: 0; background: none; color: var(--text); text-align: left; }
 .sf-name b { max-width: 100%; overflow: hidden; font-size: var(--t-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* (its room from above, its lights in it) */
+.sf-name:has(.venue-pic) { grid-template-columns: auto minmax(0, 1fr); }
+.sf-name:has(.venue-pic) > b { align-self: end; }
+.sf-name:has(.venue-pic) > small { align-self: start; }
+.sf-name .venue-pic { grid-row: 1 / 3; }
+.show-file .venue-pic, .vers .venue-pic { width: calc(84px * var(--ctl)); height: calc(60px * var(--ctl)); }
+.vers .venue-pic { flex: none; margin: 6px 0; }
 .sf-name small, .sf-when { color: var(--text-2); font-size: var(--t-s); }
 .sf-when { display: flex; align-items: center; gap: 12px; }
 .sf-now { padding: 1px 8px; border-radius: 3px; background: var(--lit); color: var(--lit-ink); font-weight: 600; }
-.vers { position: relative; display: grid; gap: 2px; max-height: 50vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.vers { position: relative; display: grid; gap: 2px; max-height: 50vh; margin: 0 0 14px; padding: 0; overflow: auto; list-style: none; }
 .vers li { position: relative; display: flex; align-items: center; gap: 12px; min-height: calc(46px * var(--ctl)); padding: 0 8px 0 30px; border-radius: var(--r); }
 .vers li:hover { background: var(--raised); }
 .vers li::before { content: ""; position: absolute; left: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
@@ -334,6 +341,7 @@
 .nm-light small { color: var(--text-3); font-size: var(--t-xs); }
 .mm { grid-template-columns: 1fr 1fr; gap: 14px 24px; }
 .mm > p { grid-column: 1 / -1; margin: 0; }
+.mm-head b { white-space: nowrap; }
 .mm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .mm-head small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
 .mm-list { display: grid; align-content: start; gap: 1px; height: calc(300px * var(--ctl)); overflow: auto; }
@@ -355,8 +363,9 @@
 .recap-head > div { display: grid; flex: 1; gap: 2px; }
 .recap-head b { font-size: var(--t-l); font-weight: 600; }
 .recap-head small { color: var(--text-2); }
-.recap-nums { display: flex; flex-wrap: wrap; gap: 14px 40px; }
-.recap-nums div { display: grid; }
+.recap-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.recap-nums div { display: grid; padding: 12px 14px; border-radius: var(--r); background: var(--raised); }
+.recap-head .select { justify-self: start; height: var(--h-l); font-size: var(--t-l); font-weight: 600; }
 .recap-nums b { font-size: var(--t-xl); font-weight: 600; line-height: 1.2; }
 .recap-nums small { color: var(--text-2); font-size: var(--t-s); }
 .recap-hours { display: flex; gap: 4px; height: calc(96px * var(--ctl)); }
@@ -406,6 +415,15 @@
 
 /* -------------------------------------------- asking the lights; change type */
 .rdm { display: grid; gap: 8px; }
+/* what answered, counted */
+.rdm-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.rdm-sum > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--r); background: var(--raised); box-shadow: inset 0 2px var(--text-3); }
+.rdm-sum b { font-size: var(--t-xl); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rdm-sum small { color: var(--text-2); font-size: var(--t-s); }
+.rdm-sum .good { box-shadow: inset 0 2px var(--go); }
+.rdm-sum .bad { box-shadow: inset 0 2px var(--blind); }
+.rdm-sum .none { box-shadow: none; }
+.rdm-sum .none b { color: var(--text-3); }
 .rdm h3 { display: flex; gap: 8px; margin: 10px 0 2px; color: var(--text); font-size: var(--t-m); font-weight: 600; }
 .rdm h3:first-child { margin-top: 0; }
 .rdm h3 small { color: var(--text-3); font-weight: 400; }
@@ -774,6 +792,9 @@
 .vp-item { display: grid; gap: 2px; padding: 8px 8px 12px; border: 0; border-radius: var(--r-l, 8px); background: var(--raised); color: var(--text); text-align: left; }
 .vp-item:hover { background: var(--hover); }
 .vp-item .venue-pic { margin-bottom: 8px; }
+.er-pic { width: 100%; margin-bottom: 6px; }
+.er-pic .venue-pic { height: calc(120px * var(--ctl)); }
+.er-pic.gone .wall { fill: none; stroke: var(--text-3); stroke-dasharray: 5 5; opacity: .6; }
 .vp-item b { padding: 0 4px; font-size: var(--t-l); font-weight: 600; }
 .vp-item small { padding: 0 4px; color: var(--text-2); font-size: var(--t-s); }
 /* how a panel is wired */
@@ -802,7 +823,29 @@
 .photo-sw { flex: 1 1 0; min-width: calc(36px * var(--ctl)); height: calc(72px * var(--ctl)); padding: 0; border: 0; border-radius: var(--r); }
 .photo-sw:hover { outline: 2px solid var(--lit); outline-offset: 1px; }
 .photo-sw span { display: none; }
-.video-still { width: 100%; max-height: 240px; border-radius: var(--r); object-fit: cover; }
+.video-win { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+.video-win > div { display: grid; gap: 14px; }
+.video-win section { display: grid; gap: 10px; }
+.video-win h3 { margin: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
+.video-win p { margin: 0; }
+.video-win .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.video-still { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r); object-fit: cover; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); }
+/* a problem, and what goes along with it */
+.report-win { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.report-win > div { display: grid; gap: 16px; min-width: 0; }
+.report-win textarea { box-sizing: border-box; width: 100%; min-height: calc(150px * var(--ctl)); resize: vertical; }
+.report-win h3 { margin: 0; color: var(--text-2); font-size: var(--t-s); font-weight: 500; }
+.report-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.report-goes { padding: 14px; border-radius: var(--r-card); background: var(--well); }
+.report-goes > img { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r); object-fit: cover; }
+.report-files { display: grid; gap: 7px; margin: 0; padding: 0; font-size: var(--t-s); list-style: none; }
+.report-files li { display: flex; align-items: center; gap: 9px; }
+.report-files .ic { flex: none; width: 14px; height: 14px; color: var(--go); }
+.report-goes label small { display: block; color: var(--text-2); font-size: var(--t-s); }
+.report-goes p { margin: 0; color: var(--text-2); font-size: var(--t-s); line-height: 1.45; }
+.report-says { color: var(--blind); }
+.report-says:empty { display: none; }
 
 /* ---- phones and other computers: who is let in, and how each gets in */
 .oth { display: grid; gap: 16px; }

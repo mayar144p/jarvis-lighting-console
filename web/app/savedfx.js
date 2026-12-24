@@ -106,7 +106,7 @@ function pathCard(sh) {
 export async function saveEffect() {
   const f = savable();
   if (!f) { toast("Start an effect on these lights first"); return; }
-  const name = await promptBox("Save as an effect", "Name", "", { ok: "Save", placeholder: "e.g. Slow warm wave" });
+  const name = await promptBox("Save the effect as", "", "", { ok: "Save", placeholder: "e.g. Slow warm wave", pic: h("div", fxPicture(f.lib, () => true)), note: "With its speed, size and spread. It goes in Saved." });
   if (name) run("move_save", { name, lib: f.lib, params: f.params }, { toast: true });
 }
 

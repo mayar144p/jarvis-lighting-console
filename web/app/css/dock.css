@@ -20,8 +20,10 @@
 .tl-head { --k: transparent; height: calc(46px * var(--ctl)); display: flex; align-items: center; gap: 2px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); box-shadow: inset 3px 0 var(--k); font-size: var(--t-s); }
 .tl-head.ruler-head { height: calc(30px * var(--ctl)); color: var(--text-3); font-size: var(--t-xs); }
 /* "Bars at 120 BPM": the tempo, a click changes it */
-.tl-tempo { min-height: calc(26px * var(--ctl)); padding: 0 4px; margin-left: -4px; border: 0; border-radius: 3px; background: none; color: var(--text-3); font: inherit; }
-.tl-tempo:hover { background: var(--raised); color: var(--text); }
+.tl-tempo { display: flex; align-items: center; gap: 5px; color: var(--text-3); white-space: nowrap; }
+.tl-tempo input { width: calc(46px * var(--ctl)); height: calc(24px * var(--ctl)); padding: 0 4px; border-color: transparent; color: var(--text); text-align: center; }
+.tl-tempo input::-webkit-inner-spin-button { display: none; }
+.tl-tempo input:hover, .tl-tempo input:focus { border-color: var(--line-strong); }
 /* Timecode shows on the bar while it is followed (Music… -> Follow timecode) */
 #tl-tc:not(.on) { display: none; }
 .tl-head.muted { opacity: .5; }

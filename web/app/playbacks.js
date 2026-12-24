@@ -221,7 +221,7 @@ function pbMenu(btn, n) {
     { icon: "sliders", label: shortcutsOn() ? "Keys and MIDI…" : "MIDI…", hint: bindText(b) || (shortcutsOn() ? "a key or a pad for GO, Flash, the fader" : "a pad for GO, Flash, the fader"), run: () => openBind(n) },
     "-",
     { icon: "bin", label: "Delete this cue list", danger: true, disabled: !stack.length, run: async () => {
-      if (!(await confirmBox("Delete this cue list?", `${listName(pb)} and its ${count(stack.length, "cue")} go. Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+      if (!(await confirmBox(`Delete ${listName(pb)}?`, `Its ${count(stack.length, "cue")} go${stack.length === 1 ? "es" : ""} with it. Undo brings it back.`, { ok: "Delete", danger: true, pic: h("div", rigThumb({ cue: stack[0].n, playback: n })) }))) return;
       for (let i = stack.length; i >= 1; i--) await run("delete_cue", { playback: n, cue: i }, { silentError: true });
     } },
   ]);
@@ -728,7 +728,7 @@ function wireRelease(btn) {
     byPointer = false;
     if (held) { held = false; return; }
     if (pointer) { toast("Hold to release everything that is running, or tap twice quickly"); return; }
-    if (await confirmBox("Release all", "Release every running cue list and every latched button?", { ok: "Release", danger: true })) fire();
+    if (await confirmBox("Release everything?", "Every running cue list and every button that is on lets go of the lights.", { ok: "Release", danger: true, pic: "stop" })) fire();
   });
 }
 

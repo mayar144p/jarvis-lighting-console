@@ -191,7 +191,7 @@ const taps = {
   take: async (x) => {
     const r = await op("take_back", { id: x.pv.id });
     if (r.later) {
-      if (!(await confirmBox("Take it back", `After it you did more: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. Undo goes one step at a time, so ${r.later.length === 1 ? "that goes" : "those go"} too.`, { ok: "Undo all of it" }))) return;
+      if (!(await confirmBox("Take it back?", `You did more after it: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. ${r.later.length === 1 ? "That goes" : "Those go"} too.`, { ok: "Take it all back", pic: "undo" }))) return;
       for (let i = 0; i <= r.later.length; i++) if (!(await run("undo", {}, { silentError: true })).ok) break;
       toast("Taken back. Redo brings it back", "ok");
     } else if (!r.ok) toast(r.error || "It couldn't be taken back", "bad");
@@ -380,7 +380,7 @@ async function keepIt(id) {
 async function throwIt(id, last) {
   let r = await op("throw", { id, last });
   if (r.later) {
-    if (!(await confirmBox("Throw it away", `You did more after it: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. ${r.later.length === 1 ? "That goes" : "Those go"} too.`, { ok: "Throw it all away", danger: true }))) return;
+    if (!(await confirmBox("Throw it away?", `You did more after it: ${r.later.slice(0, 5).join(", ")}${r.later.length > 5 ? "…" : ""}. ${r.later.length === 1 ? "That goes" : "Those go"} too.`, { ok: "Throw it all away", danger: true }))) return;
     r = await op("throw", { id, last, anyway: true });
   }
   if (r.ok) toast(r.summary || "Thrown away", "ok"); else toast(r.error, "bad");

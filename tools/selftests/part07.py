@@ -760,7 +760,77 @@ def test_rdm() -> None:
         t.join(1)
         sock.close()
     fj = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    check("the fixture menu asks the lights", "openRdm" in fj and "/api/console/rdm" in fj, "")
+    check("the Lights page asks the lights", "openCheckin" in (ROOT / "web/app/setupscreen.js").read_text(encoding="utf-8") and "/api/console/rdm" in (ROOT / "web/app/checkin.js").read_text(encoding="utf-8"), "")
+
+
+def test_names_are_brought_in() -> None:
+    """A page may only call what it has: a function of another module needs its
+    import.  Two windows crashed on a click for want of one (keeping a drawing,
+    deleting a picture); nothing else notices before the click."""
+    import re
+    def strip(t):
+        # out: strings and comments (what stands in a template's ${} stays)
+        out, i, n, depth = [], 0, len(t), []
+        while i < n:
+            c = t[i]
+            if t[i:i + 2] == "//":
+                j = t.find("\n", i)
+                i = n if j < 0 else j
+                continue
+            if t[i:i + 2] == "/*":
+                i = t.find("*/", i + 2) + 2
+                continue
+            if c in "\"'":
+                j = i + 1
+                while j < n and t[j] != c:
+                    j += 2 if t[j] == "\\" else 1
+                out.append('""')
+                i = j + 1
+                continue
+            if c == "`" or (c == "}" and depth and depth[-1] == 0):
+                if c == "}":
+                    depth.pop()
+                j = i + 1
+                while j < n and t[j] != "`" and t[j:j + 2] != "${":
+                    j += 2 if t[j] == "\\" else 1
+                out.append(" ")
+                if t[j:j + 2] == "${":
+                    depth.append(0)
+                    i = j + 2
+                else:
+                    i = j + 1
+                continue
+            if depth:
+                depth[-1] += (c == "{") - (c == "}")
+            if c == "/" and re.search(r"[(,=:\[!&|?{};\n]\s*$", "".join(out[-6:]) or "\n"):
+                j, box = i + 1, False
+                while j < n and (t[j] != "/" or box) and t[j] != "\n":
+                    if t[j] == "\\":
+                        j += 1
+                    elif t[j] in "[]":
+                        box = t[j] == "["
+                    j += 1
+                out.append('""')
+                i = j + 1
+                continue
+            out.append(c)
+            i += 1
+        return "".join(out)
+    pages = {p: strip(p.read_text(encoding="utf-8")) for d in ("app", "remote", "js") for p in (ROOT / "web" / d).rglob("*.js") if "vendor" not in p.parts}
+    known = {m[1] for t in pages.values() for m in re.finditer(r"export (?:async )?(?:function\*? |const |let |class )([\w$]+)", t)} - {"tap"}
+    missing = []
+    for p, t in pages.items():
+        for n in sorted(set(re.findall(r"(?<![\w$.])([A-Za-z][\w$]*)\s*\(", t)) & known):
+            e = re.escape(n)
+            if (re.search(r"import\s*(?:[\w$]+\s*,\s*)?\{[^}]*\b" + e + r"\b[^}]*\}\s*from", t)
+                    or re.search(r"(?:function\*?|const|let|var|class)\s+" + e + r"(?![\w$])", t)
+                    or re.search(r"(?:const|let|var)\s*[\{\[][^=;]*(?<![\w$])" + e + r"(?![\w$])[^=;]*[\}\]]\s*=", t)
+                    or re.search(r"(?:const|let|var)\s[^;]*,\s*" + e + r"\s*=", t)
+                    or re.search(r"(?:function[^(]*\([^{]*\b" + e + r"\b|\([^()]*\b" + e + r"\b[^()]*\)\s*=>|[{,]\s*" + e + r"\s*[,}][^)]*\)\s*(?:=>|\{))", t)
+                    or re.search(r"(?:^|\s)(?:async\s+|static\s+|get\s+|set\s+)*" + e + r"\s*\([^()]*\)\s*\{", t)):
+                continue
+            missing.append(f"{p.name}: {n}")
+    check("every page brings in what it calls", not missing, ", ".join(missing[:12]))
 
 
 def test_aim_debug() -> None:

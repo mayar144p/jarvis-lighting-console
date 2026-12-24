@@ -8554,8 +8554,8 @@ def test_b6_layouts() -> None:
     dos = set(re.findall(r'do="(\w+)"', Path(_doc.__file__).read_text(encoding="utf-8")
                          + (Path(_doc.__file__).parent / "showreview.py").read_text(encoding="utf-8")))
     check("...the Checklist turns each into a key", dos and all(re.search(rf"^  {d}: \[", sc, re.M) for d in dos), str(dos))
-    check("...in one place: the page in the navigation, the box at the top and the check-in all lead there",
-          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("cmdbar.js", "checkin.js", "showcheck.js"))
+    check("...in one place: the page in the navigation, the box at the top and the Checklist all lead there",
+          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("cmdbar.js", "showcheck.js"))
           and "doctor" not in (web / "copilot.js").read_text(encoding="utf-8"), "")
 
 

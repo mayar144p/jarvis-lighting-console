@@ -3,7 +3,7 @@
 import { tap, downbeat } from "./tempo.js";
 import { state, patch, selected } from "./store.js";
 import { run, select } from "./actions.js";
-import { typingInField, anyModal, closeTopModal, confirmBox, toast } from "./ui.js";
+import { h, typingInField, anyModal, closeTopModal, confirmBox, toast } from "./ui.js";
 import { openCmdbar, isOpen as cmdOpen, close as closeCmd } from "./cmdbar.js";
 import { copilotOpen, closeCopilot } from "./copilot.js";
 import { focusedPlayback } from "./playbacks.js";
@@ -11,6 +11,7 @@ import { openHelp, openCueDialog, saveShow } from "./dialogs.js";
 import { makeGroup } from "./fixtures.js";
 import { stagePanel, tell3d } from "./view3d.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { rigThumb } from "./rigthumb.js";
 
 // The cue the focused playback is on: the one O, I and D act on.
 function currentCue() {
@@ -25,7 +26,7 @@ function currentCue() {
 async function updateCue(replace = false) {
   const { pb, cue } = currentCue();
   if (cue == null) return toast("No cue to update - press GO or R first");
-  if (replace && !await confirmBox("Replace the cue", `Cue ${cue} becomes what you have set on the lights now, and nothing else. Undo brings it back.`, { ok: "Replace", danger: true })) return;
+  if (replace && !await confirmBox(`Replace cue ${cue}?`, "It becomes what you have set on the lights now, and nothing else. Undo brings it back.", { ok: "Replace", danger: true, pic: h("div", rigThumb({ cue, playback: pb })) })) return;
   run("record_cue", { playback: pb, cue, mode: replace ? "replace" : "merge" }, { toast: true });
 }
 
@@ -36,7 +37,7 @@ const digitsSelect = () => { try { return localStorage.getItem("haze.digitsSelec
 async function deleteCue() {
   const { pb, cue } = currentCue();
   if (cue == null) return toast("No cue to delete - press GO first");
-  if (await confirmBox("Delete cue", `Delete cue ${cue} in cue list ${pb}? Undo brings it back.`, { ok: "Delete", danger: true })) {
+  if (await confirmBox(`Delete cue ${cue}?`, `It goes from cue list ${pb}. Undo brings it back.`, { ok: "Delete", danger: true, pic: h("div", rigThumb({ cue, playback: pb })) })) {
     run("delete_cue", { playback: pb, cue });
   }
 }

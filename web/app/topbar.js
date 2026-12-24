@@ -186,7 +186,7 @@ async function setLock(target) {
   const s = state.snap || {};
   const loose = ["design", "operate", "locked"];
   if (s.lock_has_password && loose.indexOf(target) < loose.indexOf(s.lock || "design")) {
-    const pw = await promptBox("Unlock", "Password", "", { ok: "Unlock" });
+    const pw = await promptBox("Unlock the desk", "", "", { ok: "Unlock", pic: "lock", secret: true, placeholder: "The password it was locked with" });
     if (pw !== null) run("unlock", { password: pw, to: target }, { quiet: true });
     return;
   }
@@ -431,7 +431,7 @@ export function initTopbar() {
     if (outputState() !== "live") { if (!held) goLive(); held = false; return; }
     if (held) { held = false; return; }
     if (pointer) { toast("Hold to stop sending to the lights"); return; }
-    if (await confirmBox("Stop sending", "Stop sending DMX? The rig holds its last look.", { ok: "Stop", danger: true })) stopOutput({ toast: true });
+    if (await confirmBox("Stop sending to the lights?", "They hold the look they have now.", { ok: "Stop", danger: true, pic: "stop" })) stopOutput({ toast: true });
   });
   for (const b of [$("#out-state"), $("#vis-out")]) if (b) b.addEventListener("click", (e) => outputMenu(e.currentTarget));
   $("#undo-btn").addEventListener("click", () => run("undo", {}, { toast: true }));

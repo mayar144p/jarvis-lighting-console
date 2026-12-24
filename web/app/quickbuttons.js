@@ -26,6 +26,7 @@ import { groupColour, GROUP_TINTS } from "./groupcolour.js";
 import { carry, gridAt, madeRoom, setSnap, sizeBy, snapOn } from "./qbdrag.js";
 import { isTitle, slim } from "./qbplace.js";
 import { adding, openAdd, openNewPage, refreshAdd } from "./qbadd.js";
+import { icon as sign } from "./icons.js";
 import { initSurface } from "./surface.js";
 
 // What a button is, as the editor offers it: ten kinds.  "look" is every
@@ -354,6 +355,7 @@ function renderPages() {
   const names = q.names || {};
   const used = pagesThere(q);
   const box = $("#qb-pages");
+  if (box.querySelector(".qb-tabname")) return;           // (a name is being typed there)
   const pages = [];
   if (folderBack.length) {
     pages.push(h("button.qb-back", { title: `Back to ${pageName(folderBack[folderBack.length - 1])}`,
@@ -370,10 +372,30 @@ function renderPages() {
         : editing ? "Click to open · double-click to rename" : names[p] || `Page ${p}`,
       // (Edit: a button dragged onto a page's tab moves there - qbdrag.js)
       onclick: () => { if (spare) { openNewPage(); return; } folderBack.length = 0; if (p !== page) setPage(p); },
-      ondblclick: () => { if (!spare) renamePage(p); },
+      ondblclick: () => { if (!spare && !locked && !deskLocked()) nameTab(p); },
     }, spare ? "+" : names[p] || String(p)));
   }
   box.replaceChildren(...pages);
+}
+
+/** A page's name, typed on its own tab (empty: its number again). */
+function nameTab(p) {
+  const was = (quick().names || {})[p] || "", tab = $(`#qb-pages [data-page="${p}"]`);
+  if (!tab) return;
+  let left = false;
+  const end = (keep) => {
+    if (left) return;
+    left = true;
+    const v = name.value.trim();
+    name.remove();
+    render(true);
+    if (keep && v !== was) run("quick_page", { page: p, name: v });
+  };
+  const name = h("input.qb-tabname", { type: "text", maxlength: 16, value: was, placeholder: `Page ${p}`, "aria-label": `Name of page ${p}`,
+    onblur: () => end(true), onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") end(true); else if (e.key === "Escape") end(false); } });
+  tab.replaceWith(name);
+  name.focus();
+  name.select();
 }
 
 // The ⋯ beside the buttons: set them up, let go of them all, another set of
@@ -411,7 +433,7 @@ function profileMenu(anchor) {
     if (r.ok) { folderBack.length = 0; page = 1; render(true); emit("qbpage", page); }
   };
   const named = async (title, start = "") => {
-    const n = await promptBox(title, "Name", start, { ok: "Save", placeholder: "e.g. Halloween" });
+    const n = await promptBox(title, "", start, { ok: "Make it", placeholder: "e.g. Halloween", pic: "pages", note: "A set is all your pages of buttons: change to it for another kind of night." });
     return n && n.trim() ? n.trim() : null;
   };
   const all = q.profiles || ["Default"];
@@ -420,19 +442,13 @@ function profileMenu(anchor) {
     all.length > 1 ? { head: "Change to" } : null,
     ...all.filter((n) => n !== cur).map((n) => ({ icon: "pages", label: n, run: () => go("quick_profile_use", { name: n }) })),
     { head: "New set" },
-    cards([{ icon: "plus", label: "Empty…", hint: "bare pages to fill", run: async () => { const n = await named("New button set"); if (n) go("quick_profile", { new: n }); } },
-      { icon: "copy", label: "From these…", hint: "a copy to change", run: async () => { const n = await named("New button set (a copy)", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } }]),
+    cards([{ icon: "plus", label: "Empty…", hint: "bare pages to fill", run: async () => { const n = await named("Name the new button set"); if (n) go("quick_profile", { new: n }); } },
+      { icon: "copy", label: "From these…", hint: "a copy to change", run: async () => { const n = await named("Name the copy", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } }]),
     ...(cur !== "Default" ? ["-", { icon: "bin", label: `Delete ${cur}…`, danger: true, run: async () => {
-      if (await confirmBox(`Delete ${cur}?`, `Its buttons and pages go with it (Undo brings them back). The desk goes back to the Default buttons.`, { ok: "Delete", danger: true }))
+      if (await confirmBox(`Delete ${cur}?`, "Its pages and buttons go with it, and the Default ones come back. Undo brings it back.", { ok: "Delete", danger: true, pic: pageShot(page) }))
         go("quick_profile", { delete: cur });
     } }] : []),
   ]);
-}
-
-async function renamePage(p) {
-  const names = quick().names || {};
-  const name = await promptBox(`Page ${p}`, "Name (empty for a number)", names[p] || "", { ok: "Save", placeholder: "e.g. Movers" });
-  if (name !== null) run("quick_page", { page: p, name });
 }
 
 // A page's grid (Buttons -> Grid…): buttons across, rows, row height.
@@ -1303,11 +1319,11 @@ function editPages() {
         h("button.btn.small.ghost.icon", { title: "Move down (swap with the page below)", "aria-label": "Move down", disabled: p >= (q.pages || 32),
           onclick: async () => { await run("quick_page", { page: p, swap: p + 1 }); if (page === p) page = p + 1; else if (page === p + 1) page = p; draw(); render(true); } }, arrow("down")),
         // any page that is there can go; an empty one without asking
-        h("button.btn.small.ghost.danger", { title: "Delete this page's buttons, name and grid (Undo brings them back)", disabled: !used.has(p),
+        h("button.btn.small.ghost.icon.danger", { title: "Delete this page's buttons, name and grid (Undo brings them back)", "aria-label": "Delete this page", disabled: !used.has(p),
           onclick: async () => {
-            if (n && !(await confirmBox("Delete page", `Delete the ${count(n, "button")} on ${pageName(p)}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+            if (n && !(await confirmBox(`Delete ${pageName(p)}?`, `Its ${count(n, "button")} go${n === 1 ? "es" : ""} with it. Undo brings it back.`, { ok: "Delete", danger: true, pic: pageShot(p) }))) return;
             await run("quick_page", { page: p, delete: true }); draw(); render(true);
-          } }, "Delete")));
+          } }, sign("bin"))));
     }
     const empty = [...used].filter((p) => p > 1 && !q.buttons.some((b) => b.page === p)).length;
     body.replaceChildren(
@@ -1364,6 +1380,9 @@ function pagePic(buttons, { cols, rows }, big = false) {
   for (let i = 1; i <= total; i++) if (!used.has(i)) box.append(h("i", { style: { gridColumn: String((i - 1) % cols + 1), gridRow: String(Math.floor((i - 1) / cols) + 1) } }));
   return box;
 }
+
+/** A page as it is now, small: for a question about it. */
+const pageShot = (p) => h("div", pagePic(quick().buttons.filter((b) => b.page === p), layoutOf(p)));
 
 // Buttons -> Grid…: this page's grid
 const SHOWS = [["lights", "The lights", "A small picture of what the lights do"], ["solid", "Solid colour", "One colour and the name, no picture"]];
@@ -1487,7 +1506,7 @@ async function resize(b, w, hgt) {
 /** The page of buttons, for what else sets it up: carrying (qbdrag.js), Add
  *  (qbadd.js), the show surface (surface.js). */
 export const desk = {
-  quick, editing: () => editing, locked: () => locked || deskLocked(), deskLocked, page: () => page, setPage, pageName, renamePage, spanOf, tileOf, pagePic, openEditor, dockPanel, bare, resize, duplicate,
+  quick, editing: () => editing, locked: () => locked || deskLocked(), deskLocked, page: () => page, setPage, pageName, spanOf, tileOf, pagePic, pageShot, openEditor, dockPanel, bare, resize, duplicate,
   layout: () => layoutOf(page), slots: () => pageSlots(page), span: (b) => (b.at ? b.at.slice(2) : spanOf(b)), places: () => places, openText, pickColour, setFace, face: () => pageFace(page), snap: snapOn, setSnap,
   // the page as it is once the desk has answered (or after a moment, when nothing changed on it)
   next: () => new Promise((ok) => { const t = setTimeout(ok, 700); waiting.push(() => { clearTimeout(t); ok(); }); }),

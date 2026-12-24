@@ -1,5 +1,5 @@
 // The programmer: what the selected heads are being told to do.
-import { nowPic } from "./winparts.js";
+import { litPic, nowPic } from "./winparts.js";
 import { get } from "./api.js";
 import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
@@ -370,7 +370,7 @@ function renderModeHint() {
     h("div.row-btns", h("button.btn.small.primary", {
       title: "Re-patch these lights in that mode (they keep their place, groups and cues). Set the real lights to the same mode in their own menu.",
       onclick: async () => {
-        const ok = await confirmBox(`Use “${x.better_mode}”?`, heads.length === 1 ? "Then set the same mode in the menu on the light itself. Its address may move." : `For these ${heads.length} lights. Then set the same mode in the menu on the lights themselves. Their addresses may move.`, { ok: "Use it" });
+        const ok = await confirmBox(`Use “${x.better_mode}”?`, heads.length === 1 ? "Then set the same mode in the menu on the light itself. Its address may move." : `For these ${heads.length} lights. Then set the same mode in the menu on the lights themselves. Their addresses may move.`, { ok: "Use it", pic: litPic(heads.map((y) => y.head_no)) });
         if (ok) run("change_type", { heads: heads.map((y) => y.head_no), query: `${x.manufacturer} ${x.model}`, mode: x.better_mode }, { toast: true });
       } }, `Use the “${x.better_mode}” mode`)));
 }

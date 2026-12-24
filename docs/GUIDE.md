@@ -154,15 +154,15 @@ and says on the **Checklist** what would go wrong during the show.
 4. **Good to know**, folded under the list, is nothing to worry about:
    an unused universe, a channel without a name, no groups yet.
 
-### Venue check-in
+### Ask the lights
 
-*Where:* Checklist → Check in…
+*Where:* Lights → ⋯ → Ask the lights… (the Checklist has it too)
 
 A show made for one rig meets another at each venue. The desk asks the lights
 here what they are and lines them up against the show.
 
-1. Press **Check in…** on the Checklist. The lights that answer as they are
-   in the show are settled at once.
+1. Press **Ask the lights…**. The lights that answer as they are in the show
+   are settled at once: they are the last part of the list.
 2. **Lights to swap in**: a light of the show that isn't here, and one of the
    same kind that is (*#5 LED PAR isn't here; the SlimPAR at 1.033 is a PAR*).
    **Use it** makes it take that light's place: its type and address change,
@@ -172,10 +172,11 @@ here what they are and lines them up against the show.
    that answered.
 4. A light of the show with nothing like it here: park it dark.
 5. Lights here that the show doesn't have: add them.
+6. **Set address…** gives the light itself another address, from here.
 
 The lights answer over RDM, which needs a node with RDM on and lights that
-have it. Without it the check-in points to the DMX map and *Change fixture
-type*, which do the same by hand.
+have it. Without it, do the same by hand: a light's **⋯** menu, then *Address, type and
+channels*, then *Change type…*.
 
 ### The venue
 
@@ -690,7 +691,7 @@ A group is a set of lights you pick often (the back truss, the floor PARs).
 
 1. Select the lights (click, Ctrl+click, or drag in the 3D / the list).
 2. Press **+** beside *Groups* (or **Group…** → **Make a group of them…**
-   under the list of lights), name it, **Create group**.
+   under the list of lights), name it, **Make it**.
 3. The groups sit at the top of the side panel, each with its colour: click
    a group to select its lights again, and hold it down to flash them (full,
    until you let go). Right-click a group: type a new name over the old one, pick

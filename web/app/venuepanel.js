@@ -13,7 +13,7 @@ import { pickNdiSource } from "./ndipick.js";
 import { hasExtra } from "./extras.js";
 import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
-import { count, $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
+import { count, $, h, toast, promptBox, confirmBox, typingInField, anyModal, modal } from "./ui.js";
 import { sheet, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { djWhere, openWhereDj } from "./djplan.js";
@@ -349,7 +349,7 @@ async function uploadPlan(file) {
   if (got.metres) {
     // a CAD plan is at its real size already: no scale step
     if (got.outline) {
-      const yes = await confirmBox("Walls from the drawing", `The drawing has a closed outline (${got.outline.length} corners). Make it the room's walls?`, { ok: "Use it" });
+      const yes = await confirmBox("Make this the room's walls?", `The drawing has a closed outline with ${got.outline.length} corners. Undo brings the old walls back.`, { ok: "Use it", pic: venuePic({ plan: { outline: got.outline, stage: null, rigs: [], lights: [] } }) });
       if (yes) {
         await run("venue_room", { outline: got.outline.map(([x, z]) => [r2(x + cx), r2(z + cz)]), height: (venue().room || {}).height || 5 }, { toast: "Walls from the drawing" });
         return;
@@ -371,9 +371,9 @@ function startMeasure() {
 async function onMeasure(len, pts) {
   hint(null);
   if (len < 0.05) return;
-  const real = await promptBox("Floor plan scale", `You measured ${len.toFixed(2)} m on the plan. What is the real distance between those points, in metres?`, "");
-  const m = parseFloat(String(real || "").replace(",", "."));
-  if (!(m > 0)) return;
+  const real = await promptBox("How far apart are they really?", "", "", { ok: "Set the scale", unit: "m", min: 0.1, max: 500, pic: "limits", note: `The two points you clicked. On the plan it is ${len.toFixed(2)} m now.` });
+  if (real === null) return;
+  const m = real;
   const u = venue().underlay;
   const k = m / len;
   // scale about the first point, so it stays where it was clicked
@@ -422,9 +422,9 @@ async function onDrawn(kind, pts, opts) {
     if (r.ok && r.id) setTimeout(() => editor.select({ type: "item", id: r.id }), 250);
   } else if (kind === "zone" && opts.kind === "ceiling") {
     const roomH = (venue().room || {}).height || stage.room.h || 5;
-    const got = await promptBox("Ceiling here", `How high is the ceiling over this part, in metres? (The room's is ${roomH} m.)`, String(Math.max(2.4, r2(roomH - 1.5))), { ok: "Set" });
-    const hgt = parseFloat(String(got || "").replace(",", "."));
-    if (!(hgt > 0)) return;
+    const got = await promptBox("How high is the ceiling here?", "", String(Math.max(2.4, r2(roomH - 1.5))), { ok: "Set", unit: "m", min: 1.5, max: 60, step: 0.1, pic: (v) => ceilPic(v || roomH, roomH), note: `The rest of the room is ${roomH} m high.` });
+    if (got === null) return;
+    const hgt = got;
     await run("venue_ceiling", { points: pts, height: hgt }, { toast: true });
   }
 }
@@ -628,12 +628,9 @@ function renderInspector(sel) {
         h("button.btn.small", { title: "A quarter turn about its middle", onclick: () => turn(90) }, "+ 90°")),
       bent ? null : oneOf("Lying or standing", [["horizontal", "Lies flat"], ["vertical", "Stands upright", "As a pole or a tower, on the floor"]], stands ? "vertical" : Math.abs(dy) < 0.01 ? "horizontal" : "",
         (orient) => run("venue_rig", { id: s.id, orient }, { toast: true })),
+      stands ? null : amount("Its underside", r2(Math.min(found.a[1], found.b[1]) - (found.size || 0.3) / 2), (v) => run("rig_trim", { id: s.id, trim: v }, { toast: true }), { min: 0, step: 0.1, tip: "How high it hangs, as riggers give it; the rest of its shape comes along" }),
       h("div.row-btns",
         h("button.btn.small", { title: "Hang it just under the ceiling", onclick: () => run("venue_rig", { id: s.id, ceiling: true }, { toast: true }) }, "To the ceiling"),
-        h("button.btn.small", { title: "Hang it (and the rest of its shape) with its underside at a height you type", onclick: async () => {
-          const v = await promptBox("How high it hangs", "Underside, in metres", String(r2(Math.min(found.a[1], found.b[1]) - (found.size || 0.3) / 2)), { ok: "Set" });
-          if (v !== null && v !== "") run("rig_trim", { id: s.id, trim: +v }, { toast: true });
-        } }, "Underside at…"),
         h("button.btn.small", { title: "Loads and pick-up points for every piece", onclick: () => import("./rigdialog.js").then((m) => m.openRigReport()) }, "What it carries…")),
       bent ? null : fold("Exact ends", h("div.vi-ends-grid", h("span"), h("span", "Left wall"), h("span", "Back wall"), h("span", "Floor"), ...end("One end", "a"), ...end("Other end", "b"))),
       h("div.row-btns.vi-acts",
@@ -792,7 +789,7 @@ function screenContent(o, upd) {
       if (name) upd({ content: `ndi:${name}` });
     } else if (k === "clip" || k === "image") {
       const clip = k === "clip";
-      const url = await promptBox(clip ? "Show a video" : "Show a picture", clip ? "Link to the video (it ends in .mp4 or .webm)" : "Link to the picture (it ends in .png or .jpg)", now === k ? c.slice(k.length + 1) : "", { ok: "Show it" });
+      const url = await promptBox(clip ? "Show a video from the web" : "Show a picture from the web", "", now === k ? c.slice(k.length + 1) : "", { ok: "Show it", pic: clip ? "play" : "camera", placeholder: "https://…", note: clip ? "Its link: it ends in .mp4 or .webm." : "Its link: it ends in .png or .jpg.", say: (v) => (v && !/^https?:\/\/./i.test(v) ? { text: "A link starts with https://", bad: true } : null) });
       if (url) upd({ content: `${k}:${url.trim()}` });
     } else upd({ content: k });
   };
@@ -806,6 +803,14 @@ function screenContent(o, upd) {
     ["clip", "play", "Video link", "A video on the web"], ["image", "camera", "Picture link", "A picture on the web"],
     ["off", "none", "Nothing", "Switched off"]], now, pick),
     from ? h("p.muted.small", from) : null, file);
+}
+
+/** A ceiling from the side: the room's, the lower part at `v` metres, and a
+ *  person for its height. */
+function ceilPic(v, roomH) {
+  const top = Math.max(v, roomH, 2.4) * 1.12, y = (m) => +(112 - m / top * 104).toFixed(1), p = y(1.75), u = 104 / top;
+  return h("div", { html: `<svg class="ceil-pic" viewBox="0 0 184 124" aria-hidden="true"><path class="c-room" d="M8 112V${y(roomH)}H52V${y(v)}H132V${y(roomH)}H176V112Z"/><path class="c-low" d="M52 ${y(v)}H132"/>`
+    + `<path class="c-dim" d="M92 ${y(v) + 2}V110M88 ${y(v) + 7}l4-5 4 5M88 105l4 5 4-5"/><circle class="c-man" cx="28" cy="${p + u * 0.13}" r="${(u * 0.13).toFixed(1)}"/><path class="c-man" d="M${28 - u * 0.22} ${p + u * 0.32}h${u * 0.44}v${u * 0.6}h-${u * 0.09}V112h-${u * 0.26}V${p + u * 0.92}h-${u * 0.09}Z"/><path class="c-floor" d="M8 112H176"/></svg>` });
 }
 
 // Copies of one truss / object in a row: "4 trusses 2 m apart".
@@ -827,7 +832,7 @@ function podBtn(id, found) {
   return h("button.btn.small", {
     title: "Keep this truss and the lights on it, to drop into any venue (Add → Your saved trusses)",
     onclick: async () => {
-      const name = await promptBox("Save this truss with its lights", "Name", found.name || "Front truss", { ok: "Save" });
+      const name = await promptBox("Save this truss with its lights", "", found.name || "Front truss", { ok: "Save", pic: "save", note: "It goes in Add, under Your saved trusses, for any venue." });
       if (name) run("pod_save", { id, name }, { toast: true });
     },
   }, "Save for later…");
@@ -1062,14 +1067,11 @@ function paintDraw(box) {
 async function roundCorners() {
   const pts = outlineOf(venue());
   if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Make the room…)", "bad"); return; }
-  const got = await promptBox("Round the corners", "How round (metres)", "1", { ok: "Next" });
-  const r = parseFloat(String(got || "").replace(",", "."));
-  if (!(r > 0)) return;
-  const i = await choiceBox("Which corners?", { message: `Round them at ${r} m:`,
-    buttons: ["Cancel", "Only the ones I click", "Every corner"], cancel: 0, primary: 2 });
-  if (!i) return;
-  const which = i === 2 ? "all" : "pick";
   const corners = sharpCorners(pts);
+  const shape = (v) => venuePic({ plan: { outline: v ? fillet(pts, pts.map((_, i) => (corners.includes(i) ? v : 0)), true) : pts, stage: null, rigs: [], lights: [] } });
+  const got = await promptBox("How round are the corners?", "", "1", { ok: "Every corner", alt: "Only the ones I click", unit: "m", min: 0.1, max: 20, step: 0.5, pic: shape });
+  if (got === null) return;
+  const which = typeof got === "object" ? "pick" : "all", r = which === "pick" ? got.alt : got;
   const apply = (idx) => {
     const radii = pts.map((_, i) => (idx.includes(i) ? r : 0));
     return run("venue_room", { outline: fillet(pts, radii, true), height: (venue().room || {}).height || stage.room.h }, { toast: "Corners rounded" });
@@ -1137,7 +1139,7 @@ function paintRoom(box) {
       h("button.arr-link", { type: "button", title: `Open ${x.name}`, onclick: () => openVenue(x) }, h("b", x.name),
         h("span", venueSays(x))),
       h("button.icon-x", { type: "button", title: `Delete ${x.name}`, "aria-label": `Delete ${x.name}`, onclick: async () => {
-        if (await confirmBox("Delete venue", `Delete the saved venue “${x.name}”? The show you have open is not changed.`, { ok: "Delete", danger: true })) {
+        if (await confirmBox(`Delete ${x.name}?`, "The venue you saved goes. The show you have open is not changed.", { ok: "Delete", danger: true, pic: venuePic(x), forever: "Undo can't bring it back." })) {
           run("venue_delete", { name: x.name }, { toast: true });
         }
       } }, "×"))),
@@ -1153,11 +1155,12 @@ export async function resetVenue() {
   const some = [[v.stage ? 1 : 0, "the stage"], [(v.rigging || []).length, "truss and pipes"], [(v.objects || []).length, "furniture"], [(v.zones || []).length, "zones"]].filter((x) => x[0]);
   const n = some.reduce((a, x) => a + x[0], 0);
   let keep = "keep";
+  const walls = outlineOf(v) || [], bare = (on) => h("div.er-pic" + (on ? "" : ".gone"), venuePic({ plan: { outline: walls, stage: null, rigs: [], lights: [] } }));
   const close = modal({
     title: "Empty the room?",
     body: h("div.small-win",
       h("p", n ? `${count(n, "thing")} go${n === 1 ? "es" : ""}: ${some.map((x) => x[1]).join(", ")}.` : "There is nothing in it but its walls."),
-      cards("The walls", [["keep", "plot", "Keep the walls", "Everything in the room goes, the room stays"], ["all", "clear", "The walls too", "Start again from nothing"]], keep, (k) => { keep = k; }),
+      cards("The walls", [["keep", bare(true), "Keep the walls", "Everything in the room goes, the room stays"], ["all", bare(false), "The walls too", "Start again from nothing"]], keep, (k) => { keep = k; }),
       h("p.muted.small", "Your lights stay where they are. Undo brings it all back.")),
     foot: [h("button.btn", { dataset: { first: "1" }, onclick: () => close() }, "Cancel"),
       h("button.btn.danger", { onclick: () => { close(); run("venue_reset", { keep_room: keep === "keep" }, { toast: true }); } }, "Empty it")],
@@ -1307,8 +1310,8 @@ export function initVenuePanel(theStage) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
         const whole = !!s.set;
-        confirmBox("Delete", whole ? "Delete the whole set? Undo brings it back." : "Delete this from the venue? Undo brings it back.", { ok: "Delete", danger: true })
-          .then((yes) => { if (yes) { run("venue_remove", { id: s.id, whole }, { toast: true }); editor.select(null); } });
+        run("venue_remove", { id: s.id, whole }).then((r) => { if (r.ok) toast(whole ? "The whole set is gone" : "Deleted", "ok", 7000, { label: "Undo", run: () => run("undo") }); });
+        editor.select(null);
       }
     } else if (ev.key === "Escape") {
       if (!arrangeBack(() => editor.select(null))) setArranging(false);

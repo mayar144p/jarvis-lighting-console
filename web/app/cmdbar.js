@@ -77,14 +77,13 @@ const ACTIONS = [
   { t: "Add truss…", w: "truss", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => in3d("truss") },
   { t: "Rigging report…", w: "rig_report", k: "rigging report weight load points kg parts list truss", run: () => lazy("./rigdialog.js", "openRigReport") },
   { t: "Find nodes", w: "find_nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
-  { t: "Ask the lights (RDM)…", w: "rdm", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
+  { t: "Ask the lights…", w: "rdm", k: "rdm ask lights discover address mode check in venue arrive found swap", run: () => lazy("./checkin.js", "openCheckin") },
   { t: "Songs…", w: "songs", k: "songs tracks rekordbox set list music", run: () => lazy("./songs.js", "openSongs") },
   { t: "Autopilot…", w: "autopilot", k: "autopilot auto run show by itself ai operator", run: () => lazy("./autopilot.js", "openAutopilot") },
   { t: "Stop everything that runs by itself", k: "stop autopilot ai songs clock take over by itself i've got it", run: () => lazy("./runsby.js", "stopAll") },
   { t: "Run by the clock…", w: "clock", k: "schedule clock time timer opening hours night every day automatic unattended doors close", run: () => lazy("./schedule.js", "openSchedule") },
   { t: "MIDI monitor…", w: "midi_monitor", k: "midi monitor controller see notes", run: () => lazy("./monitors.js", "openMidiMonitor") },
   { t: "Invert pan / tilt (Match the real room)…", k: "invert pan tilt flip upside down swap", run: () => lazy("./matchroom.js", "openMatchRoom") },
-  { t: "Venue check-in…", w: "check_in", k: "check in venue arrive lights found", run: () => lazy("./checkin.js", "openCheckin") },
   { t: "Test a light…", w: "test_light", k: "test light check channels lamp", run: () => {
     const sel = new Set((state.snap && state.snap.selected) || []);
     const hd = patch().find((x) => sel.has(x.head_no)) || patch()[0];

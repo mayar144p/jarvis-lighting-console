@@ -12,8 +12,8 @@ const now = () => (((state.snap || {}).timeline || {}).transport || {}).timecode
 const typed = (v) => (String(v).includes(":") ? String(v).split(":").reduce((a, x) => a * 60 + (+x || 0), 0) : +v || 0);
 
 async function follow(ltc) {
-  const off = await promptBox(ltc ? "Follow audio timecode" : "Follow MIDI timecode",
-    "The timecode where the timeline starts (seconds, or h:mm:ss)", now().offset ? String(now().offset) : "0", { ok: "Follow" });
+  const off = await promptBox(ltc ? "Follow audio timecode" : "Follow MIDI timecode", "The timecode at which the timeline starts",
+    now().offset ? String(now().offset) : "0", { ok: "Follow", pic: ltc ? "mic" : "sliders", note: "In seconds, or as h:mm:ss.", picks: [["0", "0:00"], ["3600", "1:00:00"], ["36000", "10:00:00"]] });
   if (off === null) return;
   if (ltc) {
     try { await startLtc(); } catch (err) { toast(err.message || String(err), "bad", 7000); return; }

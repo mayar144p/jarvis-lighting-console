@@ -282,7 +282,7 @@ export function cueEditor(n) {
   };
   const body = h("div.cl-box", render());
   // live: redraw when the cue list changes (not while typing in it)
-  const sig = () => { const { level: _l, ...rest } = list(); const f = { ...(rest.follow || {}) }; delete f.in; return JSON.stringify({ ...rest, follow: f }); };
+  const sig = () => { const rest = { ...list() }; delete rest.level; const f = { ...(rest.follow || {}) }; delete f.in; return JSON.stringify({ ...rest, follow: f }); };
   let last = sig(), seen = false;
   const refresh = () => {
     last = sig();

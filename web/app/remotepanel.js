@@ -80,7 +80,7 @@ export function othersPane() {
   // (it starts the engine again: said first, and asked while the lights follow it)
   const change = async (what, title, word, ok, danger) => {
     const live = state.snap && state.snap.live;
-    if ((live || danger) && !(await confirmBox(title, live ? `${word} The desk starts again for this, and the lights stop following it for a few seconds.` : word, { ok, danger }))) { draw(); return; }
+    if ((live || danger) && !(await confirmBox(title, live ? `${word} The desk starts again for this, and the lights stop following it for a few seconds.` : word, { ok, danger, pic: "phone" }))) { draw(); return; }
     el.replaceChildren(h("p.ow-word", "The desk is starting again. This takes a few seconds…"));
     await app().do(what);
   };

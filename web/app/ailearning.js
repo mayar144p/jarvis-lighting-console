@@ -91,7 +91,7 @@ export async function openLearning() {
     all.disabled = !(d.pending || []).length && !notes.length;
   }
   const all = h("button.btn.ghost.danger", { type: "button", onclick: async () => {
-    if (await confirmBox("Forget everything", "Everything it noted about you goes, for every show: what you told it, and what it noticed. The examples you kept and your shows stay.", { ok: "Forget everything", danger: true })) act({ op: "forget_all" });
+    if (await confirmBox("Forget everything it learned?", "What you told it and what it noticed go, for every show. The examples you kept and your shows stay.", { ok: "Forget everything", danger: true, pic: "spark", forever: "Undo can't bring this back." })) act({ op: "forget_all" });
   } }, "Forget everything…");
   draw();
   modal({

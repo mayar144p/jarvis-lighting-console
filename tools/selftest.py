@@ -99,6 +99,7 @@ from tools.selftests.part06 import (  # noqa: E402
 )
 from tools.selftests.part07 import (  # noqa: E402
     test_aim_debug,
+    test_names_are_brought_in,
     test_arm_for_set,
     test_aux_channels,
     test_big_rig_groups,
@@ -514,6 +515,7 @@ def _standalone_suites():
     ("scanners, derbies and more get their own 3D model", test_more_models),
     ("RDM: the lights say what they are (fake node)", test_rdm),
     ("aiming: towers, scanners, out-of-reach, fine pan without fine tilt", test_aim_debug),
+    ("every page brings in what it calls", test_names_are_brought_in),
     ("rigging: turn, length, stand up, ceiling, stays inside the room", test_rig_tools),
     ("RGB-only lights: a virtual dimmer; modes that can be controlled", test_virtual_dimmer),
     ("review of PR #28: undo / load / unpatch with cue effects, queries, Ready?", test_review_fixes),

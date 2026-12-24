@@ -122,8 +122,8 @@ function render() {
   // the lanes' faint lines fall on the bars the ruler names
   canvas.style.setProperty("--bar-px", `${Math.max(4, beat() * 4 * pxs * barsEvery())}px`);
   // headers and lanes
-  const heads = [h("div.tl-head.ruler-head", h("button.tl-tempo", { type: "button", title: "The timeline's tempo: click to change it (or tap it: Music…)",
-    onclick: setTempo }, `Bars at ${+(+d.bpm || 120).toFixed(1)} BPM`))];
+  const heads = [h("div.tl-head.ruler-head", h("label.tl-tempo", { title: "The timeline's tempo, for its bars: type it here, or find or tap it in Music…" }, "Bars at",
+    tempoField(+(+d.bpm || 120).toFixed(1)), "BPM"))];
   const lanes = [];
   if (d.audio) {
     heads.push(h("div.tl-head.audio-head", h("b", "♪ " + d.audio.name),
@@ -817,8 +817,11 @@ export function initTimeline() {
   $("#tl-fit").addEventListener("click", () => { fitted = true; docSig = ""; render(); });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (visible && fitted) render(); }).observe($("#tl-scroll"));
   $("#tl-length").addEventListener("click", async () => {
-    const v = await promptBox("Timeline length", "Length in seconds", String(doc().length));
-    if (v) run("timeline_set", { length: +v || doc().length });
+    const song = Math.ceil((doc().audio && audio && audio.duration) || 0), clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+    const read = (v) => (/^\d+:\d{1,2}(\.\d+)?$/.test(v) ? +v.split(":")[0] * 60 + +v.split(":")[1] : /^\d+([.,]\d+)?$/.test(v) ? +v.replace(",", ".") : 0);
+    const v = await promptBox("How long is the timeline?", "", clock(doc().length), { ok: "Set", pic: "gauge", picks: [...(song ? [[clock(song), "As long as the music"]] : []), ["1:00", "1 min"], ["3:00", "3 min"], ["5:00", "5 min"], ["60:00", "1 hour"]],
+      say: (x) => (read(x) >= 1 ? { text: "Minutes and seconds." } : { text: "Minutes and seconds, like 3:30", bad: !!x }) });
+    if (v && read(v) >= 1) run("timeline_set", { length: read(v) });
   });
   // Music…: the song, its tempo and parts, timecode, the songs
   $("#tl-audio").addEventListener("click", (e) => {
@@ -835,7 +838,7 @@ export function initTimeline() {
       } }, { icon: "hand", label: "Tap the tempo", title: "Tap here along with the music: three taps or more", keep: true, run: () => { const t = tapTempo(); if (t) bpm.el.querySelector("input").value = String(t); } },
       { icon: "spark", label: "Find its parts", title: "Intro, build, drop… as markers", disabled: !has, run: findParts },
       { icon: "marker", label: "Marker here…", title: "At the playhead", run: async () => {
-        const name = await promptBox("Marker", "Name (verse, drop, chorus…)", "");
+        const name = await promptBox(`Marker at ${fmt(pos())}`, "", "", { ok: "Add it", pic: "marker", placeholder: "Its name", picks: ["Intro", "Verse", "Build", "Drop", "Chorus", "Break", "Outro"].map((x) => [x, x]) });
         if (name) run("timeline_set", { markers: [...(doc().markers || []), { t: +pos().toFixed(2), name }] });
       } }]),
       ...(hasExtra("timecode") ? ["-", ...timecodeItems()] : []),
@@ -852,12 +855,12 @@ export function initTimeline() {
   wireLanes();
 }
 
-// the timeline's tempo: typed, or tapped along with the music
-async function setTempo() {
-  const v = await promptBox("Timeline tempo", "Beats a minute (BPM)", String(+(+doc().bpm || 120).toFixed(1)), { ok: "Set" });
-  if (v === null || String(v).trim() === "") return;
-  if (!(+v >= 20 && +v <= 300)) { toast("A tempo between 20 and 300 BPM", "bad"); return; }
-  run("timeline_set", { bpm: +(+v).toFixed(1) });
+// the timeline's tempo: typed over its bars, or tapped along with the music
+function tempoField(now) {
+  const f = h("input", { type: "number", min: 20, max: 300, step: 0.1, value: now, "aria-label": "The timeline's tempo, BPM", onfocus: () => f.select(),
+    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") f.blur(); if (e.key === "Escape") { f.value = String(now); f.blur(); } },
+    onchange: () => { if (+f.value >= 20 && +f.value <= 300) run("timeline_set", { bpm: +(+f.value).toFixed(1) }); else { toast("A tempo between 20 and 300 BPM", "bad"); f.value = String(now); } } });
+  return f;
 }
 function tapTempo() {
   const now = performance.now();

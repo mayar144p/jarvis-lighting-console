@@ -11,6 +11,9 @@ import { initVenuePanel } from "./venuepanel.js";
 import { state, on, emit, patch } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, $$, h, menu, modal, promptBox, toast, confirmBox } from "./ui.js";
+
+// the 3D as it is seen now, for a window that asks about it
+const viewPic = () => { try { return h("img", { src: stage.photo(480), alt: "" }); } catch (e) { return "camera"; } };
 import { atPointer, rowMenu } from "./fixtures.js";
 import { openVideoDialog, stopVideo, recording } from "./videorec.js";
 import { toggleLightMap, lightMapOn } from "./lightmap.js";
@@ -35,7 +38,7 @@ async function startVR() {
     toast("In VR: the left stick walks the way you look, the right one turns you. The headset's menu button leaves.", "", 7000);
   } catch (e) {
     if (e && e.webgl) {
-      const ok = await confirmBox("VR needs a different way of drawing",
+      const ok = await confirmBox("Draw the 3D another way for VR?",
         "Haze reloads the 3D once for it. Then choose Walk round in VR again.",
         { ok: "Reload the 3D" });
       if (ok) { try { localStorage.setItem("haze.renderer", "webgl"); } catch (err) { /* private */ } location.reload(); }
@@ -639,7 +642,7 @@ function cameraMenu(btn) {
     { head: cams.length ? "Your views" : "Views of your own" },
     ...cams.map((c) => withKey({ icon: "camera", label: c.name, run: () => stage.setCamera({ pos: c.pos, target: c.target }) }, { icon: "bin", label: `Delete ${c.name}`, run: () => run("venue_camera", { name: c.name, remove: true }, { toast: true }) })),
     { icon: "plus", label: "Save this view…", run: async () => {
-      const name = await promptBox("Save view", "Name this view", "");
+      const name = await promptBox("Name this view", "", "", { ok: "Save", pic: viewPic(), placeholder: "e.g. From the bar" });
       if (!name) return;
       const cam = stage.cameraState();
       const r = await run("venue_camera", { name: name.trim(), pos: cam.pos.map((n) => +n.toFixed(2)), target: cam.target.map((n) => +n.toFixed(2)) });

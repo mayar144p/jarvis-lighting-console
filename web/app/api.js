@@ -60,9 +60,8 @@ function askToken() {
   if (Date.now() < snoozeUntil) return Promise.resolve(false);
   if (asking) return asking;
   // (a code was sent and refused: say so, or it looks as if nothing happened)
-  asking = promptBox("Join this desk",
-    (token() ? "That code isn't right, or it was changed. " : "Type the code to use this desk from here. ") + "It is on the main computer, under HAZE → Phones and other computers.",
-    "", { ok: "Join", placeholder: "ABCDE-12345", big: true })
+  asking = promptBox("Join this desk", token() ? "That code isn't right, or it was changed" : "Its code",
+    "", { ok: "Join", placeholder: "ABCDE-12345", big: true, pic: "phone", note: "The code is on the main computer, under HAZE → Phones and other computers." })
     .then((t) => {
       if (t) { setToken(clean(t)); return true; }
       snoozeUntil = Date.now() + 30000;

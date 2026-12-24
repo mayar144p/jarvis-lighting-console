@@ -1,6 +1,6 @@
 // Pure helpers for matching the desk to the rig in front of it (no screen
 // here, so the selftest runs them under Node):
-//   kindOf / pairUp     venue check-in: which light found here can take the
+//   kindOf / pairUp     Ask the lights: which light found here can take the
 //                       place of a light of the show that isn't here
 //   connectionChips     what the desk is connected to, for the status bar
 

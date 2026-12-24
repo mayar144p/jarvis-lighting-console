@@ -5,7 +5,7 @@
 //           them all, Lights, Room and Connect their own)
 //   Play    one slim strip above the buttons, only while something plays by
 //           itself: the song and its part, what comes next, the autopilot.
-import { count, $, h, confirmBox } from "./ui.js";
+import { count, $, h } from "./ui.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { in3d } from "./view3d.js";
@@ -83,9 +83,7 @@ function paintSetup() {
         buttons: [btn("Add lights…", lazy("./dialogs.js", "openAddDialog")), btn("Import a plot (MVR)…", lazy("./dialogs.js", "importMvr")),
           btn("Import a patch (CSV)…", lazy("./dialogs.js", "openCsvImport")), btn("Open a QLC+ show…", lazy("./dialogs.js", "importQlc"))] },
       { at: "lights", title: "Addresses", status: !n ? "add lights first" : clashes ? `${clashes} address clash${clashes > 1 ? "es" : ""}` : "no clashes", ok: n ? clashes === 0 : null, wait: !n,
-        buttons: [btn("DMX map…", lazy("./fixtures.js", "openDmxMap")), btn("Address them all", async () => {
-          if (await confirmBox("Auto-address", "Re-address every light from 1.001 with no gaps or overlaps? Undo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });
-        })] }] },
+        buttons: [btn("DMX map…", lazy("./fixtures.js", "openDmxMap")), btn("Auto-address…", lazy("./setupscreen.js", "autoAddress"))] }] },
     { name: "The room", page: "room", steps: [
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Make the room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Arrange in the 3D", () => in3d("arrange")),
@@ -98,8 +96,7 @@ function paintSetup() {
         buttons: [btn("Zones…", lazy("./zones.js", "openZones")), btn("Keep beams off a place…", lazy("./zones.js", "openZones", "keepout"))] }] },
     { name: "Connections", page: "connect", steps: [
       { at: "connect", title: "Output", status: s.live ? `live to ${where}` : `blind, set to send on ${proto}`, ok: s.live ? true : null,
-        buttons: [btn("Output…", lazy("./settings.js", "openSettingsAt", "output")), btn("Find nodes", lazy("./fixtures.js", "scanRig")),
-          btn("Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm"))] },
+        buttons: [btn("Output…", lazy("./settings.js", "openSettingsAt", "output")), btn("Find nodes", lazy("./fixtures.js", "scanRig"))] },
       { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
         buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi"))] },
       { at: "connect", title: hue.paired ? "Smart lamps and a spare desk" : "A spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
@@ -116,8 +113,8 @@ function paintSetup() {
         buttons: [btn(s.show_file ? "Save now" : "Save the show…", () => import("./dialogs.js").then((m) => m.saveShow(s.show_file || ""))),
           btn("Backups…", lazy("./settings.js", "openSettingsAt", "backup"))] }] },
     { name: "On the day", steps: [
-      { title: "Venue check-in", status: "the lights found here against the show", ok: null,
-        buttons: [btn("Check in…", lazy("./checkin.js", "openCheckin")), btn("Test a light…", () => {
+      { title: "The lights here", status: "at a venue: what is here, against the show", ok: null,
+        buttons: [btn("Ask the lights…", lazy("./checkin.js", "openCheckin")), btn("Test a light…", () => {
           const sel = new Set(snap().selected || []);              // (the selection when pressed)
           const hd = patch().find((x) => sel.has(x.head_no)) || patch()[0];
           if (hd) import("./lightdialogs.js").then((m) => m.openLightTest(hd));

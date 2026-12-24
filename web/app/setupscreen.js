@@ -36,7 +36,7 @@ export function paintSetupScreen(box) {
           h("span.grow"),
           h("div.seg.su-view", { role: "group", "aria-label": "How the lights are shown" }, ...VIEWS.map(([k, label, tip]) =>
             h("button", { type: "button", title: tip, dataset: { view: k }, onclick: () => setView(k) }, label))),
-          h("button.btn.ghost.icon", { type: "button", "aria-label": "More for the patch", title: "Ask the lights (RDM), venue check-in, the library, export", onclick: (e) => patchMenu(e.currentTarget) }, "⋯")),
+          h("button.btn.ghost.icon", { type: "button", "aria-label": "More for the patch", title: "Ask the lights, match colours, the library, export", onclick: (e) => patchMenu(e.currentTarget) }, "⋯")),
         h("div.su-kindlist#su-kindlist", { "aria-label": "The lights, kind by kind" }),
         h("div.su-table-wrap", h("table.su-table",
           h("thead", h("tr", ...["No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"].map((t, i) =>
@@ -80,8 +80,7 @@ function importMenu(anchor) {
 
 function patchMenu(anchor) {
   menu(anchor, [
-    { icon: "talk", label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: lazy("./fixtures.js", "openRdm") },
-    { icon: "check", label: "Venue check-in…", hint: "the lights found here against the show", run: lazy("./checkin.js", "openCheckin") },
+    { icon: "talk", label: "Ask the lights…", hint: "over RDM: what is here, against the show", run: lazy("./checkin.js", "openCheckin") },
     { icon: "colour", label: "Match colours across brands…", hint: "LEDs differ: make one model's red the others' red", run: lazy("./colourmatch.js", "openColourMatch") },
     "-",
     { icon: "book", label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
@@ -92,8 +91,8 @@ function patchMenu(anchor) {
   ]);
 }
 
-async function autoAddress() {
-  if (await confirmBox("Auto-address", "Re-address every light from 1.001 with no gaps or overlaps? Undo takes it back.", { ok: "Re-address" })) run("auto_patch", {}, { toast: true });
+export async function autoAddress() {
+  if (await confirmBox("Give every light a new address?", "From 1.001, one after the other, with no gaps or overlaps. Set the same addresses on the lights themselves. Undo takes it back.", { ok: "Re-address", pic: "patch" })) run("auto_patch", {}, { toast: true });
 }
 
 function groupsOf(n) {
@@ -294,7 +293,7 @@ function paintInspector(box) {
     mode.onchange = async () => {
       const want = mode.value;
       if (want === hd.mode) return;
-      const ok = await confirmBox(`Use “${want}”?`, "Then set the same mode in the menu on the light itself. Its address may move.", { ok: "Use it" });
+      const ok = await confirmBox(`Use “${want}”?`, "Then set the same mode in the menu on the light itself. Its address may move. Undo takes it back.", { ok: "Use it", pic: h("div", lightPic(hd)) });
       if (ok) run("change_type", { heads: [n], fixture_id: found.id, mode: want }, { toast: true });
       else mode.value = hd.mode;
     };

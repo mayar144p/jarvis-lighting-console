@@ -188,18 +188,15 @@
 .man-mode-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .man-rowbtns { white-space: nowrap; }
 .man-rowbtns .btn { padding: 0 6px; min-width: 0; }
-.ndi-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; max-height: 40vh; overflow: auto; }
-.ndi-src { justify-content: flex-start; text-align: left; }
-.ndi-src.on { border-color: var(--lit); }
+.ndi-list { display: grid; gap: 4px; max-height: 40vh; overflow: auto; }
+.ndi-src { display: flex; align-items: center; gap: 12px; min-height: calc(52px * var(--ctl)); padding: 0 14px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); text-align: left; }
+.ndi-src:hover { background: var(--hover); }
+.ndi-src.on { box-shadow: 0 0 0 2px var(--lit); }
+.ndi-src span { display: grid; }
+.ndi-src small { color: var(--text-2); font-size: var(--t-s); }
 .ndi-srcs { display: flex; flex-direction: column; gap: 4px; }
 .ndi-src-row { display: flex; align-items: center; gap: 8px; }
 
-.report-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.report-form textarea, .report-files { width: 100%; box-sizing: border-box; }
-.report-form textarea { resize: vertical; }
-.report-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-.report-files { margin: 4px 0 0; padding: 8px 10px 8px 26px; max-height: 160px; overflow: auto; background: var(--raised); border-radius: 8px; font-size: var(--t-s); color: var(--text-2); line-height: 1.6; }
-.report-files code { color: var(--text); }
 
 .modal:has(.room-dlg) { width: min(1240px, 100%); }
 .room-dlg { display: flex; flex-direction: column; gap: 14px; }

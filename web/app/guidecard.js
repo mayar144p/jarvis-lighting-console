@@ -114,7 +114,7 @@ const OPENERS = {
   "Talking with the copilot": lazy("./copilot.js", "openCopilot"),
   "Keyboard": lazy("./dialogs.js", "openHelp"),
   "Check the show": lazy("./showcheck.js", "openShowCheck"),
-  "Venue check-in": lazy("./checkin.js", "openCheckin"),
+  "Ask the lights": lazy("./checkin.js", "openCheckin"),
   "A light show per song": lazy("./songs.js", "openSongs"),
 };
 export function openerFor(card) {

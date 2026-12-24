@@ -117,17 +117,21 @@ export function closeHintBar(key) { dropBar(key); }
 // ------------------------------------------------------------------ modals
 const stack = [];
 
-export function modal({ title, body, foot, wide = false, onClose }) {
+/** A window.  With a `pic` it is a small one that asks one thing: the sign
+ *  or the picture of what it is about beside the words, no bar on top. */
+export function modal({ title, body, foot, wide = false, onClose, pic = null, danger = false }) {
   const close = () => {
     scrim.remove();
     const i = stack.indexOf(close);
     if (i >= 0) stack.splice(i, 1);
     if (onClose) onClose();
   };
+  const sign = typeof pic === "string";
   const scrim = h("div.modal-scrim", { onmousedown: (e) => { if (e.target === scrim) close(); } },
-    h("div.modal" + (wide ? ".wide" : ""), { role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("div.modal-head", h("h2", title), h("button.icon-x", { "aria-label": "Close", onclick: () => close() }, "×")),
-      h("div.modal-body", body),
+    h("div.modal" + (wide ? ".wide" : pic ? ".ask" + (sign ? "" : ".pictured") : "") + (danger ? ".grave" : ""), { role: "dialog", "aria-modal": "true", "aria-label": title },
+      pic ? h("div.modal-body", h("div.ask-pic" + (sign ? ".sign" : ""), { "aria-hidden": "true" }, sign ? icon(pic) : pic), h("div.ask-says", h("h2", title), body))
+        : [h("div.modal-head", h("h2", title), h("button.icon-x", { "aria-label": "Close", onclick: () => close() }, "×")),
+          h("div.modal-body", body)],
       foot ? h("div.modal-foot", foot) : null));
   $("#modal-root").append(scrim);
   stack.push(close);
@@ -144,13 +148,21 @@ export function closeTopModal() {
 
 export const anyModal = () => stack.length > 0;
 
-export function confirmBox(title, text, { ok = "OK", danger = false } = {}) {
+/** The words of a question.  "Undo brings it back" is a line of its own, with
+ *  its arrow; `forever`, what can't come back, one in amber. */
+function askWords(text, forever = "") {
+  const undo = /(?:^|\s)((?:One )?Undo (?:brings|takes)[^.]*\.)/.exec(text), rest = (undo ? text.replace(undo[1], "") : text).trim();
+  return [rest ? h("p", rest) : null, undo ? h("p.ask-undo", icon("undo"), undo[1].slice(0, -1)) : null, forever ? h("p.ask-undo.gone", icon("warn"), forever) : null];
+}
+
+/** Yes or no.  `pic`: a sign's name, or a picture of what it is about. */
+export function confirmBox(title, text, { ok = "OK", danger = false, pic = danger ? "bin" : "help", forever = "" } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => { if (!done) { done = true; resolve(v); close(); } };
     const close = modal({
-      title,
-      body: h("p", { style: { margin: 0, whiteSpace: "pre-wrap" } }, text),
+      title, pic, danger,
+      body: askWords(text, forever),
       foot: [
         // (deleting, clearing: Enter is Cancel - two quick Enters can't lose work)
         h("button.btn", { dataset: danger ? { first: "1" } : {}, onclick: () => finish(false) }, "Cancel"),
@@ -164,7 +176,7 @@ export function confirmBox(title, text, { ok = "OK", danger = false } = {}) {
 // A question with its own buttons (the desktop app's "Close Haze?" and
 // questions come here instead of the system's grey box).
 // Resolves with the index of the pressed button; closing it is `cancel`.
-export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1 } = {}) {
+export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1, pic = "help" } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (i) => { if (!done) { done = true; resolve(i); close(); } };
@@ -172,10 +184,8 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
     const rest = buttons.map((_, i) => i).filter((i) => i !== cancel && i !== primary);
     const order = cancel === primary ? [...rest, primary] : [cancel, ...rest, primary].filter((i) => i >= 0 && i < buttons.length);
     const close = modal({
-      title,
-      body: h("div.choice-body",
-        message ? h("p.choice-message", message) : null,
-        detail ? h("p.choice-detail", detail) : null),
+      title, pic,
+      body: [message ? h("p.ask-main", message) : null, detail ? h("p", detail) : null],
       foot: order.map((i) => h("button.btn" + (i === danger ? ".danger" : i === primary ? ".primary" : ""),
         { dataset: i === focus ? { first: "1" } : {}, onclick: () => finish(i) }, buttons[i])),
       onClose: () => { if (!done) { done = true; resolve(cancel); } },
@@ -183,21 +193,42 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
   });
 }
 
-export function promptBox(title, label, value = "", { ok = "OK", placeholder = "", big = false, note = "" } = {}) {
+/** One thing to type; resolves with it (a number when it has a `unit`), or
+ *  null.  `pic`: a sign, a picture, or one drawn from what is typed;
+ *  `picks`: [value, name] to press instead of typing; `say(v)`: a line under
+ *  it that follows what is typed ({bad: true}: it can't be taken); `alt`:
+ *  another way to take it, resolved as {alt: value}. */
+export function promptBox(title, label, value = "", { ok = "OK", placeholder = "", big = false, note = "", pic = "pen", unit = "", min = 0, max = Infinity, step = 1, picks = null, say = null, secret = false, maxlength = null, alt = "" } = {}) {
   return new Promise((resolve) => {
     let done = false;
-    const input = h("input" + (big ? ".big-code" : ""), { type: "text", value, placeholder, autocomplete: "off", spellcheck: "false", style: { width: "100%" } });
+    const read = () => { const v = input.value.trim(); if (!unit) return v; const n = parseFloat(v.replace(",", ".")); return Number.isFinite(n) ? n : null; };
+    const drawn = typeof pic === "function" ? h("div.ask-draw") : null, line = h("p.ask-say");
     const finish = (v) => { if (!done) { done = true; resolve(v); close(); } };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(input.value.trim()); });
+    const good = () => { const v = read(); if (unit && v !== null && (v < min || v > max)) return `From ${min} to ${max}`; const s = say ? say(v) : null; return s && s.bad ? s.text : ""; };
+    const take = () => { if (unit && read() === null) { input.focus(); return; } if (good()) { input.focus(); follow(); return; } finish(read()); };
+    const follow = () => {
+      const bad = good(), s = !bad && say ? say(read()) : null;
+      line.textContent = bad || (s && s.text) || "";
+      line.classList.toggle("bad", !!bad);
+      if (drawn) drawn.replaceChildren(pic(read()));
+      for (const b of row ? row.children : []) b.classList.toggle("on", b._v === input.value.trim());
+    };
+    const input = h("input" + (big ? ".big-code" : ""), { type: secret ? "password" : "text", value, placeholder, maxlength, autocomplete: "off", spellcheck: "false", "aria-label": label || title, ...(unit ? { inputmode: "decimal" } : {}),
+      oninput: () => follow(), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); take(); } } });
+    const by = (d) => () => { const n = read() ?? +value ?? 0; input.value = String(+Math.min(max, Math.max(min, n + d)).toFixed(2)); follow(); };
+    const row = picks ? h("div.ask-picks", { role: "group", "aria-label": "Or one of these" }, ...picks.map(([v, name]) => { const b = h("button.btn.small", { type: "button", onclick: () => { input.value = String(v); follow(); input.focus(); } }, name); b._v = String(v); return b; })) : null;
+    const field = unit ? h("div.ask-num", h("button.btn", { type: "button", "aria-label": "Less", onclick: by(-step) }, "−"), h("span", input, h("i", unit)), h("button.btn", { type: "button", "aria-label": "More", onclick: by(step) }, "+")) : input;
     const close = modal({
-      title,
-      body: note ? h("div.small-win", h("label.field", h("span", label), input), h("p.muted.small", note)) : h("label.field", h("span", label), input),
+      title, pic: drawn || pic,
+      body: [label ? h("label.field", h("span", label), field) : field, row, line, note ? h("p", note) : null],
       foot: [
         h("button.btn", { onclick: () => finish(null) }, "Cancel"),
-        h("button.btn.primary", { onclick: () => finish(input.value.trim()) }, ok),
+        alt ? h("button.btn", { onclick: () => { if (read() !== null && !good()) finish({ alt: read() }); } }, alt) : null,
+        h("button.btn.primary", { onclick: take }, ok),
       ],
       onClose: () => { if (!done) { done = true; resolve(null); } },
     });
+    follow();
     setTimeout(() => { input.focus(); input.select(); }, 30);
   });
 }

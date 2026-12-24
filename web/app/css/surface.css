@@ -150,7 +150,8 @@ body.qb-carry .sf-bar > .sf-drop { display: flex; background: var(--live-face); 
 .page-map .qslide::before { inset: 4px calc(50% - 1.5px); width: 3px; height: auto; }
 .page-map .qs-cap { left: calc(50% - 9px); right: auto; width: 18px; top: 24%; bottom: auto; height: 6px; border-radius: 2px; background: var(--c, var(--lit-2)); }
 .page-map .qs-cap::after { display: none; }
-.np-cards .page-map:not(.named) .qlabel b { display: block; font-size: var(--t-xs); }
+/* (words too small to read are a line where they stand) */
+.np-cards .page-map:not(.named) .qlabel b { display: block; width: min(70%, 40px); height: 3px; border-radius: 2px; background: currentcolor; font-size: 0; opacity: .55; }
 .np-cards .page-map .qlabel.qside { padding: 0 4px; }
 /* (what it says shows over the foot, never on its keys, and never takes a tap) */
 body.surface .toasts { bottom: calc(68px * var(--ctl)); pointer-events: none; }

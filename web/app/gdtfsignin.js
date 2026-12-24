@@ -10,7 +10,7 @@ export function gdtfSignIn(why = "") {
   return new Promise((resolve) => {
     const user = h("input", { type: "text", autocomplete: "username", "aria-label": "GDTF Share user" });
     const pass = h("input", { type: "password", autocomplete: "current-password", "aria-label": "GDTF Share password" });
-    const msg = h("p.gs-msg", { role: "status" }, why);
+    const msg = h("p.gs-msg", { role: "status" });
     let done = false;
     const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
     const go = async () => {
@@ -25,9 +25,9 @@ export function gdtfSignIn(why = "") {
     pass.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     user.addEventListener("keydown", (e) => { if (e.key === "Enter") pass.focus(); });
     const close = modal({
-      title: "Sign in to GDTF Share",
-      body: h("div.small-win",
-        h("p", "GDTF Share is where the makers of lights put the files for them: channels, wheels and the 3D body. An account is free: ",
+      title: "Sign in to GDTF Share", pic: "lock",
+      body: h("div.small-win", why ? h("p", why) : null,
+        h("p" + (why ? ".quiet" : ""), "GDTF Share is where the makers of lights put the files for them: channels, wheels and the 3D body. An account is free: ",
           h("a", { href: "https://gdtf-share.com", target: "_blank", rel: "noopener noreferrer" }, "gdtf-share.com"), "."),
         h("label.field", h("span", "User name"), user),
         h("label.field", h("span", "Password"), pass),

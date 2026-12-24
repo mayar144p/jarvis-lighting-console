@@ -17,7 +17,7 @@ const songs = () => (state.snap && state.snap.songs) || { songs: [], follow: fal
 export async function keepAsSong() {
   const d = (state.snap && state.snap.timeline) || {};
   const music = (d.audio && d.audio.name || "").replace(/\.[A-Za-z0-9]{2,4}$/, "");
-  const name = await promptBox("Keep as a song", "The song's name", music || "");
+  const name = await promptBox("Keep the timeline as a song", "", music || "", { ok: "Keep it", pic: "music", placeholder: "The song's name" });
   if (name === null || name === undefined) return null;
   return run("song_save", { name }, { toast: true });
 }
@@ -72,7 +72,7 @@ export function songsCard() {
         x.deck ? { icon: "links", label: `Untie from track ${x.track}`, run: () => act("song_link", { id: x.id, unlink: true }, { toast: true }) } : null,
         "-",
         { icon: "bin", label: "Delete…", danger: true, run: async () => {
-          if (await confirmBox("Delete song", `Delete “${x.name}”? Undo brings it back.`, { ok: "Delete", danger: true })) act("song_delete", { id: x.id }, { toast: true });
+          if (await confirmBox(`Delete “${x.name}”?`, "The song and the show made for it go. Undo brings it back.", { ok: "Delete", danger: true, pic: "music" })) act("song_delete", { id: x.id }, { toast: true });
         } },
       ].filter(Boolean)) }, "⋯"));
   };
@@ -189,7 +189,7 @@ export function openSongShows() {
  * the song on the timeline, the change designed (the AI, or the desk's own
  * rules), built, kept.  Undo takes the build and the keeping back. */
 async function changeSong(x, act) {
-  const ask = await promptBox(`Change “${x.name}”`, "What should change? (the rest stays)", "", { placeholder: "make the second drop harder" });
+  const ask = await promptBox(`What should change in “${x.name}”?`, "", "", { ok: "Change it", pic: "spark", placeholder: "make the second drop harder", note: "The rest stays as it is." });
   if (!ask) return;
   const ld = await run("song_load", { id: x.id }, { silentError: true });
   if (!ld.ok) { toast(ld.error || "couldn't open the song", "bad"); return; }

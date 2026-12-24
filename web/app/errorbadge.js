@@ -47,7 +47,7 @@ async function showNotice(n) {
     way = wire(["computer", "The main desk", gone], ["", "", "bad"], ["computer", "This desk", "same cue, same levels"], ["sending", "", "on"], ["bulb", "The lights", "carry on"]);
   }
   const close = modal({
-    title: n.title || "Note",
+    title: n.title || "Good to know", pic: spare ? null : empty ? "warn" : "bulb",
     body: h("div.small-win", way, h("p", n.text || ""), spare ? h("p.ow-word.bad", icon("warn"), "If the main desk comes back, stop its output: only one of them may send.") : null),
     foot: empty ? [h("button.btn", { onclick: () => close() }, "Start empty"), h("span.grow"),
       h("button.btn.primary", { onclick: () => { close(); import("./dialogs.js").then((m) => m.openShowFiles()); } }, "Open a saved show…")]
@@ -71,9 +71,8 @@ const fixOf = (x) => FIXES.find(([re]) => re.test(String(x.text || ""))) || FIXE
 export function explain(x) {
   const [, what, says, doIt, go] = fixOf(x);
   const close = modal({
-    title: "What happened",
-    body: h("div.small-win",
-      h("div", h("p.big", `${what}.`), h("p.quiet", `${says} (${hm(x.t)})`)),
+    title: what, pic: "warn",
+    body: h("div.small-win", h("p", says), h("p.quiet", `At ${hm(x.t)}.`),
       h("details.out-more", h("summary.small", "Details for the report"), h("p.err-raw", String(x.text || "")))),
     foot: [
       h("button.btn", { onclick: () => close() }, "Close"), h("span.grow"),

@@ -8,17 +8,18 @@
 // desk and sends its frames.  An NDI source (live video from the network,
 // the desktop app) is kept by name and sent the same way while this screen
 // uses it.
-import { post, token } from "./api.js";
+import { act, post, token } from "./api.js";
+import { drawnPicture } from "./fxpicture.js";
 import { hasExtra } from "./extras.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { $, h, toast, promptBox } from "./ui.js";
+import { $, h, toast, confirmBox, promptBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
 import { fxSettings, fxTile, openFx, renderRunning, runningFx } from "./effects.js";
 import { speedRow } from "./fxrows.js";
 import { icon } from "./icons.js";
-import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, openLayout, selectedPanels, suits, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
+import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, editDrawing, through, openDraw, openLayout, selectedPanels, suits, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
 
 const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 
@@ -241,14 +242,20 @@ function paintBlock(key) {
   return { ...s, name: label, body: [...s.body, LEVEL_FIRST()] };
 }
 
+// the wall as it will hang: the panels by number, row by row
+function wallPic(ps, across) {
+  const n = Math.max(1, Math.min(ps.length, Math.round(across)));
+  return h("div.wall-pic", { style: { "--n": String(n), "--shape": String((n * ps[0].cols) / (Math.ceil(ps.length / n) * ps[0].rows)) } }, ...ps.map((p) => h("i", String(p.head_no))));
+}
+
 /** Panels side by side, one screen: how many across, then the desk lines them up. */
 async function makeWall() {
   const ps = selectedPanels().sort((a, b) => a.head_no - b.head_no);
   if (ps.length < 2) { toast("Select two or more LED panels"); return; }
   const guess = Math.max(1, Math.round(Math.sqrt(ps.length)));
   const across = await promptBox(`Make a wall of ${ps.length} panels`, "How many across?", String(guess),
-    { ok: "Line them up", note: `${ps[0].name} stays top left. The rest follow by number, row by row.` });
-  if (across == null || across === "") return;
+    { ok: "Line them up", unit: "across", min: 1, max: ps.length, pic: (n) => wallPic(ps, n || guess), note: `${ps[0].name} stays top left. The rest follow by number, row by row.` });
+  if (across === null) return;
   run("panel_wall", { heads: ps.map((p) => p.head_no), across: +across }, { toast: true });
 }
 
@@ -308,7 +315,7 @@ function mediaBlock(key) {
     view === "wall" || view === "panel" ? h("div.fxr", h("div.fxr-h", h("span.k", "When its shape is another")), fit) : null,
     h("div.row-btns", m.kind === "image" && m.w <= 96 && m.h <= 96 ? h("button.btn", { type: "button", title: "Draw on it again", onclick: () => editDrawing(m) }, "Draw on it…") : null,
       h("button.btn", { type: "button", title: "Take it out of the show", onclick: async () => {
-        if (await confirmBox("Delete", `Delete “${m.name}”?`, { ok: "Delete", danger: true })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
+        if (await confirmBox(`Delete “${m.name}”?`, "It goes from the show. Undo brings it back.", { ok: "Delete", danger: true, pic: h("div", mediaPicture(m, "fxpic live")) })) { stopVideo(m.id); run("media_delete", { id: m.id }, { toast: true }); }
       } }, "Delete…")),
     LEVEL_FIRST()].filter(Boolean) };
 }

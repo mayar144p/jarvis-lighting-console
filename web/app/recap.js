@@ -18,8 +18,8 @@ const DID = [[/^quick/, "A button"], [/^cue|_cue$|^playback|^release/, "A cue"],
   [/show|backup/, "A show file"], [/^(fx|sfx|special|laser|fog)/, "An effect"], [/^media|^pix|^video/, "A picture or film"]];
 const didWhat = (a) => (DID.find(([re]) => re.test(a)) || [0, a.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase())])[1];
 const lasted = (s) => { const m = Math.floor(s / 60); return m < 1 ? `${Math.floor(s)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
-const nightOf = (k) => { const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/.exec(k);
-  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : k; };
+const nightOf = (k, hour = true) => { const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/.exec(k);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString([], { weekday: "long", day: "numeric", month: "long", ...(hour ? { hour: "2-digit", minute: "2-digit" } : {}) }) : k; };
 
 export async function openRecap(name) {
   const r = await run("recap", name ? { name } : {});
@@ -44,7 +44,7 @@ export async function openRecap(name) {
   })();
   const body = !rec ? h("div.empty-note", h("b", "No night yet"), h("p", "The recap starts when you go live, and is kept when you stop."))
     : h("div.recap",
-      h("div.recap-head", h("div", h("b", rec.running ? "Tonight, so far" : nightOf(rec.file || "")), h("small", [rec.show, `${rec.start.slice(11, 16)} to ${rec.end ? rec.end.slice(11, 16) : "now"}`].filter(Boolean).join(" · "))), pick),
+      h("div.recap-head", h("div", pick && !rec.running ? pick : h("b", rec.running ? "Tonight, so far" : nightOf(rec.file || "", false)), h("small", [rec.show, `${rec.start.slice(11, 16)} to ${rec.end ? rec.end.slice(11, 16) : "now"}`].filter(Boolean).join(" · "))), rec.running ? pick : null),
       h("div.recap-nums", num(lasted(+rec.seconds || 0), "live"), num(c.cues, c.cues === 1 ? "cue" : "cues"), num(c.buttons, "button presses"), num(c.songs, "songs"), num(c.blackouts, c.blackouts === 1 ? "blackout" : "blackouts")),
       hours,
       Object.values(rec.top || {}).some((x) => x && x.length) ? h("div.recap-cols", top("Most used buttons", rec.top && rec.top.buttons), top("Most played cues", rec.top && rec.top.cues), top("Songs", rec.top && rec.top.songs)) : null,

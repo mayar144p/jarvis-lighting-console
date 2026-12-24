@@ -217,7 +217,7 @@ export function openAddDialog(query = "") {
     return s;
   }
   async function removeFromLibrary(it) {
-    if (!await confirmBox("Delete from your library", `Remove ${who(it)}? Lights already in the rig keep working.`, { ok: "Delete", danger: true })) return;
+    if (!await confirmBox(`Delete ${who(it)}?`, "It goes from your library. Lights already in the rig keep working.", { ok: "Delete", danger: true, pic: h("div", lightPic(it)), forever: "Undo can't bring it back; adding it again can." })) return;
     const r = await post("/api/fixtures/delete", { id: it.id }).catch((e) => ({ error: e.message }));
     if (r.error) { toast(r.error, "bad"); return; }
     toast(`Deleted ${r.manufacturer} ${r.model}`, "ok");

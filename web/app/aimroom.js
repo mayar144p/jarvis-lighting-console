@@ -6,7 +6,7 @@
 // keeping their shape.
 import { state, on, patch, selectionHeads } from "./store.js";
 import { addView, now, wake } from "./rigfeed.js";
-import { beam, landing as landingIn, rgba } from "./roombeam.js";
+import { beam, landing as landingIn } from "./roombeam.js";
 import { lensOf } from "./rigpic.js";
 import { cssVar, h } from "./ui.js";
 import { icon } from "./icons.js";

@@ -6,7 +6,7 @@
 import { wirePic } from "./winparts.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, modal, toast } from "./ui.js";
+import { h, modal, toast, confirmBox, promptBox } from "./ui.js";
 import { beamsPicture, drawnPicture } from "./fxpicture.js";
 import { speedRow } from "./fxrows.js";
 import { isGif, readGif, thinFrames } from "./gif.js";
@@ -350,8 +350,8 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
       if (got.frames) {
         // an animated GIF: its frames become the drawing's, each with its own time
         const drawn = frames.length > 1 || frames.some((f) => f.some((c) => c !== "#000000"));
-        if (drawn && !await confirmBox("An animated GIF", `Put its ${got.frames.length} frames in place of what is drawn here?`,
-          { ok: "Use the GIF" })) return;
+        if (drawn && !await confirmBox("Use this moving picture?", `Its ${got.frames.length} frames take the place of what is drawn here.`,
+          { ok: "Use it", pic: "play" })) return;
         gifFrames = got.frames; gifDelays = got.delays; picture = null; at = 0;
         const keep = Math.min(got.frames.length, frameCap(cols, rows));
         if (got.thinned || keep < got.frames.length)
@@ -378,7 +378,7 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
     h("div.pd-shift", { role: "group", "aria-label": "Move everything one pixel, round the edge" }, ...[["←", -1, 0, "left"], ["→", 1, 0, "right"], ["↑", 0, -1, "up"], ["↓", 0, 1, "down"]].map(([l, dx, dy, w]) => key(l, `Move it all one pixel ${w}, round the edge`, shift(dx, dy)))));
 
   const send = async (play) => {
-    const name = existing ? existing.name : await promptBox("Keep the drawing", "Name", pictureName || "Drawing");
+    const name = existing ? existing.name : await promptBox("Keep the drawing as", "", pictureName || "Drawing", { ok: "Keep", pic: h("div.pd-keep", drawnPicture((g, w, hh) => { const s = Math.min(w / cols, hh / rows); g.fillStyle = "#000"; g.fillRect(0, 0, w, hh); frames[at].forEach((c, i) => { g.fillStyle = c; g.fillRect((w - s * cols) / 2 + (i % cols) * s, (hh - s * rows) / 2 + Math.floor(i / cols) * s, s, s); }); }, () => false)) });
     if (!name) return;
     // the frames side by side, top to bottom: one picture; the desk plays it frame by frame
     const w = cols, hh = rows * frames.length;

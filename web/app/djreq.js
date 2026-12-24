@@ -3,7 +3,7 @@
 // now.  The phone sees the answer.  And the link to hand the DJ.
 import { get, post } from "./api.js";
 import { state, on } from "./store.js";
-import { $, h, modal, toast } from "./ui.js";
+import { h, modal, toast } from "./ui.js";
 
 let box = null;
 let shown = "";

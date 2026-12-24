@@ -49,7 +49,7 @@ const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 await p.addInitScript(() => { try { sessionStorage.setItem("haze.venuepick", "1"); localStorage.setItem("haze.noLockAsk", "1"); } catch (e) { /* fine */ } });
 await p.goto(BASE); await sleep(3500);
-const closeModals = async () => { for (const x of await p.locator(".modal .icon-x").all()) await x.click().catch(() => {}); await sleep(300); };
+const closeModals = async () => { for (let i = 0; i < 4 && await p.locator(".modal-scrim").count(); i++) { await p.keyboard.press("Escape"); await sleep(80); } for (const x of await p.locator(".modal .icon-x").all()) await x.click().catch(() => {}); await sleep(300); };
 
 // -- Match the real room: crosses, light by light, and the phone's part --------
 console.log("Match the real room");
@@ -227,7 +227,7 @@ await sleep(300);
 await p.locator("#err-btn").click(); await sleep(300);
 await p.locator(".menu button, .menu .menu-item").filter({ hasText: "The AI isn't set up" }).first().click(); await sleep(500);
 const m = await p.locator(".modal").last().innerText();
-check("a problem opens in full, in words, with the fix", /What happened/.test(m) && /AI isn't set up/.test(m) && /Set up the AI/.test(m), m.slice(0, 200));
+check("a problem opens in full, in words, with the fix", /AI isn't set up/.test(m) && /Set up the AI/.test(m), m.slice(0, 200));
 await closeModals();
 
 // -- What the AI has learned -----------------------------------------------------

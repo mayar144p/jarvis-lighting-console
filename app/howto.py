@@ -77,7 +77,7 @@ SYNONYMS: dict[str, str] = {
     "upside": "invert hang", "flip": "invert hang", "inverted": "invert hang", "mirror": "flip mirror",
     "speed": "follow speed", "follow": "follow speed", "gobo": "gobos", "gobos": "gobos",
     "dj": "dj requests booth", "request": "dj requests", "requests": "dj requests", "phone": "dj requests",
-    "update": "update newer", "bug": "report bug", "report": "report bug", "check": "venue check-in ready",
+    "update": "update newer", "bug": "report bug", "report": "report bug", "check": "check show ready",
     "ready": "ready check", "undo": "undo history getting help", "mode": "modes set up program live", "modes": "set up program live",
     "rotate": "turned trusses", "rotated": "turned trusses", "turn": "turned trusses",
     "lux": "light map lux", "meter": "light map lux", "illuminance": "light map lux",

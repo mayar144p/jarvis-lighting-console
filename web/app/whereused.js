@@ -5,6 +5,8 @@
 import { act } from "./api.js";
 import { state } from "./store.js";
 import { h, modal, confirmBox, toast } from "./ui.js";
+import { litPic } from "./winparts.js";
+import { rigThumb } from "./rigthumb.js";
 
 const usesOf = (kind, id) => act("where_used", { kind, id }).catch(() => ({ ok: false }));
 
@@ -41,6 +43,14 @@ export async function openWhereUsed(kind, id, name) {
 /** The menu line. */
 export const usedItem = (kind, id, name) => ({ icon: "links", label: "Where is this used?", hint: "every cue, button and song that plays it", run: () => openWhereUsed(kind, id, name) });
 
+/** Its picture, for a question about it. */
+function savedPic(kind, id) {
+  if (kind === "look") return h("div", rigThumb({ look: id }));
+  if (kind === "group") return litPic((((state.snap && state.snap.groups) || []).find((g) => g.n === id) || {}).heads || []);
+  if (kind === "effect" || kind === "steps" || kind === "shape") return "wave";
+  return h("div", rigThumb({ palette: id, kind }));
+}
+
 const KEEPS = {                       // what is left of it in what used it
   look: "will have nothing to play", effect: "will play nothing in its place", steps: "will play nothing in its place",
   shape: "will play nothing in its place", group: "will have no lights",
@@ -49,14 +59,14 @@ const KEEPS = {                       // what is left of it in what used it
 export async function deleteSaved(kind, id, name, del) {
   const r = await usesOf(kind, id);
   const used = r.ok && r.uses.length;
-  const text = !used ? `Delete “${name}”?${r.ok ? " Nothing uses it." : ""}`
-    : KEEPS[kind] ? `“${name}” is used by ${r.summary}, which ${KEEPS[kind]}.`
-      : `“${name}” is used by ${r.summary}. The cues keep the values they have now; they no longer follow it.`;
-  if (await confirmBox(`Delete “${name}”`, text, { ok: "Delete", danger: true })) del();
+  const text = !used ? (r.ok ? "Nothing uses it. Undo brings it back." : "Undo brings it back.")
+    : KEEPS[kind] ? `It is used by ${r.summary}, which ${KEEPS[kind]}. Undo brings it back.`
+      : `It is used by ${r.summary}. The cues keep the values they have now; they no longer follow it. Undo brings it back.`;
+  if (await confirmBox(`Delete “${name}”?`, text, { ok: "Delete", danger: true, pic: savedPic(kind, id) })) del();
 }
 /** Change something saved: straight away when nothing uses it, else after a yes. */
 export async function changeSaved(kind, id, name, change) {
   const r = await usesOf(kind, id);
-  if (r.ok && r.uses.length && !await confirmBox(`Update “${name}”`, `“${name}” is used by ${r.summary}: they will play the new one too.`, { ok: "Update" })) return;
+  if (r.ok && r.uses.length && !await confirmBox(`Change “${name}” everywhere?`, `It is used by ${r.summary}: they will play the new one too. Undo brings the old one back.`, { ok: "Change it", pic: savedPic(kind, id) })) return;
   change();
 }

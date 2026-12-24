@@ -630,7 +630,7 @@ class ShowMixin:
                 saved = json.loads(p.read_text(encoding="utf-8")).get("saved")
             except (OSError, json.JSONDecodeError, AttributeError):
                 saved = None
-            rows.append({"id": p.stem, "saved": saved, "bytes": p.stat().st_size})
+            rows.append({"id": p.stem, "saved": saved, "bytes": p.stat().st_size, **self._show_holds(p, p.stat().st_mtime_ns)})
         return {"show": label, "versions": rows,
                 "summary": f"{len(rows)} earlier version(s) of {label!r}"}
 
@@ -658,20 +658,21 @@ class ShowMixin:
     # there was no way to rename, copy or delete one from the desk) -------
     def _show_holds(self, path, stamp):
         """What a saved show holds, for the list of shows: how many lights,
-        cues and buttons.  Read once per save of it."""
+        cues and buttons, and its room from above.  Read once per save of it."""
         kept = self.__dict__.setdefault("_show_holds_kept", {})
-        if kept.get(path.name, (None,))[0] != stamp:
+        if kept.get(str(path), (None,))[0] != stamp:
             try:
                 d = json.loads(path.read_text(encoding="utf-8"))
                 pbs = d.get("playbacks") or []
                 pbs = pbs.values() if isinstance(pbs, dict) else pbs
                 holds = {"lights": len(d.get("patch") or []),
                          "cues": sum(len(p.get("stack") or []) for p in pbs if isinstance(p, dict)),
-                         "buttons": len(d.get("quick") or [])}
+                         "buttons": len(d.get("quick") or []),
+                         "plan": self._venue_plan(d.get("venue") or {}, d.get("patch") or [])}
             except (OSError, ValueError, TypeError, AttributeError):
                 holds = {}                       # (not readable: the list says nothing about it)
-            kept[path.name] = (stamp, holds)
-        return kept[path.name][1]
+            kept[str(path)] = (stamp, holds)
+        return kept[str(path)][1]
 
     def _a_show_files(self, **_):
         """Every saved show: name, when saved, size, what it holds, how many

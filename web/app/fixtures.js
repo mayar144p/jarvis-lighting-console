@@ -12,9 +12,10 @@ import { groupColour } from "./groupcolour.js";
 import { initSelBar, renderSelBar } from "./selbar.js";
 import { lightPic } from "./lightpics.js";
 import { icon } from "./icons.js";
+import { litPic } from "./winparts.js";
 import { choice, keys, sw, top, typed } from "./menuparts.js";
 import { groupSwatches } from "./groupcolourmenu.js";
-import { askingLights, foundRow, lightFace } from "./lightwin.js";
+import { lightFace } from "./lightwin.js";
 
 let anchor = null;                 // last plain-clicked head, for shift ranges
 let filterText = "";
@@ -490,7 +491,7 @@ function groupItems(heads, name) {
   const out = groupOuts(heads);
   return [
     { icon: "group", label: "Add to a group", sub: [{ icon: "plus", label: "New group…", run: async () => {
-      const said = await promptBox("New group", "Name", name, { ok: "Make group" });
+      const said = await promptBox("Name the new group", "", name, { ok: "Make it", pic: litPic(heads), note: `${count(heads.length, "light")}, lit in the picture.` });
       if (said && said.trim()) run("group_create", { name: said.trim(), heads }, { toast: true });
     } }, "-", ...groupAdds(heads)] },
     out.length ? { icon: "clear", label: "Take out of a group", sub: out } : null,
@@ -545,7 +546,7 @@ export function rowMenu(btn, head) {
     "-",
     { icon: "warn", label: "Report a problem with this light…", hint: "its file, DMX and 3D go with it", run: () => openBugReport(head) },
     { icon: "bin", label: "Remove from the patch…", danger: true, run: async () => {
-      if (await confirmBox(`Remove light ${head}, ${shortName(hd)}?`, "Undo brings it back.", { ok: "Remove", danger: true })) {
+      if (await confirmBox(`Remove light ${head}, ${shortName(hd)}?`, "Its cues, looks and groups forget it. Undo brings it back.", { ok: "Remove", danger: true, pic: h("div", lightPic(hd)) })) {
         run("remove_heads", { heads: [head] });
       }
     } },
@@ -569,7 +570,7 @@ export function foldMenu(anchor, heads) {
     { icon: "sliders", label: "Show their DMX channels", hint: "what each one sends now", run: () => openChannels(heads) },
     "-",
     { icon: "bin", label: `Remove ${n} from the patch…`, danger: true, run: async () => {
-      if (await confirmBox("Remove from the patch", `Remove ${n} from the patch? Their cues and palettes forget them. Undo brings them back.`, { ok: `Remove ${n}`, danger: true })) run("remove_heads", { heads }, { toast: true });
+      if (await confirmBox(`Remove ${n}?`, "Their cues, looks and groups forget them. Undo brings them back.", { ok: `Remove ${n}`, danger: true, pic: litPic(heads) })) run("remove_heads", { heads }, { toast: true });
     } },
   ]);
 }
@@ -653,40 +654,6 @@ export function openDmxMap(atUniverse = null) {
   }
 }
 
-// RDM: the lights say what they are, where they're addressed and in which
-// mode; the list compares that with the patch (needs an RDM node).
-export async function openRdm() {
-  const body = h("div.rdm");
-  const close = modal({ title: "Ask the lights (RDM)", wide: true, body });
-  const by = (n) => patch().find((x) => x.head_no === n);
-  const at = (d) => (d.universe && d.address ? `${d.universe}.${String(d.address).padStart(3, "0")}` : "");
-  async function ask() {
-    body.replaceChildren(askingLights("Asking the lights what they are"));
-    const d = await post("/api/console/rdm", {}).catch((e) => ({ error: e.message }));
-    const r = d.result || {}, devs = r.devices || [], bad = d.error || (r.ok ? "" : r.error || "It didn't work");
-    const setAddr = async (dev) => {
-      const v = await promptBox("Set the light's address", `DMX address on universe ${dev.universe} (1-512)`, dev.address ? String(dev.address) : "", { ok: "Send to the light" });
-      if (!v) return;
-      const res = await post("/api/console/rdm", { set_address: { uid: dev.uid, universe: dev.universe, address: +v } }).catch((e) => ({ error: e.message }));
-      const rr = res.result || {};
-      toast(res.error || rr.error || `The light is now at ${dev.universe}.${v}`, res.error || rr.error ? "bad" : "ok");
-    };
-    const row = (dev) => foundRow(dev.status, by(dev.head), dev.name || `Light ${dev.head}`,
-      [[at(dev), dev.footprint ? `${dev.footprint} channels` : "", dev.mode].filter(Boolean).join(" · "), dev.status === "ok" ? "" : dev.note],
-      dev.status === "new" ? h("button.btn.small.primary", { onclick: () => { close(); run("add_heads", { query: dev.name, universe: dev.universe, address: dev.address }, { toast: true }); } }, "Add it") : null,
-      dev.status === "different" ? h("button.btn.small.primary", { onclick: () => { close(); openChangeType([dev.head]); } }, "Change type…") : null,
-      dev.uid ? h("button.btn.small.ghost", { title: dev.uid, onclick: () => setAddr(dev) }, "Set address…") : null);
-    const part = (title, rows) => (rows.length ? [h("h3", title, h("small", rows.length)), h("ul", ...rows.map(row))] : []);
-    const is = (k) => devs.filter((x) => x.status === k);
-    body.replaceChildren(...(devs.length
-      ? [...part("Not as patched", is("different")), ...part("Here, but not in the show", is("new")), ...part("Patched, but no answer", r.silent || []), ...part("As patched", is("ok"))]
-      : [h("div.empty-note", icon("cable"), h("b", bad ? "The lights couldn't be asked" : "No light answered"),
-        h("p", bad || `It needs a node with RDM switched on, and lights that support it${r.tried && r.tried !== "255.255.255.255" ? ` (asked ${r.tried})` : ""}. Many smaller lights don't: they work all the same.`),
-        h("button.btn", { type: "button", onclick: ask }, "Ask again"))]));
-  }
-  await ask();
-}
-
 const parked = () => (state.snap && state.snap.parked) || [];
 const lights = (n) => `${n} light${n === 1 ? "" : "s"}`;
 
@@ -695,7 +662,7 @@ export const patchCleanup = () => [
   ...(autoCopies().length ? [{ icon: "clear", label: `Tidy ${autoCopies().length} auto group copies`,
     hint: "old “Auto ·” copies the show builder made", run: async () => {
       const n = autoCopies().length;
-      if (await confirmBox("Tidy auto groups", `Delete the ${n} “Auto ·” group copies the show builder made? Your own groups, cues and buttons stay. Undo brings them back.`, { ok: "Tidy away", danger: true })) {
+      if (await confirmBox(`Delete the ${n} auto groups?`, "The “Auto ·” copies the show builder made. Your own groups, cues and buttons stay. Undo brings them back.", { ok: "Delete them", danger: true })) {
         run("group_delete", { auto: true }, { toast: true });
       }
     } }] : []),
@@ -703,7 +670,7 @@ export const patchCleanup = () => [
   // again on the button that does it
   { icon: "bin", label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
     const n = patch().length;
-    if (await confirmBox("Remove every light?", "Every cue and palette loses them. Undo brings them back.", { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
+    if (await confirmBox("Remove every light?", "Every cue and palette loses them. Undo brings them back.", { ok: `Remove all ${lights(n)}`, danger: true, pic: litPic(patch().map((x) => x.head_no)) })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
   } },
 ];
 
@@ -809,7 +776,7 @@ function wireDrag() {
 async function makeGroup() {
   const sel = selected();
   if (!sel.length) { toast("Select lights first, then make a group"); return; }
-  const name = await promptBox("New group", sel.length === 1 ? "Name" : `Name for these ${count(sel.length, "light")}`, "", { ok: "Create group", placeholder: "e.g. Back truss spots" });
+  const name = await promptBox("Name the new group", "", "", { ok: "Make it", placeholder: "e.g. Back truss spots", pic: litPic(sel), note: `${count(sel.length, "light")}, lit in the picture.` });
   if (name) run("group_create", { name, heads: sel });
 }
 

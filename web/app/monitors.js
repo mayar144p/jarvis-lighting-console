@@ -7,7 +7,7 @@ import { state, patch } from "./store.js";
 import { h, modal } from "./ui.js";
 import { icon } from "./icons.js";
 import { lightPic } from "./lightpics.js";
-import { onAnyMidi, webMidiOn } from "./webmidi.js";
+import { onAnyMidi, setWebMidi, webMidiOn, webMidiSupported } from "./webmidi.js";
 
 // ------------------------------------------------------------ node monitor
 export function openNodeMonitor() {
@@ -97,7 +97,7 @@ export function openNodeMonitor() {
   const body = h("div.nm",
     h("div.nm-top", lamp, where, counts, live, toggle),
     h("div.nm-cols", h("div", unis, grid, hover), h("aside", h("h3", "It pretends to be"), lights)),
-    h("p.muted.small", "A pretend Art-Net node inside the desk: try the whole output, and Ask the lights (RDM), with no hardware."));
+    h("p.muted.small", "A pretend Art-Net node inside the desk: try the whole output, and Ask the lights, with no hardware."));
   const close = modal({ title: "Virtual node", body, wide: true, onClose: () => clearInterval(timer) });
   timer = setInterval(() => { if (!document.body.contains(body)) { clearInterval(timer); return; } tick(); }, 250);
   tick();
@@ -130,7 +130,7 @@ export function openMidiMonitor() {
   let timer = 0;
   const desk = h("div.mm-list");
   const here = h("div.mm-list");
-  const deskState = h("small", ""), deskLamp = h("i.nm-lamp"), hereOn = webMidiOn();
+  const deskState = h("small", ""), deskLamp = h("i.nm-lamp"), hereSays = h("small"), hereLamp = h("i.nm-lamp");
   const hereRows = [];
   let lastClock = 0;
   const off = onAnyMidi((m) => {
@@ -151,10 +151,17 @@ export function openMidiMonitor() {
       h("small.mm-did" + (r.did ? ".yes" : ""), r.did || "does nothing yet"))) : [waiting()]));
   };
   const waiting = () => h("div.empty-note", icon("sliders"), h("p", "Press a pad or move a fader."));
-  here.replaceChildren(waiting());
+  const paintHere = () => {
+    const on = webMidiOn(), can = webMidiSupported();
+    hereSays.textContent = on ? "listening" : can ? "off" : "has no MIDI";
+    hereLamp.className = `nm-lamp${on ? " on" : ""}`;
+    here.replaceChildren(on ? waiting() : h("div.empty-note", icon("sliders"), h("p", can ? "It doesn't listen to controllers yet." : "Use the Haze app, Chrome or Edge."),
+      can ? h("button.btn", { type: "button", onclick: async () => { await setWebMidi(true); paintHere(); } }, "Listen here too") : null));
+  };
+  paintHere();
   const body = h("div.mm",
     h("section", h("div.mm-head", deskLamp, h("b", "The desk computer"), deskState), desk),
-    h("section", h("div.mm-head", h("i.nm-lamp" + (hereOn ? ".on" : "")), h("b", window.hazeDesk ? "This window" : "This browser"), h("small", hereOn ? "listening" : "off: switch it on in Connect, MIDI controllers")), here),
+    h("section", h("div.mm-head", hereLamp, h("b", window.hazeDesk ? "This window" : "This browser"), hereSays), here),
     h("p.muted.small", "To put a pad on a button or a fader on a cue list, use Learn on the button or the list itself."));
   const close = modal({ title: "MIDI monitor", body, wide: true, onClose: () => { clearInterval(timer); off(); } });
   timer = setInterval(() => { if (!document.body.contains(body)) { clearInterval(timer); off(); return; } tick(); }, 300);

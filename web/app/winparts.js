@@ -18,7 +18,7 @@ export function cards(label, list, value, pick) {
   const box = h("div.ow-ways.cards", { role: "radiogroup", "aria-label": label, style: { "--n": list.length } });
   const paint = (v) => { for (const b of box.children) { b.classList.toggle("on", b.dataset.k === v); b.setAttribute("aria-checked", String(b.dataset.k === v)); } };
   box.append(...list.map(([k, ic, name, says, off]) => h("button", { type: "button", role: "radio", dataset: { k }, disabled: !!off,
-    onclick: () => { paint(k); pick(k); } }, icon(ic), h("b", name), h("small", says))));
+    onclick: () => { paint(k); pick(k); } }, ic instanceof Node ? ic : icon(ic), h("b", name), h("small", says))));
   paint(value);
   return box;
 }
@@ -26,6 +26,9 @@ export function cards(label, list, value, pick) {
 /** The rig as `heads` show it at this moment (the others dark). */
 export const nowPic = (heads) => h("div.now-pic", lookThumb(heads.map((n) => state.looks[n]).filter(Boolean)
   .map((l) => [l.n, l.a, l.hex, l.pan, l.tilt, (l.beam || {}).zoom])));
+
+/** The rig with `heads` lit: which lights a question is about. */
+export const litPic = (heads) => h("div", lookThumb(heads.map((n) => [n, 1, "#ffd9a0"])));
 
 /** A saved venue from above: its walls, its stage, its trusses, its lights. */
 export function venuePic(v) {

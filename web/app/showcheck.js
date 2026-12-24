@@ -1,7 +1,7 @@
 // What the desk found wrong, on the Checklist (Set up): the rig, the room,
 // the show and the output looked over by itself (app/doctor.py), each thing
 // with the lights it is about and the key that puts it right.  "Check the
-// show" anywhere - the show's menu, the box at the top, the check-in - leads
+// show" anywhere - the show's menu, the box at the top - leads
 // here: it is the one place that says what is wrong.
 import { h, toast, confirmBox } from "./ui.js";
 import { state } from "./store.js";
@@ -84,7 +84,7 @@ function keysOf(i) {
   const keys = [];
   if (i.act) {
     keys.push([i.act.label || "Fix it", async () => {
-      if (i.act.ask && !(await confirmBox(i.act.label.replace("…", ""), i.act.ask, { ok: "Go on" }))) return;
+      if (i.act.ask && !(await confirmBox(`${i.act.label.replace("…", "")}?`, i.act.ask, { ok: "Go on", pic: "check" }))) return;
       const r = await run(i.act.action, i.act.params || {}, { toast: true });
       if (r.ok) lookAgain(document.getElementById("ck-found"), true);
     }]);

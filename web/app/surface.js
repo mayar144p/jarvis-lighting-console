@@ -142,7 +142,7 @@ function pageMenu(anchor, p) {
     choice("This page shows", [["lights", "The lights", desk.facePic("lights"), "Pictures of the lights on this page"], ["solid", "Solid colours", desk.facePic("solid"), "Solid colours on this page (every page: View)"]], desk.face(), (k) => desk.setFace(k, false)),
     "-",
     { icon: "bin", label: "Delete this page", danger: true, disabled: !mine && !(desk.quick().names || {})[p], run: async () => {
-      if (mine && !(await confirmBox("Delete page", `Delete the ${count(mine, "button")} on ${desk.pageName(p)}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+      if (mine && !(await confirmBox(`Delete ${desk.pageName(p)}?`, `Its ${count(mine, "button")} go${mine === 1 ? "es" : ""} with it. Undo brings it back.`, { ok: "Delete", danger: true, pic: desk.pageShot(p) }))) return;
       if ((await run("quick_page", { page: p, delete: true })).ok) desk.setPage(pages[Math.max(0, i - 1)] || 1);
     } }]);
 }
@@ -195,7 +195,7 @@ function drawPick() {
   box.replaceChildren(
     h("div.sf-who", h("div.sf-pic", desk.tileOf(b)), h("div", h("b", b.label), h("small", words ? "Words on the page" : desk.says(b)))),
     words ? keyBtn("", "pen", "Text…", () => desk.openText(b)) : keyBtn("", "sliders", "Set up…", () => desk.openEditor(b.slot, b)),
-    words ? null : keyBtn("", "pen", "Name", async () => { const n = await promptBox("Name of the button", "Name", b.label, { ok: "Save" }); if (n && n.trim()) set({ label: n.trim() }); }),
+    words ? null : keyBtn("", "pen", "Name", async () => { const n = await promptBox("Name the button", "", b.label, { ok: "Save", pic: h("div", desk.tileOf(b)) }); if (n && n.trim()) set({ label: n.trim() }); }),
     b.kind === "colour" ? null : h("button.sf-key", { type: "button", "aria-haspopup": "menu", onclick: (e) => tintMenu(e.currentTarget, b, set) }, h("i.sf-dot", { style: b.tint ? { "--c": b.tint } : {} }), h("span", "Colour")),
     step("Wide", w, lay.cols - c, (v) => desk.resize(b, v, hh)), step("High", hh, lay.rows - r, (v) => desk.resize(b, w, v)),
     b.at ? keyBtn("", "grid", "To the grid", async () => { const n = await run("quick_move", { page: b.page, slot: b.slot, to_page: b.page, to_slot: Math.min(lay.rows - 1, Math.round(r)) * lay.cols + Math.min(lay.cols - 1, Math.round(c)) + 1, room: true }); if (n.ok) { sel = n.id; desk.placed(n); drawn = ""; draw(); } }) : null,

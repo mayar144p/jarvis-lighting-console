@@ -335,6 +335,50 @@ input[type=text].mt-name:focus { border-color: var(--lit); background: var(--wel
 .modal-body > :is(.dmx-map, .qe):only-child { flex: 1; min-height: 0; max-height: none; }
 .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
 .modal-foot .grow { flex: 1; }
+/* a small one that asks one thing: its sign or its picture, the question, and
+   what comes of it.  Cancel, Esc and a press beside it close it. */
+.modal.ask { width: min(calc(440px * var(--ctl)), 100%); border-radius: calc(var(--r-float) * 1.5); }
+.modal.ask.pictured { width: min(calc(560px * var(--ctl)), 100%); }
+.ask > .modal-body { display: flex; align-items: flex-start; gap: calc(18px * var(--ctl)); padding: calc(22px * var(--ctl)) calc(22px * var(--ctl)) 6px; }
+.ask > .modal-foot { padding: calc(16px * var(--ctl)) calc(22px * var(--ctl)) calc(20px * var(--ctl)); border: 0; }
+.ask > .modal-foot .btn { min-width: calc(84px * var(--ctl)); height: var(--h-l); }
+.ask-pic { flex: none; overflow: hidden; border-radius: var(--r-float); background: var(--well); }
+.ask-pic.sign { display: grid; place-items: center; width: calc(48px * var(--ctl)); height: calc(48px * var(--ctl)); background: var(--raised); }
+.ask-pic.sign .ic { width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); }
+.grave .ask-pic.sign { background: var(--live-face); color: var(--live-ink); }
+.ask-pic:not(.sign) { display: grid; position: relative; width: calc(184px * var(--ctl)); height: calc(124px * var(--ctl)); }
+.ask-draw, .ask-pic:not(.sign) > * { display: grid; grid-template-rows: minmax(0, 1fr); width: 100%; height: 100%; min-width: 0; min-height: 0; border-radius: 0; }
+.ask-pic img { object-fit: cover; }
+.ask-pic .page-map { width: 100%; height: 100%; padding: 6px; }
+.ask-pic .venue-pic { grid-template-rows: minmax(0, 1fr); min-width: 0; height: 100%; }
+/* (a wall of panels as it will hang, by number) */
+.ask-draw > .wall-pic { display: grid; grid-auto-rows: minmax(0, 1fr); width: 100%; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; place-self: center; max-width: calc(100% - 20px); max-height: calc(100% - 20px); aspect-ratio: var(--shape); }
+.wall-pic i { display: grid; place-items: center; overflow: hidden; min-width: 0; min-height: 0; background: var(--pressed); color: var(--text-2); font-size: var(--t-xs); font-style: normal; }
+/* (a room from the side: its ceiling, and the part that is lower) */
+.ceil-pic { width: 100%; height: 100%; fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.ceil-pic .c-room { fill: var(--panel); }
+.ceil-pic .c-low { stroke: var(--lit); stroke-width: 3; }
+.ceil-pic .c-man { fill: var(--text-3); stroke: none; }
+.ceil-pic .c-floor { stroke: var(--text-2); stroke-width: 2; }
+.ask-says { display: grid; flex: 1; align-content: start; gap: 10px; min-width: 0; padding-top: 2px; }
+.ask-pic.sign + .ask-says { min-height: calc(48px * var(--ctl)); align-content: center; padding: 0; }
+.ask-says h2 { font-size: calc(var(--t-l) * 1.12); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ask-says p { margin: 0; color: var(--text-2); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.ask-says p.ask-main { color: var(--text); }
+.ask-says p.ask-undo { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--t-s); }
+.ask-undo .ic { width: 1.15em; height: 1.15em; }
+.ask-says p.ask-undo.gone { color: var(--blind); }
+.ask-says input:not([type="checkbox"]) { width: 100%; height: var(--h-l); font-size: var(--t-m); }
+.ask-says .ask-say { min-height: 1.5em; margin-top: -4px; font-size: var(--t-s); }
+.ask-says .ask-say:empty { display: none; }
+.ask-says .ask-say.bad { color: var(--live-ink); }
+.ask-num { display: flex; gap: 6px; }
+.ask-num .btn { flex: none; width: var(--h-l); height: var(--h-l); padding: 0; font-size: var(--t-xl); font-weight: 400; }
+.ask-num span { position: relative; flex: 1; }
+.ask-says .ask-num input { padding-right: 34%; font-size: var(--t-l); font-variant-numeric: tabular-nums; }
+.ask-num i { position: absolute; right: 12px; top: 0; display: grid; align-items: center; height: 100%; color: var(--text-3); font-style: normal; pointer-events: none; }
+.ask-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-picks .on { background: var(--pressed); box-shadow: inset 0 0 0 1px var(--text-3); }
 /* close: the cross at a window's or a panel's corner */
 .icon-x { display: inline-grid; place-items: center; flex: none; width: var(--h); height: var(--h); padding: 0; border: 0; border-radius: var(--r); background: none; color: var(--text-2); font-size: var(--t-xl); line-height: 1; }
 .icon-x:hover { background: var(--raised); color: var(--text); }
@@ -382,9 +426,6 @@ input[type=text].mt-name:focus { border-color: var(--lit); background: var(--wel
 .help-tip { position: fixed; z-index: 200; max-width: 300px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--hover); color: var(--text); box-shadow: var(--shadow); font-size: var(--t-s); line-height: 1.35; pointer-events: none; }
 
 .hint { color: var(--text-2); font-size: var(--t-s); }
-.choice-body { display: grid; gap: 10px; max-width: 520px; }
-.choice-message { margin: 0; font-size: var(--t-l); font-weight: 600; color: var(--text); }
-.choice-detail { margin: 0; white-space: pre-wrap; color: var(--text-2); line-height: 1.5; user-select: text; overflow-wrap: anywhere; }
 .gobo-ic { width: calc(22px * var(--ctl)); height: calc(22px * var(--ctl)); flex: none; display: inline-block; border-radius: 50%; background: var(--black) center / cover no-repeat; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
 .gobo-ic.open { background: radial-gradient(circle, var(--text) 0 62%, var(--black) 64%); }
 .gobo-ic.standin { background: radial-gradient(circle at 50% 50%, var(--text) 0 14%, transparent 16%), radial-gradient(circle at 50% 18%, var(--text) 0 9%, transparent 11%), radial-gradient(circle at 50% 82%, var(--text) 0 9%, transparent 11%), radial-gradient(circle at 18% 50%, var(--text) 0 9%, transparent 11%), radial-gradient(circle at 82% 50%, var(--text) 0 9%, transparent 11%), var(--black); opacity: 0.7; }

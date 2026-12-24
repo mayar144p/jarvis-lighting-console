@@ -1,7 +1,7 @@
 // Dialogs: add fixtures, fixture profiles, DMX channels, CSV import, shows
 // and help.  Cues, settings and the one-light dialogs live in their own
 // files and are re-exported here, so `./dialogs.js` still has them all.
-import { cards } from "./winparts.js";
+import { cards, litPic, venuePic } from "./winparts.js";
 import { get, post, token } from "./api.js";
 import { openNewShow, startTour } from "./welcome.js";
 import { state, patch, selected } from "./store.js";
@@ -145,7 +145,7 @@ export async function openShowMenu(anchor) {
     keys([{ icon: "save", label: "Save", run: () => saveShow(current) }, { icon: "copy", label: "Save as…", run: () => saveShow("") },
       { icon: "folder", label: "Open a show…", title: n ? count(n, "saved show") : "None saved yet", disabled: !n, run: openShowFiles }, { icon: "plus", label: "New show…", title: "Club, wedding, band, theatre, corporate or empty", run: openNewShow }]),
     "-",
-    current ? { icon: "history", label: "Earlier versions…", hint: "every save is kept", run: () => openVersions(current) } : null,
+    current ? { icon: "history", label: "Earlier versions…", hint: "every save is kept", run: async () => { const r = await run("show_files", {}, { silentError: true }); openVersions((r.shows || []).find((x) => x.name === current) || { name: current }); } } : null,
     { icon: "print", label: "Paperwork…", hint: "light plot, patch sheet, rigging, to print", run: () => window.open("/plot.html", "_blank") },
     { icon: "upload", label: "Bring in, send out", hint: "another computer, a QLC+ show", sub: [
       { head: "Send out" },
@@ -173,7 +173,7 @@ export async function openBackupRestore() {
   const r = await run("backup_shows", {}, { silentError: true });
   if (!r.ok) return;
   if (!r.on) {
-    if (await confirmBox("No backup folder yet", "Pick a folder first: OneDrive, Dropbox or a USB stick. Every show you save is copied there.", { ok: "Choose a folder…" })) {
+    if (await confirmBox("No backup folder yet", "Pick one first: OneDrive, Dropbox or a USB stick. Every show you save is copied there.", { ok: "Choose a folder…", pic: "folder" })) {
       import("./settings.js").then((m) => m.openSettingsAt("backup"));
     }
     return;
@@ -183,7 +183,7 @@ export async function openBackupRestore() {
     r.shows.length ? h("div.show-files", ...r.shows.map((x) => h("div.show-file",
       h("div.sf-name", h("b", x.name), h("small", [x.saved ? `Saved ${whenSaid(x.saved)}` : "", count(x.versions, "earlier version")].filter(Boolean).join(" · "))),
       h("button.btn", { onclick: async () => {
-        if (!(await confirmBox("Restore show", `Restore “${x.name}” from the backup and open it?`, { ok: "Restore" }))) return;
+        if (!(await confirmBox(`Bring “${x.name}” back from the backup?`, "It opens on the desk, in place of the show there now.", { ok: "Bring it back", pic: "folder" }))) return;
         const res = await run("backup_restore", { name: x.name }, { toast: true });
         if (res.ok && close) close();
       } }, "Restore"))))
@@ -192,14 +192,21 @@ export async function openBackupRestore() {
   close = modal({ title: "Restore from backup", wide: true, body });
 }
 
-async function openShowFile(name) {
-  if (!(await confirmBox("Open show", `Open “${name}”? It takes the place of the show on the desk now${(state.snap && state.snap.show_file) ? `, “${state.snap.show_file}”. Save that first if you want your last changes.` : ", which has no name yet: save it first if you want to keep it."}`, { ok: "Open" }))) return false;
+/** A saved show's picture: its room from above, its lights in it. */
+const showPic = (x) => venuePic({ plan: x && x.plan });
+
+async function openShowFile(x) {
+  const name = x.name, now = state.snap && state.snap.show_file;
+  if (!(await confirmBox(`Open “${name}”?`, `It takes the place of ${now ? `“${now}”. Save that first if you want your last changes` : "the show on the desk, which has no name yet: save it first if you want to keep it"}.`, { ok: "Open", pic: showPic(x) }))) return false;
   const d = await post("/api/console/load", { name }).catch((e) => ({ error: e.message }));
   const r = d.result || {};
   if (d.error || !r.ok) { toast(d.error || r.error, "bad"); return false; }
   toast(r.summary || "Opened", "ok");
   return true;
 }
+
+// (a name that is there already: said while it is typed)
+const taken = (rows, v) => { const n = showName(v).toLowerCase(); return n && rows.some((x) => x.name.toLowerCase() === n) ? { text: "There is a show with that name already.", bad: true } : null; };
 
 // Every saved show: find, open, rename, copy,
 // delete.  Deleting keeps the file in the shows folder's .bin.
@@ -216,22 +223,22 @@ export async function openShowFiles() {
     const q = search.value.trim().toLowerCase();
     const shown = rows.filter((x) => !q || x.name.toLowerCase().includes(q));
     list.replaceChildren(...(shown.length ? shown.map((x) => h("div.show-file" + (x.open ? ".open" : ""),
-      h("button.sf-name", { type: "button", disabled: x.open, title: x.open ? "Open now" : `Open ${x.name}`, onclick: async () => { if (await openShowFile(x.name)) close(); } },
+      h("button.sf-name", { type: "button", disabled: x.open, title: x.open ? "Open now" : `Open ${x.name}`, onclick: async () => { if (await openShowFile(x)) close(); } }, showPic(x),
         h("b", x.name), h("small", [count(x.lights, "light"), count(x.cues, "cue"), count(x.buttons, "button"), count(x.versions, "earlier version")].filter(Boolean).join(" · ") || "Empty")),
       h("small.sf-when", x.open ? h("span.sf-now", "Open now") : null, `Saved ${whenSaid(x.saved * 1000)}`),
       h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, title: "Its name, a copy, earlier versions, delete", onclick: (e) => menu(e.currentTarget, [
-        top({ pic: "folder", name: x.name, small: `Saved ${whenSaid(x.saved * 1000)}`, rename: async (typed) => {
+        top({ pic: showPic(x), name: x.name, small: `Saved ${whenSaid(x.saved * 1000)}`, rename: async (typed) => {
           const nn = showName(typed);
           if (nn && nn !== x.name) { const r = await run("show_rename", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
         } }),
         { icon: "copy", label: "Copy…", hint: "the same show under a new name", run: async () => {
-          const nn = showName(await promptBox("Copy show", "Name of the copy", `${x.name} copy`.slice(0, 40), { ok: "Copy" }));
+          const nn = showName(await promptBox(`Copy “${x.name}” as`, "", `${x.name} copy`.slice(0, 40), { ok: "Copy", pic: showPic(x), say: (v) => taken(rows, v) }));
           if (nn) { const r = await run("show_copy", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
         } },
-        x.versions ? { icon: "history", label: "Earlier versions…", run: () => openVersions(x.name) } : null,
+        x.versions ? { icon: "history", label: "Earlier versions…", run: () => openVersions(x) } : null,
         "-",
         { icon: "bin", label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "a copy stays in the bin folder", run: async () => {
-          if (await confirmBox("Delete show", `Delete “${x.name}”? A copy stays in the bin folder beside your shows.`, { ok: "Delete", danger: true })) {
+          if (await confirmBox(`Delete “${x.name}”?`, "A copy stays in the bin folder beside your shows.", { ok: "Delete", danger: true, pic: showPic(x) })) {
             const r = await run("show_delete", { name: x.name }, { toast: true }); if (r.ok) load();
           }
         } },
@@ -244,22 +251,25 @@ export async function openShowFiles() {
   load();
 }
 
-async function openVersions(name) {
+async function openVersions(x) {
+  const name = x.name;
   const r = await run("show_versions", { name });
   if (!r.ok) return;
   let close = null;
   const when = (v) => (v.saved ? whenSaid(v.saved) : v.id);
+  // what it has that the last save hasn't, or the other way round
+  const than = (v) => { const d = [["lights", "light"], ["cues", "cue"], ["buttons", "button"]].filter(([k]) => v[k] !== undefined && v[k] !== x[k]).map(([k, w]) => `${v[k] || "no"} ${w}${v[k] === 1 ? "" : "s"} (now ${x[k] || 0})`); return d.length ? d.join(" · ") : v.lights === undefined ? "" : "as many lights, cues and buttons as now"; };
   const body = h("div",
     r.versions.length ? h("ol.vers", ...r.versions.map((v, i) => h("li",
-      h("span", h("b", when(v).replace(/^./, (c) => c.toUpperCase())), h("small", i ? "" : "the one before the last save")),
+      showPic(v), h("span", h("b", when(v).replace(/^./, (c) => c.toUpperCase())), h("small", [i ? "" : "the one before the last save", than(v)].filter(Boolean).join(" · "))),
       h("button.btn.small", { onclick: async () => {
-        if (!(await confirmBox("Open this version", `Open the version saved ${when(v)}? The show as it is now is kept as a version.`, { ok: "Open" }))) return;
+        if (!(await confirmBox(`Open “${name}” as it was ${when(v)}?`, "The show as it is now is kept as a version too.", { ok: "Open", pic: showPic(v) }))) return;
         const res = await run("restore_version", { name, id: v.id }, { toast: true });
         if (res.ok && close) close();
       } }, "Open"))))
       : h("div.empty-note", h("b", "No earlier versions yet"), h("p", "They appear after the next save that changes something.")),
     h("p.muted.small", "Every save that changed the show keeps the one before, the last 20 of them. Opening one keeps the show as it is now too."));
-  close = modal({ title: `Versions of “${name}”`, body });
+  close = modal({ title: `Earlier versions of “${name}”`, wide: true, body });
 }
 
 // a file with lights in it, opened over a show that has some already
@@ -381,7 +391,9 @@ const showName = (typed) => (typed || "").replace(/ß/g, "ss").normalize("NFKD")
 export async function saveShow(name) {
   let n = name;
   if (!n) {
-    const typed = await promptBox("Save show", "Name", "", { ok: "Save", placeholder: "e.g. Friday at the Club" });
+    const rows = (await run("show_files", {}, { silentError: true })).shows || [], all = ((state.snap && state.snap.patch) || []).map((x) => x.head_no);
+    const typed = await promptBox("Save the show as", "", "", { ok: "Save", placeholder: "e.g. Friday at the Club", pic: all.length ? litPic(all) : "save",
+      say: (v) => (taken(rows, v) ? { text: "There is a show with that name: it is kept as an earlier version." } : null) });
     if (typed === null) return null;
     n = showName(typed);
     if (!n) { toast("The show needs a name", "bad"); return null; }
@@ -448,8 +460,8 @@ async function openEverything() {
     const file = pick.files && pick.files[0];
     pick.remove();
     if (!file) return;
-    const ok = await confirmBox("Open everything from a file",
-      `Open ${file.name}? The show in this file takes the place of the one on the desk. Save that first if you want it.`, { ok: "Open it" });
+    const ok = await confirmBox(`Open ${file.name}?`,
+      "Its show, fixtures and files come in, and the show takes the place of the one on the desk. Save that first if you want it.", { ok: "Open it", pic: "folder" });
     if (!ok) return;
     toast(`Reading ${file.name}…`, "", 2000);
     const t = token();

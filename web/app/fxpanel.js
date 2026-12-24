@@ -316,7 +316,7 @@ function renderLaser(attrState) {
           onclick: () => openCueDialog(focusedPlayback()) }, "Record as a cue…"),
         h("button.btn", { type: "button", title: "A button that switches this laser look on and off (only while armed)",
           onclick: async () => {
-            const name = await promptBox("Make a laser button", "Name", "Laser look", { ok: "Make button" });
+            const name = await promptBox("Name the laser button", "", "Laser look", { ok: "Make it", pic: "button", note: "It switches this laser look on and off, only while armed." });
             if (name !== null) run("quick_from_laser", { heads, label: name }, { toast: true });
           } }, "Make a laser button…")),
       h("p.attr-note", "A cue keeps the pattern, colour, size and movement." + (open.length ? " The laser gets it only while armed." : " The laser itself only lights from the keys here or an FX button, and only while armed.")))];

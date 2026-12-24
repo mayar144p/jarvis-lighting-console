@@ -342,7 +342,7 @@ export function openFixtureBuilder(onSaved, from = null, { title = "Build a fixt
   start.addEventListener("change", async () => {
     const [, label, type, chans] = STARTS.find((s) => s[0] === start.value);
     const m = draft.modes[0];
-    if (m.channels.length && !(await confirmBox("Start from this?", `Mode 1's channels are replaced with ${label}.`, { ok: "Replace" }))) { start.value = "empty"; return; }
+    if (m.channels.length && !(await confirmBox("Start from this?", `Mode 1's channels are replaced with ${label}.`, { ok: "Replace", pic: "sliders" }))) { start.value = "empty"; return; }
     draft.type = type;
     m.channels = chans.map(([name, fn, ranges]) => ({ name, function: fn, ranges: (ranges || []).map((r) => [...r]) }));
     if (/^Mode \d+$/.test(m.name) || !m.name) m.name = chans.length ? `${chans.length}-channel` : "Mode 1";
@@ -451,7 +451,7 @@ export async function offerLightTest(headNo) {
   }
   if (await confirmBox(`Test the new ${hd.model}?`,
     `30 seconds with the real light in front of you: is it in the right mode, does it light, move, change colour and strobe as the desk expects. `
-    + `Every ${hd.model} is ready after one test.`, { ok: "Test it now" })) openLightTest(hd);
+    + `Every ${hd.model} is ready after one test.`, { ok: "Test it now", pic: h("div", lightPic(hd)) })) openLightTest(hd);
 }
 
 // ====================================================== test this light

@@ -7,7 +7,6 @@ import { run, select } from "./actions.js";
 import { count, h } from "./ui.js";
 import { icon } from "./icons.js";
 import { sheet } from "./arrangepanel.js";
-import { drawn } from "./itemform.js";
 
 const r2 = (v) => Math.round(v * 100) / 100;
 

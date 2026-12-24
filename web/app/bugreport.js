@@ -5,6 +5,7 @@
 // issue opens, to drag it into.  Never: .env, the AI key or passwords.
 import { request, token, recentErrors } from "./api.js";
 import { head as headOf } from "./store.js";
+import { icon } from "./icons.js";
 import { h, modal, toast } from "./ui.js";
 import { ask3d, sees3d } from "./view3d.js";
 
@@ -34,6 +35,8 @@ async function ask(body) {
 }
 const kb = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
+const KEPT = "Never the AI key or a password. The report is saved on this computer; you drag it into the GitHub page that opens (that needs a GitHub account, and is public).";
+
 /** `head` = a light's number, or nothing for "something else is wrong". */
 export function openBugReport(head = null) {
   const hd = head ? headOf(head) : null;
@@ -43,7 +46,10 @@ export function openBugReport(head = null) {
   const ticks = AREAS.map(([id, label]) => ({ id, box: h("input", { type: "checkbox" }), label }));
   const show = h("input", { type: "checkbox", checked: true });
   const list = h("ul.report-files");
-  const sending = h("div.muted.small");
+  const sending = h("p.report-says", { role: "status" });
+  const shot = h("img", { alt: "The 3D view as it is now", hidden: true });
+  Promise.resolve(sees3d() ? ask3d("photo", 480) : "").then((src) => { if (src) { shot.src = src; shot.hidden = false; } }).catch(() => {});
+  const line = (text, tip = "") => h("li", { title: tip }, icon("check"), text);
   const payload = (extra = {}) => ({
     head, what: what.value.trim(), areas: ticks.filter((t) => t.box.checked).map((t) => t.id),
     include_show: show.checked,
@@ -57,13 +63,11 @@ export function openBugReport(head = null) {
     sendBtn.hidden = !relay;
     saveBtn.className = relay ? "btn" : "btn primary";
     note.textContent = relay
-      ? "Never in it: the AI key or any password. Send report files it for you - no GitHub account needed; "
-        + "or save it and open GitHub yourself."
-      : "Never in it: the AI key or any password. "
-        + "It is saved on this computer; you drag it into the GitHub issue that opens (a GitHub account is needed).";
-    const plain = { "report.json": "What you write here, this desk's version and settings", "recent-errors.txt": "The last things that went wrong", "show.json": "The show, so the same rig can be tried",
+      ? "Never the AI key or a password. It is public, on Haze's GitHub page; you need no account to send it."
+      : KEPT;
+    const plain = { "report.json": "What you write, this desk's version and settings", "recent-errors.txt": "The last things that went wrong", 
       "light/fixture-as-the-desk-read-it.json": "This light, as the desk knows it", "light/dmx-channels.json": "What it is being sent", "light/what-the-3d-is-told.json": "What the 3D draws of it" };
-    list.replaceChildren(...d.files.map((f) => h("li", { title: `${f.name}, ${kb(f.bytes)}` }, plain[f.name] || f.name)), h("li", { title: "3d-view.png" }, "A picture of the 3D view"));
+    list.replaceChildren(...d.files.filter((f) => f.name !== "show.json").map((f) => line(plain[f.name] || f.name, `${f.name}, ${kb(f.bytes)}`)), ...(sees3d() ? [line("This picture of the 3D", "3d-view.png")] : []));
   };
   show.addEventListener("change", preview);
   let busy = false;
@@ -108,18 +112,16 @@ export function openBugReport(head = null) {
   const saveBtn = h("button.btn.primary", { onclick: () => send(false) }, "Save report and open GitHub");
   const sendBtn = h("button.btn.primary", { hidden: true, onclick: () => send(true),
     title: "Files the report on the desk's GitHub page for you, with everything attached - no GitHub account needed" }, "Send report");
-  const note = h("p.muted.small", "Never in it: the AI key or any password. "
-    + "It is saved on this computer; you drag it into the GitHub issue that opens (a GitHub account is needed).");
+  const note = h("p", KEPT);
   const close = modal({
-    title: hd ? `Report a problem with #${head} ${hd.model || hd.name || ""}` : "Report a bug",
-    body: h("div.report-form",
-      h("label.field", h("span", "What's wrong?"), what),
-      hd ? h("div.field", h("span", "Where does it go wrong?"),
-        h("div.report-ticks", ...ticks.map((t) => h("label.check", t.box, h("span", t.label))))) : null,
-      h("label.check", show, h("span", "Attach the whole show, so the exact rig can be loaded for testing")),
-      h("div.field", h("span", "What goes in the report"), list, note),
-      sending),
-    foot: [h("button.btn", { onclick: () => close() }, "Cancel"),
+    title: hd ? `Report a problem with #${head} ${hd.model || hd.name || ""}` : "Report a bug", wide: true,
+    body: h("div.report-win",
+      h("div", h("label.field", h("span", "What's wrong?"), what),
+        hd ? h("div.field", h("span", "Where does it go wrong?"),
+          h("div.report-ticks", ...ticks.map((t) => h("label.check", t.box, h("span", t.label))))) : null, sending),
+      h("div.report-goes", h("h3", "What goes along"), shot, list,
+        h("label.check", show, h("span", "The whole show", h("small", "so the same rig can be tried"))), note)),
+    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       saveBtn, sendBtn],
   });
   preview();

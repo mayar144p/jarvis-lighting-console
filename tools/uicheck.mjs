@@ -231,7 +231,7 @@ async function closeAll(p) {
     await p.waitForTimeout(120);
   }
   await p.evaluate(() => {
-    for (const x of document.querySelectorAll(".modal-scrim .icon-x")) x.click();
+    for (const x of document.querySelectorAll(".modal-scrim .icon-x, .modal.ask .modal-foot .btn:not(.primary)")) x.click();
     for (const m of document.querySelectorAll(".menu")) m.remove();
   });
   await p.waitForTimeout(80);

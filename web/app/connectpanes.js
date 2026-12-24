@@ -4,7 +4,7 @@
 // Stream Deck, Philips Hue, a spare desk.  (Output is in settings.js, video
 // in ndisettings.js, timecode in timecode.js.)
 import { run } from "./actions.js";
-import { get, token } from "./api.js";
+import { token } from "./api.js";
 import { connectedControllers } from "./controllers.js";
 import { PROFILES } from "./ctrlprofiles.js";
 import { icon } from "./icons.js";
@@ -245,7 +245,7 @@ export function huePane() {
       st.error ? wordLine(st.error, true) : wordLine("Each lamp copies the colour and brightness of a light on the desk. Good for looks and slow fades; the bridge is too slow for chases and strobes.")),
       st.paired ? h("section", h("h3", "The lamps"), ...(lamps ? lamps.map((lp) => lampRow(lp, byLamp)) : [wordLine("Asking the bridge…")]),
         h("div.row-btns", h("button.btn", { type: "button", onclick: look }, "Ask again"), h("button.btn.ghost", { type: "button", onclick: async () => {
-          if (!(await confirmBox("Forget the Hue bridge", "Its lamps stop following the desk until you pair again.", { ok: "Forget" }))) return;
+          if (!(await confirmBox("Forget the Hue bridge?", "Its lamps stop following the desk until you pair again.", { ok: "Forget", pic: "bulb" }))) return;
           const r = await run("hue", { forget: true }, { toast: true });
           if (r.ok) { st = r.hue; lamps = null; paint(); }
         } }, "Forget the bridge")))
@@ -267,7 +267,7 @@ export function standbyPane() {
   const after = h("input", { type: "number", min: 1, max: 30, step: 1, value: st.after || 3, "aria-label": "Seconds" }), auto = h("input", { type: "checkbox", checked: st.auto !== false });
   const path = h("div"), stop = h("button.btn.ghost", { type: "button", onclick: () => act("standby_stop", {}) }, "Stop following");
   const take = h("button.btn.danger", { type: "button", onclick: async () => {
-    if (await confirmBox("Take over the lights", "This desk drives the lights from now on, from the same cue. If the main desk is still sending, stop it.", { ok: "Take over", danger: true })) act("standby_take", {});
+    if (await confirmBox("Take over the lights?", "This desk drives the lights from now on, from the same cue. If the main desk is still sending, stop it.", { ok: "Take over", danger: true, pic: "swap" })) act("standby_take", {});
   } }, "Take over now");
   const paint = () => {
     const mine = !!st.took_over, ok = st.following && !st.error;
