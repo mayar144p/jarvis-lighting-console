@@ -112,6 +112,7 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .pl-zone { fill: color-mix(in srgb, var(--zc) 11%, transparent); stroke: color-mix(in srgb, var(--zc) 75%, transparent); }
 .pl-zone.keepout { fill: color-mix(in srgb, var(--live) 18%, transparent); stroke: var(--live); stroke-dasharray: none; }
 .pl-obj { fill: color-mix(in srgb, var(--text) 6%, transparent); stroke: var(--text-3); }
+.pl-way { fill: none; stroke: var(--text-2); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .pl-obj.rope { fill: none; stroke: var(--live); stroke-dasharray: 4 3; }
 .pl-name { fill: var(--text-2); font-weight: 500; text-anchor: middle; pointer-events: none; }
 /* (a dark edge: a truss may run behind them) */
@@ -155,6 +156,15 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .stage-wrap { container-type: inline-size; }
 .ok-text { color: var(--go); }
 .warn-text { color: var(--blind); }
+/* Where the DJ stands: the room from above, a place at every wall and corner */
+.dj-at { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border: 2px solid var(--line-strong); border-radius: var(--r); background: var(--well); }
+.dj-at button { height: calc(56px * var(--ctl)); padding: 0; border: 0; border-radius: 3px; background: none; overflow: hidden; }
+.dj-at button:hover { background: var(--raised); }
+.dj-at svg { display: block; width: 100%; height: 100%; fill: var(--text-3); }
+.dj-at .see { opacity: .16; }
+.dj-at button:hover svg { fill: var(--text); }
+.dj-at .on, .dj-at .on:hover { background: var(--lit); }
+.dj-at .on svg, .dj-at .on:hover svg { fill: var(--lit-ink); }
 .ww-room { fill: var(--raised); stroke: var(--line-strong); stroke-width: 0.08; }
 .ww-zone { fill: color-mix(in srgb, var(--zc) 16%, transparent); stroke: color-mix(in srgb, var(--zc) 70%, transparent); stroke-width: 0.05; }
 .ww-zt { fill: var(--text-2); text-anchor: middle; dominant-baseline: middle; }

@@ -654,6 +654,7 @@ function renderInspector(sel) {
     body.push(h("div.vi-title", o.name || kind), (o.name || kind) === kind ? null : h("div.vi-sub", kind),
       o.kind === "screen" || o.kind === "projector" ? screenContent(o, upd) : null,
       o.kind === "projector" ? projectorFields(o, upd) : null,
+      o.kind === "dj_booth" ? djWhere() : null,
       field("Name", name),
       three(amount("Wide", o.w, (v) => upd({ w: v }), { min: 0.05, tip: CURVED.has(o.kind) ? "Across its straight side" : "" }),
         amount("Deep", o.d, (v) => upd({ d: v }), { min: 0.05, tip: CURVED.has(o.kind) ? "How deep the counter or the seat is" : "" }),
@@ -849,6 +850,7 @@ async function insertPod(p) {
 /** A picked set: moved, turned, copied and taken away as one; each piece can
  *  still be picked by itself to change it. */
 function setBody(s, mates) {
+  const dj = mates.find((o) => o.kind === "dj_booth");
   const names = mates.map((o) => o.name || kindName(o.kind));
   const has = (k) => mates.some((o) => o.kind === k), kind = has("dj_booth") ? "dj" : has("rope") ? "vip" : has("couch") ? "couch" : has("bar") ? "bar" : "";
   const turn = (deg) => run("venue_set_move", { id: s.id, turn: deg });
@@ -856,6 +858,7 @@ function setBody(s, mates) {
   return [
     h("div.vi-title", kind ? SETS.find((x) => x[0] === kind)[1] : "A set of furniture"),
     h("div.vi-sub", `${mates.length} pieces, moved as one. Drag the arrows, or the ring to turn it.`),
+    dj ? djWhere() : null,
     h("div.row-btns",
       h("button.btn.small", { onclick: () => turn(-45) }, "Turn left"),
       h("button.btn.small", { onclick: () => turn(45) }, "Turn right"),
@@ -868,7 +871,47 @@ function setBody(s, mates) {
     h("div.row-btns",
       h("button.btn.small", { title: "Each piece on its own again", onclick: () => act("venue_set_apart") }, "Take apart"),
       h("button.btn.small.danger", { onclick: async () => { await act("venue_remove", { whole: true }); editor.select(null); } }, "Delete the set")),
-  ];
+  ].filter(Boolean);
+}
+
+// Where the DJ stands: a plan of the room with a place at every wall, in every
+// corner and in the middle.  The lights that point at the DJ go along.
+const DJ_AT = [["back-left", "Back left corner"], ["back", "Back wall"], ["back-right", "Back right corner"], ["left", "Left wall"], ["middle", "In the middle"], ["right", "Right wall"],
+  ["front-left", "Front left corner"], ["front", "Front wall, at the audience end"], ["front-right", "Front right corner"]];
+const DJ_TURN = { "back-left": -45, back: 0, "back-right": 45, left: -90, middle: 0, right: 90, "front-left": -135, front: 180, "front-right": 135 };
+function djSpot() {
+  const o = (venue().objects || []).find((x) => x.kind === "dj_booth"), R = stage.room;
+  if (!o || !R) return "";
+  const col = (o.x - R.x0) / (R.x1 - R.x0), row = (o.z - R.z0) / (R.z1 - R.z0), k = (f) => (f < 0.38 ? 0 : f > 0.62 ? 2 : 1);
+  const [name] = DJ_AT[k(row) * 3 + k(col)], off = Math.abs((((o.rot || 0) - DJ_TURN[name] + 540) % 360) - 180);
+  return off < 20 ? name : "";
+}
+export function djWhere(done) {
+  const now = djSpot();
+  return h("div.vi-field", h("span", "Where the DJ stands"),
+    h("div.dj-at", { role: "group", "aria-label": "Where the DJ stands" }, ...DJ_AT.map(([k, label]) => h("button" + (k === now ? ".on" : ""), {
+      type: "button", title: `${label}. The lights that point at the DJ go along`, "aria-label": label, "aria-pressed": String(k === now),
+      onclick: async () => { const r = await run("dj_place", { at: k }, { toast: true }); if (r.ok && done) done(); },
+    }, (() => {
+      // the booth with the DJ behind it, against its wall, and what the DJ looks at
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), g = document.createElementNS(NS, "g");
+      const [ud, lr] = [k.startsWith("back") ? -1 : k.startsWith("front") ? 1 : 0, k.endsWith("left") ? -1 : k.endsWith("right") ? 1 : 0], c = ud && lr ? 16 : 0;
+      svg.setAttribute("viewBox", "-42 -26 84 52"); svg.setAttribute("aria-hidden", "true");
+      g.setAttribute("transform", `translate(${lr * (c ? 42 - c : 29)} ${ud * (c ? 26 - c : 13)}) rotate(${DJ_TURN[k]})`);
+      for (const [cls, d] of [["see", "M-9 3L-20 24H20L9 3Z"], ["", "M-10 -2.5a1.500 1.500 0 0 1 1.500-1.500h17a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-17a1.500 1.500 0 0 1-1.500-1.500z M-2.800 -8a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0-5.600 0"]]) {
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d); if (cls) p.setAttribute("class", cls);
+        g.append(p);
+      }
+      svg.append(g);
+      return svg;
+    })()))),
+    h("p.muted.small", "Or drag it: near a wall it turns its back to it, in a corner it looks out of it. Hold Alt to put it down exactly as it is."));
+}
+/** What went along with a moved thing ("4 lights that pointed at the DJ..."), with a way back. */
+function followed(r) {
+  if (r && r.ok && r.followed) toast(r.followed[0].toUpperCase() + r.followed.slice(1), "ok", 7000, { label: "Undo", run: () => run("undo") });
+  return r;
 }
 
 /** Copies in a row: how many, how far apart, which way (`axis` to start
@@ -1215,7 +1258,9 @@ export function openWhichWay() {
     draw();
   });
   // a side of the plan: the DJ at the middle of that wall, facing the room
+  const booth = (v.objects || []).some((o) => o.kind === "dj_booth");
   const side = async (k) => {
+    if (booth) { await run("dj_place", { at: { top: "back", bottom: "front" }[k] || k }, { toast: true }); draw(); return; }
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const b = { top: [cx, z0 + D * 0.08], bottom: [cx, z1 - D * 0.08], left: [x0 + W * 0.08, cz], right: [x1 - W * 0.08, cz] }[k];
     await run("venue_orient", { booth: b, front: "centre" }, { toast: true });
@@ -1227,9 +1272,10 @@ export function openWhichWay() {
   const close = sheet({
     title: "Which way round is the room?",
     body: h("div.ww",
-      h("p.small", "Where is the DJ? Left, right, front and back go by it everywhere: the 3D, the Position tab, matching the real room."),
+      h("p.small", booth ? "Where is the DJ? The booth goes there in the 3D and on every map, and the lights that point at the DJ go along. Left, right, front and back go by it everywhere." : "Where is the DJ? Left, right, front and back go by it everywhere: the 3D, the Position tab, matching the real room."),
       h("div.ww-map", ...[["top", "The DJ is at this end"], ["left", "The DJ is on this side"], ["right", "The DJ is on this side"], ["bottom", "The DJ is at this end"]].map(([k, l]) =>
-        h(`button.ww-side.${k}`, { type: "button", title: `The DJ is at the ${k} of the plan`, onclick: () => side(k) }, l)), svg),
+        h(`button.ww-side.${k}`, { type: "button", title: `The DJ is at the ${k} of the plan`, onclick: () => side(k) }, l)), svg,
+        ...(booth ? ["back-left", "back-right", "front-left", "front-right"] : []).map((k) => h(`button.ww-side.${k}`, { type: "button", title: `The DJ is in the ${k.replace("-", " ")} corner`, "aria-label": `${k.replace("-", " ")} corner`, onclick: () => side(k) }))),
       h("div.ww-foot", modeRow, h("button.btn.small.ghost", { title: "From the DJ booth, a DJ zone or the stage, and the dance floor", onclick: async () => { await run("venue_orient", { clear: "all" }, { toast: true }); draw(); } }, "Work it out for me"))),
     foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
@@ -1329,8 +1375,8 @@ export function initVenuePanel(theStage) {
     selectedHeads: () => (state.snap && state.snap.selected) || [],
     moveLights: (moves, snap) => run("place_many", { moves, rig: snap ? snap.rig : null }, snap ? { toast: true } : {}),
     moveLight: (head, changes) => run("set_place", { head, ...changes }),
-    updateItem: (id, changes) => run("venue_update", { id, changes }).then((r) => { askTurned(r); return r; }),
-    moveSet: (id, by) => run("venue_set_move", { id, ...by }),
+    updateItem: (id, changes) => run("venue_update", { id, changes }).then((r) => { askTurned(r); return followed(r); }),
+    moveSet: (id, by) => run("venue_set_move", { id, ...by }).then(followed),
     updateStage: (changes) => run("venue_stage", changes),
     updateUnderlay: (changes) => run("venue_underlay", changes),
     onMeasure,

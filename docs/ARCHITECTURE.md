@@ -243,7 +243,10 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
   (offering and keeping them, worked out on a copy of the desk),
   `web/app/starters.js` (the window).
 * The room: `roomdialog.js` chooses or makes one, `finishes.js` is the wall
-  and floor pictures, `app/roomsets.py` the furniture placed in sets. The
+  and floor pictures, `app/roomsets.py` the furniture placed in sets.
+  Where the DJ stands is `app/djplace.py` (`web/js/djway.js` on screen), and
+  what follows a moved booth, bar or couch (zones, saved aims) is
+  `app/engine_follow.py`. The
   pictures in `web/img/rooms` are photographs of the real 3D, taken by
   `tools/roompics.mjs`: run it again after changing a room, a finish or a set.
   The numbers behind a beam (travel, motors, strobe) are in

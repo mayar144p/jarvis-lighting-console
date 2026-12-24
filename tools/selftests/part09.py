@@ -3831,7 +3831,7 @@ def test_shape_in_zone() -> None:
         hung = h.get("stance") == "hang" if h.get("stance") else h.get("kind") == "truss"
         dx, dy, dz = (-lx, -ly, lz) if hung else (lx, ly, lz)
         d = fixture_kind.describe(h)
-        pivot = 0.372 if d.get("heads") else e._AIM_PIVOT.get(d["type"], 0.4)
+        pivot = d.get("pivot", 0.4)
         oy = h["y"] + (-pivot if hung else pivot)
         if dy >= -1e-6:
             return None
@@ -5735,7 +5735,7 @@ def test_truss_turn_aim() -> None:
                 y = math.radians(e._head_yaw(h))      # the 3D: holder.rotation.y = yaw
                 d = [d[0] * math.cos(y) + d[2] * math.sin(y), d[1], -d[0] * math.sin(y) + d[2] * math.cos(y)]
                 dsc = fixture_kind.describe(h)
-                piv = 0.372 if dsc.get("heads") else e._AIM_PIVOT.get(dsc["type"], 0.4)
+                piv = dsc.get("pivot", 0.4)
                 o = [h["x"], h["y"] + (-piv if hung else piv), h["z"]]
                 w = [target[i] - o[i] for i in range(3)]
                 along = sum(w[i] * d[i] for i in range(3))
@@ -8461,7 +8461,10 @@ def test_b5_room() -> None:
             now = e.snapshot()["venue_orient"]
             check("set by the operator: booth, middle, and the DJ facing the middle",
                   now["booth"][0] == 3 and now["booth"][2] == 12 and now["centre"] == [0.0, 6.0]
-                  and 190 < now["front"] < 220 and sorted(now["set"]) == ["booth", "centre", "front"], str(now))
+                  and 190 < now["front"] < 220 and now["set"] == ["centre"], str(now))
+            dj = next(o for o in e.venue["objects"] if o["kind"] == "dj_booth")
+            check("...the booth in the 3D is put there and turned with it, not only a mark on a map",
+                  (dj["x"], dj["z"]) == (3, 12) and abs((dj["rot"] + now["front"] + 180) % 360 - 180) < 0.2, str(dj))
             fwd, right = V.dj_frame(e.venue)
             check("...the DJ's right is to the right of the way they face", abs(fwd[0] * right[0] + fwd[1] * right[1]) < 1e-6
                   and fwd[0] * right[1] - fwd[1] * right[0] > 0, f"{fwd} {right}")
@@ -8469,7 +8472,8 @@ def test_b5_room() -> None:
             check("the lights know where the middle is (a Middle spot, unless the floor's centre is it)",
                   "middle" in spots or any(abs(s["x"]) < 0.3 and abs(s["z"] - 6) < 0.3 for s in spots.values()), str(list(spots)))
             e.act("undo")
-            check("...one Ctrl+Z", "booth" not in (e.venue.get("orient") or {}), str(e.venue.get("orient")))
+            dj = next(o for o in e.venue["objects"] if o["kind"] == "dj_booth")
+            check("...one Ctrl+Z", not e.venue.get("orient") and dj["z"] < 6 and not dj["rot"], str((e.venue.get("orient"), dj)))
             e.act("venue_orient", front=90)
             e.act("venue_orient", clear="all")
             check("...and back to worked out", e.venue.get("orient") == {}, str(e.venue.get("orient")))
@@ -8932,7 +8936,10 @@ def test_programmer_pages() -> None:
           "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
           "As a saved beam…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
     px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
-    check("the panel tools only with a panel or a pixel bar in the rig", '!selectedPanels().length ? null : row("Panels", panelNote(), [' in px, "")
+    check("the panel tools only with a panel or a pixel bar in the rig", '!ps.length ? null : row("Panels", panelNote(), [' in px, "")
+    pd = (ROOT / "web" / "app" / "pixdraw.js").read_text(encoding="utf-8")
+    check("patterns only on lights they suit: none on one light, no letters or rings on a row of them, a light with four heads is no panel",
+          "p.pixgrid.cols * p.pixgrid.rows >= 6" in pd and "all.length < 3 ? []" in pd and "filter(([v]) => has(v))" in px and "!fit.media" in px, "")
     check("Paint the rig, pictures, roaming and a light's own moves are tiles whose settings open beside them, with one Start",
           'fxSettings("paint", paintBlock' in px and 'fxSettings("media", mediaBlock' in px and 'fxSettings("roam", roamBlock' in mv and 'fxSettings("own", ownBlock' in mv
           and ej.count("fx-start") == 1 and "Select some lights first" in ej, "")
@@ -14154,7 +14161,8 @@ def test_stand_in_lights() -> None:
             for r in rows if r.get("seen") and r["seen"][0] < max(1, r["seen"][1] * 0.6)}
     check("from the front, every stand-in shows its lens (none buried in its own housing)", not dark, str(dark)[:300])
     check("a stand-in is the size of a light, not a wall", all(0.1 < r["size"] < 2.4 for rows in out.values() for r in rows if "size" in r), "")
-    pivots = {k: (round(out[k][0]["axis"], 3), v) for k, v in Engine._AIM_PIVOT.items() if k in out}
+    from app import fixture_kind
+    pivots = {k: (round(out[k][0]["axis"], 3), v) for k, v in fixture_kind._PIVOT.items() if k in out}
     check("the desk aims from where the 3D has the tilt axis", all(abs(a - v) < 0.012 for a, v in pivots.values()), str(pivots))
     check("fog, haze and effects have a nozzle to leave from",
           all(r.get("noz") for k in ("atmos", "confetti", "co2", "flame", "spark", "sfx") for r in out.get(k, [])), "")

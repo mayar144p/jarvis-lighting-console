@@ -8,10 +8,13 @@
 // redraws the room from the engine's truth.
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { ceilingAt, curveNearest } from "./venue.js";
+import { ceilingAt, curveNearest, outlineOf } from "./venue.js";
 import { fillet } from "./fillet.js";
+import { reach, toWall, turned } from "../djway.js";
 
 const SNAP_REACH = 0.6;
+// what has a back, and which way it looks unturned: along +z, or the other way
+const HAS_BACK = { dj_booth: 1, speaker: 1, sub: 1, couch: -1, armchair: -1, vip_booth: -1 };
 
 function nearestOnRig(rigs, p) {
   let best = null;
@@ -63,7 +66,9 @@ export class VenueEditor {
         setTimeout(() => { this.busy = false; }, 0);
       }
     });
-    tc.addEventListener("objectChange", () => { this._preview(); if (this.rotKnob.visible) this._placeRotKnob(); });
+    // (Alt: put it down exactly there, turned as it is)
+    addEventListener("pointermove", (e) => { this._free = e.altKey; }, true);
+    tc.addEventListener("objectChange", () => { this._toWall(); this._preview(); if (this.rotKnob.visible) this._placeRotKnob(); });
     tc.addEventListener("change", () => { stage.dirty = true; });
     this.tc = tc;
     this.helper = tc.getHelper();
@@ -612,6 +617,32 @@ export class VenueEditor {
         .map((i) => ({ inst: i, pos: i.holder.position.clone() }));
       s.inst = inst;
     }
+  }
+
+  /** The DJ, a couch, a speaker dragged near a wall turns its back to it, and
+   *  the DJ in a corner looks out of the corner; in the open it keeps the way
+   *  it was turned. */
+  _toWall() {
+    const s = this.sel;
+    if (!s || !s.start || s.type !== "object" || this.tc.mode !== "translate" || this.tc.axis === "Y") return;
+    if (s.wall === undefined) {
+      const set = s.set ? this.setOf(s.id) : [s.item], one = set.find((o) => o.kind === "dj_booth") || set.find((o) => HAS_BACK[o.kind]);
+      s.wall = !one || (set.length === 1 && (one.y || 0) > 1.5) ? null : { one, flip: HAS_BACK[one.kind] < 0 };
+      if (s.wall) {
+        const as = s.wall.flip ? { ...one, rot: (one.rot || 0) + 180 } : one, dj = one.kind === "dj_booth";
+        Object.assign(s.wall, { as, b: reach(set, as, dj && !set.some((o) => o.kind === "riser") ? 0.8 : 0), corners: dj,
+          pts: this.venue.room && this.venue.room.width ? outlineOf(this.venue) : null });
+      }
+    }
+    const w = s.wall;
+    if (!w || !w.pts) return;
+    const off = [w.as.x - s.start.x, w.as.z - s.start.z], p = this.proxy.position;
+    const to = this._free ? null : toWall(w.pts, w.b, p.x + off[0], p.z + off[1], { corners: w.corners });
+    this.proxy.rotation.y = s.startYaw;
+    if (!to) return;
+    const deg = to.rot - (w.as.rot || 0), [ox, oz] = turned(off[0], off[1], deg);
+    p.x = to.x - ox; p.z = to.z - oz;
+    this.proxy.rotation.y = s.startYaw - deg * Math.PI / 180;
   }
 
   _preview() {

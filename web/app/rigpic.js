@@ -22,6 +22,16 @@ export function familyOf(body) {
   return "par";
 }
 
+/** Where a light's beam comes from: a moving light turns above its foot (below
+ *  it, hung), and in a big room that half metre is metres on the floor. */
+export function lensOf(hd) {
+  const body = hd.body || {}, at = [+hd.x || 0, +hd.y || 0, +hd.z || 0];
+  if (!body.moving || !body.pivot) return at;
+  const o = turn(HANG_BASE[hangOf(hd)] || HANG_BASE.standing, [0, body.pivot, body.type === "scanner" ? 0.14 : 0]);
+  const yaw = (+hd.yaw || 0) * DEG, c = Math.cos(yaw), s = Math.sin(yaw);
+  return [at[0] + o[0] * c + o[2] * s, at[1] + o[1], at[2] - o[0] * s + o[2] * c];
+}
+
 /** Which way a light points (a unit vector in the room; +z is towards the
  *  audience): a moving light from its pan and tilt (0..1 of its travel, as
  *  the desk aims it: app/engine_zones.py _beam_ray), any other its own aim

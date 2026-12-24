@@ -452,7 +452,7 @@ def orientation(v: dict) -> dict:
     o = v.get("orient") or {}
     objs = v.get("objects") or []
     zones = v.get("zones") or []
-    booth = None
+    booth = stands = None
     if o.get("booth"):
         booth = [o["booth"][0], 1.7, o["booth"][1]]
     else:
@@ -462,6 +462,7 @@ def orientation(v: dict) -> dict:
         st = v.get("stage")
         if ob:
             booth = [ob["x"], float(ob.get("y") or 0) + 1.7, ob["z"]]
+            stands = ob if ob.get("kind") == "dj_booth" else None
         elif zn:
             cx, cz = zone_centroid(zn)
             booth = [cx, 1.7, cz]
@@ -483,6 +484,11 @@ def orientation(v: dict) -> dict:
     else:
         dx, dz = centre[0] - booth[0], centre[1] - booth[2]
         front = round(math.degrees(math.atan2(dx, dz)) % 360, 1) if math.hypot(dx, dz) > 0.3 else 0.0
+        if stands:                                 # a booth looks the way it is turned (not at a wall: an old one never turned)
+            from app import djplace
+            turned = djplace.booth_front(stands, centre)
+            if math.hypot(dx, dz) < 2 or abs((turned - front + 180) % 360 - 180) <= 100:
+                front = turned
     return {"booth": [round(c, 3) for c in booth], "centre": centre, "front": front,
             "set": sorted(o)}
 

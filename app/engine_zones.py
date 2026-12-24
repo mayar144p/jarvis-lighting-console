@@ -98,7 +98,7 @@ class ZoneMixin:
         (the programmer's logical values, as _aim_solve gives them)."""
         hang = venue_mod.hang_of(h)
         d = fixture_kind.describe(h)
-        pivot = 0.372 if d.get("heads") else self._AIM_PIVOT.get(d["type"], 0.4)
+        pivot = d.get("pivot", 0.4)
         ahead = 0.14 if d["type"] == "scanner" else 0.0
         yaw = math.radians(self._head_yaw(h))
         cy_, sy_ = math.cos(yaw), math.sin(yaw)

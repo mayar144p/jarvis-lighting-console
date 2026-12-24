@@ -192,6 +192,8 @@ function draw(svg, px = 1000, high = 700, whole = false) {
         g.append(s("circle", { cx: o.x, cy: o.z, r: o.w / 2, class: "pl-obj" }, title));
       } else {
         g.append(s("rect", { x: -o.w / 2, y: -o.d / 2, width: o.w, height: o.d, transform: t, class: "pl-obj" + (o.kind === "rope" ? " rope" : "") }, title));
+        // the DJ behind the booth and the way it looks
+        if (o.kind === "dj_booth") g.append(s("path", { d: `M-0.22,${-o.d / 2 - 0.36}a.22,.22 0 1 0 .44,0a.22,.22 0 1 0 -.44,0M-0.2,${o.d / 2 + 0.2}L0,${o.d / 2 + 0.4}L0.2,${o.d / 2 + 0.2}`, transform: t, class: "pl-way" }));
       }
     } else {
       const turned = Math.abs((o.rot || 0) % 180) > 45;

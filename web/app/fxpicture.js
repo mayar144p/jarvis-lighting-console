@@ -99,6 +99,14 @@ function paintShape(c, name, f) {
   }
 }
 
+/** Normal lights in a row, each beam in the colour `at(secs, n)(i)` gives it. */
+export function beamsPicture(at, on, cls) {
+  return drawnPicture((g, w, hh, t) => {
+    const n = Math.max(8, Math.round(w / 17)), f = at(t, n), step = w / n;
+    for (let i = 0; i < n; i++) { const c = f(i).map(Math.round); if (Math.max(...c) > 6) beam(g, step * (i + 0.5), step * 0.85, hh, `rgb(${c.join(" ")})`, 1); }
+  }, on, cls);
+}
+
 // a path you drew: its points (a curve through them, or straight), three dots on it
 function paintPath(c, sh, f) {
   const got = size(c), P = sh.points || [];

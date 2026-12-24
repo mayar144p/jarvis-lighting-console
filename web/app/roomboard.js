@@ -6,6 +6,7 @@ import { h, menu } from "./ui.js";
 import { icon } from "./icons.js";
 import { pointIn } from "./drafting.js";
 import { curveAt } from "./plot.js";
+import { crowdWay, djFront } from "/js/djway.js";
 import { along, areaOf, boxOf, crossing, curved, lengthOf, pushWall, resize, roundCorner, setLength, snap, tidy } from "./roomgeo.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -37,12 +38,14 @@ function piece(o) {
   }
   if (o.kind === "dj_booth") {
     const r = Math.min(w * 0.13, d * 0.3);
-    return [s("rect", { ...at, rx: 0.05, class: "rb-thing" }), ...[-0.3, 0.3].flatMap((f) => [s("circle", { cx: w * f, r, class: "rb-fine" }), s("circle", { cx: w * f, r: r * 0.15, class: "rb-dot" })]), s("rect", { x: -w * 0.1, y: -r, width: w * 0.2, height: r * 2, class: "rb-fine" })];
+    // the DJ behind it, and the front the room sees: which way it looks is plain
+    return [s("circle", { cy: -d / 2 - 0.36, r: 0.22, class: "rb-dj" }), s("path", { d: `M${-0.2},${d / 2 + 0.22}L0,${d / 2 + 0.42}L${0.2},${d / 2 + 0.22}`, class: "rb-way" }),
+      s("rect", { ...at, rx: 0.05, class: "rb-thing" }), s("line", { x1: -w / 2, x2: w / 2, y1: d / 2, y2: d / 2, class: "rb-front" }), ...[-0.3, 0.3].flatMap((f) => [s("circle", { cx: w * f, r, class: "rb-fine" }), s("circle", { cx: w * f, r: r * 0.15, class: "rb-dot" })]), s("rect", { x: -w * 0.1, y: -r, width: w * 0.2, height: r * 2, class: "rb-fine" })];
   }
   if (o.kind === "speaker" || o.kind === "sub") return [s("path", { d: `M${-w / 2},${d / 2}L${w / 2},${d / 2}L${w * 0.36},${-d / 2}L${-w * 0.36},${-d / 2}Z`, class: "rb-solid" })];
   if (o.kind === "couch" || o.kind === "armchair") {
     const b = Math.min(0.25, d * 0.3), arm = Math.min(0.2, w * 0.16), n = Math.max(1, Math.round((w - 2 * arm) / 0.75)), in1 = (w - 2 * arm) / n;
-    return [s("rect", { ...at, rx: 0.1, class: "rb-thing" }), s("path", { d: `M${-w / 2 + arm},${d / 2}V${-d / 2 + b}H${w / 2 - arm}V${d / 2}`, class: "rb-fine" }), ...Array.from({ length: n - 1 }, (_, i) => s("line", { x1: -w / 2 + arm + in1 * (i + 1), x2: -w / 2 + arm + in1 * (i + 1), y1: -d / 2 + b, y2: d / 2, class: "rb-fine" }))];
+    return [s("rect", { ...at, rx: 0.1, class: "rb-thing" }), s("path", { d: `M${-w / 2 + arm},${-d / 2}V${d / 2 - b}H${w / 2 - arm}V${-d / 2}`, class: "rb-fine" }), ...Array.from({ length: n - 1 }, (_, i) => s("line", { x1: -w / 2 + arm + in1 * (i + 1), x2: -w / 2 + arm + in1 * (i + 1), y1: d / 2 - b, y2: -d / 2, class: "rb-fine" }))];
   }
   if (o.kind === "bar") { const e = Math.min(0.22, w * 0.3, d * 0.3); return [s("rect", { ...at, class: "rb-thing" }), s("rect", { x: -w / 2 + e, y: -d / 2 + e, width: Math.max(0.02, w - 2 * e), height: Math.max(0.02, d - 2 * e), class: "rb-fine" })]; }
   if (o.kind === "door") return [s("rect", { ...at, class: "rb-gap" }), s("path", { d: `M${-w / 2},0 V${-w / 2} A${w / 2},${w / 2} 0 0 1 0,0 M${w / 2},0 V${-w / 2} A${w / 2},${w / 2} 0 0 0 0,0`, class: "rb-fine" })];
@@ -179,8 +182,13 @@ export function roomBoard({ onChange = () => {}, onDrop = null } = {}) {
     pts.forEach((p, i) => { if (cornerOk(i) || !closed) kids.push(s("circle", { cx: p[0], cy: p[1], r: (picked && picked.corner === i ? 6.5 : 4.5) * q, class: "rb-corner" + (picked && picked.corner === i ? " on" : ""), "data-corner": i })); });
     // which end is which
     if (closed && n > 2) {
-      const o = boxOf(pts), mid = (o.x0 + o.x1) / 2;
-      kids.push(s("text", { x: mid, y: o.z0 - 37 * q, "font-size": 12 * q, class: "rb-end" }, "STAGE / DJ END"), s("text", { x: mid, y: o.z1 + 45 * q, "font-size": 12 * q, class: "rb-end" }, "AUDIENCE END"));
+      // (by where the DJ really is, as the 3D writes it on the floor)
+      const o = boxOf(pts), u = crowdWay(djFront(things));
+      const end = (way, text) => {
+        const x = way[0] ? (way[0] < 0 ? o.x0 - 58 * q : o.x1 + 58 * q) : (o.x0 + o.x1) / 2, y = way[1] ? (way[1] < 0 ? o.z0 - 37 * q : o.z1 + 45 * q) : (o.z0 + o.z1) / 2;
+        kids.push(s("text", { x, y, "font-size": 12 * q, class: "rb-end", ...(way[0] ? { transform: `rotate(${way[0] < 0 ? -90 : 90} ${x} ${y})` } : {}) }, text));
+      };
+      end([-u[0], -u[1]], "STAGE / DJ END"); end(u, "AUDIENCE END");
     }
     if (scaling) kids.push(s("line", { x1: scaling.a[0], y1: scaling.a[1], x2: scaling.b[0], y2: scaling.b[1], class: "rb-measure" }), ...["a", "b"].map((e) => s("g", { transform: `translate(${scaling[e]})`, class: "rb-grab", "data-end": e }, s("circle", { r: 13 * q }), s("path", { d: `M${-6 * q},0H${6 * q}M0,${-6 * q}V${6 * q}` }))));
     svg.replaceChildren(...kids);

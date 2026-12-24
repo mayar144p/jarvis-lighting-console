@@ -34,6 +34,7 @@ from app.merge import FX_OUTPUT_ROLES
 
 POLL_S = 0.5
 TIMEOUT_S = 1.5
+_FILE = threading.Lock()         # running.json: put in place, or taken away
 
 
 def _host_ok(host: str) -> str:
@@ -88,7 +89,9 @@ class StandbyMixin:
         path = self._running_file()
         try:
             path.with_name("running.tmp").write_text(json.dumps({"at": time.time(), **json.loads(text)}), encoding="utf-8")
-            path.with_name("running.tmp").replace(path)
+            with _FILE:                                   # (closed meanwhile: it must not be put back)
+                if self._running_on:
+                    path.with_name("running.tmp").replace(path)
         except OSError:
             self._running_was = None
 
@@ -105,10 +108,11 @@ class StandbyMixin:
             self._running_on = self.autosave_path is not None
 
     def _running_drop(self) -> None:
-        self._running_on = False
-        path = self._running_file()
-        if path is not None:
-            path.unlink(missing_ok=True)
+        with _FILE:
+            self._running_on = False
+            path = self._running_file()
+            if path is not None:
+                path.unlink(missing_ok=True)
 
     def carry_on(self, play: bool = True) -> bool:
         """Haze stopped by itself and is running again: what played, plays

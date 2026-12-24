@@ -7,7 +7,7 @@ import { wirePic } from "./winparts.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
 import { h, modal, toast, promptBox, confirmBox } from "./ui.js";
-import { drawnPicture } from "./fxpicture.js";
+import { beamsPicture, drawnPicture } from "./fxpicture.js";
 import { speedRow } from "./fxrows.js";
 import { isGif, readGif, thinFrames } from "./gif.js";
 
@@ -24,12 +24,28 @@ const mx = { colours: ["#ff0040", "#000000"], direction: "right", size: "0.3", s
 
 /** The selected lights' panels, in the order they were selected (every
  * panel in the rig when nothing is selected): [{head_no, name, cols, rows}]. */
-export function selectedPanels() {
+function picked() {
   const patch = (state.snap && state.snap.patch) || [];
   const sel = (state.snap && state.snap.selected) || [];
   const byNo = new Map(patch.map((p) => [p.head_no, p]));
-  const pick = sel.length ? sel.map((n) => byNo.get(n)).filter(Boolean) : patch;
-  return pick.filter((p) => p.pixgrid)
+  return sel.length ? sel.map((n) => byNo.get(n)).filter(Boolean) : patch;
+}
+// a light with a few cells or heads (a Wave 360, a blinder) is a light, not a panel
+const isPixels = (p) => p.pixgrid && p.pixgrid.cols * p.pixgrid.rows >= 6;
+/** What painting makes sense on the selected lights (all of them when none is):
+ *  one light has nothing to paint across; a row of lights shows colours that
+ *  run along it, not rings or letters; those need a panel (or bars, or very
+ *  many lights, that make one).  {only: the patterns, media, lights: normal ones} */
+export function suits() {
+  const all = picked().filter((p) => (p.map || []).some((r) => /^(red|green|blue|cyan|magenta|hue)$/.test(r)) || isPixels(p));
+  const px = all.filter(isPixels), lights = all.length - px.length;
+  const tall = px.reduce((n, p) => n + p.pixgrid.rows, 0), grid = tall >= 4 || all.length >= 16;
+  const only = new Set(!px.length && all.length < 3 ? [] : ["gradient", "stripes", "wipe", "plasma", "waves", "sparkle",
+    ...(px.length ? ["chase"] : []), ...(grid ? ["balls", "circles", "checker"] : []), ...(tall >= 5 ? ["text"] : [])]);
+  return { only, media: px.length > 0 || lights >= 8, kept: px.length > 0 || lights >= 3, lights: !px.length };
+}
+export function selectedPanels() {
+  return picked().filter(isPixels)
     .map((p) => ({ head_no: p.head_no, name: p.name || `Light ${p.head_no}`, ...p.pixgrid }));
 }
 
@@ -54,6 +70,7 @@ export function through(cols, f) {
 }
 /** Lights in rows, each the colour `at(u, v, i)` gives it: a tile's picture. */
 export function cellsPicture(at, on, cls) {
+  if (suits().lights) return beamsPicture((t, n) => { const f = at(t, n, 1); return (i) => f((i + 0.5) / n, 0.5, i, i, 0); }, on, cls);
   return drawnPicture((g, w, hh, t) => {
     const s = hh / Math.round(hh / 9), nx = Math.floor(w / s), ny = Math.round(hh / s), x0 = (w - nx * s) / 2;
     const f = at(t, nx, ny);

@@ -381,6 +381,7 @@ from tools.selftests.part10 import (  # noqa: E402
     test_cards,
     test_rehang,
     test_rooms_and_sets,
+    test_dj_anywhere,
     test_starter_looks,
     test_point_at,
 )
@@ -577,6 +578,7 @@ def _standalone_suites():
     ("Cue cards and the selection", test_cards),
     ("Lights that go with the room", test_rehang),
     ("Rooms by picture, walls and sets", test_rooms_and_sets),
+    ("The DJ in a corner or anywhere", test_dj_anywhere),
     ("Starter looks", test_starter_looks),
     ("Point at", test_point_at),
     ("The offline AI's engine, fetched when the app has none", test_ai_engine_fetch),

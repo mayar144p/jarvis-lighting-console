@@ -36,7 +36,7 @@ class SelectMixin:
         for n in members:
             self._head(n)
         n = max((g["n"] for g in self.groups), default=0) + 1
-        label = str(name).strip() or f"Group {n}"
+        label = str(name or "").strip()[:60] or f"Group {n}"
         self.groups.append({"n": n, "name": label, "heads": members})
         return {"n": n, "name": label, "heads": members,
                 "summary": f"group {label}: {len(members)} heads"}

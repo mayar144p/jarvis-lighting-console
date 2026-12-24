@@ -364,6 +364,12 @@ def head_class(head: dict) -> str:
                      int(head.get("channels") or len(roles))).get("class", "light")
 
 
+# How far above its foot a moving light turns, in metres (measured off the 3D
+# models): aims, zones and the pictures of the room all go by it.
+_PIVOT = {"moving_spot": 0.465, "moving_hybrid": 0.502, "moving_beam": 0.378,
+          "moving_wash": 0.402, "moving_bar": 0.372, "scanner": 0.095}
+
+
 def describe(head: dict) -> dict:
     """The physical description of one patched head (cached per type)."""
     roles = tuple(str(r) for r in (head.get("map") or []))
@@ -379,6 +385,8 @@ def describe(head: dict) -> dict:
         out["heads"] = tilts
         if roles.count("pan") > 1:
             out["pans"] = roles.count("pan")
+    if out.get("moving"):
+        out["pivot"] = 0.372 if out.get("heads") else _PIVOT.get(out["type"], 0.4)
     return out
 
 

@@ -115,9 +115,10 @@ class MoveMixin:
             zs = [p[1] for p in floor["points"]]
             cx, cz = venue_mod.zone_centroid(floor)
             inset_x, inset_z = (max(xs) - min(xs)) * 0.3, (max(zs) - min(zs)) * 0.3
-            # "front" is the side nearest the stage (else the lower z)
+            # "front" is the side nearest the stage or the DJ (else the lower z)
             front_z, back_z = min(zs) + inset_z, max(zs) - inset_z
-            if stage and venue_mod.zone_centroid(stage)[1] > cz:
+            dj = next((o for o in v.get("objects") or [] if o.get("kind") == "dj_booth"), None)
+            if (venue_mod.zone_centroid(stage)[1] if stage else float(dj["z"]) if dj else cz) > cz + 0.5:
                 front_z, back_z = back_z, front_z
             add("floor", "Dance floor", cx, cz)
             add("front", "Front", cx, front_z)
@@ -125,14 +126,16 @@ class MoveMixin:
             add("left", "Left", min(xs) + inset_x, cz)
             add("right", "Right", max(xs) - inset_x, cz)
         labels = {"dj": "DJ", "stage": "Stage", "bar": "Bar", "vip": "VIP", "foh": "FOH"}
+        # (the booth itself, not a zone drawn for it: it may have been moved)
+        for o in v.get("objects") or []:
+            if o.get("kind") == "dj_booth" and not any(s["key"] == "dj" for s in spots):
+                add("dj", "DJ", o.get("x", 0), o.get("z", 0), float(o.get("y") or 0) + 1.2)
         for z in zones:
             k = z.get("kind")
             if k in labels and z.get("points") and not any(s["key"] == k for s in spots):
                 cx, cz = venue_mod.zone_centroid(z)
                 add(k, labels[k], cx, cz, 1.2 if k in ("dj", "stage") else 0.0)
         for o in v.get("objects") or []:
-            if o.get("kind") == "dj_booth" and not any(s["key"] == "dj" for s in spots):
-                add("dj", "DJ", o.get("x", 0), o.get("z", 0), 1.2)
             if o.get("kind") == "mark" and o.get("name") and not any(
                     s["label"].lower() == str(o["name"]).lower() for s in spots):
                 add("mark:" + str(o["name"]), str(o["name"]), o.get("x", 0), o.get("z", 0), 1.2)

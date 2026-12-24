@@ -58,6 +58,7 @@ from app.engine_cues import CueMixin
 from app.engine_fxlayer import FxLayerMixin
 from app.engine_looks import LooksMixin
 from app.engine_peek import PeekMixin
+from app.engine_follow import FollowMixin
 from app.engine_rehang import RehangMixin
 from app.engine_starters import StartersMixin
 from app.engine_match import MatchMixin
@@ -118,7 +119,7 @@ _UNDO_WORDS = {
     "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", "import_show": "Bring in a show",
     "backup_restore": "Restore from backup", "restore_version": "An earlier version", "save_show": "Save the show", "show_new": "New show", "show_template": "A ready-made show",
     "set_limits": "Limits", "clear_limits": "Clear the limits", "mirror_pan": "Mirror the pan", "park": "Park", "unpark": "Unpark",
-    "keep_facing": "Keep facing", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "venue_zones": "Change the zones", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
+    "keep_facing": "Keep facing", "dj_place": "Move the DJ", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "venue_zones": "Change the zones", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
     "align": "Line up", "distribute": "Space evenly", "mirror": "Mirror", "select_step": "Selection",
     "run_fx_named": "Start an effect", "run_gradient": "Start a colour effect", "run_matrix": "Start an effect", "run_media": "Play a video on the lights",
     "run_shape": "Start a movement", "chase_colours": "Start a colour chase", "roam": "Start a movement", "move_range": "How far it moves",
@@ -160,7 +161,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, SeveralMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, MatchMixin, StartersMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, SeveralMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, FollowMixin, MatchMixin, StartersMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,

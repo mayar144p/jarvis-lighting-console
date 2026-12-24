@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLEAN = [
-    "aichats", "aiexamples", "aipreview", "aiprompt", "aiwindows", "artnet", "autopilot", "beamlook", "config", "djrequests", "dmxin", "doctor", "engine_support",
+    "aichats", "aiexamples", "aipreview", "aiprompt", "aiwindows", "artnet", "autopilot", "beamlook", "config", "djplace", "djrequests", "dmxin", "doctor", "engine_support",
     "fixture_kind", "fx", "gdtfshare", "link", "llm", "motion", "netif", "osc", "pdftext", "procs", "profiles", "rdm",
     "roomsense", "sacn", "searchmatch", "showpack", "showreview", "showtemplates", "streamdeck", "tempo", "webguard", "websearch",
 ]

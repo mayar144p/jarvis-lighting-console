@@ -18,6 +18,7 @@ import { buildVenue, hitDistance, cutaway, releaseScreens, mediaUrlFor, curveSam
 import { skyNode, skyLight, pictureLight } from "./sky.js";
 import { Projectors } from "./projectors.js";
 import { VRWalk } from "./vr.js";
+import { crowdWay, djFront } from "../djway.js";
 import { ndiOffer, ndiOut, ndiSender, ndiSendFrame, ndiOnOut } from "../ndi.js";
 
 /** The room's four sides written on the floor (Arrange, Zones): the DJ /
@@ -29,7 +30,7 @@ import { ndiOffer, ndiOut, ndiSender, ndiSendFrame, ndiOnOut } from "../ndi.js";
  *  its shape (an L-shaped room's labels stay in the room). */
 function sideLabels(R, orient, outline) {
   const g = new THREE.Group();
-  const label = (text, w, x, z, turn) => {
+  const label = (text, w, x, z, turn, y = 0) => {
     const c = document.createElement("canvas");
     c.width = 1024; c.height = 128;
     const ctx = c.getContext("2d");
@@ -41,9 +42,10 @@ function sideLabels(R, orient, outline) {
     tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
     m.rotation.x = -Math.PI / 2;
-    m.rotation.z = turn;
-    m.position.set(x, 0.03, z);
+    m.rotation.z = m.userData.turn = turn;
+    m.position.set(x, y + 0.03, z);
     m.renderOrder = 3;
+    m.userData.wireSkip = true;                        // (words on the plan too, not the outline of their sheet)
     g.add(m);
   };
   const W = Math.max(2, R.x1 - R.x0), D = Math.max(2, R.z1 - R.z0);
@@ -68,9 +70,11 @@ function sideLabels(R, orient, outline) {
     }
     if (Math.abs(a) > 1e-6) { cx = sx / (3 * a); cz = sz / (3 * a); }
   }
-  // the way the DJ faces (towards the crowd): 0 = +z, as the desk counts it
-  const f = ((o.front ?? 0) * Math.PI) / 180;
-  const d = [Math.sin(f), Math.cos(f)];
+  // the way the DJ faces (0 = +z, as the desk counts it), and the end of the
+  // room the crowd is at: the names stand square to the walls, as on the maps,
+  // also when the DJ looks out of a corner
+  const face = ((o.front ?? 0) * Math.PI) / 180, look = [Math.sin(face), Math.cos(face)];
+  const d = crowdWay(o.front), f = Math.atan2(d[0], d[1]);
   // from the middle, how far to the wall along u (the outline, else the box)
   const reach = (u) => {
     let best = Infinity;
@@ -92,7 +96,7 @@ function sideLabels(R, orient, outline) {
   if (o.booth && inside(o.booth[0], o.booth[2])) {
     // just in front of the DJ, not on the booth
     const k = Math.min(2.5, Math.hypot(cx - o.booth[0], cz - o.booth[2]) * 0.45);
-    label("▲ DJ / STAGE END", s, o.booth[0] + d[0] * k, o.booth[2] + d[1] * k, f);
+    label("▲ DJ", s, o.booth[0] + look[0] * k, o.booth[2] + look[1] * k, face, Math.max(0, o.booth[1] - 1.7));
   } else at([-d[0], -d[1]], s, "▲ DJ / STAGE END", 0);
   at([d[0], d[1]], s, "AUDIENCE END", 0);
   at([-d[1], d[0]], s * 0.9, "LEFT", Math.PI / 2);
@@ -991,6 +995,9 @@ export class Stage {
     this._perspective();
     if (name === "dj") return this.viewStage();
     const R = this.room;
+    // "front" is where the audience is: the DJ at another wall turns every view with it
+    const u = crowdWay(djFront(this.built && this.built.venue));
+    if (u[1] !== 1 && name !== "top") return this._viewFrom(name, u, instant);
     const front = this.stageFront;
     const t = new THREE.Vector3(0, Math.min(2.4, R.h * 0.4), Math.max(R.z0 + 1, front * 0.55));
     const house = front + Math.max(6, (R.z1 - front) * 0.72);
@@ -1007,6 +1014,19 @@ export class Stage {
     this._flyTo(new THREE.Vector3(...(at || [0, 4, house])), t, instant);
   }
 
+  /** The same views in a room whose audience end is another wall (`u`: the way there). */
+  _viewFrom(name, u, instant) {
+    const R = this.room, cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2, a = [u[1], -u[0]];     // a: to the right, looking at the DJ
+    const L = u[0] ? R.x1 - R.x0 : R.z1 - R.z0, W = u[0] ? R.z1 - R.z0 : R.x1 - R.x0;
+    const at = (side, along, y) => new THREE.Vector3(cx + a[0] * side + u[0] * along, y, cz + a[1] * side + u[1] * along);
+    const pos = {
+      front: at(0, L / 2 + Math.max(3, L * 0.18), Math.max(3.2, R.h * 0.8)), back: at(0, -L / 2 - 5, Math.min(R.h * 0.7, 5)),
+      left: at(-W / 2 - 5, 0, Math.min(R.h, 5)), right: at(W / 2 + 5, 0, Math.min(R.h, 5)),
+      house: at(0, L / 2 - 1, Math.min(R.h - 0.5, 3.4)), overview: at(W * 0.85, L * 0.85, R.h + Math.max(W, L) * 0.45),
+    }[name] || at(0, L / 2, 4);
+    this._flyTo(pos, name === "overview" ? at(0, 0, 0) : at(0, -L * 0.2, Math.min(2.4, R.h * 0.4)), instant);
+  }
+
   /** Eye level on the dance floor (or the middle of the audience). */
   viewCrowd() {
     this._perspective();
@@ -1018,7 +1038,9 @@ export class Stage {
       x = zone.points.reduce((a, q) => a + q[0], 0) / zone.points.length;
       z = zone.points.reduce((a, q) => a + q[1], 0) / zone.points.length;
     }
-    this._flyTo(new THREE.Vector3(x, 1.65, z), new THREE.Vector3(x * 0.5, 2.6, Math.max(0.5, this.stageFront * 0.5)), false);
+    const dj = this.djView && this.djView.booth;                // (looking at the DJ, wherever they are)
+    const far = dj && Math.hypot(dj[0] - x, dj[2] - z) > 1.5;
+    this._flyTo(new THREE.Vector3(x, 1.65, z), far ? new THREE.Vector3(dj[0], 2.6, dj[2]) : new THREE.Vector3(x * 0.5, 2.6, Math.max(0.5, this.stageFront * 0.5)), false);
   }
 
   /** From the DJ booth (where the operator set it, else the DJ mark or the
@@ -1112,7 +1134,7 @@ export class Stage {
   /** The floor's side labels for where the DJ is (the desk's venue_orient). */
   setSides(orient) {
     if (!this.room || !this.venueGroup) return;
-    const sig = JSON.stringify([orient && orient.centre, orient && orient.front, this._outline, this.room.x0, this.room.x1, this.room.z0, this.room.z1]);
+    const sig = JSON.stringify([orient && orient.booth, orient && orient.centre, orient && orient.front, this._outline, this.room.x0, this.room.x1, this.room.z0, this.room.z1]);
     if (sig === this._sidesSig && this.sideLabels) return;
     this._sidesSig = sig;
     if (this.sideLabels) {
@@ -1122,6 +1144,7 @@ export class Stage {
     this.sideLabels = sideLabels(this.room, orient, this._outline);
     this.sideLabels.visible = !!this.editing || !!this.options.zones;
     this.venueGroup.add(this.sideLabels);
+    this._sidesUp();
     this.dirty = true;
   }
 
@@ -1150,12 +1173,18 @@ export class Stage {
     this.controls.maxPolarAngle = kind === "per" ? Math.PI * 0.495 : Math.PI;
     if (kind !== "per") this.fitRoom(true);
     this._setWire(kind !== "per");                 // every flat view is a line drawing
+    this._sidesUp();
     this._applyMouse();
     this.controls.update();
     this.camMoved = true;
     this.dirty = true;
     if (this.opts.onProjection) this.opts.onProjection(kind);
     return kind;
+  }
+
+  /** On the plan the names of the sides are never upside down. */
+  _sidesUp() {
+    for (const m of (this.sideLabels || { children: [] }).children) m.rotation.z = m.userData.turn + (this.proj === "top" && Math.cos(m.userData.turn) < -0.01 ? Math.PI : 0);
   }
 
   /** Back to the perspective view (the named views, walking, a light's

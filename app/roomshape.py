@@ -20,6 +20,7 @@ import copy
 import math
 import re
 
+from app import djplace, roomsets
 from app import venue as venue_mod
 
 SHAPES = {
@@ -33,6 +34,7 @@ SHAPES = {
 }
 CORNERS = ("front-left", "front-right", "back-left", "back-right")
 SIDES = ("back", "front", "left", "right", "centre")
+DJ_SIDES = (*SIDES, *CORNERS)                     # (the DJ can stand in a corner)
 BACK = -1.0
 
 # (width, depth, height) when the words don't say
@@ -221,6 +223,11 @@ def clean_spec(raw: dict | None) -> dict:
         v = str(v or default).lower()
         return v if v in SIDES else default
 
+    def dj_side(v):
+        v = str(v or "back").lower()
+        return {"left-back": "back-left", "right-back": "back-right", "left-front": "front-left", "right-front": "front-right",
+                "corner": "back-left"}.get(v, v if v in DJ_SIDES else "back")
+
     def part(key, fields):
         v = raw.get(key)
         if v is None or v is False:
@@ -230,7 +237,7 @@ def clean_spec(raw: dict | None) -> dict:
 
     spec["stage"] = part("stage", {"width": lambda x: _f(x, 0, 0, 40), "depth": lambda x: _f(x, 0, 0, 20),
                                    "height": lambda x: _f(x, 0.8, 0, 3)})
-    spec["dj"] = part("dj", {"side": lambda x: side(x, "back"), "riser": lambda x: _f(x, 0, 0, 2.5)})
+    spec["dj"] = part("dj", {"side": dj_side, "riser": lambda x: _f(x, 0, 0, 2.5)})
     spec["bar"] = part("bar", {"side": lambda x: side(x, "front"), "length": lambda x: _f(x, 0, 0, 40)})
     spec["balcony"] = part("balcony", {"side": lambda x: side(x, "front")})
     spec["dancefloor"] = raw.get("dancefloor", kind not in ("theatre",)) is not False
@@ -304,6 +311,22 @@ def _wall(pts, side, W, D):
     return (sp[0], zm, 90.0) if side == "left" else (sp[1], zm, -90.0)
 
 
+def _in_front(area, line):
+    """The part of an area on the far side of a line: (x, z) on it and the way it looks."""
+    if not area or line is None:
+        return area
+    x, z, fx, fz = line
+    out = []
+    for p, q in zip(area, area[1:] + area[:1]):
+        a, b = (p[0] - x) * fx + (p[1] - z) * fz, (q[0] - x) * fx + (q[1] - z) * fz
+        if a >= 0:
+            out.append(p)
+        if (a >= 0) != (b >= 0):
+            t = a / (a - b)
+            out.append([round(p[0] + (q[0] - p[0]) * t, 3), round(p[1] + (q[1] - p[1]) * t, 3)])
+    return out if len(out) >= 3 else area
+
+
 def _tables(v, area, spec):
     """Round tables over the seating floor, clear of the walls."""
     xs, zs = [p[0] for p in area], [p[1] for p in area]
@@ -354,14 +377,20 @@ def _layout(v, spec, pts):
 
     # the DJ: a booth (on a riser when asked), speakers either side
     dj = spec["dj"]
+    before_dj = None                                 # (the dance floor starts in front of the DJ, wherever they stand)
     if dj is not None:
         side = dj["side"] if dj["side"] != "centre" else "back"
         riser = dj["riser"]
         on_stage = st is not None and side == "back"
         base_y = (v["stage"]["height"] if on_stage else riser)
-        x, z, rot = _wall(pts, side, W, D)
-        off = 1.4 if not on_stage else min(1.4, (v["stage"]["depth"]) * 0.45)
-        if side == "back":
+        corner = side in CORNERS
+        x, z, _r = _wall(pts, "back" if corner else side, W, D)
+        rot = {"back": 0.0, "front": 180.0, "left": -90.0, "right": 90.0}.get(side, 0.0)      # (looking into the room)
+        off = 1.5 if not on_stage else min(1.4, (v["stage"]["depth"]) * 0.45)
+        bw, bd = 3.0, 1.0
+        if corner:
+            x, z, rot = djplace.stand(v, (-bw / 2 - 1.45, -1.4, bw / 2 + 1.45, 0.6), side)
+        elif side == "back":
             z = (v["stage"]["z"] + off) if on_stage else z0 + off
         elif side == "front":
             z = z1 - off
@@ -369,23 +398,24 @@ def _layout(v, spec, pts):
             x += off
         else:
             x -= off
-        bw, bd = (3.0, 1.0) if side in ("back", "front") else (1.0, 3.0)
+        # one set, moved and turned as one (on a stage the speakers are the stage's)
+        tag = {} if on_stage else {"group": "set1"}
+
+        def put(kind, name, px, pz, w, d, h, y=0.0):
+            qx, qz = roomsets.turned(px, pz, rot)
+            _add(v, kind, "objects", {"name": name, "x": round(x + qx, 3), "z": round(z + qz, 3), "w": w, "d": d, "h": h, "y": y, "rot": rot, **tag})
         if riser and not on_stage:
-            _add(v, "riser", "objects", {"name": "DJ riser", "x": x, "z": z, "w": bw + 1.4, "d": bd + 1.6,
-                                         "h": riser})
-        _add(v, "dj_booth", "objects", {"name": "DJ booth", "x": x, "z": z, "w": bw, "d": bd, "h": 1.05, "y": base_y})
-        _add(v, "mark", "objects", {"name": "DJ", "x": x + (0 if side in ("back", "front") else (-0.6 if side == "left" else 0.6)),
-                                    "z": z + (-0.6 if side == "back" else 0.6 if side == "front" else 0),
-                                    "w": 0.5, "d": 0.5, "h": 0.02, "y": base_y})
+            put("riser", "DJ riser", 0, 0, bw + 1.4, bd + 1.6, riser)
+        put("dj_booth", "DJ booth", 0, 0, bw, bd, 1.05, base_y)
+        put("mark", "DJ", 0, -0.6 if not on_stage or side == "back" else 0.6, 0.5, 0.5, 0.02, base_y)
         for s in (-1, 1):
-            if side in ("back", "front"):
-                _add(v, "speaker", "objects", {"name": "Speaker " + ("L" if s < 0 else "R"), "x": x + s * (bw / 2 + 1.0),
-                                               "z": z, "w": 0.9, "d": 0.8, "h": 1.9})
-            else:
-                _add(v, "speaker", "objects", {"name": "Speaker " + ("L" if s < 0 else "R"), "x": x,
-                                               "z": z + s * (bd / 2 + 1.0), "w": 0.8, "d": 0.9, "h": 1.9})
-        _add(v, "dj", "zones", {"name": "DJ", "points": venue_mod._rect(x - bw / 2 - 0.4, z - bd / 2 - 0.6,
-                                                                      x + bw / 2 + 0.4, z + bd / 2 + 0.6)})
+            put("speaker", "Speaker " + ("L" if s < 0 else "R"), s * (bw / 2 + 1.0), 0, 0.9, 0.8, 1.9)
+        zw, zd = bw / 2 + 0.4, bd / 2 + 0.6
+        _add(v, "dj", "zones", {"name": "DJ", "points": [[round(x + a, 3), round(z + b, 3)] for a, b in
+                                                       (roomsets.turned(px, pz, rot) for px, pz in ((-zw, -zd), (zw, -zd), (zw, zd), (-zw, zd)))]})
+        if side not in ("back", "front"):
+            f = djplace.facing(rot)
+            before_dj = (x + f[0] * 1.7, z + f[1] * 1.7, *f)
         if side == "back":
             used_back = max(used_back, z + bd / 2 + 0.6)
 
@@ -426,7 +456,7 @@ def _layout(v, spec, pts):
                     _tables(v, area, spec)
                 fz1 = fz0 + (fz1 - fz0) * 0.35
         if spec["dancefloor"] and fz1 - fz0 > 1.2:
-            area = _floor(pts, -W / 2 + 1.0, fz0, W / 2 - 1.0, fz1)
+            area = _in_front(_floor(pts, -W / 2 + 1.0, fz0, W / 2 - 1.0, fz1), before_dj)
             if area:
                 _add(v, "dancefloor", "zones", {"name": "Dance floor", "points": area, "density": 0.7})
 
@@ -550,6 +580,19 @@ def _side_near(text: str, start: int, end: int) -> str | None:
     return None
 
 
+def _dj_corner(text: str, start: int, end: int) -> str | None:
+    """The corner said about the DJ ("DJ in the back left corner"), else None."""
+    for chunk in _clause(text, start, end):
+        if re.search(r"\bcorner\b", chunk):
+            return (("front" if re.search(r"\b(front|entrance|audience)\b", chunk) else "back")
+                    + ("-right" if re.search(r"\bright\b", chunk) else "-left"))
+    return None
+
+
+def _dj_where(side: str) -> str:
+    return f"in the {side.replace('-', ' ')} corner" if "-" in side else "in the middle" if side == "centre" else f"at the {side}"
+
+
 def parse(text: str) -> dict:
     """{"spec": ..., "understood": [what it read], "unsure": [what it guessed]}"""
     t = " " + " ".join(str(text or "").lower().replace("×", " x ").replace(",", " , ").split()) + " "
@@ -637,7 +680,7 @@ def parse(text: str) -> dict:
     # the DJ
     m = re.search(r"\b(dj booth|dj box|dj table|decks|dj)\b", t)
     if m and not re.search(r"\bno dj\b", t):
-        dj: dict = {"side": _side_near(t, m.start(), m.end()) or "back"}
+        dj: dict = {"side": _dj_corner(t, m.start(), m.end()) or _side_near(t, m.start(), m.end()) or "back"}
         mr = re.search(r"(\d+(?:\.\d+)?)\s*(cm|m|ft|feet|mm)\s*(?:high\s*)?(?:riser|platform|podium)", t) \
             or re.search(r"(?:riser|platform|podium)[^,.]*?(\d+(?:\.\d+)?)\s*(cm|m|ft|feet|mm)", t)
         if mr:
@@ -646,7 +689,7 @@ def parse(text: str) -> dict:
             dj["riser"] = 0.4
             unsure.append("the riser height (0.4 m)")
         raw["dj"] = dj
-        got.append(f"DJ booth at the {dj['side']}" + (f" on a {dj['riser'] * 100:g} cm riser" if dj.get("riser") else ""))
+        got.append(f"DJ booth {_dj_where(dj['side'])}" + (f" on a {dj['riser'] * 100:g} cm riser" if dj.get("riser") else ""))
 
     # the bar (the counter, not "a small bar" as the kind of place)
     for m in re.finditer(r"\bbars?\b", t):
@@ -724,7 +767,7 @@ SPEC_SCHEMA = {
         "height": {"type": "number", "description": "ceiling height, metres"},
         "corner": {"type": "string", "description": "L: the missing corner (front-left, front-right, back-left, back-right); T / U / wedge: 'front' or 'back'"},
         "stage": {"type": "object", "properties": {"width": {"type": "number"}, "depth": {"type": "number"}, "height": {"type": "number"}}},
-        "dj": {"type": "object", "properties": {"side": {"type": "string", "enum": list(SIDES)}, "riser": {"type": "number", "description": "metres"}}},
+        "dj": {"type": "object", "properties": {"side": {"type": "string", "enum": list(DJ_SIDES)}, "riser": {"type": "number", "description": "metres"}}},
         "bar": {"type": "object", "properties": {"side": {"type": "string", "enum": list(SIDES)}, "length": {"type": "number"}}},
         "balcony": {"type": "object", "properties": {"side": {"type": "string", "enum": list(SIDES)}}},
         "dancefloor": {"type": "boolean"},
@@ -756,7 +799,7 @@ def explain(spec: dict) -> list[str]:
     if s["stage"] is not None:
         out.append("a stage")
     if s["dj"] is not None:
-        out.append(f"DJ booth at the {s['dj']['side']}" + (f" on a {s['dj']['riser'] * 100:g} cm riser" if s["dj"]["riser"] else ""))
+        out.append(f"DJ booth {_dj_where(s['dj']['side'])}" + (f" on a {s['dj']['riser'] * 100:g} cm riser" if s["dj"]["riser"] else ""))
     if s["bar"] is not None:
         out.append(f"bar at the {s['bar']['side']}")
     if s["pillars"]:

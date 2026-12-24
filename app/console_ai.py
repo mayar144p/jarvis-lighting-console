@@ -104,6 +104,7 @@ PARAMS: dict[str, tuple[str, ...]] = {
     "chase_colours": ("colours", "rig", "beats", "section", "name", "heads"),
     "attach_heads": ("heads", "head", "rig", "spacing", "stance"),
     "venue_template": ("name", "width", "depth", "height"),
+    "dj_place": ("at", "turn"),
     "venue_crowd": ("style", "density", "show"),
     "quick_defaults": ("page", "count", "focus", "free"),
     "timeline_play": ("at",),
@@ -475,6 +476,20 @@ _FIXTURE_WORDS = [
 ]
 
 
+def _dj_to(low: str) -> str | None:
+    """Where the DJ is to be put ("move the DJ to the back left corner"), else None."""
+    m = re.search(r"\b(?:move|put|place|stand|shift)\s+(?:the\s+|our\s+)?dj(?:'?s)?(?:\s+(?:booth|desk))?\s+"
+                  r"(?:(?:over\s+)?(?:in|into|to|at|on|against|by)\s+)?(?:the\s+)?([a-z -]+)", low)
+    if not m:
+        return None
+    say = m.group(1)
+    end = "front" if re.search(r"\b(front|entrance|door|audience|bottom)\b", say) else "back" if re.search(r"\b(back|rear|top|far)\b", say) else ""
+    side = "left" if re.search(r"\bleft\b", say) else "right" if re.search(r"\bright\b", say) else ""
+    if "corner" in say or (end and side):
+        return f"{end or 'back'}-{side or 'left'}"
+    return end or side or ("middle" if re.search(r"\b(middle|centre|center)\b", say) else None)
+
+
 def _fallback(text: str) -> dict:
     """Deterministic keyword compiler - no model, no network, no surprises."""
     low = " " + text.lower().strip() + " "
@@ -486,6 +501,12 @@ def _fallback(text: str) -> dict:
             steps.append({"target": target, "action": action,
                           "attributes": attributes or {}, "fx": fx or {},
                           "timing": timing or {}})
+
+    at = _dj_to(low)
+    if at:
+        add("auto", "dj_place", {"at": at})
+        return {"reply": "The DJ goes " + ("in the middle" if at == "middle" else f"to the {at.replace('-', ' ')} " + ("corner" if "-" in at else "wall"))
+                + "; the lights that point at the DJ follow.", "steps": steps}
 
     # --- target chosen from the words, "auto" = selection else all -------
     target = "auto"
@@ -843,6 +864,8 @@ def _label(row: dict) -> str:
         return f"playback {at.get('playback')} {at.get('level')}%"
     if action == "stop_fx":
         return "stop fx"
+    if action == "dj_place":
+        return f"the DJ to the {str(at.get('at')).replace('-', ' ')}"
     if action == "chase_colours":
         where = f" in the {at['section']}" if at.get("section") else ""
         return f"{' / '.join(map(str, at.get('colours') or []))} chase{where}"

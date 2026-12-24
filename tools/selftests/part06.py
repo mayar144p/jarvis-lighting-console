@@ -324,7 +324,7 @@ def test_quick_buttons() -> None:
                     d = [-d[0], -d[1], d[2]]
                 from app import fixture_kind as _fk
                 dsc = _fk.describe(h)
-                piv = 0.372 if dsc.get("heads") else e._AIM_PIVOT.get(dsc["type"], 0.4)
+                piv = dsc.get("pivot", 0.4)
                 o = [h["x"], h["y"] + (-piv if hung else piv), h["z"]]      # the model's tilt axis
                 v = [(1.0, 0.5, 9.0)[i] - o[i] for i in range(3)]
                 along = sum(v[i] * d[i] for i in range(3))

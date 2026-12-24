@@ -19,7 +19,7 @@ import { fxSettings, fxTile, openFx, renderRunning, runningFx } from "./effects.
 import { drawnPicture } from "./fxpicture.js";
 import { speedRow } from "./fxrows.js";
 import { icon } from "./icons.js";
-import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, editDrawing, openLayout, selectedPanels, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
+import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, editDrawing, openLayout, selectedPanels, suits, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
 
 const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 
@@ -372,7 +372,10 @@ export function renderPix(force = false) {
     if (m.desk && p) stopVideo(m.id);
     else if (!m.desk && !p && m.in_use && m.clip && !/missing/.test(m.desk_why || "")) startVideo(m.id, clipUrl(m.clip));
   }
-  const k = JSON.stringify([media(), [...players.keys()], panelKey()]);
+  // only what suits the lights in hand (and whatever plays here already, to stop it)
+  const fit = suits(), ps = selectedPanels(), bars = ps.every((p) => p.rows < 2);
+  const has = (v) => fit.only.has(v) || !!runningFx(`paint:${v}`);
+  const k = JSON.stringify([media(), [...players.keys()], panelKey(), fit.lights, fit.media, fit.kept, ["gradient", ...PATTERNS.map(([v]) => v)].filter(has)]);
   if (!force && k === key) return;
   key = k;
   const file = h("input", { type: "file", accept: "image/*,video/*", hidden: true,
@@ -381,20 +384,20 @@ export function renderPix(force = false) {
   const paint = (key, label, pic, title = "") => fxTile(key, label, { pic, title, on: () => !!runningFx(key), tap: () => openFx(key) });
   const make = (label, title, onclick, sign = "+") => h("button.fx-card.fx-new", { type: "button", title, onclick }, h("span", sign), h("b", label));
   box.replaceChildren(...[
-    row("Paint the rig", "", [paint("paint:gradient", "Gradient", gradientPicture, "Two or more colours across the room"),
-      ...PATTERNS.map(([v, l]) => paint(`paint:${v}`, l, (on) => patternPicture(v, on)))]),
-    row("Pictures and video", "", [...media().map((m) => paint(`media:${m.id}`, m.name, () => mediaPicture(m))),
-      make("Picture or video…", "A picture or a video over the lights, kept with the show (the desk plays a video by itself)", () => file.click()),
-      hasExtra("video") && make("NDI source…", ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..." : "NDI works in the Haze desktop app", addNdi)], ".wide"),
-    !selectedPanels().length ? null : row("Panels", panelNote(), [
-      make("Draw on the panels…", "Draw a picture (or a few frames) on the LED panels, pixel by pixel", () => openDraw(), "✎"),
-      make("PNG onto the panels…", "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play", () => openDraw(null, { pickPicture: true })),
+    ![...PATTERNS, ["gradient"]].some(([v]) => has(v)) ? null : row("Paint the rig", "", [has("gradient") && paint("paint:gradient", "Gradient", gradientPicture, "Two or more colours across the room"),
+      ...PATTERNS.filter(([v]) => has(v)).map(([v, l]) => paint(`paint:${v}`, l, (on) => patternPicture(v, on)))]),
+    !fit.media && !(fit.kept && media().length) && !media().some((m) => runningFx(`media:${m.id}`)) ? null : row("Pictures and video", "", [...media().map((m) => paint(`media:${m.id}`, m.name, () => mediaPicture(m))),
+      fit.media && make("Picture or video…", "A picture or a video over the lights, kept with the show (the desk plays a video by itself)", () => file.click()),
+      fit.media && hasExtra("video") && make("NDI source…", ndiHere ? "Live video from the network: OBS, Resolume, vMix, a camera..." : "NDI works in the Haze desktop app", addNdi)], ".wide"),
+    !ps.length ? null : row("Panels", panelNote(), [
+      !bars && make("Draw on the panels…", "Draw a picture (or a few frames) on the LED panels, pixel by pixel", () => openDraw(), "✎"),
+      !bars && make("PNG onto the panels…", "A PNG (or any picture) on the selected panels, shrunk cleanly to their pixels, to touch up and play", () => openDraw(null, { pickPicture: true })),
       make("Video onto the panels…", "Play a video file across the wall the selected panels make (or on each panel), filling it", () => videoIn.click(), icon("play")),
-      make("Make a wall…", "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all", makeWall, icon("all")),
+      ps.length > 1 && make("Make a wall…", "Hang the selected panels side by side as one screen: a picture or pattern then runs across them all", makeWall, icon("all")),
       make("Panel layout…", "How the selected panel's pixels are wired: across × down, row by row or snaking", openLayout, icon("cable"))], ".wide"),
     file, videoIn].filter(Boolean));
   renderRunning();
 }
 
-fxSettings("paint", paintBlock, (key) => [panelKey(), selectedPanels().length, key]);
+fxSettings("paint", paintBlock, (key) => [panelKey(), suits().lights, key]);
 fxSettings("media", mediaBlock, () => [media(), [...players.keys()], panelKey()]);

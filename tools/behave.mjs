@@ -635,7 +635,64 @@ console.log("Programming straight from the 3D");
   await act("clear_programmer"); await act("clear_selection"); await sleep(500);
   check("nothing selected: no rings, no card", (await rings()).length === 0 && !(await p3.locator("#light-card").isVisible()), "");
 }
+
+// -- The DJ dragged into a corner; the lights that point at the DJ follow ------
+console.log("The DJ in a corner, and the lights that point at the DJ");
+{
+  const st = async () => (await snap()), booth = async () => (await st()).venue.objects.find((o) => o.kind === "dj_booth");
+  if (!(await booth())) await act("venue_set", { kind: "dj" });
+  const mv = (await st()).patch.filter((x) => (x.map || []).includes("pan") && (x.map || []).includes("tilt")).slice(0, 2).map((x) => x.head_no);
+  const was = await booth();
+  await act("select_heads", { heads: mv }); await act("aim_at", { x: was.x, y: (was.y || 0) + 1.2, z: was.z }); await act("clear_selection");
+  const before = JSON.stringify((await st()).programmer.values);
+  await p3.click("#arrange-btn", { timeout: 20000 }); await sleep(500); await p3.click("[data-cam=top]", { timeout: 20000 }); await sleep(1000);
+  const scr = (x, z) => p3.evaluate(([x, z]) => { const s = window.hazeStage, v = s.camera.position.clone().set(x, 0, z).project(s.camera), r = s.renderer.domElement.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; }, [x, z]);
+  const R = await p3.evaluate(() => { const r = window.hazeStage.room; return [r.x0, r.x1, r.z0, r.z1]; });
+  const a = await scr(was.x, was.z), c = await scr(R[1] - 1, R[3] - 1);
+  await p3.mouse.click(a[0], a[1]); await sleep(700);
+  check("the DJ booth clicked: a small plan with nine places, the one it is at lit", (await p3.locator(".dj-at button").count()) === 9 && (await p3.locator(".dj-at .on").count()) <= 1, "");
+  await p3.mouse.move(a[0], a[1]); await p3.mouse.down(); await p3.mouse.move((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, { steps: 5 }); await p3.mouse.move(c[0], c[1], { steps: 6 }); await sleep(200); await p3.mouse.up(); await sleep(1200);
+  const now3 = await booth();
+  check("dragged into the front right corner: it looks out of the corner, all of it in the room", Math.abs(now3.rot - 135) < 1 && now3.x > was.x + 1 && now3.x < R[1] - 0.5 && now3.z < R[3] - 0.5, JSON.stringify(now3));
+  check("...the maps and the 3D say the same way", Math.abs((((await st()).venue_orient.front + now3.rot + 540) % 360) - 180) < 0.5, JSON.stringify((await st()).venue_orient));
+  check("...the lights that pointed at the DJ are turned to the new place, and it says so", JSON.stringify((await st()).programmer.values) !== before && /point there again/.test(await p3.locator("#toasts").innerText()), "");
+  await act("undo"); await sleep(400);
+  check("...one Undo: the DJ and the lights as they were", JSON.stringify(await booth()) === JSON.stringify(was) && JSON.stringify((await st()).programmer.values) === before, "");
+  await p3.locator('.dj-at [aria-label="Left wall"]').click(); await sleep(700);
+  check("a place tapped on the small plan: the DJ stands there", (await booth()).rot === -90, JSON.stringify(await booth()));
+  await act("undo");
+
+  // the Position tab's picture: a big room, closer, a press while closer
+  console.log("Position: the picture of the room in a big room, and closer");
+  await act("venue_room", { width: 40, depth: 60, height: 12 }); await act("select_heads", { heads: mv });
+  await p3.setViewportSize({ width: 1440, height: 900 }); await p3.goto(BASE); await sleep(1500);
+  await p3.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p3.click('#prog-tabs [data-tab="position"]');
+  await p3.locator(".ar-note").waitFor({ state: "hidden", timeout: 30000 }); await sleep(800);
+  const pic = await p3.locator(".ar-pic").boundingBox(), spot = async (u, v) => { await p3.mouse.click(pic.x + pic.width * u, pic.y + pic.height * v); await sleep(900); return (await p3.evaluate(() => import("/app/aimroom.js").then((m) => m.whereOnPicture()))); };
+  const near = (r, u, v) => r.length === mv.length && r.every((q) => Math.hypot((q[0] - u) * pic.width, (q[1] - v) * pic.height) < 12);
+  const one = await spot(0.55, 0.7);
+  check("pressed: the lights land under the pointer", near(one, 0.55, 0.7), JSON.stringify(one));
+  await p3.mouse.move(pic.x + pic.width * 0.5, pic.y + pic.height * 0.6); for (let i = 0; i < 4; i++) { await p3.mouse.wheel(0, -120); await sleep(60); }
+  const two = await spot(0.4, 0.6);
+  check("closer by the wheel, pressed again: still under the pointer", near(two, 0.4, 0.6), JSON.stringify(two));
+  await p3.click('[aria-label="The whole rig again"]'); await act("undo"); await act("undo"); await act("undo");
+  await act("clear_programmer"); await act("clear_selection");
+}
 await b3.close();
+
+// -- Patterns only on lights they suit ------------------------------------------
+console.log("Effects: patterns only on lights they suit");
+{
+  await closeModals(); await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program")));
+  const col = (await snap()).patch.filter((x) => (x.map || []).includes("red") && !(x.pixgrid && x.pixgrid.cols * x.pixgrid.rows >= 6)).map((x) => x.head_no);
+  const tiles = () => p.evaluate(() => [...document.querySelectorAll("#pix-pane .fx-card b")].map((x) => x.textContent));
+  await act("select_heads", { heads: col.slice(0, 1) }); await p.click('#prog-tabs [data-tab="fx"]'); await sleep(700);
+  check("one normal light: no patterns, pictures or panel tools", (await tiles()).length === 0, (await tiles()).join());
+  await act("select_heads", { heads: col.slice(0, 4) }); await sleep(700);
+  const t = await tiles();
+  check("a few normal lights: the ones that run along them, no letters, rings or panel tools", t.includes("Gradient") && t.includes("Waves") && !t.some((x) => /Scrolling|Rings|panel|wall/i.test(x)), t.join());
+  await act("clear_selection");
+}
 
 // -- What most desks never have, only once it is there -------------------------
 console.log("Hue, NDI and timecode: only once they are there");

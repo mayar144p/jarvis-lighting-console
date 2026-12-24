@@ -1,15 +1,15 @@
 // One beam of light in a picture of the room (web/js/stage/roomphoto.js): on
 // the Position tab where the lights point now, in "Draw a path" where they
 // would go.
-import { aimOf } from "./rigpic.js";
+import { aimOf, lensOf } from "./rigpic.js";
 import { DEG, lerp } from "../js/stage/lightmath.js";
 
-const RAYS = 20;
+const RAYS = 28;
 export const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
 /** Where a light lands in the picture's room: {p: the light, d: its way, at}. */
 export const landing = (photo, hd, look) => {
-  const p = [+hd.x || 0, +hd.y || 0, +hd.z || 0], d = look.to ? toward(p, look.to) : aimOf(hd, look.pan, look.tilt, look.span, photo.room);
+  const p = lensOf(hd), d = look.to ? toward(p, look.to) : aimOf(hd, look.pan, look.tilt, look.span, photo.room);
   return { p, d, ...photo.land(p, d) };
 };
 const toward = (p, to) => { const d = to.map((v, i) => v - p[i]), l = Math.hypot(...d) || 1; return d.map((v) => v / l); };
@@ -29,26 +29,48 @@ export function beam(photo, ctx, px, hd, look, k) {
   for (let i = 0; i < RAYS; i++) {
     const t = (i / RAYS) * Math.PI * 2, c = Math.cos(t) * s, q = Math.sin(t) * s;
     const hit = photo.land(p, norm([d[0] + u[0] * c + v[0] * q, d[1] + u[1] * c + v[1] * q, d[2] + u[2] * c + v[2] * q]));
-    edge.push(px(hit.at));
+    edge.push(px(hit.cut ? [hit.at[0], 0, hit.at[2]] : hit.at));   // (not up a wall you look through: it ends at its foot)
   }
   const mid = px(at);
   if (a[2] <= 0.1 || mid[2] <= 0.1 || edge.some((e) => e[2] <= 0.1)) return;
   const c = look.rgb, A = Math.pow(look.a, 0.75) * k, narrow = Math.max(0.5, Math.min(1.5, 0.22 / Math.max(0.05, half)));
-  // the haze it goes through: its outline seen from here
-  const g = ctx.createLinearGradient(a[0], a[1], mid[0], mid[1]);
-  g.addColorStop(0, rgba(c, 0.5 * A * narrow)); g.addColorStop(0.3, rgba(c, 0.24 * A * narrow)); g.addColorStop(1, rgba(c, 0.05 * A * narrow));
-  ctx.fillStyle = g;
-  for (const f of [1, 0.62]) {
-    const hull = outline([[a[0], a[1]], ...edge.map((e) => [mid[0] + (e[0] - mid[0]) * f, mid[1] + (e[1] - mid[1]) * f])]);
-    ctx.beginPath(); hull.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
+  // The haze it goes through: its outline seen from here.  It thins out by the
+  // metre, as a real beam does - so a long throw through a big room doesn't
+  // come at you as a white wedge.
+  const far = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) || 0.1, sx = mid[0] - a[0], sy = mid[1] - a[1], len = sx * sx + sy * sy;
+  if (len > 4) {
+    const g = ctx.createLinearGradient(a[0], a[1], mid[0], mid[1]);
+    let last = 0;
+    for (const f of [0, 0.03, 0.08, 0.16, 0.3, 0.5, 0.75, 1]) {
+      const m = far * f, q = px([p[0] + d[0] * m, p[1] + d[1] * m, p[2] + d[2] * m]);
+      const t = f === 1 ? 1 : Math.max(last, Math.min(1, ((q[0] - a[0]) * sx + (q[1] - a[1]) * sy) / len));
+      last = t;
+      g.addColorStop(t, rgba(c, (0.46 * A * narrow) / (1 + Math.pow(m / 3, 1.35))));
+    }
+    ctx.fillStyle = g;
+    for (const f of [1, 0.55]) {
+      const hull = outline([[a[0], a[1]], ...edge.map((e) => [mid[0] + (e[0] - mid[0]) * f, mid[1] + (e[1] - mid[1]) * f])]);
+      ctx.beginPath(); hull.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
+    }
   }
-  // its pool where it lands
-  const R = Math.max(4, ...edge.map((e) => Math.hypot(e[0] - mid[0], e[1] - mid[1])));
-  const gr = ctx.createRadialGradient(mid[0], mid[1], 0, mid[0], mid[1], R);
-  const B = A * Math.max(0.3, Math.min(1, Math.sqrt(45 / R)));                   // the wider it is spread, the thinner
-  gr.addColorStop(0, rgba(c, 0.6 * B)); gr.addColorStop(0.6, rgba(c, 0.36 * B)); gr.addColorStop(1, rgba(c, 0.1 * B));
-  ctx.fillStyle = gr;
-  ctx.beginPath(); edge.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
+  // Its pool where it lands: as bright as the light has metres to spread over,
+  // soft to its edge, and the edge itself, so that you see how big it is.
+  const B = A * Math.max(0.14, Math.min(0.62, 0.62 * Math.pow(1.3 / Math.max(0.1, far * s), 0.8)));
+  const n = edge.length, mx = edge.reduce((v, e) => v + e[0], 0) / n, my = edge.reduce((v, e) => v + e[1], 0) / n;
+  let xx = 0, yy = 0, xy = 0;
+  for (const e of edge) { xx += (e[0] - mx) ** 2; yy += (e[1] - my) ** 2; xy += (e[0] - mx) * (e[1] - my); }
+  const turn = Math.atan2(2 * xy, xx - yy) / 2, root = Math.hypot((xx - yy) / 2, xy), big = Math.sqrt((2 * ((xx + yy) / 2 + root)) / n), small = Math.sqrt(Math.max(0, (2 * ((xx + yy) / 2 - root)) / n));
+  const path = () => { ctx.beginPath(); edge.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); };
+  if (big > 0.5) {
+    ctx.save();
+    path(); ctx.clip();
+    ctx.translate(mx, my); ctx.rotate(turn); ctx.scale(1, Math.max(0.04, small / big));
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, big * 1.05);
+    gr.addColorStop(0, rgba(c, B)); gr.addColorStop(0.55, rgba(c, 0.62 * B)); gr.addColorStop(1, rgba(c, 0.16 * B));
+    ctx.fillStyle = gr; ctx.fillRect(-big * 3, -big * 60, big * 6, big * 120);
+    ctx.restore();
+    if (big > 9) { path(); ctx.lineWidth = 1; ctx.strokeStyle = rgba(c, 0.4 * A); ctx.stroke(); }
+  }
   const gl = ctx.createRadialGradient(a[0], a[1], 0, a[0], a[1], 9);
   gl.addColorStop(0, rgba(c.map((x) => x + (255 - x) * 0.7), 0.9 * A)); gl.addColorStop(1, rgba(c, 0));
   ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(a[0], a[1], 9, 0, 7); ctx.fill();

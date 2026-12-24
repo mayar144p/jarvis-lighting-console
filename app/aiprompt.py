@@ -406,7 +406,9 @@ Rules:
 * Only real heads, groups, zones and effects from the rig.
 * Placing lights: place_lights ("middle of the front truss", "both ends", "6 m high").
   The room: add_to_room (a truss, a pole, a zone, a mark), venue_update / venue_rig to
-  change one; groups, cues, playbacks, buttons, timeline, palettes: `do` with
+  change one; the DJ moves with dj_place {{at: "back" | "front" | "left" | "right" |
+  "back-left" | "back-right" | "front-left" | "front-right" | "middle"}} (or {{turn: degrees}}):
+  the booth faces the room, and the lights that point at the DJ follow by themselves; groups, cues, playbacks, buttons, timeline, palettes: `do` with
   their actions (make, edit, rename, move).
 * THE OPERATOR CONFIRMS: going live, ARM, firing confetti / CO2 / flame / sparks /
   fog / lasers, saving or opening a show, a song or a venue, restoring a backup, replacing

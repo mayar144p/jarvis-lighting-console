@@ -12,7 +12,7 @@ import { deskMenuItems } from "./wincontrols.js";
 // how an undo step reads in the top bar (the action's name otherwise)
 const UNDO_NAMES = {
   quick_from_programmer: "make button", quick_set: "button edit", run_fx: "effect", set_position: "position",
-  set_colour: "colour", set_intensity: "level", attach_heads: "put on rig", venue_update: "venue edit",
+  set_colour: "colour", set_intensity: "level", attach_heads: "put on rig", venue_update: "venue edit", dj_place: "move the DJ",
   venue_add: "venue add", aim_at: "aim", aim_spot: "aim", record_cue: "record cue", clear_programmer: "clear",
 };
 

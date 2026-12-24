@@ -1137,6 +1137,25 @@ Each kind has its colour here, on the plan and in the 3D; keep-outs are red. The
 programmer keeps what you set: only what goes to the lights is held. **Effects →
 Roam** makes lights wander inside the zones you picked.
 
+### Move the DJ
+
+*Where:* Room → Arrange the room (or **Arrange** in the 3D view)
+
+The DJ can stand at any wall, in any corner or in the middle of the floor.
+
+1. Click the DJ booth and pick the place on the small plan, **Where the DJ
+   stands**. The booth turns its back to that wall, or looks out of that
+   corner, and keeps clear of the stage, speakers and bar.
+2. Or drag the booth: near a wall it turns by itself. Hold **Alt** to put it
+   down exactly as it is.
+3. Everything goes by the new place: its riser, speakers and zone come along,
+   and so do the maps, the names on the 3D floor and *front* and *back*.
+   **The lights that point at the DJ point there again**, in your saved
+   positions, looks and cues too. The same goes for the bar and a VIP couch.
+
+One Undo takes all of it back. You can also tell the copilot: *"move the DJ
+to the back left corner"*.
+
 ### Point the lights at a spot
 
 1. Select moving lights and open **Program → Position**. **In the room** is
@@ -1146,7 +1165,9 @@ Roam** makes lights wander inside the zones you picked.
 3. Every selected light has a **ring** where it lands. Drag a ring and they
    all move along, keeping their shape (hold **Shift** to bring them all to
    the one spot). The arrows in the corner (or the arrow keys) move them a
-   little.
+   little. In a big room come closer with **+** or the mouse wheel; the right
+   button (or two fingers) moves the picture, and the key with the four
+   corners shows the whole rig again.
 4. **Audience**, **DJ** and **Above** are where you see the room from. The
    ⋯ beside them turns the picture from above, and sets where the DJ stands,
    the way the DJ faces and the middle of the room.
@@ -1256,6 +1277,13 @@ An LED panel (a 5 x 5 matrix, a 6 x 6 tile) is a grid of pixels here, not a
 line: its pixels sit in rows, as you see them from the front. A pixel bar
 stays a line.
 
+* **What is offered fits the lights you picked.** One normal light has nothing
+  to paint across, so none of this shows. A row of lights gets the gradient
+  and the patterns that run along it. Rings, balls, checkerboard and
+  scrolling text come with a panel, a few pixel bars or very many lights, and
+  the panel tools only with pixel bars or panels.
+  Pictures and video are added with panels or eight lights and more; one that
+  is already in the show plays over three lights or more.
 * **Pattern.** Pick one: stripes, wipe, plasma, waves, sparkle, bouncing
   balls, rings, checkerboard, a chase pixel by pixel, or **scrolling text**
   (type the words). Up to 4 colours: the second is the background (black is

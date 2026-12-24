@@ -389,6 +389,110 @@ def test_rooms_and_sets() -> None:
         check("a set there is none of is refused", e.act("venue_set", kind="pool")["ok"] is False, "")
 
 
+def test_dj_anywhere() -> None:
+    """The DJ at a wall, in a corner, turned any way: all of the booth inside the room, facing it, and
+    the maps, the zone, the spots and the lights that point at the DJ go along."""
+    import math
+    from app import djplace as D, engine as eng, fixtures, roomshape
+    print("The DJ in a corner or anywhere else; the lights know where")
+    with tempfile.TemporaryDirectory() as td:
+        db = Path(td) / "r.db"
+        fixtures.seed_generics(db)
+        e = eng.Engine(db_path=db, dry_run=True, show_dir=Path(td) / "s")
+        try:
+            def dj():
+                return D.booth(e.venue)
+
+            def off(n):                                # how far the beam of light n passes from the DJ
+                h = next(x for x in e.patch if x["head_no"] == n)
+                row = e.programmer.get(n) or {}
+                return miss(h, row)
+
+            def miss(h, row):
+                p0, p1, t0, t1 = e._aim_span(h)
+                dom = [max(1, eng.attr_domain(h, k)) for k in ("pan", "tilt")]
+                (x, y, z), (dx, dy, dz) = e._beam_ray(h, p0 + row["pan"] / dom[0] * (p1 - p0), t0 + row["tilt"] / dom[1] * (t1 - t0))
+                b = dj()
+                k = ((b["x"] - x) * dx + (b["z"] - z) * dz) / max(1e-6, dx * dx + dz * dz)
+                return math.hypot(x + dx * k - b["x"], z + dz * k - b["z"])
+            for name in ("club", "festival", "warehouse", "bar"):
+                e.act("venue_template", name=name)
+                if not dj():
+                    e.act("venue_set", kind="dj")
+                pts, b = D.outline(e.venue), D.booth(e.venue)
+                bad = []
+                for at in D.PLACES:
+                    r = e.act("dj_place", at=at)
+                    b = dj()
+                    way = D.facing(b["rot"])
+                    room = V_mid(e.venue)
+                    toward = (room[0] - b["x"]) * way[0] + (room[1] - b["z"]) * way[1]
+                    whole = D._inside(pts, b["x"], b["z"], b["rot"], D.box(D.unit(e.venue, b), b))
+                    solid = [q for q in D.in_the_way(e.venue, {o["id"] for o in D.unit(e.venue, b)})]
+                    clear = all(D._apart(D._corners(b["x"], b["z"], b["rot"], D.box(D.unit(e.venue, b), b)), q) for q in solid)
+                    same = abs((r["orient"]["front"] + b["rot"] + 180) % 360 - 180) < 0.2
+                    if not (r["ok"] and same and (at == "middle" or toward > 0) and (at == "middle" or (clear and whole) or name == "festival")):
+                        bad.append((at, b["x"], b["z"], b["rot"], toward > 0, whole, clear, same))
+                check(f"{name}: at every wall and corner the booth is whole in the room, clear of the stage, speakers and bar, and looks into it; every map says the same", not bad, str(bad))
+            e.act("venue_template", name="club")
+            e.act("add_heads", query="Moving Head", qty=4)
+            heads = [h["head_no"] for h in e.patch if "pan" in h["map"]]
+            for i, n in enumerate(heads):
+                e.act("set_place", head=n, x=-3 + 2 * i, y=4.5, z=7)
+            e.act("select_heads", heads=heads)
+            r = e.act("move_to", spot="dj") if "move_to" in eng.ACTIONS else {}
+            b = dj()
+            r = e.act("aim_at", x=b["x"], y=b.get("y", 0) + 1.2, z=b["z"])
+            check("four moving lights on the DJ", r.get("ok") and all(off(n) < 0.3 for n in heads), str([round(off(n), 2) for n in heads]) + str(r)[:200])
+            e.act("record_palette", kind="position", name="On the DJ")
+            e.act("record_cue", playback=1, name="DJ")
+            e.act("aim_at", x=b["x"], y=b.get("y", 0) + 1.2, z=b["z"])
+            pal = json.dumps(e.palettes["position"][-1])
+            before, was = dict(e.programmer), (dj()["x"], dj()["z"], dj()["rot"])
+            r = e.act("dj_place", at="back-right")
+            check("the DJ in the corner: the lights that pointed at the DJ point there again, and it says so",
+                  all(off(n) < 0.35 for n in heads) and "4 light(s) that pointed at the DJ" in r["summary"], str([round(off(n), 2) for n in heads]) + r["summary"])
+            hs = {h["head_no"]: h for h in e.patch}
+            cue = e._playback(1)["stack"][-1]["values"]
+            now = e.palettes["position"][-1]["per"]
+            check("...in the saved position and in the cue too", all(miss(hs[int(n)], v) < 0.35 for vals in (now, cue) for n, v in vals.items() if "pan" in v), "")
+            z = next(x for x in e.venue["zones"] if x["kind"] == "dj")
+            from app import venue as V
+            cx, cz = V.zone_centroid(z)
+            check("...the DJ's zone and the DJ spot go along", math.hypot(cx - dj()["x"], cz - dj()["z"]) < 1.5
+                  and any(s["key"] == "dj" and math.hypot(s["x"] - dj()["x"], s["z"] - dj()["z"]) < 0.8 for s in e._move_spots()), str((cx, cz)))
+            pts = [[round(a * 0.999, 3), round(b * 0.999 + 0.001, 3)] for a, b in z["points"]]
+            check("...the zone ends at the walls", all(V.point_in_polygon(a, b, D.outline(e.venue)) for a, b in pts), str(z["points"]))
+            e.act("undo")
+            check("...and one Undo puts all of it back", (dj()["x"], dj()["z"], dj()["rot"]) == was and e.programmer == before and json.dumps(e.palettes["position"][-1]) == pal, "")
+            # by hand: dragged (its set as one), the same
+            one = dj()
+            r = e.act("venue_set_move", id=one["id"], dx=1.5, dz=0.5, turn=30) if one.get("group") else e.act("venue_update", id=one["id"], changes={"x": one["x"] + 1.5, "z": one["z"] + 0.5, "rot": 30})
+            check("dragged in the 3D: the same", all(off(n) < 0.35 for n in heads) and "4 light(s)" in (r.get("followed") or ""), str(r)[:200])
+            e.act("undo")
+            e.act("aim_at", x=0, y=0.0, z=8)
+            free = dict(e.programmer)
+            e.act("dj_place", at="left")
+            check("lights on the floor stay where they point", e.programmer == free, "")
+            from app import console_ai
+            for words, where in (("move the DJ to the back left corner", "back-left"), ("put the dj booth at the entrance", "front"), ("put the DJ on the right", "right"), ("move the dj to the middle", "middle")):
+                got = console_ai.plan(words, offline=True)["steps"]
+                check(f"asked in words: {words}", len(got) == 1 and got[0]["action"] == "dj_place" and got[0]["attributes"] == {"at": where}, str(got))
+            check("...pointing lights at the DJ moves no booth", not any(s["action"] == "dj_place" for s in console_ai.plan("move the spots to the dj", offline=True)["steps"]), "")
+            for words, want in (("10 x 12 m club, DJ in the corner", -45.0), ("10 x 14 m club DJ booth on the left", -90.0), ("10 x 14 club, dj in the front right corner", 135.0), ("10x14 m club dj at the entrance", 180.0)):
+                v = roomshape.build(roomshape.parse(words)["spec"])
+                b = D.booth(v)
+                check(f"in words: {words}", b["rot"] == want and D._inside(D.outline(v), b["x"], b["z"], b["rot"], D.box([b], b)) and b["w"] > b["d"], str(b))
+        finally:
+            e.shutdown()
+
+
+def V_mid(v) -> tuple:
+    from app import venue as V
+    b = V.bounds(v)
+    return (b["x0"] + b["x1"]) / 2, (b["z0"] + b["z1"]) / 2
+
+
 def test_starter_looks() -> None:
     """A dozen looks made for the rig; a look brings each light back as it was."""
     from app import engine as eng, starters

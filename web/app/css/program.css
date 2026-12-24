@@ -529,6 +529,9 @@ body.gig .look-play { min-height: calc(56px * var(--ctl)); }
 .ar { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r); background: var(--well); box-shadow: 0 0 0 1px var(--line); }
 .ar-pic { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .ar:active .ar-pic { cursor: grabbing; }
+.ar-zoom { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; padding: 3px; border-radius: var(--r); background: color-mix(in srgb, var(--black) 62%, transparent); }
+.ar-zoom .btn { display: grid; place-items: center; width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); padding: 0; border: 0; background: none; font-size: var(--t-l); }
+.ar-zoom .btn:hover { background: var(--hover); }
 .aim-room.setting .ar { box-shadow: 0 0 0 2px var(--blind); }
 .ar-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); font-size: var(--t-s); pointer-events: none; }
 /* nothing to point yet: what to do first, on the room itself */

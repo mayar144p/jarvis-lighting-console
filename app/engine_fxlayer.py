@@ -1233,8 +1233,6 @@ class FxLayerMixin:
                 "faders": dict(self.__dict__.get("fader_vals") or {})}
 
     # height of the tilt axis above the base, per 3D model (web/js/stage/models.js)
-    _AIM_PIVOT = {"moving_spot": 0.465, "moving_hybrid": 0.502, "moving_beam": 0.378,
-                  "moving_wash": 0.402, "moving_bar": 0.372, "scanner": 0.095}
 
     def _aim_solve(self, h: dict, tx: float, ty: float, tz: float,
                    near: tuple[float, float] | None = None, closest: bool = False):
@@ -1254,7 +1252,7 @@ class FxLayerMixin:
         # a spot's is higher than a wash's; a scanner's mirror sits low and
         # in front of its lamp housing
         d = fixture_kind.describe(h)
-        pivot = 0.372 if d.get("heads") else self._AIM_PIVOT.get(d["type"], 0.4)
+        pivot = d.get("pivot", 0.4)
         ahead = 0.14 if d["type"] == "scanner" else 0.0
         # which way its base faces (a turned truss turns its lights): the
         # target is worked out in the light's own frame, as the 3D turns its

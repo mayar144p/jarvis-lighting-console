@@ -40,6 +40,7 @@ const P = {
   itself: '<path d="M13.5 8a5.5 5.5 0 1 1-1.7-4"/><path d="M13.5 1.5v3h-3"/><path d="M6.5 5.5l4 2.5-4 2.5z" class="fill"/>',
   go: '<path d="M4.5 2.5l9 5.5-9 5.5z" class="fill"/>',
   stop: '<rect x="3.5" y="3.5" width="9" height="9" rx="1" class="fill"/>',
+  fit: '<path d="M2.500 5.500v-3h3M10.500 2.500h3v3M13.500 10.500v3h-3M5.500 13.500h-3v-3"/>',
   back: '<path d="M11.5 2.5l-9 5.5 9 5.5z" class="fill"/>',
   flash: '<path d="M9.5 1.5L3.5 9h4l-1 5.5 6-7.5h-4z" class="fill"/>',
   button: '<rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="M5.5 8h5"/>',

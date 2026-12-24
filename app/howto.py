@@ -166,7 +166,7 @@ PHRASES: dict[str, str] = {
     "find a setting": "getting help search command bar", "step by step": "getting help step coach",
     "by hand": "build fixture yourself", "manually": "build fixture yourself", "from scratch": "build fixture yourself",
     "own fixture": "build fixture yourself", "custom fixture": "build fixture yourself", "no manual": "build fixture yourself",
-    "check for updates": "newer haze update", "room size": "venue room size arrange",
+    "check for updates": "newer haze update", "room size": "venue room size arrange", "build my room": "venue arrange walls draw",
     "screen darker": "look themes dark show dark", "slower when following": "follow speed slow",
     "when following": "follow speed", "3d camera": "visualiser camera view", "new version": "newer haze update", "two desks": "backup desk",
     "timecode": "timeline timecode ltc", "wrong spot": "match matching real line mark", "window layout": "workspaces",

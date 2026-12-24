@@ -14,7 +14,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app import fixlib, riglib, roomsets, roomshape
+from app import djplace, fixlib, riglib, roomsets, roomshape
 from app import venue as venue_mod
 from app.engine_base import UNDO_EXCLUDED, _attr_role, _clamp, _secrets_equal, _truthy, attr_domain
 
@@ -342,7 +342,7 @@ class RigMixin:
         "set_limits", "clear_limits", "set_orient", "match_room", "match_here", "match_forget", "keep_out_here", "stay_in", "room_fit", "venue_zones",
         "set_place", "place_many", "attach_heads", "duplicate_heads", "venue_duplicate", "pod_insert", "set_venue", "venue_template", "venue_reset",
         "venue_shape", "venue_build", "venue_describe", "venue_array",
-        "venue_room", "venue_stage", "venue_add", "venue_set", "venue_set_move", "venue_set_apart", "venue_update", "keep_facing", "venue_rig", "venue_orient",
+        "venue_room", "venue_stage", "venue_add", "venue_set", "venue_set_move", "dj_place", "venue_set_apart", "venue_update", "keep_facing", "venue_rig", "venue_orient",
         "venue_remove", "venue_underlay", "venue_shell",
         "stand_in", "set_grid", "panel_wall",
     })
@@ -1157,9 +1157,9 @@ class RigMixin:
                         v, _o = venue_mod.update_item(v, other["id"], {
                             "a": [round(other["a"][k] + step[k], 3) for k in range(3)],
                             "b": [round(other["b"][k] + step[k], 3) for k in range(3)]})
-        self._set_venue_doc(v)
-        return self._venue_result(f"updated {item['kind']} {item['id']}",
-                                  item=item, turned=self.__dict__.pop("_turned", {}))
+        said = self._store_followed(v)
+        return self._venue_result(f"updated {item['kind']} {item['id']}{said}",
+                                  item=item, followed=said[2:], turned=self.__dict__.pop("_turned", {}))
 
     # -- the rigging library -----------------------------------------------
     def _a_rig_pieces(self, **_):
@@ -1421,8 +1421,13 @@ class RigMixin:
         nz = max(b["z0"], min(b["z1"], cz + float(dz or 0)))
         for o, new in zip(pieces, roomsets.put([{**o, "x": o["x"] - cx, "z": o["z"] - cz} for o in pieces], nx, nz, float(turn or 0))):
             v, _o = venue_mod.update_item(v, o["id"], {k: new[k] for k in ("x", "z", "rot")})
-        self._set_venue_doc(v)
-        return self._venue_result(f"moved the set ({len(pieces)} pieces)")
+        # (off the stage it stands on the floor, up on it on the stage)
+        rise = djplace.ground(v, nx, nz) - djplace.ground(v, cx, cz)
+        for o in v["objects"] if rise else ():
+            if any(p["id"] == o["id"] for p in pieces):
+                o["y"] = round(max(0.0, float(o.get("y") or 0) + rise), 3)
+        said = self._store_followed(v)
+        return self._venue_result(f"moved the set ({len(pieces)} pieces){said}", followed=said[2:])
 
     def _a_venue_set_apart(self, id=None, **_):
         """A set taken apart: each piece is on its own again."""
@@ -1542,9 +1547,22 @@ class RigMixin:
                 o["front"] = math.degrees(math.atan2(dx, dz)) % 360
             else:
                 o["front"] = float(front)
+        one = djplace.booth(v)
+        if one and (booth is not None or front is not None):
+            # the room has a booth: that one is put there and turned, so the
+            # 3D, the maps and the lights all go by the same DJ
+            x, z = o.pop("booth", None) or (one["x"], one["z"])
+            face = math.radians(float(o.pop("front", djplace.booth_front(one))))
+            m = {"from": (one["x"], one["z"], float(one.get("rot") or 0)), "to": (x, z, djplace.rot_to(math.sin(face), math.cos(face)))}
+            ids = {p["id"] for p in djplace.unit(v, one)}
+            rise = djplace.ground(v, x, z) - djplace.ground(v, one["x"], one["z"])
+            for p in v["objects"]:
+                if p["id"] in ids:
+                    nx, nz = djplace.carry(m, p["x"], p["z"])
+                    p.update(x=round(nx, 3), z=round(nz, 3), y=round(max(0.0, float(p.get("y") or 0) + rise), 3),
+                             rot=round((float(p.get("rot") or 0) + m["to"][2] - m["from"][2] + 540) % 360 - 180, 2))
         v["orient"] = o
-        self.venue = venue_mod.normalise(v)
-        self.patch_rev += 1
+        self._store_followed(v)
         now = venue_mod.orientation(self.venue)
         return {**self._venue_result("the DJ booth, the middle and the front set"), "orient": now,
                 "summary": f"DJ booth at x {now['booth'][0]:g} z {now['booth'][2]:g}, middle at x {now['centre'][0]:g} "
