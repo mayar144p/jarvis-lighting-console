@@ -7,9 +7,10 @@
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
 import { act } from "./api.js";
-import { $, h, vfader, throttle, menu, promptBox, confirmBox, modal, toast, grab, pressNow } from "./ui.js";
+import { count, $, h, vfader, throttle, menu, confirmBox, modal, toast, grab, pressNow } from "./ui.js";
 import { onNote, onCC } from "./webmidi.js";
 import { icon } from "./icons.js";
+import { choice, num, top } from "./menuparts.js";
 import { rigThumb } from "./rigthumb.js";
 import { drawCueStrip } from "./cuestrip.js";
 import { liveLights } from "./rigfeed.js";
@@ -27,6 +28,8 @@ let pbPage = 1;
 try { pbPage = Math.max(1, parseInt(localStorage.getItem("haze.pbpage") || "1", 10) || 1); } catch (e) { /* private window */ }
 
 export const focusedPlayback = () => focusPb;
+/** The output column (master, Blackout) on the left of the screen, or the right. */
+export let setSide = () => {};
 
 // Shift+click a Record: the next cue at the end, straight away (the
 // programmer stays, so the next cue builds on it); a plain click asks
@@ -106,7 +109,7 @@ function build() {
       fader,
       lvl,
       h("div.pb-top", h("span.n", String(n)), name,
-        h("button.btn.ghost.small.icon", { "aria-label": `Cue list ${n}: more`, title: "More: MIDI, how it plays, delete…", onclick: (e) => pbMenu(e.currentTarget, n) }, "⋯")),
+        h("button.btn.ghost.small.icon", { "aria-label": `Cue list ${n}: more`, title: "Its name, Flash, fade time, MIDI, delete", onclick: (e) => pbMenu(e.currentTarget, n) }, "⋯")),
       h("div.pb-mid", shots.el, keys),
       opts,
       h("div.pb-btns",
@@ -207,29 +210,19 @@ function tellFocus(n) {
   act("vis_source", { focus: n }).catch(() => { /* the next change tells it again */ });
 }
 
+// (record, its cues, loops and by itself are keys on the card)
 function pbMenu(btn, n) {
-  const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || {};
-  const f = pb.follow || {};
-  const b = pb.bind || {};
-  // (the Cues page has its cues, how it plays and Record under the cards)
-  const small = document.body.dataset.page !== "cues";
+  const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || {}, b = pb.bind || {}, stack = pb.stack || [];
   menu(btn, [
-    ...(small ? [{ label: "Record a cue…", hint: "the look in Program", run: () => openCueDialog(n) },
-      { label: "Its cues…", hint: "names, times, order", run: () => openCueList(n) }, "-"] : []),
-    { label: shortcutsOn() ? "Keys and MIDI…" : "MIDI…", hint: bindText(b) || (shortcutsOn() ? "a key or a pad for GO, Flash, the fader" : "a pad for GO, Flash, the fader"), run: () => openBind(n) },
-    { label: b.swop ? "Flash button: back to Flash" : "Flash button works as Swop", hint: b.swop ? "" : "this one alone while held",
-      run: () => run("playback_bind", { playback: n, ...b, swop: !b.swop }, { toast: true }) },
+    top({ pic: stack.length ? rigThumb({ cue: stack[0].n, playback: n }) : "cues", name: pb.name || "", placeholder: listName({ ...pb, name: "" }), small: `List ${n} · ${count(stack.length, "cue")}`,
+      rename: (name) => run("playback_mode", { playback: n, name }, { toast: true }) }),
+    choice("The Flash button, while held", [["", "This list at full", "flash", "Flash"], ["swop", "This list alone", "solo", "Swop: everything else goes dark"]], b.swop ? "swop" : "", (k) => run("playback_bind", { playback: n, ...b, swop: k === "swop" }, { toast: true })),
+    num("Fader fade time", "how softly the lights follow it", pb.xfade_s || 0, "s", (v) => run("playback_level", { playback: n, level: pb.level ?? 100, xfade: v }), { icon: "fadein" }),
+    { icon: "sliders", label: shortcutsOn() ? "Keys and MIDI…" : "MIDI…", hint: bindText(b) || (shortcutsOn() ? "a key or a pad for GO, Flash, the fader" : "a pad for GO, Flash, the fader"), run: () => openBind(n) },
     "-",
-    ...(small ? [{ label: (f.on ? "✓ " : "") + "Plays by itself", hint: "each cue starts the next one, without GO", run: () => run("follow_set", { playback: n, on: !f.on }, { toast: true }) },
-      { label: (f.loop ? "✓ " : "") + "Loops", hint: "after the last cue, the first again", run: () => run("follow_set", { playback: n, loop: !f.loop }, { toast: true }) }] : []),
-    { label: "Fader fade time…", hint: pb.xfade_s ? `${pb.xfade_s} s` : "straight away", run: async () => {
-      const v = await promptBox("Fader fade time", "Seconds the lights take to follow its fader (0 = straight away)", String(pb.xfade_s ?? 0));
-      if (v !== null) run("playback_level", { playback: n, level: pb.level ?? 100, xfade: +v || 0 });
-    } },
-    "-",
-    { label: "Delete this cue list", danger: true, disabled: !(pb.stack || []).length, run: async () => {
-      if (!(await confirmBox("Delete this cue list?", `${listName(pb)} and its ${(pb.stack || []).length} cue${(pb.stack || []).length === 1 ? "" : "s"} go. Undo brings them back.`, { ok: "Delete", danger: true }))) return;
-      for (let i = (pb.stack || []).length; i >= 1; i--) await run("delete_cue", { playback: n, cue: i }, { silentError: true });
+    { icon: "bin", label: "Delete this cue list", danger: true, disabled: !stack.length, run: async () => {
+      if (!(await confirmBox("Delete this cue list?", `${listName(pb)} and its ${count(stack.length, "cue")} go. Undo brings them back.`, { ok: "Delete", danger: true }))) return;
+      for (let i = stack.length; i >= 1; i--) await run("delete_cue", { playback: n, cue: i }, { silentError: true });
     } },
   ]);
 }
@@ -756,18 +749,12 @@ export function initPlaybacks() {
   });
   for (const id of ["#bo-btn", "#vis-bo"]) if ($(id)) pressNow($(id), pressBlackout);
   wireRelease($("#pb-relall"));
-  // the rail on the left or the right of the screen (right-click it, or hold
-  // a finger on it): kept on this computer
+  // the rail on the left or the right of the screen (Settings, Screen & 3D):
+  // kept on this computer
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } };
   const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const rail = $("#rail");
-  const setSide = (left) => { document.body.classList.toggle("rail-left", left); keep("haze.mastersSide", left ? "left" : ""); window.dispatchEvent(new Event("resize")); };
+  setSide = (left) => { document.body.classList.toggle("rail-left", left); keep("haze.mastersSide", left ? "left" : ""); window.dispatchEvent(new Event("resize")); };
   setSide(read("haze.mastersSide") === "left");
-  const sideMenu = (anchor) => menu(anchor, [
-    { label: document.body.classList.contains("rail-left") ? "Master on the right of the screen" : "Master on the left of the screen",
-      run: () => setSide(!document.body.classList.contains("rail-left")) },
-  ]);
-  rail.addEventListener("contextmenu", (e) => { if (e.target.closest(".vfader, button")) return; e.preventDefault(); sideMenu(rail.querySelector(".m-name")); });
   // Live: the group faders' strip under the dock - drag its top edge to make
   // it taller or shorter (nearly shut folds it away), double-click folds /
   // shows it.  Kept on this computer.

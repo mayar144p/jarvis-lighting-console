@@ -12,6 +12,8 @@ import { groupColour } from "./groupcolour.js";
 import { initSelBar, renderSelBar } from "./selbar.js";
 import { lightPic } from "./lightpics.js";
 import { icon } from "./icons.js";
+import { choice, keys, sw, top, typed } from "./menuparts.js";
+import { groupSwatches } from "./groupcolourmenu.js";
 import { askingLights, foundRow, lightFace } from "./lightwin.js";
 
 let anchor = null;                 // last plain-clicked head, for shift ranges
@@ -340,9 +342,9 @@ export function selGroupMenu(anchor) {
   const add = groupAdds(sel), out = groupOuts(sel), n = lights(sel.length);
   const few = add.length + out.length <= 10;
   menu(anchor, [
-    { label: `Make a group of ${sel.length === 1 ? "it" : `these ${n}`}…`, run: makeGroup },
+    { icon: "plus", label: `Make a group of ${sel.length === 1 ? "it" : `these ${n}`}…`, run: makeGroup },
     ...(few ? [...(add.length ? ["-", { head: "Add to" }, ...add] : []), ...(out.length ? ["-", { head: "Take out of" }, ...out] : [])]
-      : ["-", add.length ? { label: "Add to a group", sub: add } : null, out.length ? { label: "Take out of a group", sub: out } : null]),
+      : ["-", add.length ? { icon: "group", label: "Add to a group", sub: add } : null, out.length ? { icon: "clear", label: "Take out of a group", sub: out } : null]),
   ]);
 }
 
@@ -383,23 +385,21 @@ export function groupMenu(anchor, g) {
   const add = sel.filter((x) => !inG.has(x));
   const out = sel.filter((x) => inG.has(x));
   const same = sel.length === g.heads.length && !add.length;
+  const all = out.length === g.heads.length, first = patch().find((x) => x.head_no === g.heads[0]), at = userGroups().indexOf(g), edit = (what) => () => run("group_edit", { group: g.n, ...what }, { toast: true });
   menu(anchor, [
-    { label: add.length ? `Add the ${count(add.length, "selected light")}` : "Add the selected lights", hint: sel.length ? (add.length ? "" : "all already in it") : "select lights first",
-      disabled: !add.length, run: () => run("group_edit", { group: g.n, add: add }, { toast: true }) },
-    { label: out.length ? `Take the ${count(out.length, "selected light")} out` : "Take the selected lights out", hint: out.length && out.length === g.heads.length ? "that's all of them: delete instead" : (out.length ? "" : "none of the selection is in it"),
-      disabled: !out.length || out.length === g.heads.length, run: () => run("group_edit", { group: g.n, remove: out }, { toast: true }) },
-    { label: `Make it exactly the selection${sel.length ? ` (${sel.length})` : ""}`, disabled: !sel.length || same,
-      run: () => run("group_edit", { group: g.n, heads: sel }, { toast: true }) },
-    { label: "Select its lights", run: () => select(g.heads) },
-    { label: "Faders on the buttons page", hint: "effect speed, strobe, strobe speed",
+    top({ pic: first ? lightPic(first) : "group", name: g.name, small: `Group · ${lights(g.heads.length)}`, rename: (name) => run("group_edit", { group: g.n, name }, { toast: true }) }),
+    { el: (close) => groupSwatches(g, Math.max(0, at), close) },
+    { head: sel.length ? `The ${count(sel.length, "selected light")}` : "Select lights to change what is in it" },
+    keys([{ icon: "plus", label: add.length && add.length !== sel.length ? `Add ${add.length} of them` : "Add", title: sel.length && !add.length ? "All already in it" : "Add the selected lights", disabled: !add.length, run: edit({ add }) },
+      { icon: "clear", label: out.length && out.length !== sel.length ? `Take ${out.length} out` : "Take out", title: all && out.length ? "That is all of them: delete the group instead" : "Take the selected lights out", disabled: !out.length || all, run: edit({ remove: out }) },
+      { icon: "both", label: "Only these", title: "Make it exactly the selection", disabled: !sel.length || same, run: edit({ heads: sel }) }]),
+    "-",
+    { icon: "pick", label: "Select its lights", run: () => select(g.heads) },
+    { icon: "sliders", label: "Faders on the buttons page", hint: "effect speed, strobe, strobe speed",
       run: () => import("./quickbuttons.js").then((m) => run("quick_group_controls", { group: g.n, page: m.currentPage() }, { toast: true })) },
-    { label: "Rename…", run: async () => {
-      const name = await promptBox("Rename group", "Name", g.name, { ok: "Rename" });
-      if (name && name.trim() && name.trim() !== g.name) run("group_edit", { group: g.n, name: name.trim() }, { toast: true });
-    } },
     usedItem("group", g.n, g.name),
     "-",
-    { label: "Delete group…", danger: true, run: () => deleteSaved("group", g.n, g.name, () => run("group_delete", { group: g.n })) },
+    { icon: "bin", label: "Delete group…", danger: true, run: () => deleteSaved("group", g.n, g.name, () => run("group_delete", { group: g.n })) },
   ]);
 }
 
@@ -489,59 +489,62 @@ export const atPointer = (e) => ({ getBoundingClientRect: () => ({ left: e.clien
 function groupItems(heads, name) {
   const out = groupOuts(heads);
   return [
-    { label: "Add to a group", sub: [{ label: "New group…", run: async () => {
+    { icon: "group", label: "Add to a group", sub: [{ icon: "plus", label: "New group…", run: async () => {
       const said = await promptBox("New group", "Name", name, { ok: "Make group" });
       if (said && said.trim()) run("group_create", { name: said.trim(), heads }, { toast: true });
     } }, "-", ...groupAdds(heads)] },
-    out.length ? { label: "Take out of a group", sub: out } : null,
+    out.length ? { icon: "clear", label: "Take out of a group", sub: out } : null,
   ];
 }
+
+// how they move: matched with the real ones, the way they turn, how far
+function moveItems(heads, first) {
+  const o = first.orient || {}, one = heads.length === 1, flip = (k) => (v) => run("set_orient", { heads, [k]: v }, { toast: true });
+  return { icon: "aim", label: "Movement", hint: `match the real light${one ? "" : "s"}, invert, limits`, sub: [
+    { icon: "match", label: `Match with the real light${one ? "" : "s"}…`, hint: one && first.match ? "matched" : `so ${one ? "it lands" : "they land"} where the 3D shows`, run: () => import("./matchroom.js").then((m) => m.openMatchRoom(heads)) },
+    sw("Invert pan", one ? "it pans the other way" : "all of them pan the other way", o.invert_pan, flip("invert_pan"), { icon: "swap" }),
+    sw("Invert tilt", one ? "it tilts the other way" : "all of them tilt the other way", o.invert_tilt, flip("invert_tilt"), { icon: "swapv" }),
+    limitsItem(heads),
+    one ? { icon: "gauge", label: "Calibrate movement speed…", hint: "so the 3D moves as fast as the real one", run: () => openMotionCalibration(first) } : null,
+  ] };
+}
+const limitsItem = (heads) => ({ icon: "limits", label: "Limits and orientation…", hint: heads.length > 1 ? "how far they may go, which way up" : "how far it may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(heads)) });
+const movesOf = (x) => (x.map || []).some((r) => r === "pan" || r === "tilt");
+const colourRow = (heads) => ({ icon: "colour", label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(heads)) });
 
 /** A light's menu (its ⋯ button, a right-click here or on the stage): what
  *  is done with it every day; moving it, and its patch, one step in. */
 export function rowMenu(btn, head) {
   const hd = patch().find((x) => x.head_no === head);
   if (!hd) return;
-  const heads = sameSelection(head), o = hd.orient || {};
-  const moving = (hd.map || []).some((r) => r === "pan" || r === "tilt");
-  const limits = { label: "Limits and orientation…", hint: "how far it may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(sameSelection(head))) };
+  const heads = sameSelection(head);
   menu(btn, [
-    { label: "Test this light…", run: () => openLightTest(hd) },
-    { label: "Select all of this type", run: () => run("select_similar", { head }) },
-    { label: "Show it in the 3D", run: () => in3d("frame", [head]) },
+    top({ pic: lightPic(hd), name: hd.name || shortName(hd), small: `Light ${head} · ${shortName(hd)} · ${addr(hd)}`, rename: (name) => run("rename_head", { head, name }) }),
+    keys([{ icon: "bulb", label: "Test this light…", title: "Does it answer, and does it do the right things", run: () => openLightTest(hd) },
+      { icon: "locate", label: "Show it in the 3D", run: () => in3d("frame", [head]) },
+      { icon: "pick", label: "Select all of this type", run: () => run("select_similar", { head }) }]),
     "-",
     ...groupItems(heads, (hd.body && hd.body.label) || hd.model || ""),
-    { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(sameSelection(head))) },
+    colourRow(heads),
     "-",
-    moving ? { label: "Movement", hint: "match the real light, invert, limits", sub: [
-      { label: "Match with the real light…", hint: hd.match ? "matched" : "so it lands where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(sameSelection(head))) },
-      { label: (o.invert_pan ? "✓ " : "") + "Invert pan", hint: "it pans the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_pan: !o.invert_pan }, { toast: true }) },
-      { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt", hint: "it tilts the other way", run: () => run("set_orient", { heads: sameSelection(head), invert_tilt: !o.invert_tilt }, { toast: true }) },
-      limits,
-      { label: "Calibrate movement speed…", hint: "so the 3D moves as fast as the real one", run: () => openMotionCalibration(hd) },
-    ] } : limits,
-    { label: "Address, type and channels", hint: `DMX ${addr(hd)}, ${count(hd.channels || (hd.map || []).length, "channel")}`, sub: [
-      { label: "Change DMX address…", hint: addr(hd), run: async () => {
-        const v = await promptBox("DMX address", "Universe and address", `${hd.universe}.${String(hd.address).padStart(3, "0")}`, { ok: "Set" });
-        if (!v) return;
-        const m = /^(\d+)[.:/ ](\d+)$/.exec(v.trim());
-        if (!m) { toast("Use universe.address, e.g. 2.1", "bad"); return; }
+    movesOf(hd) ? moveItems(heads, hd) : limitsItem(heads),
+    { icon: "patch", label: "Address, type and channels", hint: `DMX ${addr(hd)}, ${count(hd.channels || (hd.map || []).length, "channel")}`, sub: [
+      typed("DMX address", "universe.address", addr(hd), (v) => {
+        const m = /^(\d+)[.:/ ](\d+)$/.exec(v);
+        if (!m) { toast("Use universe.address, e.g. 2.1", "bad"); return false; }
         run("set_address", { head, universe: +m[1], address: +m[2] }, { toast: true });
-      } },
-      { label: "Change type…", hint: "another model or mode; its cues stay", run: () => openChangeType(sameSelection(head)) },
+        return true;
+      }, { icon: "patch" }),
+      { icon: "tag", label: "Change type…", hint: "another model or mode; its cues stay", run: () => openChangeType(heads) },
       "-",
-      { label: "Show DMX channels", hint: "what each one sends now", run: () => openChannels([head]) },
-      { label: "What each channel does…", hint: "put a wrong one right", run: () => openProfileEditor(hd) },
-      hd.photo ? { label: "Light output in the 3D…", hint: `${hd.photo.lm} lm${hd.photo.lm_from === "estimate" ? " (estimated)" : hd.photo.lm_from === "yours" ? " (yours)" : ""}`,
+      { icon: "sliders", label: "Show DMX channels", hint: "what each one sends now", run: () => openChannels([head]) },
+      { icon: "pen", label: "What each channel does…", hint: "put a wrong one right", run: () => openProfileEditor(hd) },
+      hd.photo ? { icon: "beam", label: "Light output in the 3D…", hint: `${hd.photo.lm} lm${hd.photo.lm_from === "estimate" ? " (estimated)" : hd.photo.lm_from === "yours" ? " (yours)" : ""}`,
         run: () => import("./lightdialogs.js").then((m) => m.openLightOutput(hd)) } : null,
     ] },
     "-",
-    { label: "Rename…", run: async () => {
-      const name = await promptBox("Rename this light", "Name", hd.name || "", { ok: "Rename" });
-      if (name) run("rename_head", { head, name });
-    } },
-    { label: "Report a problem with this light…", hint: "its file, DMX and 3D go with it", run: () => openBugReport(head) },
-    { label: "Remove from the patch…", danger: true, run: async () => {
+    { icon: "warn", label: "Report a problem with this light…", hint: "its file, DMX and 3D go with it", run: () => openBugReport(head) },
+    { icon: "bin", label: "Remove from the patch…", danger: true, run: async () => {
       if (await confirmBox(`Remove light ${head}, ${shortName(hd)}?`, "Undo brings it back.", { ok: "Remove", danger: true })) {
         run("remove_heads", { heads: [head] });
       }
@@ -553,30 +556,19 @@ export function rowMenu(btn, head) {
 export function foldMenu(anchor, heads) {
   const first = patch().find((x) => x.head_no === heads[0]);
   if (!first) return;
-  const moving = (first.map || []).some((r) => r === "pan" || r === "tilt");
-  const o = first.orient || {};
   const n = lights(heads.length);
-  const limits = { label: "Limits and orientation…", hint: "how far they may go, which way up", run: () => import("./rigtools.js").then((m) => m.openLimits(heads)) };
   menu(anchor, [
-    { label: `Select these ${n}`, run: () => select(heads) },
-    { label: "Test them…", run: () => openLightTest(first) },
-    { label: "Show them in the 3D", run: () => in3d("frame", heads) },
+    top({ pic: lightPic(first), name: shortName(first), small: [n, first.mode].filter(Boolean).join(" · ") }),
+    keys([{ icon: "bulb", label: "Test them…", run: () => openLightTest(first) }, { icon: "locate", label: "Show them in the 3D", run: () => in3d("frame", heads) }, { icon: "pick", label: `Select these ${n}`, run: () => select(heads) }]),
     "-",
     ...groupItems(heads, `${first.body && first.body.label ? first.body.label : first.model} ×${heads.length}`),
-    { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(heads)) },
+    colourRow(heads),
     "-",
-    moving ? { label: "Movement", hint: "match the real lights, invert, limits", sub: [
-      { label: "Match with the real lights…", hint: "so they land where the 3D shows", run: () => import("./matchroom.js").then((m) => m.openMatchRoom(heads)) },
-      { label: (o.invert_pan ? "✓ " : "") + "Invert pan, all of them", run: () => run("set_orient", { heads, invert_pan: !o.invert_pan }, { toast: true }) },
-      { label: (o.invert_tilt ? "✓ " : "") + "Invert tilt, all of them", run: () => run("set_orient", { heads, invert_tilt: !o.invert_tilt }, { toast: true }) },
-      limits,
-    ] } : limits,
-    { label: "Type and channels", hint: [first.model, first.mode].filter(Boolean).join(", "), sub: [
-      { label: "Change their type…", hint: "another model or mode; their cues stay", run: () => openChangeType(heads) },
-      { label: "Show their DMX channels", hint: "what each one sends now", run: () => openChannels(heads) },
-    ] },
+    movesOf(first) ? moveItems(heads, first) : limitsItem(heads),
+    { icon: "tag", label: "Change their type…", hint: "another model or mode; their cues stay", run: () => openChangeType(heads) },
+    { icon: "sliders", label: "Show their DMX channels", hint: "what each one sends now", run: () => openChannels(heads) },
     "-",
-    { label: `Remove ${n} from the patch…`, danger: true, run: async () => {
+    { icon: "bin", label: `Remove ${n} from the patch…`, danger: true, run: async () => {
       if (await confirmBox("Remove from the patch", `Remove ${n} from the patch? Their cues and palettes forget them. Undo brings them back.`, { ok: `Remove ${n}`, danger: true })) run("remove_heads", { heads }, { toast: true });
     } },
   ]);
@@ -700,7 +692,7 @@ const lights = (n) => `${n} light${n === 1 ? "" : "s"}`;
 
 /** The rest of the patch's tools (the Lights page ⋯): old copies and an empty rig. */
 export const patchCleanup = () => [
-  ...(autoCopies().length ? [{ label: `Tidy ${autoCopies().length} auto group copies`,
+  ...(autoCopies().length ? [{ icon: "clear", label: `Tidy ${autoCopies().length} auto group copies`,
     hint: "old “Auto ·” copies the show builder made", run: async () => {
       const n = autoCopies().length;
       if (await confirmBox("Tidy auto groups", `Delete the ${n} “Auto ·” group copies the show builder made? Your own groups, cues and buttons stay. Undo brings them back.`, { ok: "Tidy away", danger: true })) {
@@ -709,7 +701,7 @@ export const patchCleanup = () => [
     } }] : []),
   // takes every light out of the show: last, in red, the count said here and
   // again on the button that does it
-  { label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
+  { icon: "bin", label: `Clear the whole patch${patch().length ? ` (${lights(patch().length)})` : ""}`, danger: true, disabled: !patch().length, run: async () => {
     const n = patch().length;
     if (await confirmBox("Remove every light?", "Every cue and palette loses them. Undo brings them back.", { ok: `Remove all ${lights(n)}`, danger: true })) post("/api/console/patch", { action: "clear" }).then(() => toast("Patch cleared - Undo brings it back"));
   } },
@@ -719,22 +711,21 @@ export const patchCleanup = () => [
 function toolsMenu(btn) {
   const sel = selected();
   const hl = (state.snap && state.snap.highlight) || {};
+  const n = sel.length, held = parked(), mine = sel.filter((x) => held.includes(x)), every = (ic, label, role) => ({ icon: ic, label, run: () => run("select_query", { role }, { toast: true }) });
   menu(btn, [
-    { label: "Every moving light", run: () => run("select_query", { role: "pan" }, { toast: true }) },
-    { label: "Every light with gobos", run: () => run("select_query", { role: "gobo" }, { toast: true }) },
+    { head: "Select" },
+    keys([every("aim", "Every moving light", "pan"), every("plot", "Every light with gobos", "gobo")]),
+    { head: n ? `The ${count(n, "light")} selected` : "Select lights first" },
+    n || hl.on ? choice("Find them on the rig", [["off", "Off", "bulb"], ["on", "Highlight", "highlight", "Full and white, to see which they are"], ["solo", "Solo", "solo", "Lit, and the rest dark"]], !hl.on ? "off" : hl.solo ? "solo" : "on",
+      (k) => run("highlight", { state: k !== "off", solo: k === "solo" }, { toast: true }), { head: false }) : null,
+    { icon: "rubout", label: "Clear their values", hint: "the rest of the programmer stays", disabled: !n, run: () => run("clear_heads", { heads: sel }, { toast: true }) },
+    { head: "Park: held, whatever runs" },
+    keys([{ icon: "dark", label: "Dark", title: "Park the selection dark", disabled: !n, run: () => run("park", { heads: sel, mode: "dark" }, { toast: true }) },
+      { icon: "freeze", label: "As they are", title: "Park the selection as it is: frozen", disabled: !n, run: () => run("park", { heads: sel, mode: "hold" }, { toast: true }) },
+      { icon: "undo", label: mine.length || !held.length ? "Let go" : `Let go all ${held.length}`, title: mine.length ? "Unpark the selection" : "Unpark every light", disabled: !held.length, run: () => run("unpark", mine.length ? { heads: sel } : { all: true }, { toast: true }) }]),
+    mine.length && held.length > mine.length ? { icon: "undo", label: `Let go all ${held.length} parked`, run: () => run("unpark", { all: true }, { toast: true }) } : null,
     "-",
-    { label: hl.on ? "Highlight off" : "Highlight the selection", disabled: !hl.on && !sel.length,
-      run: () => run("highlight", { state: !hl.on }, { toast: true }) },
-    { label: "Solo the selection", hint: "the rest dark", disabled: !sel.length,
-      run: () => run("highlight", { state: true, solo: true }, { toast: true }) },
-    "-",
-    { label: "Park the selection dark", hint: "held off whatever runs", disabled: !sel.length, run: () => run("park", { heads: sel, mode: "dark" }, { toast: true }) },
-    { label: "Park the selection as it is", hint: "frozen, whatever runs", disabled: !sel.length, run: () => run("park", { heads: sel, mode: "hold" }, { toast: true }) },
-    { label: "Unpark the selection", disabled: !sel.length || !sel.some((n) => parked().includes(n)), run: () => run("unpark", { heads: sel }, { toast: true }) },
-    { label: `Unpark all${parked().length ? ` (${parked().length})` : ""}`, disabled: !parked().length, run: () => run("unpark", { all: true }, { toast: true }) },
-    { label: "Clear the selection's values", hint: "the rest of the programmer stays", disabled: !sel.length, run: () => run("clear_heads", { heads: sel }, { toast: true }) },
-    "-",
-    { label: "Everything about the patch…", hint: "addresses, DMX, import: the Lights page", run: () => import("./workspaces.js").then((m) => m.usePage("lights")) },
+    { icon: "patch", label: "Open the Lights page", hint: "addresses, DMX, import", run: () => import("./workspaces.js").then((m) => m.usePage("lights")) },
   ]);
 }
 

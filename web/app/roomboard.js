@@ -355,8 +355,8 @@ export function roomBoard({ onChange = () => {}, onDrop = null } = {}) {
     if (c === null && w === null) return;
     picked = c !== null ? { corner: c } : { wall: w };
     paint();
-    menu(e, c !== null ? [{ label: "Round this corner, 1 m", run: () => { keep(); pts = roundCorner(pts, c, 1); picked = null; done(); } }, pts.length > 3 ? { label: "Take this corner out", run: () => { keep(); pts.splice(c, 1); picked = null; done(); } } : null].filter(Boolean)
-      : [{ label: "Type its length…", run: () => { picked = { wall: w, type: true }; barFor = ""; paint(); } }, { label: "Put a corner here", run: () => { keep(); const a = pts[w], b = pts[(w + 1) % pts.length]; pts.splice(w + 1, 0, along(a, b, Math.round(lengthOf(a, p) * 10) / 10)); picked = { corner: w + 1 }; done(); } }]);
+    menu(e, c !== null ? [{ icon: "loop", label: "Round this corner, 1 m", run: () => { keep(); pts = roundCorner(pts, c, 1); picked = null; done(); } }, pts.length > 3 ? { icon: "bin", label: "Take this corner out", run: () => { keep(); pts.splice(c, 1); picked = null; done(); } } : null].filter(Boolean)
+      : [{ icon: "pen", label: "Type its length…", run: () => { picked = { wall: w, type: true }; barFor = ""; paint(); } }, { icon: "plus", label: "Put a corner here", run: () => { keep(); const a = pts[w], b = pts[(w + 1) % pts.length]; pts.splice(w + 1, 0, along(a, b, Math.round(lengthOf(a, p) * 10) / 10)); picked = { corner: w + 1 }; done(); } }]);
   });
   svg.addEventListener("keydown", (e) => {
     if (/^[0-9.,]$/.test(e.key) && !closed && pts.length && bar.onType && bar.onType.isConnected) { bar.onType.focus(); return; }

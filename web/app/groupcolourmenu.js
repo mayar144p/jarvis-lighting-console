@@ -9,19 +9,18 @@ const NAMES = { "#38bdf8": "Sky blue", "#22c55e": "Green", "#f59e0b": "Amber", "
   "#a78bfa": "Lavender", "#ec4899": "Pink", "#14b8a6": "Teal", "#eab308": "Yellow",
   "#f97316": "Orange", "#84cc16": "Lime", "#e879f9": "Violet", "#94a3b8": "Grey" };
 
+/** The colours as swatches, for a menu; `after` when one is taken. */
+export function groupSwatches(g, index, after = () => {}) {
+  const now = groupColour(g, index), set = (c) => { after(); run("group_edit", { group: g.n, colour: c }, { toast: false }); };
+  return h("div.gc-sw", { role: "group", "aria-label": "Its colour" }, ...GROUP_TINTS.map((c) => h("button" + (c === now ? ".on" : ""), { type: "button", role: "menuitemradio", "aria-checked": String(c === now),
+    "aria-label": NAMES[c] || c, title: NAMES[c] || c, style: { "--c": c }, onclick: () => set(c) })),
+  h("label.gc-any" + (GROUP_TINTS.includes(now) ? "" : ".on"), { title: "Any colour…" }, h("input", { type: "color", value: now, "aria-label": "Any colour", onchange: (e) => set(e.target.value) })));
+}
+
 export function groupColourMenu(anchor, g, index) {
-  const now = groupColour(g, index);
-  const set = (c) => run("group_edit", { group: g.n, colour: c }, { toast: false });
   menu(anchor, [
-    ...GROUP_TINTS.map((c) => ({ label: (c === now ? "✓ " : "  ") + (NAMES[c] || c), swatch: c, run: () => set(c) })),
-    "-",
-    { label: "Any colour…", run: () => {
-      const pick = h("input", { type: "color", value: now, style: { position: "fixed", left: "-100px", opacity: "0" } });
-      pick.addEventListener("change", () => { set(pick.value); pick.remove(); });
-      pick.addEventListener("blur", () => setTimeout(() => pick.remove(), 500));
-      document.body.append(pick);
-      pick.click();
-    } },
-    g.colour ? { label: "Its own colour again", run: () => set("") } : null,
+    { head: `${g.name}: its colour` },
+    { el: (close) => groupSwatches(g, index, close) },
+    g.colour ? { icon: "undo", label: "Its own colour again", run: () => run("group_edit", { group: g.n, colour: "" }, { toast: false }) } : null,
   ]);
 }

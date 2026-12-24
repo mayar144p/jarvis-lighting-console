@@ -1,6 +1,6 @@
 """The AI listens to the song on the timeline and marks its parts.
 
-The desk's own part finder (the Timeline's "Find the song's parts") reads
+The desk's own part finder (the Timeline's "Find its parts") reads
 loudness; it can't tell a false build-up from a real one, or a breakdown
 from a quiet verse.  Gemini hears the music: it marks intro, verse, build,
 false build, drop, breakdown, outro, with how much energy each has - so the

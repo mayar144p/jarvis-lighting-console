@@ -9,6 +9,7 @@ import { run } from "./actions.js";
 import { h, menu, modal, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
 import { dropZone } from "./dropzone.js";
 import { icon } from "./icons.js";
+import { keys, top } from "./menuparts.js";
 import { openAddDialog } from "./addlights.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { lightFace, roleWord } from "./lightwin.js";
@@ -134,31 +135,27 @@ export function openCsvImport() {
 
 
 // ================================================================ shows
-export async function openShowMenu(anchor, menuFn) {
-  const n = ((state.snap && state.snap.shows) || []).length;
-  const current = (state.snap && state.snap.show_file) || "";
-  menuFn(anchor, [
-    { icon: "folder", label: "Open a show…", hint: n ? count(n, "saved show") : "none saved yet", disabled: !n, run: openShowFiles },
-    { icon: "plus", label: "New show…", hint: "club, wedding, band, theatre, corporate or empty", run: openNewShow },
+export async function openShowMenu(anchor) {
+  const n = ((state.snap && state.snap.shows) || []).length, s = state.snap || {};
+  const current = s.show_file || "";
+  const cues = (s.playbacks || []).reduce((a, p) => a + (p.stack || []).length, 0), says = [count((s.patch || patch()).length, "light"), count(cues, "cue"), count(((s.quick || {}).buttons || []).length, "button")].filter(Boolean).join(" · ") || "Empty";
+  menu(anchor, [
+    current ? top({ pic: "folder", name: current, small: says, rename: async (typed) => { const nn = showName(typed); if (nn && nn !== current) run("show_rename", { name: current, new: nn }, { toast: true }); } })
+      : top({ pic: "folder", name: "Untitled show", small: `${says} · not saved yet` }),
+    keys([{ icon: "save", label: "Save", run: () => saveShow(current) }, { icon: "copy", label: "Save as…", run: () => saveShow("") },
+      { icon: "folder", label: "Open a show…", title: n ? count(n, "saved show") : "None saved yet", disabled: !n, run: openShowFiles }, { icon: "plus", label: "New show…", title: "Club, wedding, band, theatre, corporate or empty", run: openNewShow }]),
     "-",
-    { icon: "save", label: "Save", run: () => saveShow(current) },
-    { icon: "copy", label: "Save as…", run: () => saveShow("") },
-    current ? { icon: "undo", label: "Earlier versions…", run: () => openVersions(current) } : null,
-    "-",
-    { icon: "plot", label: "Paperwork…", hint: "light plot, patch sheet, rigging, to print", run: () => window.open("/plot.html", "_blank") },
-    "-",
+    current ? { icon: "history", label: "Earlier versions…", hint: "every save is kept", run: () => openVersions(current) } : null,
+    { icon: "print", label: "Paperwork…", hint: "light plot, patch sheet, rigging, to print", run: () => window.open("/plot.html", "_blank") },
     { icon: "upload", label: "Bring in, send out", hint: "another computer, a QLC+ show", sub: [
-      { head: "Another computer" },
-      { label: "Save everything to a file…", hint: "the show, its fixtures, each light's settings and its files", run: saveEverything },
-      { label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one)", run: openEverything },
-      current ? { label: "Export (download)", hint: "the show alone", run: () => exportShow(current) } : null,
-      { head: "Another program" },
-      { label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
+      { head: "Send out" },
+      { icon: "down", label: "Save everything to a file…", hint: "the show, its fixtures, each light's settings and its files", run: saveEverything },
+      current ? { icon: "file", label: "Export (download)", hint: "the show alone", run: () => exportShow(current) } : null,
+      { head: "Bring in" },
+      { icon: "upload", label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one)", run: openEverything },
+      { icon: "cues", label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
     ] },
-    { icon: "usb", label: "Backup", hint: "a USB stick or a cloud folder", sub: [
-      { label: "Restore from backup…", hint: "bring a show back from it", run: openBackupRestore },
-      { label: "Backup settings…", hint: "where every saved show is copied", run: () => import("./settings.js").then((m) => m.openSettingsAt("backup")) },
-    ] },
+    { icon: "usb", label: "Show backups…", hint: "a copy of every save on a USB stick or in a cloud folder, and back from it", run: () => import("./settings.js").then((m) => m.openSettingsAt("backup")) },
   ]);
 }
 
@@ -222,18 +219,18 @@ export async function openShowFiles() {
       h("button.sf-name", { type: "button", disabled: x.open, title: x.open ? "Open now" : `Open ${x.name}`, onclick: async () => { if (await openShowFile(x.name)) close(); } },
         h("b", x.name), h("small", [count(x.lights, "light"), count(x.cues, "cue"), count(x.buttons, "button"), count(x.versions, "earlier version")].filter(Boolean).join(" · ") || "Empty")),
       h("small.sf-when", x.open ? h("span.sf-now", "Open now") : null, `Saved ${whenSaid(x.saved * 1000)}`),
-      h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, title: "Rename, copy, earlier versions, delete", onclick: (e) => menu(e.currentTarget, [
-        { label: "Rename…", run: async () => {
-          const nn = showName(await promptBox("Rename show", "New name", x.name, { ok: "Rename" }));
+      h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, title: "Its name, a copy, earlier versions, delete", onclick: (e) => menu(e.currentTarget, [
+        top({ pic: "folder", name: x.name, small: `Saved ${whenSaid(x.saved * 1000)}`, rename: async (typed) => {
+          const nn = showName(typed);
           if (nn && nn !== x.name) { const r = await run("show_rename", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
-        } },
-        { label: "Copy…", hint: "the same show under a new name", run: async () => {
+        } }),
+        { icon: "copy", label: "Copy…", hint: "the same show under a new name", run: async () => {
           const nn = showName(await promptBox("Copy show", "Name of the copy", `${x.name} copy`.slice(0, 40), { ok: "Copy" }));
           if (nn) { const r = await run("show_copy", { name: x.name, new: nn }, { toast: true }); if (r.ok) load(); }
         } },
-        x.versions ? { label: "Earlier versions…", run: () => openVersions(x.name) } : null,
+        x.versions ? { icon: "history", label: "Earlier versions…", run: () => openVersions(x.name) } : null,
         "-",
-        { label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "a copy stays in the bin folder", run: async () => {
+        { icon: "bin", label: "Delete…", danger: true, disabled: x.open, hint: x.open ? "open another show first" : "a copy stays in the bin folder", run: async () => {
           if (await confirmBox("Delete show", `Delete “${x.name}”? A copy stays in the bin folder beside your shows.`, { ok: "Delete", danger: true })) {
             const r = await run("show_delete", { name: x.name }, { toast: true }); if (r.ok) load();
           }

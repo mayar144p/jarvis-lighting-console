@@ -212,7 +212,7 @@ console.log("Group colours: the desk and the phone match");
   const dots = desk.locator("#grp-masters .m-colour");
   check("each group fader on the desk has its colour dot", await dots.count() === 2, String(await dots.count()));
   await dots.nth(1).click(); await sleep(300);
-  await desk.locator(".menu button", { hasText: "Red" }).click(); await sleep(800);
+  await desk.locator('.menu .gc-sw[aria-label="Red"], .menu .gc-sw [aria-label="Red"]').first().click(); await sleep(800);
   const snapG = await fetch(BASE + "api/console").then((r) => r.json()).then((j) => (j.groups || []).find((g) => g.name === "Right Stage"));
   check("picking Red saves it with the group", snapG && snapG.colour === "#ef4444", JSON.stringify(snapG));
   const fill = await desk.locator("#grp-masters .master.grp").nth(1).evaluate((el) => getComputedStyle(el).getPropertyValue("--c").trim());

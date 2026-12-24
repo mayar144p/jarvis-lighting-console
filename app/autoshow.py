@@ -285,7 +285,7 @@ PART_ENERGY = (("intro", 0.25), ("build", 0.65), ("drop", 1.0), ("break", 0.35),
 
 def song_sections(a: dict) -> list[tuple[str, int, float]]:
     """(name, bars, energy) from the timeline's markers, when they name the
-    song's parts (Find the song's parts, or the operator's own): the show
+    song's parts (Music… → Find its parts, or the operator's own): the show
     then follows this song, not a template."""
     marks = [m for m in a.get("markers") or [] if m.get("name")]
     named = [m for m in marks if any(m["name"].strip().lower().startswith(k) for k, _ in PART_ENERGY)]

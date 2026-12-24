@@ -479,10 +479,12 @@ await act("clear_programmer");
 await act("select_heads", { heads: [5] }); await act("set_colour", { hex: "#ff0000" }); await act("set_intensity", { level: 40 });
 await sleep(800);
 await p.locator("#undo-more").click(); await sleep(300);
-const um = await p.locator(".menu").innerText().catch(() => "");
-check("the Undo history lists the last changes in words", /Go back to before/.test(um) && /Level · 1 light/.test(um) && /Colour · 1 light/.test(um), um.slice(0, 160));
+const um = await p.locator(".pop").innerText().catch(() => "");
+check("the Undo history lists the last changes in words", /Go back/.test(um) && /Level · 1 light/.test(um) && /Colour · 1 light/.test(um), um.slice(0, 160));
 const depth0 = (await snap()).undo.depth;
-await p.locator(".menu button", { hasText: "Colour" }).click(); await sleep(800);
+await p.locator(".un-list button", { hasText: "Colour" }).first().hover();
+check("...resting on one lights all that would go with it, and says how many", await p.evaluate(() => { const l = [...document.querySelectorAll(".un-list button")], n = l.filter((b) => b.classList.contains("on")).length; return n > 0 && l[n - 1].matches(":hover") && (n === 1 || document.querySelector(".un-foot").textContent.includes(String(n))); }));
+await p.locator(".un-list button", { hasText: "Colour" }).first().click(); await sleep(800);
 check("...and undoes back to the one picked", (await snap()).undo.depth === depth0 - 2, `${depth0} -> ${(await snap()).undo.depth}`);
 await act("clear_programmer");
 // a question the guide can't answer is kept (on this computer)
@@ -743,7 +745,7 @@ console.log("The DJ in a corner, and the lights that point at the DJ");
     // Where the DJ is: dragged into a corner, and back with its own Undo
     await d.evaluate(() => import("/app/djplan.js").then((m) => m.openWhereDj())); await d.locator("[data-g=dj] .dw-hit").waitFor();
     const home = await booth(), h0 = await d.locator("[data-g=dj] .dw-hit").boundingBox(), w = await d.locator(".dw-svg .rb-wall").boundingBox();
-    await d.mouse.move(h0.x + h0.width / 2, h0.y + h0.height / 2); await d.mouse.down(); await d.mouse.move(w.x + w.width / 2, w.y + w.height / 2, { steps: 4 }); await d.mouse.move(w.x + 10, w.y + w.height - 10, { steps: 4 }); await d.mouse.up(); await sleep(700);
+    await d.mouse.move(h0.x + h0.width / 2, h0.y + h0.height / 2); await d.mouse.down(); await d.mouse.move(w.x + w.width / 2, w.y + w.height / 2, { steps: 4 }); await d.mouse.move(w.x + 10, w.y + w.height - 10, { steps: 4 }); await d.mouse.up(); await d.locator(".dw-said", { hasText: "DJ is moved" }).waitFor({ timeout: 8000 }).catch(() => {});
     const put = await booth();
     check("Where the DJ is: dragged into the front left corner, the DJ looks out of it and says what went along", Math.abs(put.rot + 135) < 1 && /DJ is moved/.test(await d.locator(".dw-said").innerText()), JSON.stringify(put));
     await d.locator(".dw-said button").click(); await sleep(600);
@@ -861,7 +863,7 @@ for (const [name, hex] of [["Strip one", "#ff0000"], ["Strip two", "#00ff00"], [
 }
 await act("clear_programmer"); await act("clear_selection");
 await p.click('#pb-mode [data-mode="faders"]'); await sleep(500);
-await p.click("#pb-slim .cs-list"); await p.locator(".menu button", { hasText: `${spare}  ` }).first().click(); await sleep(500);
+await p.click("#pb-slim .cs-list"); await p.locator(".menu button", { hasText: new RegExp(`^${spare}\\b`) }).first().click(); await sleep(500);
 const at = async () => (await snap()).playbacks.find((x) => x.n === spare).index;
 await p.locator("#pb-slim .cs-cues li button", { hasText: "Strip two" }).click(); await sleep(700);
 const second = await at();
@@ -870,6 +872,22 @@ const third = await at(), low = (await p.locator("#pb-slim").boundingBox()).heig
 check("Cues under the programmer: one slim row; a tap on a cue goes to it, GO goes on", second === 1 && third === 2 && low < 130 && !(await p.locator("#pb-strip").isVisible()), `${second} ${third} ${low}`);
 await p.click('#pb-slim .cs-keys [aria-label="Stop"]'); await sleep(500);
 check("...and Stop lets the list go", !(await snap()).playbacks.find((x) => x.n === spare).active);
+// a menu's own parts: a name typed over, a choice and a number in place, the arrows
+{
+  const list = async () => (await snap()).playbacks.find((x) => x.n === spare), open = async () => { await p.evaluate(async (n) => { const s = document.querySelector(`.pb[data-pb="${n}"] [aria-label="Cue list ${n}: more"]`); s.scrollIntoView(); s.click(); }, spare); await sleep(300); };
+  await p.click('#nav [data-page="cues"]'); await sleep(700); await open();
+  await p.locator(".menu .mt-name").fill("Late set"); await p.keyboard.press("Escape"); await sleep(400);
+  check("a menu's name: Esc leaves it as it was", (await list()).name !== "Late set", (await list()).name);
+  await open(); await p.locator(".menu .mt-name").fill("Late set"); await p.keyboard.press("Enter"); await sleep(500);
+  check("...Enter keeps it, and the menu stays", (await list()).name === "Late set" && await p.locator(".menu").count() === 1, (await list()).name);
+  await p.locator(".menu .mx button", { hasText: "This list alone" }).click(); await sleep(400);
+  await p.locator(".menu .mn input").fill("1.5"); await p.locator("#statusbar").click({ position: { x: 5, y: 5 } }); await sleep(500);
+  const l = await list();
+  check("...a choice and a number take there, and a press beside the menu keeps the number", !!(l.bind || {}).swop && l.xfade_s === 1.5 && await p.locator(".menu").count() === 0, JSON.stringify([l.bind, l.xfade_s]));
+  await p.click("#haze-btn"); await sleep(300); await p.keyboard.press("Home"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown");
+  check("the arrow keys go through a menu's lines", await p.evaluate(() => document.activeElement && document.activeElement.id) === "help-btn");
+  await p.keyboard.press("Escape");
+}
 
 check("no page errors", !errors.length, errors.join(" | "));
 await browser.close();

@@ -11,6 +11,7 @@ import { $, $$, h, menu, pressNow, promptBox, confirmBox, count, toast } from ".
 import { run } from "./actions.js";
 import { on } from "./store.js";
 import { icon } from "./icons.js";
+import { choice, keys, sw, top } from "./menuparts.js";
 import { desk } from "./quickbuttons.js";
 import { openAdd, openNewPage } from "./qbadd.js";
 import { tap as tapTempo, tempo } from "./tempo.js";
@@ -114,8 +115,8 @@ function editKey() {
   return b;
 }
 function showMenu(anchor) {
-  const tick = (k, label, hint) => ({ label: (opt[k] ? "✓ " : "  ") + label, hint, run: flip(k) });
-  menu(anchor, [{ head: "Also on this screen" }, tick("cues", "Cue lists", "above the buttons"), tick("groups", "Group faders", "under the buttons"), tick("rig", "Picture of the lights", "what they do now"),
+  const also = (k, label, hint, ic) => sw(label, hint, opt[k], flip(k), { icon: ic });
+  menu(anchor, [{ head: "Also on this screen" }, also("cues", "Cue lists", "above the buttons", "cues"), also("groups", "Group faders", "under the buttons", "sliders"), also("rig", "Picture of the lights", "what they do now", "bulb"),
     "-", ...desk.menuItems(anchor)]);
 }
 function editFoot(pages) {
@@ -135,13 +136,12 @@ function pageMenu(anchor, p) {
   const pages = desk.pages().map(([n]) => n), i = pages.indexOf(p), mine = desk.quick().buttons.filter((b) => b.page === p).length;
   const swap = async (to) => { const r = await run("quick_page", { page: p, swap: to }); if (r.ok) desk.setPage(to); };
   menu(anchor, [
-    { label: "Name…", run: () => desk.renamePage(p) },
-    { label: desk.face() === "solid" ? "Pictures of the lights on this page" : "Solid colours on this page", hint: "every page: View", run: () => desk.setFace(desk.face() === "solid" ? "lights" : "solid", false) },
-    { label: "Copy this page", disabled: !mine, run: async () => { const r = await run("quick_page", { page: p, copy: true }); if (r.ok) desk.setPage(r.page); } },
-    { label: "Move left", disabled: i <= 0, run: () => swap(pages[i - 1]) },
-    { label: "Move right", disabled: i >= pages.length - 1, run: () => swap(pages[i + 1]) },
+    top({ pic: "pages", name: (desk.quick().names || {})[p] || "", placeholder: `Page ${p}`, small: `Page ${i + 1} of ${pages.length} · ${count(mine, "button")}`, rename: (name) => run("quick_page", { page: p, name }) }),
+    keys([{ icon: "prev", label: "Move left", disabled: i <= 0, run: () => swap(pages[i - 1]) }, { icon: "next", label: "Move right", disabled: i >= pages.length - 1, run: () => swap(pages[i + 1]) },
+      { icon: "copy", label: "Copy this page", disabled: !mine, run: async () => { const r = await run("quick_page", { page: p, copy: true }); if (r.ok) desk.setPage(r.page); } }]),
+    choice("This page shows", [["lights", "The lights", desk.facePic("lights"), "Pictures of the lights on this page"], ["solid", "Solid colours", desk.facePic("solid"), "Solid colours on this page (every page: View)"]], desk.face(), (k) => desk.setFace(k, false)),
     "-",
-    { label: "Delete this page", danger: true, disabled: !mine && !(desk.quick().names || {})[p], run: async () => {
+    { icon: "bin", label: "Delete this page", danger: true, disabled: !mine && !(desk.quick().names || {})[p], run: async () => {
       if (mine && !(await confirmBox("Delete page", `Delete the ${count(mine, "button")} on ${desk.pageName(p)}? Undo brings them back.`, { ok: "Delete", danger: true }))) return;
       if ((await run("quick_page", { page: p, delete: true })).ok) desk.setPage(pages[Math.max(0, i - 1)] || 1);
     } }]);

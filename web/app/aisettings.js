@@ -6,11 +6,6 @@ import { h, toast } from "./ui.js";
 import { icon } from "./icons.js";
 import { cards } from "./winparts.js";
 
-const MODES = [
-  ["online", "Online", "Gemini: smarter, needs internet, has daily limits"],
-  ["local", "Local", "The offline AI on this computer: unlimited, no internet"],
-  ["auto", "Auto", "Gemini first; at its limit or with no internet, the offline AI"],
-];
 const CARDS = [
   ["online", "node", "Online", "Gemini: smarter; needs internet and a free key"],
   ["local", "computer", "On this computer", "no internet, no limits; a download first"],
@@ -22,10 +17,10 @@ const gb = (n) => `${(n / 2 ** 30).toFixed(1)} GB`;
 export async function setAiMode(mode) {
   const d = await post("/api/ai", { mode }).catch((e) => ({ error: e.message }));
   if (d.error) { toast(d.error, "bad"); return null; }
-  toast(`AI: ${MODES.find((m) => m[0] === mode)[1]}`, "ok");
+  toast(`AI: ${CARDS.find((m) => m[0] === mode)[2]}`, "ok");
   return d;
 }
-export const aiModes = MODES;
+export const aiModes = CARDS;
 
 /** The AI page of Settings. */
 export function aiPanel() {

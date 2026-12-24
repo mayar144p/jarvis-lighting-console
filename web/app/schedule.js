@@ -63,10 +63,10 @@ export function clockCard() {
       h("span.grow", cap(e.what), h("small", e.when)),
       s.next && s.next.id === e.id ? h("span.su-tag", "Next") : null,
       h("button.btn.ghost.icon", { type: "button", "aria-label": `${e.text}: more`, "aria-haspopup": "menu", onclick: (ev) => menu(ev.currentTarget, [
-        { label: "Do it now", hint: "to try it", run: () => run("schedule", { run_now: e.id }, { toast: true }) },
-        { label: e.on === false ? "Turn it on" : "Skip it for now", run: () => run("schedule", { update: { id: e.id, on: e.on === false } }) },
+        { icon: "play", label: "Do it now", hint: "to try it", run: () => run("schedule", { run_now: e.id }, { toast: true }) },
+        { icon: e.on === false ? "itself" : "pause", label: e.on === false ? "Turn it on" : "Skip it for now", run: () => run("schedule", { update: { id: e.id, on: e.on === false } }) },
         "-",
-        { label: "Remove", danger: true, run: () => run("schedule", { remove: e.id }) },
+        { icon: "bin", label: "Remove", danger: true, run: () => run("schedule", { remove: e.id }) },
       ]) }, "⋯")))
       : [h("p.muted", "Nothing yet. For example: 18:00 the house look, 23:00 the autopilot, 03:00 blackout.")]));
   };

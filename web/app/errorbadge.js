@@ -95,10 +95,10 @@ export function initErrorBadge() {
     const kinds = new Map();
     for (const x of recentErrors()) { const k = fixOf(x)[1], was = kinds.get(k); kinds.delete(k); kinds.set(k, { x, n: was ? was.n + 1 : 1 }); }
     menu(b, [
-      ...[...kinds].reverse().map(([k, { x, n }]) => ({ label: k, hint: `${n > 1 ? `×${n} · ` : ""}${hm(x.t)}`, run: () => explain(x) })),
+      ...[...kinds].reverse().map(([k, { x, n }]) => ({ icon: "warn", label: k, hint: `${n > 1 ? `×${n} · ` : ""}${hm(x.t)}`, run: () => explain(x) })),
       "-",
-      { label: "Report it…", hint: "all of it goes along", run: () => openBugReport() },
-      { label: "Clear", run: () => clearErrors() },
+      { icon: "send", label: "Report it…", hint: "all of it goes along", run: () => openBugReport() },
+      { icon: "clear", label: "Clear the list", run: () => clearErrors() },
     ]);
   });
   paint();

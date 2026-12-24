@@ -131,7 +131,7 @@ def normalise(raw) -> dict:
                         "offset": round(_num(a.get("offset"), 0, -MAX_LENGTH, MAX_LENGTH), 3)}
     doc["markers"] = sorted(
         [{"t": round(_num(m.get("t"), 0, 0, MAX_LENGTH), 3), "name": str(m.get("name") or "")[:30],
-          # what the part sounds like (Find the song's parts): for the show designer
+          # what the part sounds like (Find its parts): for the show designer
           **({"hear": str(m["hear"])[:140]} if m.get("hear") else {})}
          for m in raw.get("markers") or [] if isinstance(m, dict)], key=lambda m: m["t"])[:200]
     # the song in words (from rekordbox: its mood) and the show designed for

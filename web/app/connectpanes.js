@@ -177,7 +177,7 @@ export function oscPane() {
       h("div.ow-set", h("label.field", h("span", "Its address"), host), h("label.field", h("span", "Port"), port),
         h("button.btn", { type: "button", title: "Sends /haze/hello: see it arrive there", onclick: () => run("osc_send", { address: "/haze/hello", value: 1 }, { toast: true }) }, "Send a test")),
       h("label.check", fb, h("span", "Tell it every GO, button and fader")), words(SAYS),
-      h("p.ow-word", "QLab listens on 53000, Resolume on 7000. A cue can send a message of its own: the cue's ⋯, Actions…, Send OSC."))));
+      h("p.ow-word", "QLab listens on 53000, Resolume on 7000. A cue can send a message of its own: in its ⋯, Do something else with it…"))));
   follow(el, () => {
     const a = snap().osc || {}, b = snap().osc_out || {}, k = JSON.stringify([a, b]);
     if (path.dataset.k === k) return;

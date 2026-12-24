@@ -84,18 +84,37 @@ async function stopOutput(opts = {}) {
   return r;
 }
 
+// The three ways the output can stand, each with how far the light gets:
+// to the 3D only, no further than the desk, or out to the rig.
+const OUT_WAYS = [["blind", "Blind", "only in the 3D, safe to program"], ["armed", "Stopped", "the rig holds its last look"], ["live", "Live", "the lights follow the desk"]];
 function outputMenu(anchor) {
-  const st = outputState();
-  menu(anchor, [
-    st !== "live" ? { label: "Go live…", run: goLive } : null,
-    st === "live" ? { label: "Stop sending", hint: "rig holds its last look", run: () => stopOutput() } : null,
-    st !== "blind" ? { label: "Back to blind", hint: "safe", run: async () => {
-      await run("set_dry_run", { state: true });
-      toast("Blind - nothing leaves this computer");
-    } } : null,
-    "-",
-    { label: "The night's recap…", hint: "how long, cues, buttons, what didn't work", run: () => import("./recap.js").then((m) => m.openRecap()) },
-  ]);
+  const st = outputState(), host = (((state.snap || {}).output) || {}).host;
+  const go = { live: goLive, armed: () => stopOutput(), blind: async () => { await run("set_dry_run", { state: true }); toast("Blind - nothing leaves this computer"); } };
+  const says = (k) => (k === st ? (k === "live" && host ? `sending to ${host}` : "now") : k === "live" ? "asks first, then sends" : OUT_WAYS.find((x) => x[0] === k)[2]);
+  const el = h("div.lk.ou", h("div.lk-ways", { role: "radiogroup", "aria-label": "Where the light goes" }, ...OUT_WAYS.map(([k, name]) => {
+    // (stopped comes from live only: from blind nothing was being sent)
+    const off = k === "armed" && st === "blind";
+    return h("button.lk-way.ou-way" + (k === st ? ".on" : ""), { type: "button", role: "radio", "aria-checked": String(k === st), disabled: off, dataset: { k }, onclick: () => { close(); if (k !== st) go[k](); } },
+      h("span", h("b", name), h("small", off ? "nothing is being sent" : says(k))),
+      h("i.ou-way-pic", { "aria-hidden": "true" }, icon("computer"), h("i.ou-line"), icon("bulb")));
+  })),
+  h("button.pop-go", { type: "button", onclick: () => { close(); import("./recap.js").then((m) => m.openRecap()); } }, icon("history"),
+    h("span", "The night's recap…", h("small", "how long, cues, buttons, what didn't work")), icon("caretr")));
+  const close = popup(anchor, "Output", el);
+}
+
+/** The last changes, newest first: the pointer on one lights all that would
+ *  go with it, and a press takes them back. */
+function undoMenu(anchor) {
+  const steps = ((state.snap && state.snap.undo) || {}).steps || [];
+  const ago = (s) => (s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
+  const foot = h("small.un-foot"), say = (i) => { rows.forEach((r, k) => r.classList.toggle("on", k <= i)); foot.textContent = i < 0 ? "Press one to go back to before it" : i ? `Takes back these ${i + 1} changes` : "Takes back this change"; };
+  const rows = steps.map((s, i) => h("button", { type: "button", onpointerenter: () => say(i), onfocus: () => say(i),
+    onclick: async () => { close(); for (let k = 0; k <= i; k++) await run("undo", {}, { toast: k === i ? `Undid ${i + 1} change${i ? "s" : ""} - Redo brings ${i ? "them" : "it"} back` : "" }); } },
+  h("i"), h("span", s.label), h("small", ago(s.ago))));
+  const el = h("div.un", h("div.pop-head", h("b", "Go back")), h("div.un-list", { onpointerleave: () => say(-1) }, ...rows), foot);
+  say(-1);
+  const close = popup(anchor, "The last changes", el);
 }
 
 function renderOutput() {
@@ -236,17 +255,12 @@ export function handOver() {
 // desktop app its windows and this computer's own things are here too.
 async function hazeMenu(anchor) {
   const desk = await deskMenuItems();
-  const one = (id) => desk.filter((x) => x.id === id);
   menu(anchor, [
     { id: "phone-btn", icon: "phone", label: "Phones and other computers…", hint: "play from a phone, or work from a second computer", run: () => import("./remotepanel.js").then((m) => m.openOthers()) },
-    { id: "settings-btn", icon: "setup", label: "Settings…", hint: "screen, safety, backup, the AI", run: () => openSettings() },
     desk.length ? { icon: "computer", label: "Screens…", hint: "what each monitor shows, the 3D in front", run: () => import("./screens.js").then((m) => m.openScreens()) } : null,
-    "-",
-    { id: "help-btn", icon: "help", label: "Help…", hint: "getting started, the command line", run: openHelp },
-    { icon: "eye", label: "What's this?", hint: "press it, then anything on the screen", run: () => import("./helpmode.js").then((m) => m.whatsThis()) },
-    { icon: "play", label: "Take the tour", hint: "a minute round this page", run: () => import("./welcome.js").then((m) => m.startTour()) },
-    { icon: "warn", label: "Report a bug…", run: () => import("./bugreport.js").then((m) => m.openBugReport()) },
-    ...(desk.length ? ["-", ...one("quit")] : []),
+    { id: "settings-btn", icon: "setup", label: "Settings…", hint: "how it looks, the screen, safety, backups, the AI", run: () => openSettings() },
+    { id: "help-btn", icon: "help", label: "Help…", hint: "getting started, the tour, what's this, report a bug", run: openHelp },
+    ...(desk.length ? ["-", ...desk.filter((x) => x.id === "quit").map((x) => ({ ...x, icon: "quit" }))] : []),
   ]);
 }
 
@@ -377,9 +391,9 @@ async function showUpdate() {
   if (!brand || document.querySelector(".update-pill")) return;
   const pill = h("button.update-pill", { type: "button", title: `You have Haze ${u.version}. ${u.notes ? u.notes.slice(0, 200) : ""}`,
     onclick: (e) => menu(e.currentTarget, [
-      { label: `Download Haze ${u.latest}`, hint: "opens its page - install it when there's no show on", run: () => window.open(u.url || u.page, "_blank", "noopener") },
-      u.page && u.page !== u.url ? { label: "What's new", run: () => window.open(u.page, "_blank", "noopener") } : null,
-      { label: "Not now", hint: "not for this version", run: async () => { await post("/api/update", { dismiss: true }).catch(() => {}); pill.remove(); } },
+      { icon: "down", label: `Download Haze ${u.latest}`, hint: "opens its page - install it when there's no show on", run: () => window.open(u.url || u.page, "_blank", "noopener") },
+      u.page && u.page !== u.url ? { icon: "book", label: "What's new", run: () => window.open(u.page, "_blank", "noopener") } : null,
+      { icon: "clear", label: "Not now", hint: "not for this version", run: async () => { await post("/api/update", { dismiss: true }).catch(() => {}); pill.remove(); } },
     ].filter(Boolean)) }, `Haze ${u.latest} is out`);
   brand.after(pill);
 }
@@ -394,8 +408,8 @@ export function initTopbar() {
   $("#blind-pill").addEventListener("click", (e) => {
     const b = (state.snap && state.snap.blind) || {};
     menu(e.currentTarget, [
-      b.cue ? { label: `Save into cue ${b.cue}`, hint: `cue list ${b.playback}`, run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
-      { label: b.cue ? "Leave without saving" : "Leave preview", run: () => run("blind", { state: false }, { toast: true }) },
+      b.cue ? { icon: "save", label: `Save into cue ${b.cue}`, hint: `cue list ${b.playback}`, run: () => run("record_cue", { playback: b.playback, cue: b.cue, mode: "replace" }, { toast: true }) } : null,
+      { icon: "clear", label: b.cue ? "Leave without saving" : "Leave preview", run: () => run("blind", { state: false }, { toast: true }) },
     ].filter(Boolean));
   });
   // Live, the same button stops sending - so it takes a 0.6 s hold (it
@@ -424,19 +438,12 @@ export function initTopbar() {
   // the last changes in words: undo back to any of them (one at a time,
   // newest first, so each comes back with a Ctrl+Shift+Z)
   const more = $("#undo-more");
-  if (more) more.addEventListener("click", (e) => {
-    const steps = ((state.snap && state.snap.undo) || {}).steps || [];
-    const ago = (s) => (s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
-    menu(e.currentTarget, [{ head: "Go back to before…" }, ...steps.map((s, i) => ({
-      label: s.label, hint: ago(s.ago),
-      run: async () => { for (let k = 0; k <= i; k++) await run("undo", {}, { toast: k === i ? `Undid ${i + 1} change${i ? "s" : ""} - Redo brings ${i ? "them" : "it"} back` : "" }); },
-    }))]);
-  });
+  if (more) more.addEventListener("click", (e) => undoMenu(e.currentTarget));
   $("#redo-btn").addEventListener("click", () => run("redo", {}, { toast: true }));
   $("#lock-btn").addEventListener("click", (e) => lockMenu(e.currentTarget));
   for (const ev of ["pointerdown", "mousedown", "click"]) $(".workspace").addEventListener(ev, lockedPress, true);
   on("page", renderLock);
-  $("#show-btn").addEventListener("click", (e) => openShowMenu(e.currentTarget, menu));
+  $("#show-btn").addEventListener("click", (e) => openShowMenu(e.currentTarget));
   $("#haze-btn").addEventListener("click", (e) => hazeMenu(e.currentTarget));
   $("#view3d-btn").addEventListener("click", () => import("./view3d.js").then((m) => m.open3d()));
   on("snapshot", () => { renderOutput(); renderUndo(); renderLock(); renderShow(); renderStatus(); });

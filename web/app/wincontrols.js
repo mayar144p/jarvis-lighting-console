@@ -17,11 +17,12 @@ const ICONS = {
 
 /** The desktop app's own menu lines (none in a browser): in the HAZE menu
  *  (topbar.js), and whole in the 3D window's. */
+const MARKS = { quit: "quit", full: "fit", fullscreen: "fit", close: "clear" };
 export async function deskMenuItems() {
   const w = window.hazeDesk && window.hazeDesk.win;
   if (!w) return [];
   return (await w.menu()).map((x) => (x === "-" ? "-" : {
-    id: x.id, label: (x.checked === true ? "✓ " : "") + x.label, hint: x.keys || undefined, run: () => w.pick(x.id),
+    id: x.id, icon: MARKS[x.id] || "computer", label: (x.checked === true ? "✓ " : "") + x.label, hint: x.keys || undefined, run: () => w.pick(x.id),
   }));
 }
 const openDeskMenu = async (anchor) => menu(anchor, await deskMenuItems());

@@ -43,7 +43,7 @@ function stepRow(st, { next = false, all = false } = {}) {
     next ? h("span.su-tag", "Next") : main ? h("button.btn", { type: "button", onclick: main[1] }, main[0]) : null,
     all ? rest.map(([label, fn]) => h("button.btn.ghost", { type: "button", onclick: fn }, label))
       : rest.length ? h("button.btn.ghost.icon", { type: "button", "aria-label": `${st.title}: more`, title: rest.map(([l]) => l).join(" · "),
-        onclick: (e) => menu(e.currentTarget, rest.map(([label, fn]) => ({ label, run: fn }))) }, "⋯") : h("span"));
+        onclick: (e) => menu(e.currentTarget, [{ head: st.title }, ...rest.map(([label, fn]) => ({ icon: "next", label, run: fn }))]) }, "⋯") : h("span"));
 }
 const sign = (groups) => JSON.stringify(groups.map((g) => [g.name, g.steps.map((st) => [st.title, st.status, st.ok, st.wait, st.optional, st.buttons.filter(Boolean).map(([l]) => l)])]));
 
@@ -222,7 +222,7 @@ function paintConnect(box, groups) {
         ...rows.flatMap(([name, l]) => [h("h3.cn-group", name), ...l.map((x) => h("button.cn-row", { type: "button", role: "tab", dataset: { k: x.k }, onclick: () => pick(page, x.k) },
           h("i", { class: lamp(x) }), h("span", h("b", x.title), h("small", x.status))))]),
         ELSE.some(([k]) => !hasExtra(k)) ? h("button.cn-else", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget,
-          ELSE.filter(([k]) => !hasExtra(k)).map(([k, label, hint]) => ({ label, hint, run: () => { addExtra(k); picked = k; paintConnect(box, groups); } }))) }, "Something else… ▾") : null),
+          ELSE.filter(([k]) => !hasExtra(k)).map(([k, label, hint]) => ({ icon: { hue: "bulb", video: "camera", timecode: "sliders" }[k], label, hint, run: () => { addExtra(k); picked = k; paintConnect(box, groups); } }))) }, "Something else… ▾") : null),
       h("section.cn-pane", { "aria-label": "Its settings" }));
     page.dataset.keys = keys;
     box.replaceChildren(page);

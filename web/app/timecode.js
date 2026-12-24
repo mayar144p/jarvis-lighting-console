@@ -6,6 +6,7 @@ import { ltcListening, startLtc, stopLtc } from "./ltcin.js";
 import { state, on } from "./store.js";
 import { h, promptBox, toast } from "./ui.js";
 import { ways, wire } from "./connectpanes.js";
+import { choice } from "./menuparts.js";
 
 const now = () => (((state.snap || {}).timeline || {}).transport || {}).timecode || {};
 const typed = (v) => (String(v).includes(":") ? String(v).split(":").reduce((a, x) => a * 60 + (+x || 0), 0) : +v || 0);
@@ -34,9 +35,8 @@ export const timecodeOn = () => !!now().follow;
 
 /** The choices, for a menu (the timeline) or as keys (Connect). */
 export const timecodeItems = () => [
-  { label: "Follow MIDI timecode (MTC)", hint: "from the desk's MIDI input", run: () => follow(false) },
-  { label: "Follow audio timecode (LTC)", hint: "a timecode track into this computer's sound input (picked in Sound)", run: () => follow(true) },
-  { label: "Don't follow timecode", disabled: !now().follow && !ltcListening(), run: stop },
+  choice("The clock the timeline follows", [["off", "Its own", "music", "You press Play"], ["mtc", "MIDI timecode", "sliders", "MTC, from the desk's MIDI input"], ["ltc", "Audio timecode", "mic", "LTC, a timecode track into this computer's sound input (picked in Sound)"]],
+    !now().follow ? "off" : ltcListening() ? "ltc" : "mtc", (k) => ({ off: stop, mtc: () => follow(false), ltc: () => follow(true) })[k]()),
 ];
 
 let live = null;                        // the panel on the screen follows the show

@@ -39,7 +39,7 @@ export async function openWhereUsed(kind, id, name) {
 }
 
 /** The menu line. */
-export const usedItem = (kind, id, name) => ({ label: "Where is this used?", hint: "every cue, button and song that plays it", run: () => openWhereUsed(kind, id, name) });
+export const usedItem = (kind, id, name) => ({ icon: "links", label: "Where is this used?", hint: "every cue, button and song that plays it", run: () => openWhereUsed(kind, id, name) });
 
 const KEEPS = {                       // what is left of it in what used it
   look: "will have nothing to play", effect: "will play nothing in its place", steps: "will play nothing in its place",

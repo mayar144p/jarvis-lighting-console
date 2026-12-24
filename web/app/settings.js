@@ -312,8 +312,8 @@ function peekRow() {
 }
 
 function screenPane() {
-  const swipes = h("div");
-  if (window.hazeDesk && window.hazeDesk.swipes) import("./screens.js").then((m) => m.swipesRow()).then((r) => { if (r) swipes.replaceWith(r); });
+  const swipes = window.hazeDesk && window.hazeDesk.swipes ? h("div") : null;
+  if (swipes) import("./screens.js").then((m) => m.swipesRow()).then((r) => { if (r) swipes.replaceWith(r); });
   const tips = h("input", { type: "checkbox", checked: tipsOn(), onchange: () => setTips(tips.checked) });
   // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
   const digits = !shortcutsOn() ? null : (() => {
@@ -325,11 +325,18 @@ function screenPane() {
   const where = (k, name, says) => h("button" + ((k === "in") === HAS_3D ? ".on" : ""), { type: "button", "aria-pressed": String((k === "in") === HAS_3D), onclick: () => { if ((k === "in") !== HAS_3D) set3d(k === "in"); } },
     h("span.scr-ex", { dataset: { k }, "aria-hidden": "true" }, h("i"), h("i")), h("b", name), h("small", says));
   return [h("div.out-box",
-    h("section", h("h3", "Where the 3D shows"),
-      h("div.ow-ways.look-pick.two", { role: "group", "aria-label": "Where the 3D shows" }, where("own", "In a window of its own", "opened by 3D view, bottom left"), where("in", "In this window too", "beside the pages; the desk reloads")),
+    h("div.scr-pair", h("section", h("h3", "Where the 3D shows"),
+      h("div.ow-ways.look-pick.two", { role: "group", "aria-label": "Where the 3D shows" }, where("own", "In a window of its own", "3D view opens it"), where("in", "In this window too", "beside the pages")),
       window.hazeDesk && window.hazeDesk.screens ? h("div.row-btns",
         h("button.btn", { type: "button", onclick: () => import("./screens.js").then((m) => m.openScreens()) }, "Screens…"),
         h("span.muted.small", "put it on a second monitor, or in front of the desk")) : null),
+    h("section", h("h3", "Master and Blackout"),
+      h("div.ow-ways.look-pick.two.scr-side", { role: "group", "aria-label": "Master and Blackout" }, ...[["right", "On the right"], ["left", "On the left"]].map(([k, name]) => {
+        const on = () => (k === "left") === document.body.classList.contains("rail-left");
+        return h("button" + (on() ? ".on" : ""), { type: "button", "aria-pressed": String(on()), onclick: (e) => import("./playbacks.js").then((m) => { m.setSide(k === "left");
+          for (const b of e.target.closest(".scr-side").children) { const lit = b.contains(e.target); b.classList.toggle("on", lit); b.setAttribute("aria-pressed", String(lit)); } }) },
+        h("span.scr-ex", { dataset: { k }, "aria-hidden": "true" }, h("i"), h("i")), h("b", name), h("small", k === "left" ? "for the left hand" : "for the right hand"));
+      })))),
     swipes,
     h("section", h("h3", "While you work"), h("div.look-checks",
       peekRow(),

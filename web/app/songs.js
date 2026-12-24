@@ -5,7 +5,8 @@
 import { state } from "./store.js";
 import { run } from "./actions.js";
 import { icon } from "./icons.js";
-import { h, menu, modal, promptBox, confirmBox, toast } from "./ui.js";
+import { top } from "./menuparts.js";
+import { count, h, menu, modal, promptBox, confirmBox, toast } from "./ui.js";
 import { openAuto } from "./runsby.js";
 import { post, token } from "./api.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
@@ -43,10 +44,10 @@ export function songsCard() {
   const fromUsb = () => import("./rekordbox.js").then((m) => m.openRekordboxImport((l) => { latest = l && l.songs ? l : null; key = ""; if (!el.isConnected) openSongs(); draw(); }));
   const keepIt = () => keepAsSong().then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } });
   const more = h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
-    { label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: keepIt },
-    { label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: fromUsb },
+    { icon: "music", label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: keepIt },
+    { icon: "usb", label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: fromUsb },
     "-",
-    { label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows },
+    { icon: "spark", label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows },
   ]) }, "Add songs ▾");
   const el = h("section.ra-card", { id: "ra-songs", "aria-label": "Songs" },
     h("header", h("h3", "Songs"), h("span.grow"), more),
@@ -64,13 +65,13 @@ export function songsCard() {
       h("div.ra-text", h("b", x.name), h("small", [`${mmss(x.length)}`, `${Math.round(x.bpm)} BPM`, x.parts ? `${x.parts} parts` : "no parts yet", x.deck ? `starts with track ${x.track}` : ""].filter(Boolean).join(" · "))),
       tie ? h("button.btn", { type: "button", title: `Start it by itself when track ${s.deck} plays`, onclick: () => act("song_link", { id: x.id }, { toast: true }) }, `Tie to track ${s.deck}`) : null,
       h("button.btn.ghost.icon", { type: "button", "aria-label": `${x.name}: more`, "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
-        { label: "Edit on the timeline", hint: "then Update it from here", run: () => act("song_load", { id: x.id }, { toast: true }).then((r) => { if (r && r.ok !== false) import("./workspaces.js").then((m) => m.usePage("timeline")); }) },
-        cur ? { label: "Update from the timeline", run: () => act("song_save", { id: x.id }, { toast: true }) } : null,
-        { label: "Change it by asking…", hint: "“make the second drop harder”", run: () => changeSong(x, act) },
-        x.deck ? { label: `Untie from track ${x.track}`, run: () => act("song_link", { id: x.id, unlink: true }, { toast: true }) } : null,
+        top({ pic: "music", name: x.name, small: `${mmss(x.length)} · ${Math.round(x.bpm)} BPM${x.parts ? ` · ${count(x.parts, "part")}` : ""}`, rename: (n) => act("song_rename", { id: x.id, name: n }) }),
+        { icon: "pen", label: "Edit on the timeline", hint: "then Update it from here", run: () => act("song_load", { id: x.id }, { toast: true }).then((r) => { if (r && r.ok !== false) import("./workspaces.js").then((m) => m.usePage("timeline")); }) },
+        cur ? { icon: "update", label: "Update from the timeline", run: () => act("song_save", { id: x.id }, { toast: true }) } : null,
+        { icon: "spark", label: "Change it by asking…", hint: "“make the second drop harder”", run: () => changeSong(x, act) },
+        x.deck ? { icon: "links", label: `Untie from track ${x.track}`, run: () => act("song_link", { id: x.id, unlink: true }, { toast: true }) } : null,
         "-",
-        { label: "Rename…", run: async () => { const n = await promptBox("Rename song", "Name", x.name); if (n) act("song_rename", { id: x.id, name: n }); } },
-        { label: "Delete…", danger: true, run: async () => {
+        { icon: "bin", label: "Delete…", danger: true, run: async () => {
           if (await confirmBox("Delete song", `Delete “${x.name}”? Undo brings it back.`, { ok: "Delete", danger: true })) act("song_delete", { id: x.id }, { toast: true });
         } },
       ].filter(Boolean)) }, "⋯"));

@@ -8933,7 +8933,7 @@ def test_programmer_pages() -> None:
           "Direction, arc and lock" in mv and 'h("span.k", "Direction")' in mv and "This is open" in pj and "a.open_known" in pj, "")
     save = pj[pj.index("function saveMenu("):pj.index("export function initProgrammer()")]
     check("one Save for all of it: button, cue, look, palettes, effects", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
-          "Both: a button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
+          "A button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
           "As a saved beam…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
     px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
     check("the panel tools only with a panel or a pixel bar in the rig", '!ps.length ? null : row("Panels", panelNote(), [' in px, "")
@@ -9749,7 +9749,7 @@ def test_match_room() -> None:
     app_dir = ROOT / "web" / "app"
     fx = (app_dir / "fixtures.js").read_text(encoding="utf-8")
     check("each moving light's own menu: Match and Invert", "Match with the real light" in fx
-          and '"set_orient", { heads: sameSelection(head), invert_pan' in fx and "Invert tilt" in fx, "")
+          and 'flip("invert_pan")' in fx and '"set_orient", { heads, [k]: v }' in fx and "Invert tilt" in fx, "")
     check("Match is on the Room page, the command bar and each moving light's menu",
           "matchroom.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
           and "matchroom.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "matchroom.js" in fx, "")
@@ -9852,7 +9852,7 @@ def test_programmer_pro_tools() -> None:
     pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
     tj = (ROOT / "web" / "app" / "timeline.js").read_text(encoding="utf-8")
     check("on screen: delay / fan per cue, playback pages, your saved effects on the timeline",
-          "delayFan" in cd and "renderPages" in pj and "Your saved effects" in tj, "")
+          "Light by light" in cd and "renderPages" in pj and "Your saved effects" in tj, "")
 
 
 def test_desk_view() -> None:
@@ -9948,7 +9948,7 @@ def test_vis_toolbar() -> None:
           all(bar.count(f'id="{k}"') == 1 for k in ("vis-camera", "vis-show", "vis-capture", "arrange-btn", "fullscreen-btn"))
           and "&gt;&gt;" not in html, "")
     check("...every viewpoint is under Camera, what is drawn under Show (the frame rate too, off until asked for)",
-          all(k in sp for k in ('"Fit the whole room"', '"Frame the selection"', '"From the DJ booth"', '"Save this view…"',
+          all(k in sp for k in ('"Fit the whole room"', '"Frame the selection"', '"DJ booth"', '"Save this view…"',
                                 '"Lights only"', '"Frames per second"', 'pref("fps", "0")'))
           and re.search(r'id="vis-fps"[^>]*hidden', html) is not None, "")
     check("...BLACKOUT and Blind / Live in the 3D's own window, where a menu or a dialog can't cover them",
@@ -10851,7 +10851,7 @@ def test_council_fixes() -> None:
     check("...Spread on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
           'act("spread", {' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
           and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
-          and (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8").count('run("select_query", { role:') >= 2
+          and (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8").count('run("select_query", { role }') == 1
           and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"'))
           and all(f'"{a}"' in (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
     from app.engine_spread import SHAPES as spread_shapes
@@ -11196,7 +11196,8 @@ def test_clarity() -> None:
           "Add fixtures" not in every and "Scan the network" not in every and "Ask AI" not in every
           and 'name: "Programming"' not in every, "")
     check("placing lights is in the 3D (Arrange on the light card), apart from Line up (that is matching the real lights)",
-          "In a row across the stage" in lc and '"Arrange ▾"' in lc and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
+          "arrangeItems(" in lc and "arrangeItems(" in (web / "stagepanel.js").read_text(encoding="utf-8")
+          and '"Across the stage"' in (web / "arrange.js").read_text(encoding="utf-8") and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
           and all(t in cb for t in ("Make the room…", "Where the DJ is…", "Starter looks…", "Rigging report…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
@@ -11239,6 +11240,10 @@ def test_visual_polish() -> None:
     ui = (web / "ui.js").read_text(encoding="utf-8")
     check("a menu item's description sits under it; a key or a count stays at the right",
           'h("small.mi-desc", it.hint)' in ui and "String(it.hint).length > 14" in ui, "")
+    mp = (web / "menuparts.js").read_text(encoding="utf-8")
+    check("menus: what they are about on top with its name typed over, switches, choices and numbers in place, never a Rename… line",
+          all(f"export function {k}(" in mp for k in ("top", "keys", "sw", "choice", "num", "cards", "typed"))
+          and not re.search(r'label: "(Rename…|Rename)"', "".join(p.read_text(encoding="utf-8") for p in web.glob("*.js"))), "")
     check("Next GO names the playback it shows", "`Next GO (cue list ${pbN})`" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
     tc = (ROOT / "tools" / "touchcheck.mjs").read_text(encoding="utf-8")
     check("touchcheck: in Gig mode every control played at a show is 40 px or more", "const MIN = 40;" in tc and "#pb-relall" in tc, "")
@@ -11368,7 +11373,7 @@ def test_programmer_overhaul() -> None:
     mv = (web / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("Position: the room with its own menu, the places beside it, all sized to the height",
-          'h("div.aim-left"' in af and "roomMenu(e.currentTarget)" in af and "--ph" in css
+          'h("div.aim-left"' in af and 'm.openWhereDj()' in af and "Turn the picture a quarter" in af and "--ph" in css
           and '.tab-pane[data-pane="position"]:not([hidden]) { flex: 1;' in css and "Aim at one click" not in html, "")
     check("Effects in two columns: what can run, and beside it its knobs and what runs",
           ".fxp { display: grid;" in css and "function movementRow()" in mv and "function renderMoveKnobs(" in mv, "")
@@ -13917,7 +13922,7 @@ def test_easier_screens() -> None:
     check("the quick colours shrink with their column (none cut off)", ".col-quick > * { min-width: 0; max-width: 100%; }" in css, "")
     check("one Save on the programmer: a button, the next cue, both, or a cue with its options",
           'id="prog-record"' in html and ">Save…</button>" in html and 'id="prog-make"' not in html
-          and all(w in prog for w in ('"As a button…"', '"As the next cue"', '"Both: a button and the next cue"', '"A cue, with its options…"')), "")
+          and all(w in prog for w in ('"As a button…"', '"As the next cue"', '"A button and the next cue"', '"A cue, with its options…"')), "")
     check("one box for the AI and commands (the Copilot beside it is its panel)",
           "Ask for a look, find anything, or type a command…" in html and "Command or ask" not in html, "")
     setup = (web / "app" / "setuppages.js").read_text(encoding="utf-8")
@@ -14220,7 +14225,7 @@ def test_program_in_3d() -> None:
           all(k in st for k in ("_drawAim()", "landing(inst)", "this.filming || this.recording", "this._aimLines.visible = false")) and "onAim: (points, final)" in sp, "")
     check("the light card: level, colour (tapped or dropped on a light), aim, Save",
           all(k in lc for k in ("lc-fader", "colourKey(", "stage.headAt(", '"Aim at ▾"', '"To one spot"', '"Save ▾"')), "")
-    check("one line for the crowd in Show", sp.count('sw("The crowd"') == 1 and sp.count("crowdMenu(btn, keep)") == 2, "")
+    check("one line for the crowd in Show", sp.count('show("The crowd"') == 1 and sp.count("crowdItems(") >= 2, "")
     ex = (web / "extras.js").read_text(encoding="utf-8")
     su = (web / "setuppages.js").read_text(encoding="utf-8")
     check("Hue, NDI and timecode stand in Connect once they are there or asked for", all(k in ex for k in ("hue:", "video:", "timecode:"))

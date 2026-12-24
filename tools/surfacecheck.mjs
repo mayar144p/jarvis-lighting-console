@@ -225,7 +225,7 @@ check("its words change by a tap", !!(await at("Hits\nhold them")), (await quick
 
 // solid colours
 await tap(L(".sf-pages .on"), 400);
-await tap(L(".menu button", "Solid colours on this page"), 800);
+await tap(L(".menu button", "Solid colours"), 800);
 const look = await p.evaluate(() => { const l = [...document.querySelectorAll("#qb-grid .qbtn[data-id]:not(.qlabel)")]; return [l.length, l.filter((e) => e.classList.contains("qsolid")).length, new Set(l.map((e) => getComputedStyle(e).backgroundColor)).size]; });
 check("solid colours on this page: every button, each its own", look[0] === look[1] && look[2] >= 6, look);
 await shot("4-solid");

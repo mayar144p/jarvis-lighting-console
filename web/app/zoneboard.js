@@ -316,7 +316,7 @@ export function zoneBoard({ onPick, onChange, onDraw, onPoint, getPhoto }) {
     if (t.zone !== undefined) { pick(t.zone); menu(e, api.menuFor(t.zone)); return; }
     if (t.round) return;
     const p = at(e);
-    menu(e, t.edge !== undefined ? [{ label: "Put a corner here", run: () => addCorner(t.edge, p) }] : [{ label: "Take this corner out", disabled: zones[picked].points.length < 4, run: () => dropCorner(t.corner) }]);
+    menu(e, t.edge !== undefined ? [{ icon: "plus", label: "Put a corner here", run: () => addCorner(t.edge, p) }] : [{ icon: "bin", label: "Take this corner out", disabled: zones[picked].points.length < 4, run: () => dropCorner(t.corner) }]);
   });
   svg.addEventListener("keydown", (e) => {
     const stop = () => { e.preventDefault(); e.stopPropagation(); };

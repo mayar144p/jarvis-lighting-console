@@ -9,6 +9,7 @@ import { run } from "./actions.js";
 import { count, $, h, menu, modal, toast, promptBox, typingInField, cssVar, pressNow } from "./ui.js";
 import { songParts, loudness, musicTraits } from "./songparts.js";
 import { icon } from "./icons.js";
+import { cards, keys, num, top } from "./menuparts.js";
 import { hasExtra } from "./extras.js";
 import { timecodeItems } from "./timecode.js";
 import { groupColour, GROUP_TINTS } from "./groupcolour.js";
@@ -19,8 +20,8 @@ import { listName } from "./cuedialogs.js";
 
 const LANE_H = 46;
 const KINDS = [["cue", "Cues", "a cue list's cues, each at its moment"],
-  ["button", "Buttons", "flashes, strobes and hits, held as long as you draw them"],
-  ["fx", "Effects", "an effect on a group or a kind of light, for as long as you draw it"],
+  ["button", "Buttons", "flashes, strobes and hits, held as drawn"],
+  ["fx", "Effects", "an effect on a group or a kind of light"],
   ["level", "Level", "a cue list's fader or the master, up and down along the song"]];
 const FX = [["rainbow", "Rainbow"], ["circle", "Circle"], ["figure_eight", "Figure 8"], ["pan_sweep", "Pan sweep"],
   ["breathe", "Breathe"], ["dimmer_chase", "Dimmer chase"], ["sparks", "Sparks"]];
@@ -74,19 +75,16 @@ function trackColour(tr, i) {
 }
 const listOf = (tr) => ((state.snap && state.snap.playbacks) || []).find((p) => p.n === tr.playback) || { n: tr.playback };
 // a track nobody named is called what it plays
-const trackName = (tr) => { const s = String(tr.name || "").replace(/^Auto · /, ""); return tr.kind === "cue" && (!s || s === "Cue") ? listName(listOf(tr)) : s; };
+const trackName = (tr) => { const s = String(tr.name || "").replace(/^Auto · /, ""); return tr.kind === "cue" && (!s || /^cue( list \d+)?$/i.test(s)) ? listName(listOf(tr)) : s; };
 const KIND_LINE = { cue: (tr) => `Cues, list ${tr.playback}`, button: () => "Button presses", fx: () => "Effects",
   level: (tr) => (tr.target === "master" ? "Level, the master" : `Level, cue list ${String(tr.target || "").replace("pb", "")}`) };
 
+// (Mute is a key on the track itself)
+const KIND_PIC = { cue: "cues", button: "button", fx: "wave", level: "sliders" };
 function trackMenu(anchor, tr) {
   menu(anchor, [
-    { label: "Rename…", run: async () => {
-      const name = await promptBox("Rename track", "Name", String(tr.name || "").replace(/^Auto · /, ""), { ok: "Rename" });
-      if (name && name.trim()) run("timeline_track", { id: tr.id, name: name.trim() });
-    } },
-    { label: tr.mute ? "Play it again" : "Mute it", run: () => run("timeline_track", { id: tr.id, mute: !tr.mute }) },
-    "-",
-    { label: "Delete the track", danger: true, hint: "Undo brings it back", run: () => run("timeline_track", { id: tr.id, remove: true }) },
+    top({ pic: KIND_PIC[tr.kind] || "music", name: trackName(tr), small: `${(KIND_LINE[tr.kind] || (() => ""))(tr)} · ${tr.clips.length ? count(tr.clips.length, "clip") : "empty"}`, rename: (name) => run("timeline_track", { id: tr.id, name }) }),
+    { icon: "bin", label: "Delete the track", danger: true, hint: "Undo brings it back", run: () => run("timeline_track", { id: tr.id, remove: true }) },
   ]);
 }
 
@@ -147,7 +145,7 @@ function render() {
         h("small", (KIND_LINE[tr.kind] || (() => ""))(tr))),
       h("button.tl-mute" + (tr.mute ? ".on" : ""), { type: "button", "aria-pressed": String(!!tr.mute),
         title: tr.mute ? "Muted: click to play this track again" : "Mute this track", onclick: () => run("timeline_track", { id: tr.id, mute: !tr.mute }) }, "Mute"),
-      h("button.tl-more", { type: "button", "aria-label": `${bare}: more`, title: "Rename, mute, delete", onclick: (e) => trackMenu(e.currentTarget, tr) }, "⋯")));
+      h("button.tl-more", { type: "button", "aria-label": `${bare}: more`, title: "Its name, delete it", onclick: (e) => trackMenu(e.currentTarget, tr) }, "⋯")));
     lanes.push(lane(tr, width, colour));
   });
   $("#tl-heads").replaceChildren(...heads);
@@ -360,9 +358,10 @@ function clipEl(tr, c, after) {
     e.preventDefault();
     selectedClip = c.id;
     menu(el, [
-      { label: "Edit…", run: () => addClip(tr, c.t, e, c) },
-      { label: "Duplicate after it", run: () => run("timeline_clip", { track: tr.id, ...c, id: undefined, t: c.t + (c.dur || beat() * 4) }) },
-      { label: "Delete", danger: true, run: () => run("timeline_clip", { id: c.id, remove: true }) },
+      top({ pic: clipPic(tr, c) ? rigThumb(clipPic(tr, c)) : KIND_PIC[tr.kind] || "music", name: clipLabel(tr, c), small: `At ${fmt(c.t)}${c.dur !== undefined ? ` for ${c.dur.toFixed(1)} s` : ""}` }),
+      keys([{ icon: "pen", label: "Edit…", run: () => addClip(tr, c.t, e, c) },
+        { icon: "copy", label: "Duplicate after it", run: () => run("timeline_clip", { track: tr.id, ...c, id: undefined, t: c.t + (c.dur || beat() * 4) }) },
+        { icon: "bin", label: "Delete", danger: true, title: "Undo brings it back", run: () => run("timeline_clip", { id: c.id, remove: true }) }]),
     ]);
   });
   return el;
@@ -523,7 +522,7 @@ function drawHead() {
 // ------------------------------------------------------ nothing on it yet
 /** The cue lists that have cues, as ways to fill the timeline. */
 const fromLists = () => ((state.snap && state.snap.playbacks) || []).filter((p) => (p.stack || []).length)
-  .map((p) => ({ label: `Cues from ${listName(p)}`, hint: `${count(p.stack.length, "cue")}, timed by their fades`,
+  .map((p) => ({ icon: rigThumb({ cue: p.stack[0].n, playback: p.n }), label: `Cues from ${listName(p)}`, hint: `${count(p.stack.length, "cue")}, timed by their fades`,
     run: () => run("timeline_from_playback", { playback: p.n }, { toast: true }) }));
 
 // An empty timeline offers three ways to start it.  With music on it but no
@@ -553,10 +552,11 @@ function drawStart(d) {
 const lists = () => ((state.snap && state.snap.playbacks) || []);
 function addTrackMenu(btn) {
   menu(btn, [
-    ...KINDS.map(([k, l, hint]) => ({ label: l + (k === "cue" || k === "level" ? "…" : ""), hint, run: () => addTrack(k, btn) })),
-    "-",
+    { head: "An empty track" },
+    cards(KINDS.map(([k, l, hint]) => ({ icon: KIND_PIC[k], label: l + (k === "cue" || k === "level" ? "…" : ""), hint, run: () => addTrack(k, btn) }))),
+    fromLists().length ? { head: "Or all the cues of a list, in a row" } : null,
     // (a few lists: straight here; many: behind one line)
-    ...(fromLists().length > 4 ? [{ label: "All the cues of a list…", hint: "in a row, timed by their fades", sub: fromLists() }] : fromLists()),
+    ...(fromLists().length > 4 ? [{ icon: "cues", label: "Pick the list…", hint: "timed by their fades", sub: fromLists() }] : fromLists()),
   ]);
 }
 
@@ -566,10 +566,10 @@ function addTrack(kind, btn) {
     const full = lists().filter((p) => (p.stack || []).length);
     if (!full.length) { toast("No cue list has cues yet. Record one on the Cues page first."); return; }
     if (full.length === 1) { add({ playback: full[0].n, name: listName(full[0]) }); return; }
-    menu(btn, full.map((p) => ({ label: listName(p), hint: `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}`, run: () => add({ playback: p.n, name: listName(p) }) })));
+    menu(btn, full.map((p) => ({ icon: rigThumb({ cue: p.stack[0].n, playback: p.n }), label: listName(p), hint: `${p.stack.length} cue${p.stack.length === 1 ? "" : "s"}`, run: () => add({ playback: p.n, name: listName(p) }) })));
   } else if (kind === "level") {
-    menu(btn, [{ label: "The master", hint: "everything, up and down together", run: () => add({ target: "master", name: "Grand master" }) }, "-",
-      ...lists().filter((p) => (p.stack || []).length).map((p) => ({ label: listName(p), hint: "its fader", run: () => add({ target: `pb${p.n}`, name: listName(p) }) }))]);
+    menu(btn, [{ icon: "sliders", label: "The master", hint: "everything, up and down together", run: () => add({ target: "master", name: "Grand master" }) }, "-",
+      ...lists().filter((p) => (p.stack || []).length).map((p) => ({ icon: rigThumb({ cue: p.stack[0].n, playback: p.n }), label: listName(p), hint: "its fader", run: () => add({ target: `pb${p.n}`, name: listName(p) }) }))]);
   } else {
     add({ name: kind === "button" ? "Hits" : "Effects" });
   }
@@ -581,8 +581,8 @@ function addClip(tr, t, ev, existing = null) {
     const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === tr.playback);
     const cues = (pb && pb.stack) || [];
     menu(anchor, [
-      { label: "GO (next cue)", run: () => save({ cue: "next" }) },
-      ...cues.map((c) => ({ label: `Cue ${c.n}${c.name ? " · " + c.name : ""}`, run: () => save({ cue: c.n }) })),
+      { icon: "go", label: "GO (next cue)", run: () => save({ cue: "next" }) },
+      ...cues.map((c) => ({ icon: rigThumb({ cue: c.n, playback: tr.playback }), label: `Cue ${c.n}${c.name ? " · " + c.name : ""}`, run: () => save({ cue: c.n }) })),
     ]);
   } else if (tr.kind === "button") {
     const buttons = (((state.snap && state.snap.quick) || {}).buttons || []);
@@ -823,24 +823,25 @@ export function initTimeline() {
   // Music…: the song, its tempo and parts, timecode, the songs
   $("#tl-audio").addEventListener("click", (e) => {
     const btn = e.currentTarget;
+    const has = !!doc().audio, bpm = num("Tempo", "", +doc().bpm || 120, "BPM", (v) => run("timeline_set", { bpm: v }), { min: 20, max: 300, step: 0.1, icon: "music" });
     menu(btn, [
-      { label: doc().audio ? "Replace the music…" : "Add music…", hint: "MP3, WAV, OGG, FLAC, M4A", run: () => $("#tl-audio-file").click() },
-      { label: "Find the tempo in the music", disabled: !doc().audio, run: () => {
-        const bpm = detectBpm();
-        if (bpm) run("timeline_set", { bpm }, { toast: `Tempo ${bpm} BPM` });
-      } },
-      { label: "Find the song's parts", hint: "intro, build, drop… as markers", disabled: !doc().audio, run: findParts },
-      { label: "Add a marker at the playhead", run: async () => {
+      has ? top({ pic: "music", name: String((doc().audio || {}).name || "The song").replace(/\.\w{2,4}$/, ""), small: `${fmt(doc().length)} · ${(doc().markers || []).length ? count(doc().markers.length, "marker") : "no parts marked yet"}` })
+        : { icon: "music", label: "Add music…", hint: "MP3, WAV, OGG, FLAC, M4A", run: () => $("#tl-audio-file").click() },
+      "-",
+      bpm,
+      keys([{ icon: "gauge", label: "Find the tempo", title: "Out of the music itself", disabled: !has, run: () => {
+        const found = detectBpm();
+        if (found) run("timeline_set", { bpm: found }, { toast: `Tempo ${found} BPM` });
+      } }, { icon: "hand", label: "Tap the tempo", title: "Tap here along with the music: three taps or more", keep: true, run: () => { const t = tapTempo(); if (t) bpm.el.querySelector("input").value = String(t); } },
+      { icon: "spark", label: "Find its parts", title: "Intro, build, drop… as markers", disabled: !has, run: findParts },
+      { icon: "marker", label: "Marker here…", title: "At the playhead", run: async () => {
         const name = await promptBox("Marker", "Name (verse, drop, chorus…)", "");
         if (name) run("timeline_set", { markers: [...(doc().markers || []), { t: +pos().toFixed(2), name }] });
-      } },
-      "-",
-      { label: `Tempo: ${+(+doc().bpm || 120).toFixed(1)} BPM…`, run: setTempo },
-      { label: "Tap the tempo", hint: "tap here along with the music (three taps or more)", keep: true, run: tapTempo },
-      hasExtra("timecode") && { label: "Follow timecode…", hint: "MIDI (MTC) or audio (LTC)", run: () => menu(btn, timecodeItems()) },
-      "-",
-      { label: "Remove the music", disabled: !doc().audio, danger: true, run: () => run("timeline_set", { clear_audio: true }) },
-    ].filter(Boolean));
+      } }]),
+      ...(hasExtra("timecode") ? ["-", ...timecodeItems()] : []),
+      ...(has ? ["-", { icon: "update", label: "Replace the music…", run: () => $("#tl-audio-file").click() },
+        { icon: "bin", label: "Remove the music", danger: true, run: () => run("timeline_set", { clear_audio: true }) }] : []),
+    ]);
   });
   $("#tl-add").addEventListener("click", (e) => addTrackMenu(e.currentTarget));
   $("#tl-audio-file").addEventListener("change", (e) => {
@@ -866,7 +867,9 @@ function tapTempo() {
     const gaps = taps.slice(1).map((t, i) => t - taps[i]);
     const bpm = Math.round(60000 / (gaps.reduce((x, y) => x + y, 0) / gaps.length) * 10) / 10;
     run("timeline_set", { bpm });
+    return bpm;
   }
+  return 0;
 }
 
 // the ruler, the lanes' scrolling and zoom, the keys, and the feed

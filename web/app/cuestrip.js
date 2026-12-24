@@ -22,8 +22,8 @@ export function drawCueStrip(box, { pb, lists, name, pick, record, open }) {
     const had = box.querySelector(".cs-cues"), left = had && had.dataset.pb === String(pb.n) ? had.scrollLeft : 0;
     bar = h("i.cs-time"); says = h("small");
     const list = h("button.cs-list", { type: "button", "aria-haspopup": "menu", title: "Which cue list", onclick: (e) => menu(e.currentTarget, [
-      ...lists.map((x) => ({ label: `${x.n}  ${name(x)}`, hint: x.active ? "running" : `${x.stack.length} cue${x.stack.length === 1 ? "" : "s"}`, run: () => pick(x.n) })),
-      "-", { label: "Open the Cues page", hint: "faders, times, loops", run: open }]) },
+      ...lists.map((x) => ({ label: `${x.n}  ${name(x)}`, icon: rigThumb({ cue: x.stack[0].n, playback: x.n }), hint: x.active ? "running" : `${x.stack.length} cue${x.stack.length === 1 ? "" : "s"}`, run: () => pick(x.n) })),
+      "-", { icon: "cues", label: "Open the Cues page", hint: "faders, times, loops", run: open }]) },
     h("small", `List ${pb.n}`), h("b", name(pb)), icon("caret"));
     const cues = h("ol.cs-cues", { "aria-label": `The cues of ${name(pb)}`, dataset: { pb: pb.n } }, ...stack.map((c, i) => h("li" + (i === cur ? pb.active ? ".on" : ".was" : i === nextAt ? ".next" : ""),
       h("button", { type: "button", title: `Go to ${label(c)}`, dataset: { peek: JSON.stringify({ cue: c.n, playback: pb.n }) }, onclick: () => run("cue_go", { playback: pb.n, cue: i + 1 }) },

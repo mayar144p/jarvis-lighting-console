@@ -4,7 +4,7 @@
 // where it hangs.
 import { run } from "./actions.js";
 import { state, selectionHeads } from "./store.js";
-import { h, menu, throttle, toast } from "./ui.js";
+import { h, throttle, toast } from "./ui.js";
 import { icon } from "./icons.js";
 import { aimRoom, nudgeRoom, retake, roomWorks } from "./aimroom.js";
 import { axisRows, handPad } from "./byhand.js";
@@ -59,13 +59,6 @@ const room = () => aimRoom({
 
 const VIEWS = [["audience", "Audience", "The room as the audience sees it"], ["dj", "DJ", "The room as the DJ sees it"], ["above", "Above", "The room from straight above"]];
 
-function roomMenu(anchor) {
-  menu(anchor, [
-    { label: "Where the DJ is…", hint: "at any wall or corner: the maps and the lights go along", run: () => import("./djplan.js").then((m) => m.openWhereDj()) },
-    view === "above" ? { label: "Turn the picture a quarter", run: () => { turn = (turn + 90) % 360; keep("mapTurn", String(turn)); retake(); } } : null,
-  ].filter(Boolean));
-}
-
 // ------------------------------------------------------------ the block
 let block = null, parts = null;
 const seg = (label, list, pick) => h("span.seg", { role: "group", "aria-label": label },
@@ -75,7 +68,8 @@ function make() {
   const ways = seg("How to point them", [["room", "In the room", "Press a spot on your room and the lights point there"], ["hand", "Pan and tilt", "By each light's own pan and tilt"]],
     (k) => { way = k; keep("aimWay", k); sync(); });
   const views = seg("Where the room is seen from", VIEWS, (k) => { view = k; keep("aimView", k); sync(); retake(); });
-  const more = h("button.btn.ghost.aim-more", { title: "Where the DJ is, and which way up the picture is", "aria-label": "More for the room", onclick: (e) => roomMenu(e.currentTarget) }, "⋯");
+  const dj = h("button.btn.ghost.aim-more", { type: "button", title: "Where the DJ is…: at any wall or corner, the maps and the lights go along", "aria-label": "Where the DJ is…", onclick: () => import("./djplan.js").then((m) => m.openWhereDj()) }, icon("headphones"));
+  const spin = h("button.btn.ghost.aim-more", { type: "button", title: "Turn the picture a quarter", "aria-label": "Turn the picture a quarter", onclick: () => { turn = (turn + 90) % 360; keep("mapTurn", String(turn)); retake(); } }, icon("update"));
   const arrows = h("div.aim-spotpad", { role: "group", "aria-label": "Move the spot a little" },
     ...[["left", "prev", -1, 0], ["away from you", "up", 0, -1], ["towards you", "caret", 0, 1], ["right", "next", 1, 0]].map(([w, ic, x, y]) =>
       h("button.btn", { type: "button", title: `Move where they point a little ${w} (the arrow keys too)`, "aria-label": `The spot ${w}`, onclick: () => { if (movers().length) nudgeRoom(x, y); else none(); } }, icon(ic))));
@@ -90,8 +84,8 @@ function make() {
   const note = h("p.muted.small.aim-only");
   const fans = h("div.aim-fan", h("span.k", "Heads"), seg("The heads of one light", [["0", "Together", "Every head on the spot (they sit side by side on the bar). Or pick heads in the title row to move them alone"],
     ["0.8", "Spread out", "Each head at a spot of its own, 0.8 m apart along the throw"], ["2", "Spread wide", "Each head at a spot of its own, 2 m apart along the throw"]], (k) => { fan = +k; sync(); }));
-  parts = { ways, views, more, roomBox, hand, note, fans, arrows, empty };
-  block = h("div.aim-left", h("div.aim-head", ways, h("span.sp"), views, more), note, roomBox, hand, fans);
+  parts = { ways, views, dj, spin, roomBox, hand, note, fans, arrows, empty };
+  block = h("div.aim-left", h("div.aim-head", ways, h("span.sp"), views, spin, dj), note, roomBox, hand, fans);
 }
 
 const press = (box, k) => { for (const b of box.children) { const mine = b.dataset.k === String(k); b.classList.toggle("on", mine); b.setAttribute("aria-pressed", String(mine)); } };
@@ -107,7 +101,8 @@ function sync() {
   parts.arrows.hidden = idle;
   parts.ways.hidden = !spot || idle;
   press(parts.ways, way); press(parts.views, view); press(parts.fans.querySelector(".seg"), fan);
-  parts.views.hidden = parts.more.hidden = parts.roomBox.hidden = !on;
+  parts.views.hidden = parts.dj.hidden = parts.roomBox.hidden = !on;
+  parts.spin.hidden = !on || view !== "above";
   parts.hand.hidden = on;
   parts.fans.hidden = !on || !multiHead();
   const tilt = movers().some((x) => (x.map || []).includes("tilt"));

@@ -8,6 +8,7 @@ import { run } from "./actions.js";
 import { get } from "./api.js";
 import { rowMenu, foldMenu, selGroupMenu, atPointer, shortName, patchCleanup, isFx } from "./fixtures.js";
 import { groupColour } from "./groupcolour.js";
+import { cards } from "./menuparts.js";
 import { lightPic } from "./lightpics.js";
 import { rigScene, drawRoom, drawLights } from "./rigpic.js";
 
@@ -71,21 +72,21 @@ function setView(k) {
 
 // ------------------------------------------------------------- the patch
 function importMenu(anchor) {
-  menu(anchor, [
-    { label: "A plot (MVR)…", hint: "from Capture, Vectorworks, grandMA…", run: lazy("./dialogs.js", "importMvr") },
-    { label: "A patch (CSV)…", hint: "number, model, mode, address", run: lazy("./dialogs.js", "openCsvImport") },
-  ]);
+  menu(anchor, [cards([
+    { icon: "plot", label: "A plot (MVR)…", hint: "from Capture, Vectorworks, grandMA…", run: lazy("./dialogs.js", "importMvr") },
+    { icon: "rows", label: "A patch (CSV)…", hint: "number, model, mode, address", run: lazy("./dialogs.js", "openCsvImport") },
+  ])]);
 }
 
 function patchMenu(anchor) {
   menu(anchor, [
-    { label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: lazy("./fixtures.js", "openRdm") },
-    { label: "Venue check-in…", hint: "the lights found here against the show", run: lazy("./checkin.js", "openCheckin") },
-    { label: "Match colours across brands…", hint: "LEDs differ: make one model's red the others' red", run: lazy("./colourmatch.js", "openColourMatch") },
+    { icon: "talk", label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: lazy("./fixtures.js", "openRdm") },
+    { icon: "check", label: "Venue check-in…", hint: "the lights found here against the show", run: lazy("./checkin.js", "openCheckin") },
+    { icon: "colour", label: "Match colours across brands…", hint: "LEDs differ: make one model's red the others' red", run: lazy("./colourmatch.js", "openColourMatch") },
     "-",
-    { label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
-    { label: "Export the patch (CSV)", hint: "for a spreadsheet", run: lazy("./fixtures.js", "exportCsv") },
-    { label: "Export the plot (MVR)", hint: "the lights and the rigging, for other programs", run: lazy("./dialogs.js", "exportMvr") },
+    { icon: "book", label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
+    { icon: "rows", label: "Export the patch (CSV)", hint: "for a spreadsheet", run: lazy("./fixtures.js", "exportCsv") },
+    { icon: "plot", label: "Export the plot (MVR)", hint: "the lights and the rigging, for other programs", run: lazy("./dialogs.js", "exportMvr") },
     "-",
     ...patchCleanup(),
   ]);

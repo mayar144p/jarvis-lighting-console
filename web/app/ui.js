@@ -221,7 +221,8 @@ export function menu(anchor, items, { panel = "" } = {}) {
     if (it === "-") { box.append(h("hr")); return; }
     if (!it) return;
     if (it.head) { box.append(h("h3", it.head)); return; }
-    if (it.el) { box.append(it.el); return; }                 // something drawn: a switch, pictures to choose by
+    // something drawn: a switch, keys, pictures to choose by (menuparts.js)
+    if (it.el) { box.append(typeof it.el === "function" ? it.el(() => close()) : it.el); return; }
     // a menu inside the menu takes its place, with a way back at the top
     const go = it.sub ? () => {
       fill([{ label: it.label.replace(/…$/, ""), back: true, keep: true, run: () => { fill(items); place(); } }, "-", ...it.sub]);
@@ -229,6 +230,7 @@ export function menu(anchor, items, { panel = "" } = {}) {
     } : null;
     // a short hint (a key, a count) sits at the right; a description goes
     // under the item, where the eye already is
+    const said = (x) => (x instanceof Node ? x : icon(x));
     const long = it.hint && String(it.hint).length > 14, mark = MARK.test(it.label) ? it.label[0] === "✓" : null, name = typeof it.label === "string" ? it.label.replace(MARK, "") : it.label;
     box.append(h("button" + (it.danger ? ".danger" : "") + (long ? ".has-desc" : "") + (it.back ? ".mi-back" : "") + (it.sub ? ".mi-sub" : ""), {
       role: mark === null ? "menuitem" : "menuitemcheckbox", ...(mark === null ? {} : { "aria-checked": String(mark) }), disabled: it.disabled, ...(it.id ? { id: it.id } : {}), ...(it.sub ? { "aria-haspopup": "menu" } : {}),
@@ -237,7 +239,7 @@ export function menu(anchor, items, { panel = "" } = {}) {
         if (it.keep) { it.run(); if (typeof it.keep === "function") it.keep(); return; }   // a toggle: the menu stays
         close(); it.run();
       },
-    }, ticks && !it.back ? h("i.mi-tick", mark ? icon("check") : null) : null, it.icon ? icon(it.icon) : null, it.swatch ? h("i.mi-sw", { style: { "--c": it.swatch } }) : null, long ? h("span.mi", h("span.mi-label", name), h("small.mi-desc", it.hint)) : h("span.mi-label", name),
+    }, ticks && !it.back ? h("i.mi-tick", mark ? icon("check") : null) : null, it.icon ? said(it.icon) : null, it.swatch ? h("i.mi-sw", { style: { "--c": it.swatch } }) : null, long ? h("span.mi", h("span.mi-label", name), h("small.mi-desc", it.hint)) : h("span.mi-label", name),
     !long && it.hint ? h("small", it.hint) : null));
   }
   fill(items);
@@ -256,8 +258,25 @@ export function menu(anchor, items, { panel = "" } = {}) {
   place();
   const key = anchor instanceof HTMLElement ? anchor : null;
   const away = (e) => { if (!box.contains(e.target) && !(key && key.contains(e.target))) close(); };
-  const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };      // (Esc closes the menu, not what it is on)
+  const esc = (e) => {
+    if (e.key === "Escape") { if (e.target instanceof HTMLInputElement && box.contains(e.target)) e.target.dispatchEvent(new CustomEvent("letgo")); e.stopPropagation(); close(); return; }      // (Esc closes the menu, not what it is on)
+    // the arrows walk its lines and keys, as in any menu
+    const at = document.activeElement, step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (panel || (!step && e.key !== "Home" && e.key !== "End") || (box.contains(at) && at instanceof HTMLInputElement)) return;
+    const all = [...box.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent);
+    if (!all.length) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = all.indexOf(at);
+    // (sideways: only along a row of keys)
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && (i < 0 || !all[i + step] || all[i + step].parentNode !== at.parentNode || !at.closest(".mk, .mc"))) return;
+    const down = () => { const y = at.getBoundingClientRect(), row = all.filter((b) => (step > 0 ? b.getBoundingClientRect().top >= y.bottom - 2 : b.getBoundingClientRect().bottom <= y.top + 2)); return step > 0 ? row[0] : row.pop(); };
+    const to = e.key === "Home" ? all[0] : e.key === "End" ? all[all.length - 1] : i < 0 ? all[step > 0 ? 0 : all.length - 1]
+      : /Left|Right/.test(e.key) ? all[i + step] : down() || all[step > 0 ? 0 : all.length - 1];
+    to.focus();
+  };
   function close() {
+    // (a name or a number still being typed counts)
+    if (box.contains(document.activeElement)) document.activeElement.blur();
     box.remove();
     document.removeEventListener("mousedown", away, true);
     document.removeEventListener("keydown", esc, true);

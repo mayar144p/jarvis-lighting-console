@@ -158,6 +158,12 @@
 :root[data-density="roomy"][data-textsize="xl"] { --ctl-user: 1.3; }
 /* Gig mode: every control big enough for a finger in the dark */
 :root:has(body.gig) { --ts-gig: 1.14; --ctl-gig: 1.5; }
+/* on a small laptop's screen Gig mode grows as far as there is room for:
+   everything stays reachable, with the largest text too */
+@media (max-width: 1420px), (max-height: 800px) {
+  :root:has(body.gig) { --ts-gig: 1.08; --ctl-gig: 1.15; }
+  :root[data-textsize="xl"]:has(body.gig) { --ts-gig: 1; --ctl-gig: 1; }
+}
 /* Big screens, laid out for them - not zoomed: the text and the controls
    step up a little so they read from the same distance.
    A 1440p-class monitor at 100 % (2560 x 1440): */

@@ -65,9 +65,9 @@ export function openZones(start = "") {
   board.past = () => past.length > 0;
   board.undo = () => { const last = past.pop(); if (!last) return; zones = JSON.parse(last.zones); lay(); send(); side(); };
   board.menuFor = (i) => [
-    { label: "Draw its shape again", disabled: !!zones[i].wall, run: () => board.draw(zones[i].kind, i) },
-    { label: "Keep lights in it…", disabled: zones[i].kind === "keepout" || !movers().length, run: () => { const b = panel.querySelector(".zl-stay"); if (b) b.click(); } },
-    { label: "Take it out", danger: true, run: () => remove(i) },
+    { icon: "pen", label: "Draw its shape again", disabled: !!zones[i].wall, run: () => board.draw(zones[i].kind, i) },
+    { icon: "lock", label: "Keep lights in it…", disabled: zones[i].kind === "keepout" || !movers().length, run: () => { const b = panel.querySelector(".zl-stay"); if (b) b.click(); } },
+    { icon: "bin", label: "Take it out", danger: true, run: () => remove(i) },
   ];
   let sized = "";
   const lay = () => {
@@ -201,11 +201,11 @@ export function openZones(start = "") {
     const all = movers().map((x) => x.head_no), sel = selected().filter((n) => all.includes(n)), said = async (heads, more = {}) => { await run("stay_in", { heads, zones: [z.id], ...more }, { toast: true }); setTimeout(side, 200); };
     const groups = ((state.snap && state.snap.groups) || []).map((g) => [g.name, (g.heads || g.members || []).filter((n) => all.includes(n))]).filter((g) => g[1].length && g[1].length < all.length);
     menu(btn, [
-      sel.length ? { label: `The ${sel.length === 1 ? "light" : `${sel.length} lights`} selected now`, run: () => said(sel, { add: true }) } : null,
-      { label: `Every moving light (${all.length})`, run: () => said(all, { add: true }) },
-      ...groups.slice(0, 10).map(([n, heads]) => ({ label: `${n} (${heads.length})`, run: () => said(heads, { add: true }) })),
+      sel.length ? { icon: "pick", label: `The ${sel.length === 1 ? "light" : `${sel.length} lights`} selected now`, run: () => said(sel, { add: true }) } : null,
+      { icon: "aim", label: "Every moving light", hint: String(all.length), run: () => said(all, { add: true }) },
+      ...groups.slice(0, 10).map(([n, heads]) => ({ icon: "group", label: n, hint: String(heads.length), run: () => said(heads, { add: true }) })),
       held.length ? "-" : null,
-      held.length ? { label: "Let them go anywhere", run: () => said(held.map((x) => x.head_no), { clear: true }) } : null,
+      held.length ? { icon: "undo", label: "Let them go anywhere", run: () => said(held.map((x) => x.head_no), { clear: true }) } : null,
     ].filter(Boolean));
   }
   const drawBar = () => {

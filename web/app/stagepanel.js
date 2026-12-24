@@ -1,5 +1,7 @@
 // The 3D stage in the middle of the desk, and its HUD.
 import { icon } from "./icons.js";
+import { arrangeItems } from "./arrange.js";
+import { choice, keys, line, sw, withKey } from "./menuparts.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { Stage } from "/js/stage/stage.js";
 import { setScreenMediaLoader } from "/js/stage/venue.js";
@@ -170,30 +172,25 @@ function plotEdit(what, at) {
 
 function planMenu(anchor, at) {
   menu(anchor, [
-    { label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: key("Ctrl+V"), disabled: !plotClip.length, run: () => plotEdit("paste", at) },
-    "-",
-    { label: "Fit the whole room", run: () => stage.fitRoom() },
+    { icon: "file", label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: key("Ctrl+V"), disabled: !plotClip.length, run: () => plotEdit("paste", at) },
+    { icon: "fit", label: "Fit the whole room", run: () => stage.fitRoom() },
   ]);
 }
 
 function plotMenu(anchor, head) {
   const sel = (state.snap && state.snap.selected) || [];
   if (!stage.wire) return rowMenu(anchor, head);
-  const edit = [
-    { label: sel.includes(head) && sel.length > 1 ? `Duplicate ${sel.length} lights` : "Duplicate", hint: key("Ctrl+D"), run: () => {
+  const many = sel.includes(head) && sel.length > 1, hd = patch().find((x) => x.head_no === head) || {};
+  const edit = keys([
+    { icon: "copy", label: many ? `Duplicate ${sel.length}` : "Duplicate", title: key("Ctrl+D"), run: () => {
       if (!sel.includes(head)) select([head]).then(() => plotEdit("duplicate")); else plotEdit("duplicate");
     } },
-    { label: "Copy", hint: key("Ctrl+C"), run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
-  ];
-  if (sel.length < 2 || !sel.includes(head)) {
-    menu(anchor, [...edit, "-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) }]);
-    return;
-  }
+    { icon: "file", label: "Copy", title: key("Ctrl+C"), run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
+  ]);
+  const own = { icon: "bulb", label: `Light ${head}…`, hint: `${hd.name || hd.model || ""}: its own menu`, run: () => setTimeout(() => rowMenu(anchor, head), 0) };
+  if (!many) { menu(anchor, [edit, "-", own]); return; }
   const insts = sel.map((h) => stage.fixtures.get(h)).filter(Boolean);
   const [u, v] = stage._plotAxes();
-  // (the light card's Arrange says the same things in the same words)
-  const say = { x: "left to right", y: "in height", z: "front to back" };
-  const same = { x: ["In a row front to back", "same left-right place"], y: ["All at the same height", ""], z: ["In a row across the stage", "same distance from the front"] };
   const r2 = (n) => Math.round(n * 100) / 100;
   const at = (i) => i.holder.position;
   const mean = (k) => insts.reduce((a, i) => a + at(i)[k], 0) / insts.length;
@@ -216,20 +213,9 @@ function plotMenu(anchor, head) {
     send(k, (i, q) => { q[k] = spot.get(i.head); }, `${insts.length} lights spaced evenly`);
   };
   const cx = stage.room.cx || 0;
-  const items = [
-    { label: same[v][0], hint: same[v][1], run: () => line(v) },
-    { label: same[u][0], hint: same[u][1], run: () => line(u) },
-    "-",
-    { label: `Space evenly ${say[u]}`, hint: "between the outermost two", disabled: insts.length < 3, run: () => spread(u) },
-    { label: `Space evenly ${say[v]}`, disabled: insts.length < 3, run: () => spread(v) },
-  ];
-  if (u === "x") {
-    items.push("-",
-      { label: "Mirror left and right", hint: "about the room's centre line", run: () => send("x", (i, q) => { q.x = 2 * cx - q.x; }, "Mirrored") },
-      { label: "Centre on the centre line", run: () => { const d = cx - mean("x"); send("x", (i, q) => { q.x += d; }, "Centred"); } });
-  }
-  items.push("-", ...edit, "-", { label: `Light ${head}…`, hint: "its own menu", run: () => setTimeout(() => rowMenu(anchor, head), 0) });
-  menu(anchor, items);
+  // (the light card's Arrange has the same keys)
+  menu(anchor, [...arrangeItems({ n: insts.length, rows: [v, u], evens: [u, v], flips: u === "x" ? ["x", "mid"] : [], row: line, even: spread,
+    flip: (k) => { if (k === "x") send("x", (i, q) => { q.x = 2 * cx - q.x; }, "Mirrored"); else { const d = cx - mean("x"); send("x", (i, q) => { q.x += d; }, "Centred"); } } }), "-", edit, "-", own]);
 }
 
 // Lights dragged from the fixture list (this window's or the desk's) onto
@@ -387,22 +373,22 @@ export function initStage() {
     const btn = e.currentTarget;
     const O = stage.options;
     // a switch: it stays open, so several can be turned at once; `more` opens its own choices
-    const sw = (label, tip, now, flip, more) => {
+    const show = (label, tip, now, flip, more) => {
       const paint = (b) => b.setAttribute("aria-checked", String(!!now()));
       const key = h("button.mi-switch", { type: "button", role: "menuitemcheckbox", title: tip, onclick: () => { flip(); paint(key); } }, h("span.mi-label", label), h("i"));
       paint(key);
       return { el: more ? h("div.mi-two", key, h("button.mi-more", { type: "button", title: more[0], "aria-label": more[0], onclick: more[1] }, icon("sliders"))) : key };
     };
-    const own = (label, tip, name, usual = true) => sw(label, tip, () => (usual ? O[name] !== false : !!O[name]), () => turn(name, usual ? O[name] === false : !O[name]));
+    const own = (label, tip, name, usual = true) => show(label, tip, () => (usual ? O[name] !== false : !!O[name]), () => turn(name, usual ? O[name] === false : !O[name]));
     const drawn = standardCount(), fps = $("#vis-fps");
     const close = menu(btn, [
       { head: "In the room" },
-      sw("The crowd", "People on the dance floor, lit by the rig", () => O.people, () => turn("people", !O.people), ["The crowd: how many, dancing, simple or varied", () => { close(); crowdMenu(btn, keep); }]),
+      show("The crowd", "People on the dance floor, lit by the rig", () => O.people, () => turn("people", !O.people), ["The crowd: how many, dancing, simple or varied", () => { close(); if (!O.people) turn("people", true); menu(btn, [{ head: "The crowd" }, ...crowdItems(keep)]); }]),
       own("Shadows", "The crowd, the stage and objects block the beams", "shadows"),
       own("Zones", "Dance floor, bar, VIP: each area on the floor", "zones", false),
       own("Lights only", "No room, truss, stage or crowd: just the lights and their beams", "lightsOnly", false),
       { head: "Written on it" },
-      sw("Light numbers", "Every light's on the plans; the selected ones in 3D", () => O.labels !== false, () => {
+      show("Light numbers", "Every light's on the plans; the selected ones in 3D", () => O.labels !== false, () => {
         const now = O.labels === false;
         stage.setOptions({ labels: now });
         keep("plotLabels", now ? "1" : "0");
@@ -410,18 +396,19 @@ export function initStage() {
       own("Room sizes", "How wide, deep and high, on the plans", "roomSizes", false),
       own("Throw and beam size", "One light selected: how far it throws, how wide it lands", "beamInfo"),
       own("Rings to aim by", "Where a selected light points: drag its ring to aim it", "aimRings"),
-      sw("Light map (lux)", "How much light lands where, in colours", () => lightMapOn(stage), () => toggleLightMap(stage)),
+      show("Light map (lux)", "How much light lands where, in colours", () => lightMapOn(stage), () => toggleLightMap(stage)),
       "-",
       { label: "More…", sub: [
-        { label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
+        { icon: "both", label: "Open a second view…", hint: "the plan in its own window (put it on another screen), the 3D here", run: () => {
           const other = stage.proj === "top" ? "per" : "top";
           window.open(`${location.pathname}?window=stage&view=${other}`, `haze-view-${other}`, "popup,width=1100,height=760");
         } },
-        { label: "Layers…", hint: "hide or lock a part of the room", run: () => openLayers() },
-        { label: "Colour the lights on the plans…", hint: { type: "by type", universe: "by universe" }[O.plotColour] || "one colour", run: () => colourMenu(btn, keep) },
-        drawn ? { label: `Standard models (${drawn})…`, hint: `${drawn === 1 ? "1 light is" : `${drawn} lights are`} drawn by kind: get the makers' own 3D and gobos`, run: () => realBodies() }
-          : { label: "The makers' 3D and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
-        sw("Frames per second", "How many pictures a second the 3D draws", () => !fps.hidden, () => { fps.hidden = !fps.hidden; keep("fps", fps.hidden ? "0" : "1"); }),
+        { icon: "pages", label: "Layers…", hint: "hide or lock a part of the room", run: () => openLayers() },
+        choice("Lights on the plans, coloured", [["plain", "All the same", "bulb"], ["type", "By type", "colour", "With a key"], ["universe", "By universe", "cable", "With a key"]], O.plotColour || "plain", (m) => { stage.setPlotColour(m); keep("plotColour", m); }),
+        drawn ? { icon: "bulb", label: `Standard models (${drawn})…`, hint: `${drawn === 1 ? "1 light is" : `${drawn} lights are`} drawn by kind: get the makers' own 3D and gobos`, run: () => realBodies() }
+          : { icon: "bulb", label: "The makers' 3D and gobos…", hint: "from GDTF Share, for the 3D only", run: () => realBodies() },
+        "-",
+        show("Frames per second", "How many pictures a second the 3D draws", () => !fps.hidden, () => { fps.hidden = !fps.hidden; keep("fps", fps.hidden ? "0" : "1"); }),
       ] },
     ]);
   });
@@ -452,37 +439,19 @@ function updateNowPlaying() {
   }));
 }
 
-function colourMenu(btn, keep) {
-  const cur = stage.options.plotColour || "plain";
-  menu(btn, [["plain", "Lights in one colour"], ["type", "Colour the lights by type"], ["universe", "Colour the lights by universe"]].map(([m, l]) => ({
-    label: (cur === m ? "✓ " : "   ") + l, hint: m === "plain" ? "" : "with a key",
-    run: () => { stage.setPlotColour(m); keep("plotColour", m); } })));
-}
-
-const DENSITY = [["Light", 0.2], ["Medium", 0.45], ["Packed", 0.8]];
-
-function crowdMenu(btn, keep) {
-  const v = (state.snap && state.snap.venue) || {};
-  const c = v.crowd || { style: "varied", density: 0.45, show: true };
-  const shown = stage.options.people;
-  const show = (on) => { stage.setOptions({ people: on }); keep("people", on ? "1" : "0"); };
-  const pick = (what) => { if (!stage.options.people) show(true); run("venue_crowd", what); };
-  const tick = (on) => (on ? "✓ " : "   ");
-  menu(btn, [
-    { label: tick(shown) + "Show the crowd", run: () => show(!shown) },
-    { label: tick(stage.options.dance) + "Dancing", run: () => {
-      stage.setOptions({ dance: !stage.options.dance });
-      keep("dance", stage.options.dance ? "1" : "0");
-    } },
-    "-",
-    // (choosing what the crowd is shows it)
-    { label: tick(c.style === "simple") + "Simple figures", hint: "Plain grey, lightest to draw", run: () => pick({ style: "simple" }) },
-    { label: tick(c.style !== "simple") + "Varied crowd", hint: "Clothes, heights, arms up", run: () => pick({ style: "varied" }) },
-    "-",
-    ...DENSITY.map(([label, d]) => ({
-      label: tick(Math.abs((c.density ?? 0.45) - d) < 0.1) + label, run: () => pick({ density: d }),
-    })),
-  ]);
+// the crowd's own choices: people drawn in small, plain or varied, few to packed
+const person = (x, y, up = 0) => `M${x} ${y}a1.700 1.700 0 1 0 .01 0 M${x - 2.6} ${y + 9.5}v-2.200a2.600 2.600 0 0 1 5.200 0v2.200${up ? ` M${x - 2.6} ${y + 6}l-1.200-5.500 M${x + 2.6} ${y + 6}l1.200-5.500` : ""}`;
+const heads = (n) => Array.from({ length: n }, (_, i) => { const row = Math.floor(i / 4), of = Math.min(4, n - row * 4); return `M${(12 + (i % 4 - (of - 1) / 2) * 5 + (row % 2 ? 1.2 : 0)).toFixed(1)} ${(n > 8 ? 4 : n > 4 ? 7 : 10) + row * 6}a1.700 1.700 0 1 0 .01 0`; }).join(" ");
+const DENSITY = [[0.2, "Light", line(heads(3))], [0.45, "Medium", line(heads(7))], [0.8, "Packed", line(heads(12))]];
+function crowdItems(keep) {
+  const v = (state.snap && state.snap.venue) || {}, c = v.crowd || { style: "varied", density: 0.45, show: true };
+  const pick = (what) => run("venue_crowd", what);
+  return [
+    choice("How many", DENSITY, (DENSITY.find(([d]) => Math.abs((c.density ?? 0.45) - d) < 0.1) || [])[0], (density) => pick({ density })),
+    choice("Drawn as", [["varied", "Varied crowd", line(`${person(6, 7, 1)} ${person(12, 5)} ${person(18, 8, 1)}`), "Clothes, heights, arms up"], ["simple", "Simple figures", line(`${person(6, 6)} ${person(12, 6)} ${person(18, 6)}`), "Plain grey, lightest to draw"]],
+      c.style === "simple" ? "simple" : "varied", (style) => pick({ style })),
+    sw("Dancing", "they move with the beat", stage.options.dance, (v2) => { stage.setOptions({ dance: v2 }); keep("dance", v2 ? "1" : "0"); }, { icon: "music" }),
+  ];
 }
 
 /** Each light model's real body from GDTF Share (the maker's 3D model,
@@ -628,7 +597,7 @@ function pickElement(head, cell, mods) {
 // a photo of the view, or a video (Capture ▾)
 function captureItems() {
   return [
-    { label: "Take a photo", hint: "the view at 4K, as a PNG", run: () => {
+    { icon: "camera", label: "Take a photo", hint: "the view at 4K, as a PNG", run: () => {
       const url = stage.photo(3840);
       const a = document.createElement("a");
       a.href = url;
@@ -636,7 +605,7 @@ function captureItems() {
       a.click();
       toast("Photo saved", "ok");
     } },
-    { label: recording() ? "■ Stop recording" : "Record a video…", hint: recording() ? "and save it" : "the 3D view for the client (MP4)",
+    { icon: recording() ? "stop" : "rec", label: recording() ? "Stop recording" : "Record a video…", hint: recording() ? "and save it" : "the 3D view for the client (MP4)",
       run: () => (recording() ? stopVideo() : openVideoDialog(stage)) },
   ];
 }
@@ -657,27 +626,24 @@ function cameraMenu(btn) {
   const vr = vrOK || stage.xrOn;
   const close = menu(btn, [
     { el: h("div.mi-views", pics("Look from", VIEWS, "", (k) => { close(); if (k === "crowd") stage.viewCrowd(); else if (k === "dj") stage.viewStage(); else stage.view(k); })) },
-    { label: "Fit the whole room", run: () => stage.fitRoom() },
-    { label: "Frame the selection", hint: sel.length ? "" : "the whole rig", run: () => stage.frame(sel.length ? sel : null) },
+    keys([{ icon: "fit", label: "Fit the whole room", run: () => stage.fitRoom() }, { icon: "locate", label: "Frame the selection", title: sel.length ? "" : "The whole rig", run: () => stage.frame(sel.length ? sel : null) }]),
     "-",
-    { label: "Through the selected light", hint: sel.length ? `light ${sel[0]}` : "pick one first",
+    { icon: "beam", label: "Through the selected light", hint: sel.length ? `light ${sel[0]}` : "pick one first",
       disabled: !sel.length, run: () => stage.lookThrough(sel[0]) },
-    { label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D", run: () => {
+    { icon: "walk", label: stage.walking ? "Stop walking" : "Walk around", hint: "W A S D", run: () => {
       if (stage.walking) { stage.walk(false); return; }
       stage.walk(true, () => toast("Stopped walking"));
       toast("Walking: W A S D (or arrows) to move, Shift to run, drag to look round, Esc to stop", "", 5000);
     } },
-    { label: stage.xrOn ? "Leave VR" : "Walk round in VR", disabled: !vr, hint: vr ? "" : "no headset", run: startVR },
-    "-",
-    ...cams.map((c) => ({ label: "★ " + c.name, run: () => stage.setCamera({ pos: c.pos, target: c.target }) })),
-    { label: "Save this view…", run: async () => {
+    vr ? { icon: "headset", label: stage.xrOn ? "Leave VR" : "Walk round in VR", run: startVR } : null,
+    { head: cams.length ? "Your views" : "Views of your own" },
+    ...cams.map((c) => withKey({ icon: "camera", label: c.name, run: () => stage.setCamera({ pos: c.pos, target: c.target }) }, { icon: "bin", label: `Delete ${c.name}`, run: () => run("venue_camera", { name: c.name, remove: true }, { toast: true }) })),
+    { icon: "plus", label: "Save this view…", run: async () => {
       const name = await promptBox("Save view", "Name this view", "");
       if (!name) return;
       const cam = stage.cameraState();
       const r = await run("venue_camera", { name: name.trim(), pos: cam.pos.map((n) => +n.toFixed(2)), target: cam.target.map((n) => +n.toFixed(2)) });
       if (r.ok) toast(`Saved view "${name.trim()}"`, "ok");
     } },
-    cams.length ? { label: "Delete a saved view…", run: () => setTimeout(() => menu(btn, cams.map((c) => ({
-      label: `Delete ${c.name}`, danger: true, run: () => run("venue_camera", { name: c.name, remove: true }, { toast: true }) }))), 0) } : null,
   ]);
 }

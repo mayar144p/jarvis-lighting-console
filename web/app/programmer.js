@@ -3,7 +3,8 @@ import { nowPic } from "./winparts.js";
 import { get } from "./api.js";
 import { state, on, patch, selected, selectionHeads } from "./store.js";
 import { run, select } from "./actions.js";
-import { count, $, $$, h, vfader, throttle, toast, promptBox, confirmBox, modal, menu, pressNow } from "./ui.js";
+import { count, $, $$, h, vfader, throttle, toast, confirmBox, modal, menu, pressNow } from "./ui.js";
+import { cards, top } from "./menuparts.js";
 import { openStarters } from "./starters.js";
 import { mixedHex, paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
 import { rigThumb } from "./rigthumb.js";
@@ -944,7 +945,8 @@ function attrRow(a, heads = null) {
   });
   // a channel the file names the steps of: pick one by name, or slide through them
   function pickSlot(anchor) {
-    menu(anchor, slots.map((s) => ({ label: s.name, hint: row.classList.contains("set") && !a.mixed && cur >= s.from && cur <= s.to ? "now" : s.from === s.to ? `${s.from}` : `${s.from}–${s.to}`,
+    const lit = (s) => row.classList.contains("set") && !a.mixed && cur >= s.from && cur <= s.to, dots = slots.some((s) => s.hex), gobos = /^gobo/.test(a.role) && !/_rot$/.test(a.role);
+    menu(anchor, slots.map((s) => ({ label: `${lit(s) ? "✓ " : "  "}${s.name}`, hint: s.from === s.to ? `${s.from}` : `${s.from}–${s.to}`, icon: gobos ? goboIcon(goboRef(a.role, s)) : null, swatch: dots ? s.hex || "transparent" : null,
       run: () => { apply(s.value); attrKey = ""; setTimeout(loadAttributes, 150); } })));
   }
   if (slots.length) row.classList.add(few ? "choice" : "named");
@@ -1008,8 +1010,8 @@ function renderProgCells() {
   const odd = Array.from({ length: n }, (_, i) => i + 1).filter((k) => k % 2);
   const even = Array.from({ length: n }, (_, i) => i + 1).filter((k) => !(k % 2));
   const more = (e) => menu(e.currentTarget, [
-    { label: "Copy head 1's colour to all", disabled: !dots[0], run: () => run("set_colour", { hex: dots[0] }) },
-    { label: "Spread a gradient", hint: `from head 1's colour to head ${n}'s`, disabled: !(dots[0] && dots[n - 1] && dots[0] !== dots[n - 1]),
+    { icon: "copy", label: "Copy head 1's colour to all", disabled: !dots[0], run: () => run("set_colour", { hex: dots[0] }) },
+    { icon: "fan", label: "Spread a gradient", hint: `from head 1's colour to head ${n}'s`, disabled: !(dots[0] && dots[n - 1] && dots[0] !== dots[n - 1]),
       run: async () => { for (let k = 1; k <= n; k++) await run("set_colour", { hex: mixHex(dots[0], dots[n - 1], (k - 1) / (n - 1)), cell: [k] }, { silentError: true }); } },
   ]);
   row.title = cur.size ? `Changes go to head${cur.size > 1 ? "s" : ""} ${[...cur].sort((a, b) => a - b).join(", ")} only` : "Tap a head to colour it on its own (Ctrl/Shift + tap adds heads)";
@@ -1347,21 +1349,18 @@ function renderLooks(force = false) {
 
 // A look's tile: its colours, name and what it holds; tap plays it.
 function lookTile(p) {
-  const more = h("button.look-more", { "aria-label": `${p.name} options`, title: "Update, rename, make a button, delete",
+  const more = h("button.look-more", { "aria-label": `${p.name} options`, title: "Its name, update it, make a button, delete",
     onclick: (e) => {
       e.stopPropagation();
       menu(e.currentTarget, [
-        { label: "Update to what is on the lights now", run: () => changeSaved("look", p.n, p.name, () => run("record_preset", { name: p.name, preset: p.n }, { toast: true })) },
-        { label: "Rename…", run: async () => {
-          const name = await promptBox("Rename look", "Name", p.name, { ok: "Rename" });
-          if (name) run("rename_preset", { preset: p.n, name });
-        } },
-        { label: "Make a button for it", run: () => makeLookButton(p) },
-        (p.types || []).length ? { label: `Play on every ${(p.type_labels || p.types).join(" / ")}`, hint: "any light of these kinds",
+        top({ pic: rigThumb({ look: p.n }), name: p.name, small: [...(p.tags || []), count(p.heads, "light")].join(" · "), rename: (name) => run("rename_preset", { preset: p.n, name }) }),
+        { icon: "update", label: "Update to what is on the lights now", run: () => changeSaved("look", p.n, p.name, () => run("record_preset", { name: p.name, preset: p.n }, { toast: true })) },
+        { icon: "button", label: "Make a button for it", run: () => makeLookButton(p) },
+        (p.types || []).length ? { icon: "play", label: `Play on every ${(p.type_labels || p.types).join(" / ")}`, hint: "any light of these kinds",
           run: () => run("include_preset", { preset: p.n, on: "types" }, { toast: true }) } : null,
         usedItem("look", p.n, p.name),
         "-",
-        { label: "Delete…", danger: true, run: () => deleteSaved("look", p.n, p.name, () => run("delete_preset", { preset: p.n })) },
+        { icon: "bin", label: "Delete…", danger: true, run: () => deleteSaved("look", p.n, p.name, () => run("delete_preset", { preset: p.n })) },
       ]);
     } }, "⋯");
   return h("div.look", { dataset: { peek: JSON.stringify({ look: p.n }) } },
@@ -1474,22 +1473,26 @@ export function saveMenu(anchor) {
   const noSel = !hasSel();
   const first = "select the lights first";
   const have = familiesFor(sel());
-  const saved = (kind, label, words) => ({ label, disabled: noSel || !have.has(kind),
+  const saved = (kind, label, words) => ({ icon: { colour: "colour", position: "aim", beam: "beam" }[kind], label, disabled: noSel || !have.has(kind),
     hint: noSel ? first : have.has(kind) ? words : `no ${kind} set on these lights`, run: () => savePalette(kind) });
   const fx = savable();
   menu(anchor, [
-    { label: "As a button…", hint: noSel ? first : "one tap brings it back, on the buttons page", disabled: noSel, run: makeHoldButton },
-    { label: "As the next cue", hint: next, run: nextCue },
-    { label: "Both: a button and the next cue", hint: noSel ? first : next, disabled: noSel,
-      run: async () => { const r = await nextCue(); if (r && r.ok !== false) makeHoldButton(); } },
-    { label: "A cue, with its options…", hint: "which list, where, fade and hold", run: () => openCueDialog(pb) },
-    "-",
-    { label: "As a look…", hint: "all of it, by name, on the Saved page", run: saveLook },
-    saved("colour", "As a saved colour…", "the colour alone, for any light"),
+    { head: "To play it" },
+    cards([
+      { icon: "button", label: "As a button…", hint: noSel ? first : "one tap brings it back", disabled: noSel, run: makeHoldButton },
+      { icon: "go", label: "As the next cue", hint: next, run: nextCue },
+      { icon: "both", label: "A button and the next cue", hint: noSel ? first : "both at once", disabled: noSel, run: async () => { const r = await nextCue(); if (r && r.ok !== false) makeHoldButton(); } },
+      { icon: "cues", label: "A cue, with its options…", hint: "which list, where, its times", run: () => openCueDialog(pb) },
+    ]),
+    { head: "To use again, on the Saved page" },
+    cards([
+    { icon: "save", label: "As a look…", hint: "all of it, by name", run: saveLook },
+    saved("colour", "As a saved colour…", "the colour alone"),
     saved("position", "As a saved position…", "where they point"),
-    saved("beam", "As a saved beam…", "gobo, zoom, focus and the rest"),
-    { label: "As an effect…", disabled: !fx, hint: fx ? "the effect that runs and its knobs, for any light" : "start one on these lights first",
+    saved("beam", "As a saved beam…", "gobo, zoom, focus"),
+    { icon: "wave", label: "As an effect…", disabled: !fx, hint: fx ? "the one that runs, with its knobs" : "start one on these lights first",
       run: () => saveEffect() },
+    ]),
   ]);
 }
 

@@ -65,7 +65,7 @@ export function openStepEditor(existing) {
   }
   function pick(btn) {
     const pals = (state.snap && state.snap.palettes) || {};
-    const items = Object.keys(pals).flatMap((kind) => (pals[kind] || []).map((p) => ({ label: p.name, hint: (KINDS[kind] || kind).toLowerCase(), run: () => add({ palette: { kind, n: p.n }, time: 1, fade: 0.5 }) })));
+    const items = Object.keys(pals).flatMap((kind) => (pals[kind] || []).map((p) => ({ icon: rigThumb({ palette: p.n, kind }), label: p.name, hint: (KINDS[kind] || kind).toLowerCase(), run: () => add({ palette: { kind, n: p.n }, time: 1, fade: 0.5 }) })));
     menu(btn, items.length ? items : [{ label: "Nothing saved yet", hint: "Save… on Program keeps a colour, a position or a beam", disabled: true, run() {} }]);
   }
   async function take() {

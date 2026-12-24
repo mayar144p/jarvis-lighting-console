@@ -40,9 +40,9 @@ export async function openLearning() {
     const r = h("div.ai-learn-row", h("button.ai-learn-words.grow", { type: "button", title: "Change the words", onclick: change }, h("b", n.text), other || n.source !== "you" ? h("small", [other ? `Only in “${n.show}”` : "", n.source !== "you" ? "It noticed this, you said yes" : ""].filter(Boolean).join(" · ")) : null),
       h("button.btn.small", { type: "button", title: "Take this away", onclick: () => forget(n) }, "Forget"),
       h("button.btn.small.ghost", { type: "button", "aria-label": `More for “${n.text}”`, title: "Change the words, or where it counts", onclick: (e) => menu(e.currentTarget, [
-        { label: "Change the words…", run: change }, "-",
-        n.show ? { label: "In every show", hint: "not only in that one", run: () => act({ op: "change", id: n.id, here: false }) } : null,
-        n.show && !other ? null : { label: "Only in this show", hint: d.show ? `“${d.show}”` : "save the show first", disabled: !d.show, run: () => act({ op: "change", id: n.id, here: true }) },
+        { icon: "pen", label: "Change the words…", run: change }, "-",
+        n.show ? { icon: "both", label: "In every show", hint: "not only in that one", run: () => act({ op: "change", id: n.id, here: false }) } : null,
+        n.show && !other ? null : { icon: "folder", label: "Only in this show", hint: d.show ? `“${d.show}”` : "save the show first", disabled: !d.show, run: () => act({ op: "change", id: n.id, here: true }) },
       ].filter(Boolean)) }, "⋯"));
     if (!like) return r;
     return h("div.ai-learn-two", r, h("div.ai-learn-like", h("span.grow", "You also told it “", like.text, "”. Which counts?"), btn("Only the new one", `Forget “${like.text}”`, { op: "only_new", id: n.id }), btn("Both", "They are about different things", { op: "both", id: n.id })));

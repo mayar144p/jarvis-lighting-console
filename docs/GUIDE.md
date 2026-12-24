@@ -24,12 +24,12 @@ runs it.
 What stays in the same place on every page:
 
 * **The title bar**: two menus at the left. **HAZE** has what belongs to the
-  desk: **Phones and other computers…**, **Settings…**, **Help…**, **What's this?**,
-  **Take the tour** and **Report a bug…** (in the desktop app also
+  desk: **Phones and other computers…**, **Settings…** and **Help…** (the tour,
+  **What's this?** and **Report a bug…** are in Help; in the desktop app also
   **Screens…** and **Close Haze**).
-  **The show's name** has what belongs to the show: open, new, save,
-  **Earlier versions…**, **Paperwork…**, **Bring in, send
-  out** and **Backup**. Then undo and redo with the last changes named, one box for
+  **The show's name** has what belongs to the show: its name (click it to type
+  a new one), save, open, new, **Earlier versions…**, **Paperwork…**, **Bring in, send
+  out** and **Show backups…**. Then undo and redo with the last changes named, one box for
   the AI and commands (**Copilot** beside it is the AI's panel), the tempo and
   the lock.
 * **The output column** on the right: **Blind** / **Go live…**, **Arm FX** and
@@ -54,7 +54,7 @@ lights as they are now, each in its colour and as bright as it is. **Lights**
 below has every light: its number, its picture, its name and address, and on
 the right its level and colour now. A run of the same light folds into one
 line, and its numbers open it. The magnifier filters the list, **+** adds lights, **⋯** has the rest
-(every mover, every light with gobos, Highlight, Solo, parking). Drag a light onto a group to put it in. At the foot, the
+(every moving light, every light with gobos, **Highlight**, **Solo**, parking). Drag a light onto a group to put it in. At the foot, the
 selection: how many lights and what they are, and arrows to go through them
 one at a time (**All … again** brings them all back). **Odd**, **Even**,
 **Left** and **Right** keep part of them; each is drawn as your own selection,
@@ -228,7 +228,7 @@ then **Add**.
   house left and right, back, above, a corner, the crowd (eye level) and the
   DJ booth. Under them **Fit the whole room**, **Frame the selection** and
   **Through the selected light** along its beam, the way you would check a
-  focus. Save any view by name.
+  focus. **Save this view…** keeps one of your own by name; the bin beside it takes it away.
 * **3D, Plan, Front, Side** switch between the lit room and line drawings to
   scale.
 
@@ -653,7 +653,7 @@ or the icon alone. A lit button says ON as well as its colour.
 bigger), the rows, and the row height, for one page or every page.
 Right-click a button on the Buttons page to **Duplicate** or **Clear** it, or to
 **Copy look** and **Paste look** onto another button or the whole page (what the
-buttons do stays the same). Duplicate and Clear are also under the **⋯** beside
+buttons do stays the same). Duplicate and Clear also stand beside
 **Try it (hold)** in the button's settings.
 
 ### Several things in a row
@@ -693,9 +693,9 @@ A group is a set of lights you pick often (the back truss, the floor PARs).
    under the list of lights), name it, **Create group**.
 3. The groups sit at the top of the side panel, each with its colour: click
    a group to select its lights again, and hold it down to flash them (full,
-   until you let go). Right-click a group:
-   **Add the selected lights**, **Take the selected lights out**, **Rename…**,
-   **Delete group…**. Buttons and faders that use the group follow the change.
+   until you let go). Right-click a group: type a new name over the old one, pick
+   its colour, **Add** the selected lights, **Take out** those that are in it, or make
+   it **Only these**; **Delete group…** is there too. Buttons and faders that use the group follow the change.
 4. Each group gets a **fader**, along the bottom in Play: its lights at
    that share of whatever they are doing. Each fader has its own colour. Click
    the **dot under its name** (or right-click the name) to pick another: twelve
@@ -731,7 +731,7 @@ ones you kept are made anew for it.
    on lights with no gobo wheel). Your saved colours, positions and beams are
    on the Colour, Position and Beam tabs too.
 4. To change it everywhere: set the new look, then right-click the tile →
-   **Update to what the lights do now**. **Rename…** and **Delete…** are there too.
+   **Update to what the lights do now**. Its name is typed over at the top, and **Delete…** is there too.
 5. **Where is this used?** is in the menu of anything saved, and of a group: it
    lists every cue, button and song that plays it, and a tap goes there. Before
    something in use is changed or deleted, the desk says what would change.
@@ -761,7 +761,7 @@ until the next cue when the list moves on by itself.
 
 1. Select lights and set the look (Level, Colour, Position, Effects...).
 2. **Save…** on the programmer bar: **As the next cue** puts it at the end of
-   the cue list in hand, in one tap; **Both: a button and the next cue** also makes a button. For
+   the cue list in hand, in one tap; **A button and the next cue** also makes a button. For
    the options, **A cue, with its options…**: pick the cue list and where it goes: a new cue
    at the end, or pick an existing one and **Replace it**, **Add to it** or
    **Put it before**. **Fades in over** sets how it arrives; tick
@@ -776,9 +776,9 @@ until the next cue when the list moves on by itself.
    counted from the start of the cue. The strip under its name draws both. The desk
    says so when the next cue would come before this one has faded in.
 
-For the few cues that need more, in the cue's **⋯**: **Fade its parts apart…**
-(colour at once, movement in 4 s), **Start later, or light by light…** (a wait
-after GO, or a run across the stage) and **Do something else with it…** (press a
+For the few cues that need more, in the cue's **⋯**: **Its timing…** (it starts
+later than GO, runs **Light by light** across the stage, or its parts fade apart: colour
+at once, movement in 4 s) and **Do something else with it…** (press a
 button, start the timeline). What is set shows in words under the cue's name;
 press it to change it.
 
@@ -844,14 +844,14 @@ Copilot makes one). Then the show runs against the music:
 * **Music…** Add an MP3, WAV, OGG, FLAC or M4A; its waveform is drawn over the
   tracks, in the colour of the light at each moment. The tempo: click *Bars at
   120 BPM* over the track names to type it, or **Music… → Tap the tempo** (tap
-  along) or **Find the tempo in the music**. The ruler names the bars with
+  along) or **Find the tempo** in the music itself. The ruler names the bars with
   their time (*17 · 0:32*) and, under them, the song's parts; there is snap
   (beat, bar, seconds, off; Alt for free), markers and loop. It opens with the
   whole song in sight: − and + (or Ctrl+wheel) zoom, **Fit** goes back. Each
   track has its colour down its edge (an effect track its group's), **Mute**
-  and **⋯** (rename, delete).
+  and **⋯** (its name, delete).
 * **Editing.** Double-click a track to add to it. Drag a clip to move it and
-  its edge to resize it; right-click to edit, duplicate or delete.
+  its edge to resize it; right-click for **Edit…**, **Duplicate after it** or **Delete**.
 * **Timecode.** **Connect → Something else… → Timecode** makes the timeline
   follow the show's own clock (a **Timecode** key shows on the timeline's bar while it does): *MIDI timecode (MTC)* from
   the desk's MIDI input, or *audio timecode (LTC)* - a timecode track into the
@@ -866,7 +866,7 @@ Copilot makes one). Then the show runs against the music:
 
 A song can keep its own show, so the same track looks the same every night:
 
-1. **Music… → Add music…**, then **Find the song's parts**: the desk listens
+1. **Music… → Add music…**, then **Music… → Find its parts**: the desk listens
    to how loud each 8-bar phrase is and puts *Intro, Build, Drop, Breakdown,
    Outro* markers on the timeline (move or rename them if it guessed wrong;
    your own markers named *verse, chorus, bridge…* work too).
@@ -1168,7 +1168,8 @@ to the back left corner"*.
    button (or two fingers) moves the picture, and the key with the four
    corners shows the whole rig again.
 4. **Audience**, **DJ** and **Above** are where you see the room from. The
-   ⋯ beside them turns the picture from above, and opens **Where the DJ is…**.
+   headphones beside them open **Where the DJ is…**; seen from above, the round
+   arrow turns the picture a quarter.
 5. **Point at** on the right has the places of your room: the dance floor,
    its front, back, left and right, the DJ, the bar, and every mark you put
    in the room. **Across the dance floor** spreads the lights out, crosses
@@ -1232,8 +1233,8 @@ and settings are on its Laser or Special FX tab.
   cell by cell. It paints colour, not brightness: bring the lights up
   first.
 * **Position: the room from the DJ's side.** **Audience**, **DJ**
-  and **Above** choose where the room is seen from. In the **⋯** beside them,
-  **Where the DJ is…** puts the DJ, the way they face and the middle of the
+  and **Above** choose where the room is seen from. The headphones beside them,
+  **Where the DJ is…**, put the DJ, the way they face and the middle of the
   floor where they really are (Undo takes it back); seen from
   above, **Turn the picture a quarter** turns it.  The 3D's **DJ** view looks from the booth the way the DJ faces, so
   dragging lights there works from the DJ's side.
@@ -1394,7 +1395,7 @@ session's tempo and its place in the bar, and joins no session of its own).
   of every effect changes.
 * **The phrase** (the tempo's **▾** → **Phrase starts here** on the drop or the
   first beat of a section): the desk counts 8 bars from it (*bar 3 of 8*).
-* **Buttons on the beat** (the Buttons dock -> *On the beat* in Play; in Program, its **⋯** -> *On the beat…*: off, half beat,
+* **Buttons on the beat** (the Buttons dock -> *On the beat* in Play; on the Buttons page, its **⋯** -> *On the beat*: off, half beat,
   beat, 2 beats, bar, 2 bars, 4 bars or the phrase). A press waits for the next one, and the tile blinks
   while it waits. Pressed just after the beat, it fires at once. A quick tap
   between beats still gives a hit on the beat. Each button can say
@@ -1419,12 +1420,12 @@ are beside the track's name; the track loops until you stop it.
 
 ### Shows
 
-The show's name, top left, is a menu: **Open a show…**, **New show…** (a
-template or empty), **Save**, **Save as…**, and **Bring in, send out** for
-files from and to other computers and programs.
+The show's name, top left, is a menu: **Save**, **Save as…**, **Open a show…**, **New show…** (a
+template or empty), and **Bring in, send out** for
+files from and to other computers and programs. The name at its top can be typed over.
 **Open a show…** lists every one with when it was saved and its earlier
-versions; find one by name, and **Open**, **Rename**, **Copy** (start next
-week's venue from this one) or **Delete** it. A deleted show goes to the
+versions; find one by name, and **Open** it; its **⋯** has its name to type over, **Copy…** (start next
+week's venue from this one) and **Delete…**. A deleted show goes to the
 shows folder's `.bin` (the last 20 are kept), not gone. Renaming, copying
 and deleting need Design mode, like saving. The desk also autosaves as you
 work, and **Earlier versions…** opens any saved state of the show.
@@ -1470,7 +1471,7 @@ keeps at least 5 rows, and panels never squeeze below what they can show.
 In
 full screen the buttons keep the whole output column beside them, Blackout included.
 
-**HAZE → Take the tour** shows round the part you are in (Set up,
+**HAZE → Help… → Take the tour** shows round the part you are in (Set up,
 Build or Play); the first time in each the desk offers it once.  A greyed
 *Record cue* says why (hold the pointer on it).  The **Checklist** is
 where the desk says what is wrong, each thing with the button
@@ -1687,7 +1688,7 @@ their links. It never opens addresses on your own network.
 
 The paper clip (or paste, or drop) gives it a photo: a rig to copy, a room to
 draw, a look to match, a rider to read. With every message it also gets a small
-picture of the 3D view; **⋯ → Stop showing it the 3D view** turns that off.
+picture of the 3D view; **⋯ → Show it the 3D view** turns that on or off.
 
 Settings → AI says whether the AI answering now can see pictures. Of the AIs
 for this computer, those marked **sees pictures** can. A picture is never sent
@@ -2039,7 +2040,7 @@ fast for them.
 The first time the desk opens with nothing patched, it offers **the demo**:
 a club night already programmed and playing in the 3D view (nothing leaves
 the computer). It also offers a **template**, or an empty show, and a short
-**tour** of the desk (later: HAZE → *Take the tour*).
+**tour** of the desk (later: HAZE → Help… → *Take the tour*).
 
 **The show's name → New show…** has the templates: **Club night**, **Wedding**,
 **Band / concert**, **Theatre**, **Mobile DJ** (two movers and a Wave
@@ -2081,9 +2082,9 @@ move, and Undo takes it back.
 
 **The Lights ⋯ in Program** has what you do with the picked lights: pick by
 kind, **Highlight**, **Solo**, **Park** and
-**Clear the selection's values** (takes only those lights out of the
+**Clear their values** (takes only those lights out of the
 programmer). Addresses, DMX and import are on the Lights page;
-**Everything about the patch…** goes there.
+**Open the Lights page** goes there.
 **Room → Make the room… → Describe it** builds a room from words ("a 12 x
 8 m club, bar on the left, DJ booth on a 40 cm riser"); *What would it
 build?* shows what it understood first.
@@ -2119,7 +2120,7 @@ show.
    button to press lit up; pressing it moves on. Esc stops.
 4. **Search.** Type in the box in the title bar: a topic ("strobe safety"), a word
    ("gobo") or a button's name ("match") finds it.
-5. **What's this?** **HAZE → What's this?**, then click
+5. **What's this?** **HAZE → Help… → What's this?**, then click
    anything to see what it is; **HAZE → Help… → Explain this screen** explains where you are.
 6. **Hints.** When something looks stuck (blackout on, the master at 0, a
    fader down, playing the show while BLIND) a line says so, with a button that
@@ -2130,9 +2131,9 @@ show.
 
 ### Report a bug
 
-*Where:* HAZE → Report a bug…
+*Where:* HAZE → Help… → Report a bug…
 
-**HAZE → Report a bug…**, or right-click a light →
+**HAZE → Help… → Report a bug…**, or right-click a light →
 **Report a problem with this light…** (its fixture file, its DMX and a 3D
 picture go with it).
 Say what's wrong, tick where (DMX, 3D, programmer, effects, cues, a crash) and

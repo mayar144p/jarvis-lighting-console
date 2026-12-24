@@ -16,12 +16,13 @@ import { onNote, onCC, webMidiOn, setWebMidi, webMidiSupported, webMidiInputs } 
 import { count, $, $$, h, modal, toast, promptBox, confirmBox, choiceBox, menu, popup, throttle, byTouch, grab } from "./ui.js";
 import { RATES, rateKeys, rateText } from "./ratepick.js";
 import { shortcutsOn } from "./shortcuts.js";
+import { cards, choice, keys, sw, top } from "./menuparts.js";
 import { lookThumb, playThumb, rigThumb, showThumbs } from "./rigthumb.js";
 import { solidColour, solidTile } from "./solid.js";
 import { stepEditor, stepSays, stepsMissing } from "./steplist.js";
 import { slide } from "./qbslide.js";
 import { cueShots } from "./playbacks.js";
-import { groupColour } from "./groupcolour.js";
+import { groupColour, GROUP_TINTS } from "./groupcolour.js";
 import { carry, gridAt, madeRoom, setSnap, sizeBy, snapOn } from "./qbdrag.js";
 import { isTitle, slim } from "./qbplace.js";
 import { adding, openAdd, openNewPage, refreshAdd } from "./qbadd.js";
@@ -383,23 +384,22 @@ function moreItems(anchor, onPage = true) {
   const now = +(q.quant || 0);
   const opts = [...$("#qb-quant").options].map((o) => [+o.value, o.textContent]);
   const playing = document.body.dataset.mode === "live";
+  const beats = opts.map(([v, l]) => [v, v ? l.replace(/ beats?$/i, "") : "Off", null, v ? `They start on the ${v === 1 ? "beat" : l.toLowerCase()}` : "They start at once"]);
   return [
-    onPage && !setup && !locked && !deskLocked() && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
-    onPage && setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
-    { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
+    onPage && !setup && !locked && !deskLocked() && { icon: "pen", label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
+    onPage && setup && document.documentElement.dataset.window && { icon: "check", label: "Done editing", run: () => setSetup(false) },
+    { icon: "stop", label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
     // (on Buttons, Grid… has this)
-    ...(onPage && setup && !document.documentElement.dataset.window ? [] : ["-", { head: "The buttons show" },
-      ...SHOWS.map(([k, name, hint]) => ({ label: (k === showFace() ? "✓ " : "  ") + name, hint, run: () => setFace(k) }))]),
+    ...(onPage && setup && !document.documentElement.dataset.window ? [] : [choice("The buttons show", SHOWS.map(([k, name, hint]) => [k, name, facePic(k), hint]), showFace(), (k) => setFace(k))]),
+    !playing && choice("On the beat", beats, now, (v) => run("quick_quant", { beats: v }, { toast: true }), { cols: 4 }),
     "-",
-    !playing && { label: "On the beat…", hint: (opts.find(([v]) => v === now) || [0, "Off"])[1],
-      run: () => menu(anchor, opts.map(([v, l]) => ({ label: (v === now ? "✓ " : "  ") + l,
-        run: () => run("quick_quant", { beats: v }, { toast: true }) }))) },
-    "-",
-    { label: `Button set: ${q.profile || "Default"}…`, hint: "another set of pages, for another kind of night", run: () => profileMenu(anchor) },
-    { label: locked ? "Unlock the layout" : "Lock the layout on this device", hint: locked ? "" : "the buttons play, nothing moves",
-      run: () => $("#qb-lock").click() },
+    { icon: "pages", label: `Button set: ${q.profile || "Default"}…`, hint: "another set of pages, for another kind of night", run: () => profileMenu(anchor) },
+    // (on the page the lock is beside this menu)
+    onPage ? null : sw("Lock the layout on this device", "the buttons play, nothing moves", locked, () => $("#qb-lock").click(), { icon: "lock" }),
   ];
 }
+// the two faces a page of buttons has: the lights in small, or plain colour
+const facePic = (k) => h("span.mx-face", { dataset: { k } }, ...[0, 3, 6, 9].map((n) => h("i", { style: { "--c": GROUP_TINTS[n % GROUP_TINTS.length] } })));
 
 // Button sets: a whole set of pages per kind of show ("Default",
 // "Halloween"); one is on the desk at a time
@@ -414,19 +414,18 @@ function profileMenu(anchor) {
     const n = await promptBox(title, "Name", start, { ok: "Save", placeholder: "e.g. Halloween" });
     return n && n.trim() ? n.trim() : null;
   };
+  const all = q.profiles || ["Default"];
   menu(anchor, [
-    ...(q.profiles || ["Default"]).map((n) => ({ label: (n === cur ? "✓ " : "  ") + n,
-      hint: n === cur ? "in use" : "", run: () => n !== cur && go("quick_profile_use", { name: n }) })),
-    "-",
-    { label: "New set (empty)…", run: async () => { const n = await named("New button set"); if (n) go("quick_profile", { new: n }); } },
-    { label: "New set from these buttons…", hint: "a copy to change", run: async () => {
-      const n = await named("New button set (a copy)", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } },
-    cur !== "Default" && { label: `Rename ${cur}…`, run: async () => {
-      const n = await named(`Rename ${cur}`, cur); if (n && n !== cur) run("quick_profile", { rename: cur, to: n }, { toast: true }); } },
-    cur !== "Default" && { label: `Delete ${cur}…`, danger: true, run: async () => {
+    top({ pic: "pages", name: cur, small: `Button set in use · ${count((q.buttons || []).length, "button")}`, ...(cur !== "Default" ? { rename: (n) => run("quick_profile", { rename: cur, to: n }, { toast: true }) } : {}) }),
+    all.length > 1 ? { head: "Change to" } : null,
+    ...all.filter((n) => n !== cur).map((n) => ({ icon: "pages", label: n, run: () => go("quick_profile_use", { name: n }) })),
+    { head: "New set" },
+    cards([{ icon: "plus", label: "Empty…", hint: "bare pages to fill", run: async () => { const n = await named("New button set"); if (n) go("quick_profile", { new: n }); } },
+      { icon: "copy", label: "From these…", hint: "a copy to change", run: async () => { const n = await named("New button set (a copy)", `${cur} copy`); if (n) go("quick_profile", { new: n, copy: true }); } }]),
+    ...(cur !== "Default" ? ["-", { icon: "bin", label: `Delete ${cur}…`, danger: true, run: async () => {
       if (await confirmBox(`Delete ${cur}?`, `Its buttons and pages go with it (Undo brings them back). The desk goes back to the Default buttons.`, { ok: "Delete", danger: true }))
         go("quick_profile", { delete: cur });
-    } },
+    } }] : []),
   ]);
 }
 
@@ -1215,15 +1214,13 @@ const lookOf = (b) => Object.fromEntries(["tint", "shape", "fill", "text", "plai
   .map((k) => [k, b[k] ?? null]));
 function lookMenu(el, b) {
   menu(el, [
-    EDITABLE.has(b.kind) && { label: "Edit in Program", hint: "change its lights and values on stage", run: () => editInProgram(b) },
-    { label: "Duplicate", hint: "a copy in the next empty place", run: () => duplicate(b) },
-    "-",
-    { label: "Copy look", run: () => { lookClip = lookOf(b); toast(`Look of “${b.label}” copied`, "ok"); } },
-    { label: "Paste look", disabled: !lookClip, run: () => run("quick_style", { ids: [b.id], style: lookClip }) },
-    { label: "Paste look on every button of this page", disabled: !lookClip,
-      run: () => run("quick_style", { page, style: lookClip }) },
-    "-",
-    { label: "Clear", danger: true, run: () => clearButton(b) },
+    top({ pic: isTitle(b) ? "text" : rigThumb({ button: b.id }), name: b.label || "Button", small: [KIND_NAME[b.kind], b.mode === "flash" ? "while held" : ""].filter(Boolean).join(", ") || `On ${pageName(b.page)}` }),
+    EDITABLE.has(b.kind) && { icon: "sliders", label: "Edit in Program", hint: "change its lights and values on stage", run: () => editInProgram(b) },
+    keys([{ icon: "copy", label: "Duplicate", title: "A copy in the next empty place", run: () => duplicate(b) },
+      { icon: "drop", label: "Copy look", title: "Its colour, shape and size, for other buttons", run: () => { lookClip = lookOf(b); toast(`Look of “${b.label}” copied`, "ok"); } },
+      { icon: "pen", label: "Paste look", disabled: !lookClip, run: () => run("quick_style", { ids: [b.id], style: lookClip }) },
+      { icon: "bin", label: "Clear", danger: true, title: "Undo brings it back", run: () => clearButton(b) }]),
+    lookClip ? { icon: "pages", label: "Paste look on every button of this page", run: () => run("quick_style", { page, style: lookClip }) } : null,
   ]);
 }
 
@@ -1521,7 +1518,7 @@ export const desk = {
   back: () => { if (folderBack.length) setPage(folderBack.pop()); },
   clearBack: () => { folderBack.length = 0; },
   lock: (on) => { if (locked !== on) $("#qb-lock").click(); },
-  menuItems: (anchor) => moreItems(anchor, false),
+  menuItems: (anchor) => moreItems(anchor, false), facePic,
   editorOpen: () => !!panel && !panel.stays,
   onPick: (fn) => { onPick = fn; },
 };
@@ -1812,9 +1809,8 @@ function editButton(slot, btn, does = "") {
     body,
     dirty: () => JSON.stringify(toButton(s)) !== was, save,
     foot: [
-      btn ? h("button.btn.icon", { "aria-label": "More for this button", "aria-haspopup": "menu", title: "Duplicate, clear", onclick: (e) => menu(e.currentTarget, [
-        { label: "Duplicate", hint: "a copy in the next empty place", run: andThen(async () => (await duplicate(btn)).ok, close) },
-        { label: "Clear", danger: true, run: andThen(() => clearButton(btn), close) }]) }, "⋯") : null,
+      btn ? h("button.btn.icon", { type: "button", "aria-label": "Duplicate", title: "Duplicate: a copy in the next empty place", onclick: () => andThen(async () => (await duplicate(btn)).ok, close)() }, icon("copy")) : null,
+      btn ? h("button.btn.icon.danger", { type: "button", "aria-label": "Clear this button", title: "Clear this button (Undo brings it back)", onclick: () => andThen(() => clearButton(btn), close)() }, icon("bin")) : null,
       btn ? tryIt(btn, save) : null,
       h("span.grow"),
       h("button.btn", { onclick: () => close() }, "Cancel"),

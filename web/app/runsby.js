@@ -98,7 +98,7 @@ export function initRunsBy() {
   on("snapshot", () => { paintPill(); if (page && page.el.isConnected) page.draw(); });
   const pill = $("#op-pill");
   if (pill) pill.addEventListener("click", () => menu(pill, [
-    { label: "Stop: I've got the lights", hint: `stops ${listed(by().on)}; the lights stay as they are`, run: stopAll },
-    { label: "Open Runs by itself", run: () => openAuto() },
+    { icon: "stop", label: "Stop: I've got the lights", hint: `stops ${listed(by().on)}; the lights stay as they are`, run: stopAll },
+    { icon: "itself", label: "Open Runs by itself", run: () => openAuto() },
   ]));
 }

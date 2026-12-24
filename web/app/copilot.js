@@ -8,12 +8,13 @@
 import { post } from "./api.js";
 import { state, on, outputState } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, toast, menu, confirmBox, promptBox, hintBar, closeHintBar } from "./ui.js";
+import { $, h, toast, menu, confirmBox, hintBar, closeHintBar } from "./ui.js";
 import { aiModes, setAiMode } from "./aisettings.js";
 import { ask3d, sees3d } from "./view3d.js";
 import { currentPage, lastButton } from "./quickbuttons.js";
 import { rigThumb } from "./rigthumb.js";
 import { icon } from "./icons.js";
+import { sw, top } from "./menuparts.js";
 import { itemView, workingView, jobView, chatRow } from "./aicards.js";
 
 const ask = (body) => post("/api/console/assistant", body);
@@ -391,7 +392,7 @@ function renderPreview() {
   const words = live ? "Only in the 3D so far" : n > 1 ? `${n} changes to try` : "A change to try";
   const more = pv && pv.held.length ? `Keep also does: ${pv.held.join(", ")}` : live ? "The real lights haven't changed" : "";
   const drop = (e) => (n > 1 ? menu(e.currentTarget, [
-    { label: "Only the last change", run: () => throwIt(pv.id, true) }, { label: `All ${n} changes`, run: () => throwIt(pv.id, false) }]) : throwIt(pv.id, false));
+    { icon: "undo", label: "Only the last change", run: () => throwIt(pv.id, true) }, { icon: "bin", label: `All ${n} changes`, run: () => throwIt(pv.id, false) }]) : throwIt(pv.id, false));
   box.hidden = !pv || listOpen;
   const sig = pv ? JSON.stringify([pv, words, more, busy]) : "";
   if (box.dataset.sig !== sig) {
@@ -437,11 +438,10 @@ async function drawList() {
 const rowTaps = {
   open: (c) => openChat(c.id),
   more: (e, c) => menu(e.currentTarget, [
-    { label: "Rename…", icon: "pen", run: async () => {
-      const t = await promptBox("Rename the chat", "Name", c.title, { ok: "Rename" });
-      if (t && (await ask({ chats: "rename", session: c.id, title: t })).ok) { if (c.id === chat.id) await load(); drawList(); }
-    } },
-    { label: "Delete", icon: "clear", danger: true, run: async () => {
+    top({ pic: "talk", name: c.title, small: c.show ? `In “${c.show}”` : "", max: 80, rename: async (t) => {
+      if ((await ask({ chats: "rename", session: c.id, title: t })).ok) { if (c.id === chat.id) await load(); drawList(); }
+    } }),
+    { label: "Delete", icon: "bin", danger: true, run: async () => {
       const r = await ask({ chats: "delete", session: c.id }).catch((x) => ({ error: x.message }));
       if (!r.ok) { toast(r.error || "It couldn't be deleted", "bad"); return; }
       if (c.id === chat.id) { chat = fresh(); drawn.clear(); $("#ai-log").replaceChildren(); render(); }
@@ -639,14 +639,14 @@ export function initCopilot() {
       run: () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); } },
     "-",
     { label: "What it has learned…", icon: "book", hint: "how you like things: tell it, change it or take it away", run: () => import("./ailearning.js").then((m) => m.openLearning()) },
-    { label: seesView() ? "Stop showing it the 3D view" : "Show it the 3D view", icon: "eye", hint: !sees3d() ? "while the 3D view is open" : seesView() ? "each message takes a small picture of it along" : "it answers better when it sees what you see", disabled: !assistantOn() || !aiSees(),
-      run: () => { try { localStorage.setItem("haze.ai.view", seesView() ? "off" : "on"); } catch (x) { /* a private window */ } } },
+    sw("Show it the 3D view", sees3d() ? "each message takes a small picture of it along" : "while the 3D view is open", assistantOn() && aiSees() && seesView(),
+      (v) => { try { localStorage.setItem("haze.ai.view", v ? "on" : "off"); } catch (x) { /* a private window */ } }, { icon: "eye", disabled: !assistantOn() || !aiSees() }),
   ]));
   // Online / On this computer / Both
   $("#ai-status").addEventListener("click", (e) => {
     const cur = (state.status && state.status.ai && state.status.ai.mode) || "";
     menu(e.currentTarget, [
-      ...aiModes.map(([k, label, hint]) => ({ label, hint, icon: k === cur ? "check" : "blank", run: async () => {
+      ...aiModes.map(([k, ic, label, hint]) => ({ label: `${k === cur ? "✓ " : "  "}${label}`, hint, icon: ic, run: async () => {
         const d = await setAiMode(k);
         if (d && state.status) { state.status.ai = d; state.status.llm_configured = d.available; showAi(); render(); }
       } })),

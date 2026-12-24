@@ -8,6 +8,8 @@ import { state, on, patch } from "./store.js";
 import { run, select } from "./actions.js";
 import { $, h, menu, pressNow, throttle, toast } from "./ui.js";
 import { typeIcon } from "./fixtures.js";
+import { aimPic, arrangeItems } from "./arrange.js";
+import { choice } from "./menuparts.js";
 
 const addr = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 const keyOf = (heads) => heads.map((x) => [x.head_no, x.name, x.model, x.universe, x.address].join()).join("|");
@@ -16,20 +18,8 @@ const isLight = (x) => !["sfx", "laser"].includes((x.body || {}).class);
 
 /** Where the picked lights are: each line one move, Undo takes it back. */
 function arrangeMenu(anchor, heads) {
-  const go = (action, axis) => () => run(action, { heads, axis }, { toast: true });
-  const three = heads.length < 3;
-  menu(anchor, [
-    { label: "In a row across the stage", hint: "same distance from the front", run: go("align", "z") },
-    { label: "In a row front to back", hint: "same left-right place", run: go("align", "x") },
-    { label: "All at the same height", run: go("align", "y") },
-    "-",
-    { label: "Space evenly left to right", hint: "between the outermost two", disabled: three, run: go("distribute", "x") },
-    { label: "Space evenly front to back", disabled: three, run: go("distribute", "z") },
-    { label: "Space evenly in height", disabled: three, run: go("distribute", "y") },
-    "-",
-    { label: "Flip left ↔ right", hint: "about their own middle", run: go("mirror", "x") },
-    { label: "Flip front ↔ back", run: go("mirror", "z") },
-  ]);
+  const go = (action) => (axis) => run(action, { heads, axis }, { toast: true });
+  menu(anchor, arrangeItems({ n: heads.length, row: go("align"), even: go("distribute"), flip: go("mirror") }));
 }
 
 // (the colours asked for most; Any colour… has the rest)
@@ -105,15 +95,16 @@ function colourKey(name, hex) {
 /** Aim: the places the room has, and the shapes the lights can make. */
 function aimMenu(anchor, count) {
   const spots = (state.snap && state.snap.move_spots) || [];
-  const go = (params) => () => run("aim_spot", params, { toast: true });
-  menu(anchor, [
-    ...spots.map((x) => ({ label: x.label, run: go({ spot: x.key }) })),
-    spots.length ? null : { label: "No places in this room yet", hint: "draw a dance floor in Arrange", disabled: true, run: () => {} },
-    ...(count > 1 && spots.some((x) => x.key === "floor") ? ["-",
-      { label: "Fan across the dance floor", run: go({ formation: "fan" }) },
-      { label: "Cross over", hint: "left lights to the right, right to the left", run: go({ formation: "cross" }) },
-      { label: "Split", hint: "half to each side", run: go({ formation: "split" }) }] : []),
-  ].filter(Boolean));
+  const lights = lit().filter(moves), room = ((state.snap || {}).venue || {}).room || {}, by = Object.fromEntries(spots.map((x) => [x.key, x]));
+  const each = [...lights].sort((a, b) => (+a.x || 0) - (+b.x || 0)), pic = (to) => aimPic(room, each.map((l, i) => [+l.x || 0, +l.z || 0, ...to(each.length > 1 ? i / (each.length - 1) : 0.5)]));
+  const go = (k) => run("aim_spot", k[0] === ":" ? { formation: k.slice(1) } : { spot: k }, { toast: true });
+  // (as the desk lays them out: app/engine_move.py aim_spot)
+  const shapes = count > 1 && by.floor && by.left && by.right ? [[":fan", "Spread out", "Fanned across the dance floor", (t) => by.left.x + (by.right.x - by.left.x) * t],
+    [":cross", "Cross", "The left lights to the right side, the right lights to the left", (t) => (t < 0.5 ? by.right.x : by.left.x)], [":split", "Split", "Half to each side", (t) => (t < 0.5 ? by.left.x : by.right.x)]] : [];
+  menu(anchor, spots.length ? [
+    choice("Point at", spots.map((x) => [x.key, x.label, pic(() => [x.x, x.z])]), null, go, { cols: 3, keep: false }),
+    shapes.length ? choice("Across the dance floor", shapes.map(([k, name, title, x]) => [k, name, pic((t) => [x(t), by.floor.z]), title]), null, go, { cols: 3, keep: false }) : null,
+  ] : [{ icon: "plot", label: "No places in this room yet", hint: "draw a dance floor in Arrange", disabled: true, run: () => {} }]);
 }
 
 /** All of them to the middle of where they point now. */

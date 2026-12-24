@@ -275,7 +275,7 @@ def test_cue_fx_parts() -> None:
     mv = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")
     check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
     dl = dialogs_js()
-    check("the cue list shows effects and part times", "cue-fx" in dl and "partTimes" in dl, "")
+    check("the cue list shows effects and part times", "cue-fx" in dl and "Its parts in times of their own" in dl, "")
 
 
 def test_change_type() -> None:
@@ -984,7 +984,7 @@ def test_cue_list_modes() -> None:
             e.shutdown()
     dj = dialogs_js()
     check("the cue list drags to reorder, Update offers merge / replace, the record dialog says where",
-          '"dragstart"' in dj and 'mode: "merge"' in dj and "Put it before" in dj and "New, at the end" in dj, "")
+          '"dragstart"' in dj and 'rec("merge")' in dj and "Put it before" in dj and "New, at the end" in dj, "")
 
 
 def test_multi_head() -> None:

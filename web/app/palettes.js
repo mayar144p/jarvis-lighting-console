@@ -7,7 +7,8 @@
 import { lookThumb, rigThumb } from "./rigthumb.js";
 import { state, selected, patch } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, modal, toast, promptBox } from "./ui.js";
+import { $, h, menu, modal, toast } from "./ui.js";
+import { top } from "./menuparts.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { goboIcon } from "./goboicon.js";
 
@@ -112,15 +113,15 @@ const noOffer = () => { try { return JSON.parse(localStorage.getItem("haze.dvNoO
 const setNoOffer = (v) => { try { localStorage.setItem("haze.dvNoOffer", JSON.stringify(v)); } catch (e) { /* private window */ } };
 
 function paletteMenu(anchor, kind, p) {
-  menu(anchor, [{ head: p.name },
-    { label: "Update to what the lights do now", hint: "the cues that use it follow", run: () => {
+  menu(anchor, [
+    top({ pic: rigThumb({ palette: p.n, kind }), name: p.name, small: `Saved ${kind}`, rename: (name) => run("palette_edit", { kind, palette: p.n, name }, { toast: true }) }),
+    { icon: "update", label: "Update to what the lights do now", hint: "the cues that use it follow", run: () => {
       if (!selected().length) { toast("Select the lights and set them first"); return; }
       changeSaved(kind, p.n, p.name, () => run("record_palette", { kind, palette: p.n, name: p.name }, { toast: true }));
     } },
-    { label: "Rename…", run: async () => { const name = await promptBox(`Rename this ${kind}`, "Name", p.name, { ok: "Rename" }); if (name) run("palette_edit", { kind, palette: p.n, name }, { toast: true }); } },
     usedItem(kind, p.n, p.name),
     "-",
-    { label: "Delete…", danger: true, run: () => deleteSaved(kind, p.n, p.name, () => run("palette_edit", { kind, palette: p.n, delete: true }, { toast: true })) },
+    { icon: "bin", label: "Delete…", danger: true, run: () => deleteSaved(kind, p.n, p.name, () => run("palette_edit", { kind, palette: p.n, delete: true }, { toast: true })) },
   ]);
 }
 

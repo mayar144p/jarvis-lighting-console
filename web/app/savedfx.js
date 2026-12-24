@@ -3,7 +3,8 @@
 // shows itself moving; a tap plays it on the selected lights, another stops it.
 import { state, selected } from "./store.js";
 import { run } from "./actions.js";
-import { $, h, menu, toast, promptBox } from "./ui.js";
+import { $, count, h, menu, toast, promptBox } from "./ui.js";
+import { top } from "./menuparts.js";
 import { fxPicture, pathPicture } from "./fxpicture.js";
 import { MOVE_NAMES, savable } from "./effects.js";
 import { mixedHex } from "./palettes.js";
@@ -47,7 +48,7 @@ function card({ name, small, pic, test, play, items, dataset }) {
     h("button.look-play", { type: "button", "aria-pressed": String(on), title: on ? `Stop ${name}` : `Play ${name} on the selected lights`,
       onclick: () => { const now = running(test); if (now.length) now.forEach((f) => run("stop_fx", { id: f.id })); else play(); } },
     pic, h("b", name), h("small", small)),
-    h("button.look-more", { type: "button", "aria-label": `${name} options`, title: "Change it, rename it, where it is used, delete it",
+    h("button.look-more", { type: "button", "aria-label": `${name} options`, title: "Its name, change it, where it is used, delete it",
       onclick: (e) => menu(e.currentTarget, items()) }, "⋯"));
 }
 
@@ -60,13 +61,13 @@ function effectCard(m) {
     items: () => {
       const f = savable();
       return [
-        { label: "Update to the effect that runs now", disabled: !f, hint: f ? "" : "start one on the selected lights first",
+        top({ pic: fxPicture(m.lib, () => true), name: m.name, small: about(m), rename: (name) => run("move_rename", { id: m.id, name }) }),
+        { icon: "update", label: "Update to the effect that runs now", disabled: !f, hint: f ? "" : "start one on the selected lights first",
           run: () => changeSaved("effect", m.id, m.name, () => run("move_save", { id: m.id, name: m.name, lib: f.lib, params: f.params }, { toast: true })) },
-        { label: "Rename…", run: async () => { const name = await promptBox("Rename effect", "Name", m.name, { ok: "Rename" }); if (name) run("move_rename", { id: m.id, name }); } },
-        { label: "Make a button for it", disabled: !selected().length, hint: selected().length ? "on the selected lights" : "select the lights first", run: () => makeButton({ kind: "move", move: m.id }, m.name) },
+        { icon: "button", label: "Make a button for it", disabled: !selected().length, hint: selected().length ? "on the selected lights" : "select the lights first", run: () => makeButton({ kind: "move", move: m.id }, m.name) },
         usedItem("effect", m.id, m.name),
         "-",
-        { label: "Delete…", danger: true, run: () => deleteSaved("effect", m.id, m.name, () => run("move_delete", { id: m.id })) },
+        { icon: "bin", label: "Delete…", danger: true, run: () => deleteSaved("effect", m.id, m.name, () => run("move_delete", { id: m.id })) },
       ];
     },
   });
@@ -78,10 +79,11 @@ function stepsCard(f) {
     name: f.name, small: `${f.steps.length} steps · ${Math.round(secs * 10) / 10} s`, test: (x) => x.steps === f.id, pic: strip(f), dataset: { steps: f.id },
     play: () => run("step_fx_run", { id: f.id }, { toast: true }),
     items: () => [
-      { label: "Edit its steps…", run: () => openStepEditor(f) },
+      top({ pic: strip(f), name: f.name, small: count(f.steps.length, "step") }),
+      { icon: "sliders", label: "Edit its steps…", run: () => openStepEditor(f) },
       usedItem("steps", f.id, f.name),
       "-",
-      { label: "Delete…", danger: true, run: () => deleteSaved("steps", f.id, f.name, () => run("step_fx_delete", { id: f.id }, { toast: true })) },
+      { icon: "bin", label: "Delete…", danger: true, run: () => deleteSaved("steps", f.id, f.name, () => run("step_fx_delete", { id: f.id }, { toast: true })) },
     ],
   });
 }

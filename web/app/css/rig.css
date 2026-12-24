@@ -58,3 +58,6 @@ body[data-page="play"] .rig { --rig-def: clamp(calc(130px * var(--ctl)), 30vh - 
 .pb-cue-pic { width: calc(64px * var(--ctl)); height: calc(30px * var(--ctl)); }
 .pb-cue-pic .rig-thumb { border-radius: var(--r-s); }
 .pb-cues-list li:has(.pb-cue-pic) { grid-template-columns: 20px auto 1fr auto; }
+/* in a line of a menu */
+.menu button > .rig-thumb { flex: none; width: calc(68px * var(--ctl)); height: calc(38px * var(--ctl)); margin-left: -4px; border-radius: var(--r); }
+.menu button:has(> .rig-thumb) { padding-top: 3px; padding-bottom: 3px; }

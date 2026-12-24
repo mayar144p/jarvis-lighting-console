@@ -5,6 +5,7 @@ import { HAS_3D } from "./view3d.js";
 import { patch, state } from "./store.js";
 import { run } from "./actions.js";
 import { h, menu, modal, toast, confirmBox } from "./ui.js";
+import { icon } from "./icons.js";
 import { lightPic } from "./lightpics.js";
 import { gdtfSignIn } from "./gdtfsignin.js";
 import { requestFixture, openManualFixture, openFixtureBuilder, offerLightTest } from "./lightdialogs.js";
@@ -180,9 +181,9 @@ export function openAddDialog(query = "") {
   function cantFind(anchor) {
     const back = (fx) => { if (fx && fx.model) search.value = `${fx.manufacturer || ""} ${fx.model}`.trim(); shown = null; find(); };
     menu(anchor, [
-      { label: "From its manual…", hint: "paste the DMX chart or drop the PDF, ready in a minute", run: () => openManualFixture(back) },
-      { label: "Build it yourself…", hint: "type in its channels, one by one", run: () => openFixtureBuilder(back) },
-      { label: "Request it…", hint: "it arrives with an update, for everyone", run: () => requestFixture(howMany(search.value)[1]) },
+      { icon: "file", label: "From its manual…", hint: "paste the DMX chart or drop the PDF, ready in a minute", run: () => openManualFixture(back) },
+      { icon: "sliders", label: "Build it yourself…", hint: "type in its channels, one by one", run: () => openFixtureBuilder(back) },
+      { icon: "send", label: "Request it…", hint: "it arrives with an update, for everyone", run: () => requestFixture(howMany(search.value)[1]) },
     ]);
   }
 
@@ -198,8 +199,7 @@ export function openAddDialog(query = "") {
       const from = it._origin === "lib" ? "" : it._origin === "share" ? "The maker's file is fetched when you add it." : "";
       card.replaceChildren(
         h("div.al-title", h("b", who(it)), it.id && it._origin === "lib"
-          ? h("button.btn.ghost.small.icon", { type: "button", "aria-label": "More for this light", title: "More for this light", onclick: (e) => menu(e.currentTarget, [
-            { label: "Delete it from your library…", danger: true, run: () => removeFromLibrary(it) }]) }, "⋯") : null),
+          ? h("button.btn.ghost.small.icon", { type: "button", "aria-label": "Delete it from your library", title: "Delete it from your library…", onclick: () => removeFromLibrary(it) }, icon("bin")) : null),
         h("small", [(it.body && it.body.label) || it.type, fromOf(it) === FROM.lib ? "in your library" : fromOf(it), from].filter(Boolean).join(" · ")),
         ...(it.others || []).map((o) => h("button.linkish", { type: "button", title: "The same light, read by another library: take it if this one doesn't match the manual",
           onclick: () => show({ ...o, others: [it, ...it.others.filter((x) => x !== o)].map((x) => ({ ...x, others: null })) }) }, `Use the file from ${fromOf(o)}`)),

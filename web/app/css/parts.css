@@ -187,29 +187,121 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
   position: fixed; z-index: 70; min-width: 220px; max-height: calc(100vh - 16px); padding: 4px;
   overflow-y: auto; overscroll-behavior: contain;
   border: 1px solid var(--line-strong); border-radius: var(--r-float);
-  background: var(--raised); box-shadow: var(--shadow);
+  background: var(--panel); box-shadow: var(--shadow);
 }
-.menu { max-width: min(400px, 92vw); max-height: min(calc(620px * var(--ctl)), 100vh - 16px); scrollbar-width: thin; }
+.menu:has(.mk, .mc, .mt, .mn) { width: calc(336px * var(--ctl)); padding: 8px; }
+.menu:has(.mc) { width: calc(420px * var(--ctl)); }
+.menu { max-width: min(480px * var(--ctl), 92vw); max-height: min(calc(620px * var(--ctl)), 100vh - 16px); scrollbar-width: thin; }
 .menu .mi-label { min-width: 0; overflow-wrap: anywhere; }
 .menu .mi-tick { flex: none; display: grid; width: calc(16px * var(--ctl)); margin-right: -2px; color: var(--lit); }
 .menu .mi-tick .ic { width: 100%; height: auto; }
 .menu [aria-checked="true"] .mi-label { font-weight: 600; }
 .menu .mi-sw { flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--c); }
-.menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--h); padding: 4px 10px; border: 0; border-radius: var(--r); background: none; text-align: left; }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: calc(32px * var(--ctl)); padding: 5px 10px; border: 0; border-radius: var(--r); background: none; text-align: left; }
 .menu button:hover { background: var(--hover); }
 .menu button:disabled { color: var(--text-3); background: none; cursor: default; }
 .menu button small { margin-left: auto; padding-left: 16px; color: var(--text-3); font-size: var(--t-xs); white-space: nowrap; }
 .menu .mi { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.menu .mi .mi-desc { margin: 0; padding: 0; color: var(--text-3); font-size: var(--t-xs); line-height: 1.25; white-space: normal; }
-.menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line-strong); }
+.menu .mi .mi-desc { margin: 0; padding: 0; color: var(--text-2); font-size: var(--t-xs); line-height: 1.25; white-space: normal; }
+.menu button:disabled .mi-desc { color: var(--text-3); }
+.menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
 .menu .danger { color: var(--live-ink); }
+.menu .danger > .ic { color: inherit; }
 .menu h3 { margin: 0; padding: 8px 10px 4px; color: var(--text-3); font-size: var(--t-xs); font-weight: 500; }
 .menu button > .ic { flex: none; width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); color: var(--text-2); }
 /* (the way back stays in sight while a long list scrolls) */
-.menu .mi-back { position: sticky; z-index: 1; top: -4px; font-weight: 600; background: var(--raised); }
+.menu .mi-back { position: sticky; z-index: 1; top: -4px; font-weight: 600; background: var(--panel); }
 .menu .mi-back::before, .menu .mi-sub::after { content: ""; flex: none; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; color: var(--text-3); }
 .menu .mi-back::before { margin: 0 2px 0 4px; transform: rotate(-135deg); }
 .menu .mi-sub::after { margin: 0 4px 0 auto; transform: rotate(45deg); }
+
+/* what a menu is about: its picture, and its name to type over */
+.mt { display: flex; align-items: center; gap: 12px; padding: 2px 2px 8px; }
+.mt-pic { flex: none; display: grid; place-items: center; width: calc(76px * var(--ctl)); height: calc(48px * var(--ctl)); overflow: hidden; border-radius: var(--r); background: var(--well); color: var(--text-2); }
+.mt-pic:not(.sign) > * { width: 100%; height: 100%; object-fit: cover; }
+.mt-pic.sign { width: calc(48px * var(--ctl)); }
+.mt-pic.sign > .ic { width: 22px; height: 22px; }
+.mt-text { flex: 1; min-width: 0; }
+.mt-text > b { display: block; overflow: hidden; font-size: var(--t-l); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mt-text > small { display: block; overflow: hidden; color: var(--text-2); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap; }
+.mt-text > label { position: relative; display: block; margin-left: -7px; }
+.mt-text > label > .ic { position: absolute; top: 50%; right: 7px; width: 14px; height: 14px; color: var(--text-3); transform: translateY(-50%); pointer-events: none; }
+input[type=text].mt-name { width: 100%; height: var(--h); padding: 0 26px 0 6px; border-color: transparent; background: none; font-size: var(--t-l); font-weight: 600; text-overflow: ellipsis; }
+input[type=text].mt-name:hover { background: var(--raised); }
+input[type=text].mt-name:focus { border-color: var(--lit); background: var(--well); }
+
+/* its everyday things as keys, and a choice as pictures */
+.mk { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; padding: 2px 0; }
+.mk + .mk { padding-top: 4px; }
+.menu .mk button { flex-direction: column; justify-content: center; gap: 5px; min-height: calc(56px * var(--ctl)); padding: 7px 4px; background: var(--raised); font-size: var(--t-s); line-height: 1.15; text-align: center; }
+.menu .mk button:hover { background: var(--hover); }
+.menu .mk button:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.menu .mk button > .ic { width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); }
+.menu .mk button:disabled > .ic, .menu .mc button:disabled > .ic, .menu button:disabled > .ic { color: var(--text-3); opacity: .6; }
+.menu .mk .on, .menu .mc .on { background: var(--select); box-shadow: 0 0 0 2px var(--lit); }
+.menu .mk .on > .ic { color: var(--lit); }
+.menu .mk .mi-label, .menu .mk .on .mi-label { font-weight: 500; }
+.mk .lib-ic svg { display: block; width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mk .on .lib-ic svg { stroke: var(--lit); }
+.mk button:disabled .lib-ic svg { stroke: var(--text-3); opacity: .6; }
+.mk .lib-ic .f { fill: currentColor; stroke: none; }
+.mx-box h3 { padding-top: 6px; }
+
+.mk .ar-aim svg { display: block; width: 100%; height: calc(46px * var(--ctl)); }
+.ar-aim { width: 100%; }
+.ar-aim .w { fill: var(--well); }
+.ar-aim .f { fill: var(--base); stroke: var(--line-strong); stroke-width: .7; }
+.ar-aim .b { fill: var(--text); opacity: .28; }
+.ar-aim .t { fill: var(--lit); }
+.ar-aim .l { fill: var(--text-2); }
+/* a page of buttons in small: lights on them, or plain colours */
+.mx-face { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: calc(58px * var(--ctl)); }
+.mx-face i { height: calc(14px * var(--ctl)); border-radius: 2px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.mx-face[data-k="lights"] i { background: radial-gradient(circle at 25% 45%, var(--c) 1.6px, transparent 3px), radial-gradient(circle at 50% 45%, var(--c) 1.6px, transparent 3px), radial-gradient(circle at 75% 45%, var(--c) 1.6px, transparent 3px), var(--black); }
+.mx-face[data-k="solid"] i { background: var(--c); box-shadow: none; }
+
+/* bigger choices: a picture, a name, what it does */
+.mc { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; padding: 2px 0; }
+.menu .mc button { align-items: flex-start; gap: 10px; min-height: calc(60px * var(--ctl)); padding: 10px; background: var(--raised); }
+.menu .mc button:hover { background: var(--hover); }
+.menu .mc button:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.menu .mc button > .ic { width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); }
+.menu .mc .mi-label { font-weight: 600; }
+
+/* a number typed in place */
+.mn { display: flex; align-items: center; gap: 12px; min-height: calc(40px * var(--ctl)); padding: 3px 10px; }
+.mn > span:last-child { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--text-2); font-size: var(--t-s); }
+.mn i { min-width: 1.2em; font-style: normal; }
+.mn input[type=text] { width: calc(96px * var(--ctl)); text-align: right; }
+.mn input.num { width: calc(64px * var(--ctl)); text-align: right; }
+
+/* a group's colour, as swatches */
+.gc-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30px * var(--ctl)), 1fr)); gap: 6px; padding: 4px 2px 6px; }
+.menu .gc-sw > * { position: relative; width: auto; min-height: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); padding: 0; border-radius: var(--r); background: var(--c); }
+.menu .gc-sw > *:hover { box-shadow: 0 0 0 2px var(--line-strong); }
+.menu .gc-sw > .on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--lit); }
+.menu .gc-any { background: conic-gradient(var(--s-red), var(--s-yellow), var(--s-green), var(--s-blue), var(--s-magenta), var(--s-red)); cursor: pointer; }
+.gc-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+/* the output: three ways, and how far the light gets */
+.ou .lk-way { grid-template-columns: minmax(0, 1fr) auto; }
+.ou .ou-way-pic { display: flex; opacity: 1; align-items: center; gap: 6px; margin-left: auto; color: var(--text-3); }
+.ou-way-pic .ic { width: calc(20px * var(--ctl)); height: calc(20px * var(--ctl)); }
+.ou-line { width: calc(34px * var(--ctl)); height: 2px; background: repeating-linear-gradient(90deg, var(--line-strong) 0 3px, transparent 3px 7px); }
+.ou-way[data-k="live"] .ou-line { background: var(--live-ink); }
+.ou-way[data-k="live"] .ou-way-pic .ic:last-child { color: var(--live-ink); }
+
+/* undo: the last changes; those that would go are lit */
+.un-list { display: grid; max-height: min(420px, 60vh); overflow: auto; }
+.un-list button { position: relative; display: flex; align-items: center; gap: 12px; min-height: calc(32px * var(--ctl)); padding: 4px 8px; border: 0; border-radius: var(--r); background: none; color: var(--text); text-align: left; }
+.un-list button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-list button > span::first-letter { text-transform: uppercase; }
+.un-list button > small { color: var(--text-2); font-size: var(--t-xs); white-space: nowrap; }
+.un-list i { flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line-strong); }
+.un-list button + button i::before { content: ""; position: absolute; top: calc(-50% + 9px); left: 11.5px; width: 2px; height: calc(100% - 14px); background: var(--line-strong); }
+.un-list .on { border-radius: 0; background: var(--select); }
+.un-list .on i { box-shadow: none; background: var(--lit); }
+.un-foot { display: block; padding: 8px 8px 2px; border-top: 1px solid var(--line); color: var(--text-2); font-size: var(--t-xs); }
 
 /* ---------------------------------------------------------------- window */
 .modal-root:empty { display: none; }
@@ -318,6 +410,8 @@ body.gig .seg button { min-height: calc(40px * var(--ctl)); }
 body.gig { font-size: var(--t-l); }
 body.gig small { font-size: var(--t-s); }
 body.gig input[type=range] { height: calc(32px * var(--ctl)); }
+/* the little pictures on a menu's own lines */
+.menu button > .gobo-ic { flex: none; width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); }
 /* a switch in a menu (it stays open), with its own choices beside it */
 .menu .mi-switch > i { position: relative; flex: none; width: calc(30px * var(--ctl)); height: calc(16px * var(--ctl)); margin-left: auto; border-radius: 99px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .menu .mi-switch > i::after { content: ""; position: absolute; top: calc(3px * var(--ctl)); left: calc(3px * var(--ctl)); width: calc(10px * var(--ctl)); height: calc(10px * var(--ctl)); border-radius: 50%; background: var(--text-3); transition: left .12s; }
