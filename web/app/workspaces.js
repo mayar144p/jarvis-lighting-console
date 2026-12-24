@@ -31,11 +31,6 @@ function store() {
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* private window */ }
 }
 
-/** The page on screen: its id, its name and the job it belongs to. */
-export const activeWorkspace = () => {
-  const { page, mode } = frameFor(saved);
-  return { id: page, name: PAGE_NAMES[page], mode };
-};
 
 const ws = () => $(".workspace");
 const px = (name) => parseInt(ws().style.getPropertyValue(name), 10) || 0;

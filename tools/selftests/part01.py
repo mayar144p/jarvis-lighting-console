@@ -1,4 +1,4 @@
-"""Self-test suites, part 1: gdtf, gdtf_spec, db, showdesign, artnet, artnet_discovery, channel_roles, engine, ...."""
+"""Self-test suites, part 1: gdtf, gdtf_spec, db, artnet, artnet_discovery, channel_roles, engine, ...."""
 from __future__ import annotations
 
 import itertools
@@ -147,145 +147,6 @@ def test_db(tmp: Path) -> None:
           json.dumps({k: bad[k] for k in
                       ("scanned", "total_fixtures")}))
     (tmp / "Broken-Brand-X.gdtf").unlink()
-
-
-def test_showdesign() -> None:
-    """show-from-a-prompt: the brief, the concepts, and loading one.
-
-    `showdesign` is the console's own AI - it is what `#ai-design` calls
-    through `/api/console/generate`, and it is why the AI survived the
-    removal of the assistant page.  So this suite is now the thing that
-    holds it up.
-    """
-    print("show design (console show-from-a-prompt)")
-    from app import engine as eng_mod
-    from app import showdesign
-
-    # An empty brief must still produce something, because that is the case
-    # the operator hits: they press the button before they have decided.
-    thin = showdesign.design({})
-    check("empty brief still designs",
-          thin["ok"] and len(thin["concepts"]) == 3, json.dumps(thin)[:200])
-    check("questions for every missing answer",
-          len(thin["questions"]) == 4, str(thin["questions"]))
-    check("assumptions listed", bool(thin["assumptions"]), "no assumptions")
-    c0 = thin["concepts"][0]
-    check("concept carries palette + cues",
-          bool(c0["name"]) and bool(c0["palette"]) and 5 <= len(c0["cues"]) <= 7,
-          json.dumps(c0)[:200])
-    check("cue colours are hex",
-          all(col.startswith("#") and len(col) == 7
-              for cu in c0["cues"] for col in cu["colours"].values()),
-          "non-hex colour in cues")
-    check("cue fades and holds positive",
-          all(cu["fade_s"] > 0 and cu["hold_s"] > 0 for cu in c0["cues"]),
-          "bad timing")
-    check("concepts differ",
-          len({c["strategy"] for c in thin["concepts"]}) == 3
-          and len({c["name"] for c in thin["concepts"]}) == 3,
-          str([c["name"] for c in thin["concepts"]]))
-    check("and it SAYS the stage is synthetic when no rig is patched, rather "
-          "than quietly drawing on a rig that is not there",
-          any("synthetic" in a for a in thin["assumptions"]),
-          str(thin["assumptions"]))
-    check("with no layout variants any more, the index is -1 and not a lie "
-          "about a variant that does not exist",
-          thin["variant_index"] == -1, str(thin.get("variant_index")))
-
-    # brief parsing: colours, pace, structure, mood
-    rich = showdesign.design({"mood": "techno club",
-                              "colours": ["magenta", "#00ffcc"],
-                              "pace": "fast", "structure": "box"})
-    check("answered brief asks nothing", rich["questions"] == [],
-          str(rich["questions"]))
-    check("user colours parsed first",
-          rich["brief"]["colours"][0] == "#ff4ddb"
-          and "#00ffcc" in rich["brief"]["colours"],
-          str(rich["brief"]["colours"]))
-    check("structure forwarded + style hint",
-          rich["brief"]["structure"] == "box" and "truss" in rich["style_hint"],
-          rich["style_hint"])
-    check("fast pace shortens the hits",
-          all(cu["fade_s"] < 1 for cu in rich["concepts"][1]["cues"]),
-          str([cu["fade_s"] for cu in rich["concepts"][1]["cues"]]))
-
-    # THE STAGE IS THE RIG.  It used to be a layout session, which only the
-    # rig studio could produce - so with the studio gone a real patched rig
-    # would have been ignored in favour of a synthetic ten-head fake.  The
-    # suite pins the new behaviour, because "faithful to the operator's own
-    # positions" is exactly the kind of thing that quietly stops happening.
-    saved = eng_mod.ENGINE
-    try:
-        eng_mod.ENGINE = eng_mod.Engine(dry_run=True)
-        eng_mod.ENGINE.act("add_heads", query="LED PAR 4ch", qty=3, address=1)
-        for h, y in zip(eng_mod.ENGINE.patch, (4.2, 4.2, 0.3)):
-            h["y"] = y
-        on_rig = showdesign.design({})
-        stage = on_rig["concepts"][0]["stage"]
-        check("with a rig patched, the stage IS that rig, at its own head "
-              "numbers and positions",
-              {f["head_no"] for f in stage["fixtures"]} == {1, 2, 3}
-              and [round(f["y"], 1) for f in stage["fixtures"]] == [4.2, 4.2, 0.3],
-              json.dumps(stage)[:220])
-        check("and it says so, so the operator knows the preview is theirs",
-              any("you have" in a for a in on_rig["assumptions"]),
-              str(on_rig["assumptions"]))
-        check("the stage box contains the rig rather than clipping it",
-              stage["width"] > 0 and stage["depth"] > 0
-              and all(-stage["width"] / 2 <= f["x"] <= stage["width"] / 2
-                      for f in stage["fixtures"]),
-              json.dumps({k: v for k, v in stage.items()
-                          if k != "fixtures"})[:160])
-
-        # ...and with NO rig, it falls back rather than drawing nothing.
-        # `remove_heads`, not `clear_heads`: the latter drops PROGRAMMER
-        # values for named heads and leaves the patch alone, so asking it
-        # to empty a rig silently does nothing and the test passes for the
-        # wrong reason.
-        eng_mod.ENGINE.act("remove_heads",
-                           heads=[h["head_no"] for h in eng_mod.ENGINE.patch])
-        check("the rig really is empty before the fallback is tested",
-              not eng_mod.ENGINE.patch,
-              "%d head(s) left" % len(eng_mod.ENGINE.patch))
-        empty = showdesign.design({})
-        check("with an empty patch it falls back to a synthetic stage, and "
-              "still says which it is",
-              len(empty["concepts"][0]["stage"]["fixtures"]) >= 8
-              and any("synthetic" in a for a in empty["assumptions"]),
-              json.dumps(empty["assumptions"])[:160])
-
-        # THE PATH THE CONSOLE ACTUALLY TAKES.  `#ai-load` posts a concept
-        # to /api/console/import_show, which is the `import_show` action -
-        # NOT the showbuild.program() the assistant page used.  So this is
-        # the half of the old suite worth keeping, retargeted at the route
-        # the operator's button actually uses.
-        eng_mod.ENGINE.act("add_heads", query="LED PAR 4ch", qty=2, address=1)
-        eng_mod.ENGINE.act("select_heads", heads=[1, 2])
-        concept = showdesign.design({})["concepts"][0]
-        r = eng_mod.ENGINE.act("import_show", concept=concept, playback=1)
-        check("a concept loads onto a playback through `import_show`, which "
-              "is what the console's own button posts",
-              r.get("ok") and r.get("cues"), json.dumps(r)[:200])
-        stack = eng_mod.ENGINE.playbacks[0]["stack"]
-        n_cues = len(concept["cues"])
-        check("and the cues really land on the stack",
-              len(stack) == n_cues, "%d stack vs %d concept cues"
-              % (len(stack), n_cues))
-        check("with real levels, not a stack of zeros",
-              all(row.get("dimmer") for row in stack[0]["values"].values()),
-              json.dumps(stack[:1])[:200])
-        check("and colours recorded as #rrggbb",
-              all(str(col).startswith("#") and len(str(col)) == 7
-                  for cu in concept["cues"] for col in cu["colours"].values()),
-              "non-hex colour")
-        bad = eng_mod.ENGINE.act("import_show",
-                                 concept={"cues": []}, playback=1)
-        check("an empty concept is refused by name, not silently ignored",
-              not bad.get("ok") and "cues" in str(bad.get("error", "")),
-              str(bad)[:160])
-        eng_mod.ENGINE.shutdown()
-    finally:
-        eng_mod.ENGINE = saved
 
 
 def test_artnet() -> None:
@@ -681,50 +542,8 @@ def test_engine(tmp: Path) -> None:
           "frames_sent" in lite["output"] and "drift_ms" in lite["output"],
           str(sorted(lite["output"])))
 
-    # --- concept import ------------------------------------------------------
-    concept = {"name": "Test show", "cues": [
-        {"n": 1, "name": "Open", "fade_s": 2.0, "hold_s": 1.0,
-         "active": ["generic", "wash"],
-         "colours": {"generic": "#ff8800", "wash": "#ff8800"},
-         "intensity": {"generic": 80, "wash": 80}},
-        {"n": 2, "name": "Hit", "fade_s": 0.1, "hold_s": 0.5,
-         "active": ["generic", "wash"],
-         "colours": {"generic": "#ffffff", "wash": "#ffffff"},
-         "intensity": {"generic": 100, "wash": 100}},
-    ]}
-    r = e.act("import_show", concept=concept, playback=3)
-    check("concept imports into a stack",
-          r["ok"] and r["cues"] == 2, str(r))
-    first = e.playbacks[2]["stack"][0]["values"]
-    check("cue holds dimmer 80",
-          any(row.get("dimmer") == 80 for row in first.values()),
-          str(first))
-    check("cue holds concept colour",
-          any(row.get("red") == 255 and row.get("green") == 136
-              for row in first.values()), str(first))
-    r = e.act("cue_go", playback=3)
-    check("imported stack plays", r["ok"] and r["cue"] == 1, str(r))
-
-    # --- concept roles the patch does not use (playback "does nothing") ---
-    # A design concept names roles (wash/beam/...); a CSV-imported patch is
-    # all "generic".  Applying the roles literally blacked out every cue,
-    # so playback looked broken.  It must fall back to "light everything".
-    mism = {"name": "Roles", "active": ["wash", "beam"],
-            "colours": {"wash": "#ff0000", "beam": "#0000ff"},
-            "intensity": {"wash": 90, "beam": 60},
-            "cues": [{"n": 1, "name": "Open", "fade_s": 0.0, "hold_s": 0.0,
-                      "active": ["wash", "beam"]}]}
-    r = e.act("import_show", concept=mism, playback=4)
-    row = e.playbacks[3]["stack"][0]["values"].get(1, {})
-    check("unknown concept roles fall back to all heads",
-          r["ok"] and r.get("role_fallback") is True and row.get("dimmer") == 90,
-          f"{r.get('summary')} {row}")
-    e.act("cue_go", playback=4)
-    check("fallback cue puts light on the wire",
-          e.build_frames()[1][0] > 0, str(e.build_frames()[1][0]))
-
     # --- cue stack survives a JSON round-trip (head keys must be ints) ---
-    for num in (1, 3, 4):                    # earlier tests left these live
+    for num in (1,):                         # earlier tests left these live
         e.act("playback_release", playback=num)
     e.act("patch_clear")
     e.act("add_heads", query="LED PAR 4ch", qty=1, universe=1, address=1)
@@ -1301,39 +1120,6 @@ def test_console_ai(tmp: Path) -> None:
                   "offline compiler answers instead",
                   out["source"] == "fallback" and "not available to the AI"
                   in out.get("note", ""), json.dumps(out))
-            # Show design: the model designs for the rig's own design roles.
-            design_reply = {"concepts": [
-                {"name": "Ember", "tagline": "slow warm build",
-                 "palette": ["#ff8a2a", "#ffd9a8", "nonsense"],
-                 "cues": [
-                     {"name": "Open", "fade_s": 3, "hold_s": 0,
-                      "looks": [{"role": "par", "hex": "#ff8a2a", "level": 60},
-                                {"role": "laser", "hex": "#00ff00", "level": 100}]},
-                     {"name": "Peak", "fade_s": 999, "hold_s": -5,
-                      "looks": [{"role": "par", "hex": "#ffd9a8", "level": 140}]}]},
-                {"name": "Empty", "cues": [{"name": "x", "looks": []}]}]}
-            console_ai.llm.chat = lambda messages, tools=None, tool_choice=None, temperature=0.3: {
-                "tool_calls": [{"function": {"name": "design",
-                                             "arguments": json.dumps(design_reply)}}]}
-            gen = console_ai.generate("a warm acoustic set", eng=e)
-            concepts = gen["design"]["concepts"]
-            check("the AI designs concepts for the patched rig",
-                  gen["source"] == "llm" and len(concepts) == 1
-                  and concepts[0]["name"] == "Ember", json.dumps(gen)[:300])
-            cue1, cue2 = concepts[0]["cues"]
-            check("roles the rig does not have are dropped, bad colours too",
-                  set(cue1["intensity"]) == {"par"}
-                  and [p["hex"] for p in concepts[0]["palette"]] == ["#ff8a2a", "#ffd9a8"],
-                  json.dumps(concepts[0])[:300])
-            check("levels and timings are clamped to what a desk can do",
-                  cue2["intensity"]["par"] == 100 and cue2["fade_s"] == 30
-                  and cue2["hold_s"] == 0, json.dumps(cue2))
-            imported = e.act("import_show", concept=concepts[0], playback=2)
-            first = e.playbacks[1]["stack"][0]["values"]
-            check("a designed concept loads as cues that light the PARs",
-                  imported["ok"] and len(e.playbacks[1]["stack"]) == 2
-                  and all(row.get("dimmer", 0) > 0 for row in first.values()),
-                  json.dumps(imported)[:200])
             console_ai.llm.chat = lambda messages, tools=None, tool_choice=None, temperature=0.3: {
                 "content": "sorry, no json here"}
             out = console_ai.plan("blackout")
@@ -1343,35 +1129,6 @@ def test_console_ai(tmp: Path) -> None:
         finally:
             console_ai.llm.chat = original_chat
 
-        # --- show from a prompt -----------------------------------------
-        taken = console_ai.extract_brief(
-            "techno club night, fast pace, red and blue, avoid green",
-            offline=True)
-        brief = taken["brief"]
-        check("brief: pace fast", brief["pace"] == "fast", json.dumps(brief))
-        check("brief: colours red + blue",
-              "red" in brief["colours"] and "blue" in brief["colours"],
-              str(brief["colours"]))
-        check("brief: banned colour not collected",
-              "green" not in brief["colours"], str(brief["colours"]))
-        check("brief: avoid keeps green", "green" in brief["avoid"].lower(),
-              str(brief["avoid"]))
-        check("brief: event club night", brief["event"] == "club night",
-              str(brief["event"]))
-
-        gen = console_ai.generate("wedding, slow and elegant, warm white",
-                                  variant=0, offline=True)
-        design = gen["design"]
-        check("generate -> design concepts",
-              design.get("ok") and len(design.get("concepts", [])) >= 2
-              and gen["source"] == "fallback",
-              json.dumps(design)[:200])
-        check("generate brief picked wedding + slow",
-              gen["brief"]["event"] == "wedding"
-              and gen["brief"]["pace"] == "slow", json.dumps(gen["brief"]))
-        check("generate brief keeps colour list",
-              any("warm white" in c or "white" in c
-                  for c in gen["brief"]["colours"]), str(gen["brief"]))
     finally:
         config.LLM_API_KEY = saved_key
 

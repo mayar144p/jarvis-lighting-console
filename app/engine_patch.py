@@ -1084,7 +1084,7 @@ class PatchMixin:
                 "kind": ("truss" if float(cell(row, "y", "0") or 0) >= 2.0
                          else "floor"),
                 # Role drives which heads a concept's `active` roles light
-                # (see _a_import_show); missing/garbage falls back to
+                # (fixture_kind.design_role); missing/garbage falls back to
                 # "generic" so old CSVs without the column still import.
                 "role": (cell(row, "role") or "generic").strip().lower()
                         or "generic",

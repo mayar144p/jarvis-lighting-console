@@ -11,9 +11,9 @@ runs it.
 | Page | What it is for |
 |---|---|
 | **Checklist** | what is still to do before the show, in order, with the next thing at the top, and what the desk found wrong by itself |
-| **Lights** | every kind of light with its picture and its lights by number and address (**Table** has them one on a line), with a strip for each universe. **+ Add lights**, **Import** (a plot, a CSV, a fixture file), **Auto-address**, **Find nodes**; **⋯** has the DMX map, RDM, *Match colours across brands…* and the *Fixture library…*. Pick a light, or a kind for all of its lights: where they hang and their settings are beside the list, and **Light it up** shows which one it is in the real room |
+| **Lights** | every kind of light with its picture and its lights by number and address (**Table** has them one on a line), with a strip for each universe. **+ Add lights**, **Import** (a plot or a CSV), **Auto-address**; **DMX map…** is on the universes' strip, and **⋯** has RDM, *Match colours across brands…*, the *Fixture library…* and the exports. Pick a light, or a kind for all of its lights: where they hang and their settings are beside the list, and **Light it up** shows which one it is in the real room |
 | **Room** | the room from above with every light where it hangs, and beside it the room's shape and rigging, matching it with the real lights, the zones, where beams may go, each light's own range and the sky |
-| **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, songs, MIDI controllers, phones, requests, Stream Deck and OSC, a spare desk. **Something else…** adds what most desks don't have: Philips Hue lamps, video over the network (NDI), timecode. Pick one and its settings are beside the list |
+| **Connect** | what the desk talks to, with how each stands: output, the DJ's decks, MIDI controllers, phones, requests, Stream Deck and OSC, a spare desk. **Something else…** adds what most desks don't have: Philips Hue lamps, video over the network (NDI), timecode. Pick one and its settings are beside the list |
 | **Program** | pick lights on the left, set them in the middle: *Saved*, *Colour*, *Position*, *Beam*, *Effects* (and *Laser* or *Special FX* when one is picked). **Level** with **Full** and **Out** stands beside every tab |
 | **Cues** | the cue lists, and every cue of the one picked |
 | **Buttons** | the button pages you play from, and each button's settings |
@@ -28,7 +28,7 @@ What stays in the same place on every page:
   **Take the tour** and **Report a bug…** (in the desktop app also
   **Screens…** and **Close Haze**).
   **The show's name** has what belongs to the show: open, new, save,
-  **Earlier versions…**, **Check the show…**, **Paperwork…**, **Bring in, send
+  **Earlier versions…**, **Paperwork…**, **Bring in, send
   out** and **Backup**. Then undo and redo with the last changes named, one box for
   the AI and commands (**Copilot** beside it is the AI's panel), the tempo and
   the lock.
@@ -53,9 +53,8 @@ to flash them, right-click for the rest. Under a group's name is a strip of its
 lights as they are now, each in its colour and as bright as it is. **Lights**
 below has every light: its number, its picture, its name and address, and on
 the right its level and colour now. A run of the same light folds into one
-line, and its numbers open it. The magnifier filters the list, **+** adds lights, **⋯** has the rest (the
-same type, every mover, one light at a time, Highlight, the DMX map, parking,
-arranging, limits). Drag a light onto a group to put it in. At the foot, the
+line, and its numbers open it. The magnifier filters the list, **+** adds lights, **⋯** has the rest
+(every mover, every light with gobos, Highlight, Solo, parking). Drag a light onto a group to put it in. At the foot, the
 selection: how many lights and what they are, and arrows to go through them
 one at a time (**All … again** brings them all back). **Odd**, **Even**,
 **Left** and **Right** keep part of them; each is drawn as your own selection,
@@ -137,14 +136,13 @@ connected, nothing shown.
 
 ### Check the show
 
-*Where:* the show's name (top left) → Check the show…
+*Where:* Checklist (in Set up)
 
 The desk looks over the lights, the room, the cues and the output by itself,
 and says on the **Checklist** what would go wrong during the show.
 
-1. Press the show's name at the top left, then **Check the show…**, or
-   open **Checklist** in Set up: it is the same list, and it keeps itself up
-   to date while you work.
+1. Open **Checklist** in Set up (or type *check the show* in the box at the
+   top). The list keeps itself up to date while you work.
 2. Red won't work on the night: nothing the desk sends can reach the lights,
    two lights on the same address, a cue with lights no longer in the show, a
    beam in the DJ's eyes. The first red one is the **Next step** at the top. Amber may surprise you: a light that might stay
@@ -181,16 +179,16 @@ type*, which do the same by hand.
 
 ### The venue
 
-*Where:* Room → Arrange the room
+*Where:* Room → Make the room… (**Arrange in the 3D** for what stands in it)
 
 The stage sits in a real room: floor, walls, ceiling or an open roof, a stage
 deck, zones (dance floor, bar, seating, VIP, DJ, FOH) and the rigging lights
-go on. A fresh desk opens in a **club**. **Room → Choose a room…** shows
+go on. A fresh desk opens in a **club**. **Room → Make the room…** shows
 ten ready-made ones as pictures: club, small club, VIP lounge, basement,
 warehouse, tent, concert stage, theatre, ballroom, outdoor stage. Pick one,
 change its size and its walls if you like, **Use this room**. To build
 your own room, the same window makes one from its shape and size, from words, from a drawing or from a
-floor plan. To add a stage, a bar, speakers or walls: **Arrange the room**,
+floor plan. To add a stage, a bar, speakers or walls: **Arrange in the 3D**,
 then **Add**.
 
 * **Walls and floor.** Painted, brick, concrete, wood, drapes, metal or
@@ -304,7 +302,7 @@ shows in haze as a beam of its own colours, and counts in the light map.
 
 ### Arrange mode
 
-*Where:* Room → Arrange the room (the same key is on the 3D view)
+*Where:* Room → Arrange in the 3D (the same key is on the 3D view)
 
 **Arrange** (on the 3D view's bar) turns the room into an editor. Everything
 is in one panel beside the room, so the room is never covered: **Add**,
@@ -349,7 +347,7 @@ one step back; **Done** leaves.
   bars, speakers, subs, pillars, LED screens, risers, tables, seating,
   marks), **your saved trusses, with their lights**, and circles, arcs,
   spirals, frames and goal posts of truss.
-* **Room → Draw the room…** opens **Make the room**: a ready-made room, one you
+* **Room → Make the room…** has a ready-made room, one you
   draw, or one you describe in a few words. The board shows your room from
   above with what stands in it. Drag a wall and its neighbours follow; drag a
   corner, or tap one to round it or take it out; tap a length to type it. For
@@ -357,13 +355,12 @@ one step back; **Done** leaves.
   first corner to close it. Drop a picture, PDF or DXF of the floor plan on
   the board to trace it. *Keep what is in it* changes only the walls; *Fill it*
   puts a stage and truss in. One undo takes it all back.
-* **Room** also has **Set up step by step** (room, stage and DJ, rigging,
-  lights, check), **Check the plot** (lights outside the room, above the
+* **Arrange → Room** in the 3D also has **Check the plot** (lights outside the room, above the
   ceiling or not hung, lights pointing into a wall, trusses too low over the
   stage: a card for each light or truss, with **Show it** and a fix), the **Rigging report** (a
   window with the total weight, the pick-up points on a plan, what each truss
-  carries, and what to bring; it saves as a spreadsheet), **Name, floor, walls and sky**, Which way
-  round, ready-made rooms, and saving.
+  carries, and what to bring; it saves as a spreadsheet), **Name, floor, walls and sky**,
+  **Where the DJ is**, and saving.
 * On the plans (Plan, Front, Side) drag a light to move it: it snaps to
   wall corners, truss ends, the stage, the centre line and other lights
   (Alt: free), and hangs on a truss it is dropped on. Arrow keys nudge 5 cm
@@ -1071,7 +1068,7 @@ movers miss. Match the rig once per venue and the desk knows how each light real
 buttons and effects, also the ones you made at home. It is saved with the
 show.
 
-1. **Draw the room.** Room → Choose a room…, with its real width and depth,
+1. **Make the room.** Room → Make the room…, with its real width and depth,
    and in **Arrange** the lights about where they hang. Half a metre off is
    fine: the desk finds the rest by itself.
 2. **Put the crosses down.** Room → **Match…** shows four crosses on the plan
@@ -1139,19 +1136,21 @@ Roam** makes lights wander inside the zones you picked.
 
 ### Move the DJ
 
-*Where:* Room → Arrange the room (or **Arrange** in the 3D view)
+*Where:* Room → Where the DJ is…
 
 The DJ can stand at any wall, in any corner or in the middle of the floor.
 
-1. Click the DJ booth and pick the place on the small plan, **Where the DJ
-   stands**. The booth turns its back to that wall, or looks out of that
-   corner, and keeps clear of the stage, speakers and bar.
-2. Or drag the booth: near a wall it turns by itself. Hold **Alt** to put it
+1. **Where the DJ is…** shows the room from above. Drag the DJ to where they
+   stand, or pick one of the nine small pictures. The booth turns its back to
+   the wall beside it, and looks out of a corner. The handle in front of the
+   DJ turns them, and the middle of the floor can be dragged too.
+2. Or drag the booth in the 3D (**Arrange**): near a wall it turns by itself. Hold **Alt** to put it
    down exactly as it is.
 3. Everything goes by the new place: its riser, speakers and zone come along,
    and so do the maps, the names on the 3D floor and *front* and *back*.
    **The lights that point at the DJ point there again**, in your saved
-   positions, looks and cues too. The same goes for the bar and a VIP couch.
+   positions, looks, cues, step effects and buttons too (every set of
+   buttons), and one that is running moves over at once. The same goes for the bar and a VIP couch.
 
 One Undo takes all of it back. You can also tell the copilot: *"move the DJ
 to the back left corner"*.
@@ -1169,16 +1168,12 @@ to the back left corner"*.
    button (or two fingers) moves the picture, and the key with the four
    corners shows the whole rig again.
 4. **Audience**, **DJ** and **Above** are where you see the room from. The
-   ⋯ beside them turns the picture from above, and sets where the DJ stands,
-   the way the DJ faces and the middle of the room.
+   ⋯ beside them turns the picture from above, and opens **Where the DJ is…**.
 5. **Point at** on the right has the places of your room: the dance floor,
    its front, back, left and right, the DJ, the bar, and every mark you put
    in the room. **Across the dance floor** spreads the lights out, crosses
    them or splits them. Rest the pointer on one and the lights on screen show
    it first; the real lights don't change until you press.
-
-**Follow me on the 3D view** (in the ⋯) does the same in the 3D: press and
-drag there and the lights follow. Esc stops it.
 
 ### Pan and tilt by hand
 
@@ -1238,10 +1233,9 @@ and settings are on its Laser or Special FX tab.
   first.
 * **Position: the room from the DJ's side.** **Audience**, **DJ**
   and **Above** choose where the room is seen from. In the **⋯** beside them,
-  **Set where the DJ stands…**, **Set the middle of the room…** and **Set the
-  way the DJ faces…**, then press the spot, put them where they really are
-  (**Back to what the desk works out** undoes it); seen from above, **Turn the
-  picture a quarter** turns it.  The 3D's **DJ** view looks from the booth the way the DJ faces, so
+  **Where the DJ is…** puts the DJ, the way they face and the middle of the
+  floor where they really are (Undo takes it back); seen from
+  above, **Turn the picture a quarter** turns it.  The 3D's **DJ** view looks from the booth the way the DJ faces, so
   dragging lights there works from the DJ's side.
 * **Effects → A → B.** A move between two angles in each light's own
   degrees (0 is the middle of its travel): *pan −100° → +40°*, tilt from
@@ -1472,8 +1466,8 @@ full screen the buttons keep the whole output column beside them, Blackout inclu
 
 **HAZE → Take the tour** shows round the part you are in (Set up,
 Build or Play); the first time in each the desk offers it once.  A greyed
-*Record cue* says why (hold the pointer on it).  **Check the show…** (under the show's name) opens the
-Checklist, where the desk says what is wrong, each thing with the button
+*Record cue* says why (hold the pointer on it).  The **Checklist** is
+where the desk says what is wrong, each thing with the button
 that puts it right.
 
 ### Touch screens
@@ -2082,11 +2076,11 @@ all at the same height, spaced evenly, or flipped left to right. Each is one
 move, and Undo takes it back.
 
 **The Lights ⋯ in Program** has what you do with the picked lights: pick by
-kind, **Highlight**, **Solo**, **Park**, **Limits and orientation…** and
+kind, **Highlight**, **Solo**, **Park** and
 **Clear the selection's values** (takes only those lights out of the
 programmer). Addresses, DMX and import are on the Lights page;
 **Everything about the patch…** goes there.
-**Room → Describe it in words…** builds a room from words ("a 12 x
+**Room → Make the room… → Describe it** builds a room from words ("a 12 x
 8 m club, bar on the left, DJ booth on a 40 cm riser"); *What would it
 build?* shows what it understood first.
 
@@ -2175,7 +2169,7 @@ Nothing of NDI comes with Haze. (In a web browser there's no NDI.) With no
 NDI on the computer the desk doesn't show it; **Connect → Something else…**
 brings it up all the same.
 
-* **On an LED screen in the 3D:** Room → Arrange the room → the screen → *Shows* → **Live
+* **On an LED screen in the 3D:** Room → Arrange in the 3D → the screen → *Shows* → **Live
   video from the network (NDI)…** and pick the source (the list fills as
   sources come on; or type its name, as the other computer shows it). The
   3D shows it live. The screen keeps the source's name with the venue: on
@@ -2239,7 +2233,7 @@ Stream Deck app starts; the first turn sets the desk to the dial's level.
 
 ## MVR plots (Vectorworks, Capture, grandMA3…)
 
-**The show's name → Bring in, send out → Import MVR plot…** reads an `.mvr` file. Every light is
+**Lights → Import → A plot (MVR)…** reads an `.mvr` file. Every light is
 installed from its own GDTF inside the file, with its 3D body when the file
 has one. It is patched at its universe and address, in its mode, and placed
 where the plot has it, hanging or standing. The plot's own **trusses** come in
@@ -2258,7 +2252,7 @@ A light whose GDTF isn't in the MVR comes in from the desk's own fixtures or
 the libraries when one has the same maker and model (the import says so;
 check its mode).
 
-**The show's name → Bring in, send out → Export as MVR** saves the patch, the trusses (at their angle,
+**Lights → ⋯ → Export the plot (MVR)** saves the patch, the trusses (at their angle,
 with their length in the name) and the objects as an `.mvr`, with the GDTF
 files the desk has for those lights, for other programs.
 
@@ -2410,7 +2404,7 @@ add a model the desk hasn't seen pass the test). Go live first, then:
    macro", a small LED's "Programs") and whose file calls 0 only "No
    function" is asked once more: with that channel at 0, is the real light
    **Dark** or **Lit**? The answer is kept for the model: Full lights it,
-   Out and Blackout darken it, and the 3D draws it that way. **Check the show** lists
+   Out and Blackout darken it, and the 3D draws it that way. The **Checklist** lists
    such lights until they've been asked.
 3. It then moves pan and tilt, shows red, green and blue, and strobes fast then
    slow, asking each time whether the real light did the same (on a multi-head

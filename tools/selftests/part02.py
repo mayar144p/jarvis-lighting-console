@@ -1394,38 +1394,11 @@ def test_channels(tmp: Path) -> None:
               "NOT controllable" not in allrep["summary"]
               or "controllable" in allrep["summary"], allrep["summary"])
 
-        # -- capabilities: the silent partial write ---------------------
-        # Two movers and two PARs selected.  Setting tilt on that mix
-        # writes to two heads and says nothing, so the two movers must be
-        # reported as partial coverage rather than the whole selection
-        # being treated as if it could do it.
-        cap = e.capabilities()
-        check("capabilities counts the selection", cap["heads"] == 4,
-              str(cap["heads"]))
-        partial = {p["role"]: p for p in cap["partial"]}
-        check("pan is reported as only on the movers",
-              partial.get("pan", {}).get("heads") == [1, 2]
-              and partial["pan"]["missing"] == 2, str(partial.get("pan")))
-        check("shutter is reported as only on the movers",
-              partial.get("shutter", {}).get("heads") == [1, 2]
-              and partial["shutter"]["missing"] == 2, str(partial.get("shutter")))
-        # Dimmer AND red are on all four, so neither is partial - a check
-        # that assumed otherwise would have "passed" for entirely the wrong
-        # reason and kept passing after the report broke.
-        check("an attribute on every head is not called partial",
-              "dimmer" not in partial and "red" not in partial,
-              str({k: v for k, v in partial.items()
-                   if k in ("dimmer", "red")}))
-        check("the capability summary mentions the shortfall",
-              "not on every head" in cap["summary"], cap["summary"])
-
         # -- explicit head list beats the selection ---------------------
         one = e.channel_report([3])
         check("an explicit head list overrides the selection",
               len(one["heads"]) == 1 and one["heads"][0]["head_no"] == 3,
               str([h["head_no"] for h in one["heads"]]))
-        check("capabilities honours an explicit list too",
-              e.capabilities([3])["heads"] == 1, "")
     finally:
         e.shutdown()
 

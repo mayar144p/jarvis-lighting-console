@@ -37,8 +37,8 @@ export function connectionChips(s, controllers = []) {
   const t = s.tempo || {};
   if (t.prodj) {
     chips.push(t.decks
-      ? { k: "ok", text: `CDJs ×${t.decks}` + (t.master_deck ? ` · master ${t.master_deck}` : ""), tip: "Pro DJ Link players on the network", tab: "songs" }
-      : { k: "warn", text: "CDJs: none heard", tip: "Listening for Pro DJ Link, but no player has spoken (same network? Link cable?)", tab: "songs" });
+      ? { k: "ok", text: `CDJs ×${t.decks}` + (t.master_deck ? ` · master ${t.master_deck}` : ""), tip: "Pro DJ Link players on the network", tab: "decks" }
+      : { k: "warn", text: "CDJs: none heard", tip: "Listening for Pro DJ Link, but no player has spoken (same network? Link cable?)", tab: "decks" });
   }
   if (t.link) chips.push({ k: t.link.peers ? "ok" : "warn", text: `Link ${t.link.peers} peer${t.link.peers === 1 ? "" : "s"}`, tip: "Ableton Link", tab: "midi" });
   if (t.source === "midi") chips.push({ k: "ok", text: "MIDI clock", tip: "the tempo follows MIDI clock", tab: "midi" });

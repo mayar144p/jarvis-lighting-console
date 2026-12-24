@@ -67,7 +67,6 @@ function make() {
     if (e.button === 1 || e.button === 2) { e.preventDefault(); pan = at(e); cv.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0 || !photo) return;
     const [px, py] = at(e), p = photo.pick(px, py);
-    if (p && hooks.tap(p)) return;
     const lights = canAim();
     if (!lights.length) { hooks.none(); return; }
     const ring = lights.length > 1 && !e.shiftKey ? ringAt(e) : null;
@@ -282,7 +281,7 @@ function draw() {
   const many = lit.reduce((n, hd) => n + (sel.size && !selAny.has(hd.head_no) ? 0.12 : 1), 0), share = Math.min(1, 1.5 / Math.sqrt(many || 1));
   for (const hd of lit) beam(photo, ctx, px, hd, now.get(hd.head_no), (sel.size && !selAny.has(hd.head_no) ? 0.35 : 1) * share);
   ctx.globalCompositeOperation = "source-over";
-  if (!hooks.setting() && sel.size) zoneNames(ctx, px);
+  if (sel.size) zoneNames(ctx, px);
   // the rings of the selected lights, a line from each
   const line = cssVar("--plot-sel") || "#4fd0ee", dark = cssVar("--black") || "#000";
   const list = rings();
@@ -309,7 +308,6 @@ function draw() {
     ctx.beginPath(); ctx.arc(b[0], b[1], 1.6, 0, 7); ctx.fillStyle = line; ctx.fill();
   }
   bodies(ctx, px, selAny, sel);
-  if (hooks.setting()) djMarks(ctx, px, hooks.booth());
   if ([...aims.values()].some((x) => x.until > performance.now())) setTimeout(wake, 200);
 }
 
@@ -380,27 +378,6 @@ function tag(ctx, { x, y, w, t }) {
   ctx.stroke();
   ctx.fillStyle = "#f1ede2"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 7, w, 14, 3); else ctx.rect(x - w / 2, y - 7, w, 14); ctx.fill();
   ctx.fillStyle = "#17181a"; ctx.fillText(t.text, x, y + 4);
-}
-
-// where the DJ stands and faces and the middle of the room, while they are set
-function djMarks(ctx, px, o) {
-  const a = (o.front * Math.PI) / 180, fx = Math.sin(a), fz = Math.cos(a), [bx, , bz] = o.booth, c = cssVar("--blind");
-  const line = (...pts) => { ctx.beginPath(); pts.map(px).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); };
-  const on = (x, z) => [x, 0.05, z], tip = [bx + fx * 1.8, bz + fz * 1.8];
-  const ring = Array.from({ length: 25 }, (_, i) => on(bx + Math.cos((i / 24) * 6.2832) * 0.4, bz + Math.sin((i / 24) * 6.2832) * 0.4));
-  for (const [wide, col] of [[5, "rgba(0,0,0,.6)"], [2.2, c]]) {
-    ctx.lineWidth = wide; ctx.strokeStyle = col; ctx.lineJoin = "round";
-    line(...ring);
-    line(on(bx + fx * 0.4, bz + fz * 0.4), on(...tip));
-    line(on(tip[0] - fx * 0.4 - fz * 0.28, tip[1] - fz * 0.4 + fx * 0.28), on(...tip), on(tip[0] - fx * 0.4 + fz * 0.28, tip[1] - fz * 0.4 - fx * 0.28));
-    line(on(o.centre[0] - 0.4, o.centre[1]), on(o.centre[0] + 0.4, o.centre[1]));
-    line(on(o.centre[0], o.centre[1] - 0.4), on(o.centre[0], o.centre[1] + 0.4));
-  }
-  for (const [text, x, z] of [["The DJ, facing the arrow", bx, bz - 0.4], ["The middle", o.centre[0], o.centre[1] - 0.5]]) {
-    const q = px(on(x, z));
-    ctx.font = `600 12px ${cssVar("--font") || "sans-serif"}`; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.fillStyle = c;
-    ctx.strokeText(text, q[0], q[1] - 8); ctx.fillText(text, q[0], q[1] - 8);
-  }
 }
 
 // what is where: the zones' names, quietly, on the floor

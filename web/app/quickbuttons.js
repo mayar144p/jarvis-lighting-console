@@ -388,8 +388,9 @@ function moreItems(anchor, onPage = true) {
     onPage && !setup && !locked && !deskLocked() && { label: "Edit these buttons", hint: "opens this page in Buttons", run: editButtons },
     onPage && setup && document.documentElement.dataset.window && { label: "Done editing", run: () => setSetup(false) },
     { label: "Release buttons", hint: "let go of every latched one", run: () => run("quick_release_all") },
-    "-", { head: "The buttons show" },
-    ...SHOWS.map(([k, name, hint]) => ({ label: (k === showFace() ? "✓ " : "  ") + name, hint, run: () => setFace(k) })),
+    // (on Buttons, Grid… has this)
+    ...(onPage && setup && !document.documentElement.dataset.window ? [] : ["-", { head: "The buttons show" },
+      ...SHOWS.map(([k, name, hint]) => ({ label: (k === showFace() ? "✓ " : "  ") + name, hint, run: () => setFace(k) }))]),
     "-",
     !playing && { label: "On the beat…", hint: (opts.find(([v]) => v === now) || [0, "Off"])[1],
       run: () => menu(anchor, opts.map(([v, l]) => ({ label: (v === now ? "✓ " : "  ") + l,

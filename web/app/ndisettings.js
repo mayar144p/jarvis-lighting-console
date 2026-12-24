@@ -82,7 +82,7 @@ export function ndiPanel() {
       live,
       h("p.ow-word", "It sends what the 3D window shows, without its labels and buttons.")),
     h("section", h("h3", "NDI video on the network"), srcs,
-      h("p.ow-word", "On an LED screen: Room → Arrange the room, then the screen's Shows → Live video from the network. Over the lights: Effects → Paint the rig → + NDI source.")));
+      h("p.ow-word", "On an LED screen: Room → Arrange in the 3D, then the screen's Shows → Live video from the network. Over the lights: Effects → Paint the rig → + NDI source.")));
   ndiOnOut(() => refresh());
   refresh();
   timer = setInterval(refresh, 2000);

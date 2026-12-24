@@ -9,7 +9,7 @@ import { mixedHex, paletteFits, paletteTile, savePalette, noneYet, renderPools }
 import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
-import { MOVE_FX, fxName, headCount, initEffects, loadFx, mineHere, renderRunning, savable } from "./effects.js";
+import { MOVE_FX, fxName, headCount, initEffects, loadFx, renderRunning, savable } from "./effects.js";
 import { wake } from "./fxpicture.js";
 import { createPicker, hexToRgb, rgbToHex } from "./picker.js";
 import { openCueDialog, openLightTest } from "./dialogs.js";

@@ -8,7 +8,7 @@
 import { count, $, h, confirmBox } from "./ui.js";
 import { state, on } from "./store.js";
 import { run } from "./actions.js";
-import { needs3d } from "./view3d.js";
+import { in3d } from "./view3d.js";
 import { paintAuto } from "./runsby.js";
 
 let mode = "program", page = "program";
@@ -88,9 +88,8 @@ function paintSetup() {
         })] }] },
     { name: "The room", page: "room", steps: [
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
-        buttons: [btn("Arrange the room", () => needs3d("Arranging the room") && import("./venuepanel.js").then((m) => m.setArranging(true))),
-          btn("Choose a room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Draw the room…", lazy("./roomdialog.js", "openRoomDialog", "shape")), btn("Add truss…", lazy("./rigdialog.js", "openRigShapes")),
-          btn("Describe it in words…", lazy("./roomdialog.js", "openRoomDialog", "describe")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
+        buttons: [btn("Make the room…", lazy("./roomdialog.js", "openRoomDialog")), btn("Arrange in the 3D", () => in3d("arrange")),
+          btn("Where the DJ is…", lazy("./djplan.js", "openWhereDj")), btn("Add truss…", () => in3d("truss")), btn("Start again…", lazy("./venuepanel.js", "resetVenue"))] },
       { at: "room", title: "Match the real room", status: mv.length ? `${lined} of ${mv.length} moving lights land where the 3D shows` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Match…", lazy("./matchroom.js", "openMatchRoom"))] },
       { at: "room", title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet")
@@ -102,7 +101,7 @@ function paintSetup() {
         buttons: [btn("Output…", lazy("./settings.js", "openSettingsAt", "output")), btn("Find nodes", lazy("./fixtures.js", "scanRig")),
           btn("Ask the lights (RDM)…", lazy("./fixtures.js", "openRdm"))] },
       { at: "connect", title: "DJ gear and controllers", status: tempoLine(s), ok: null,
-        buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi")), btn("Songs…", lazy("./runsby.js", "openAuto", "songs"))] },
+        buttons: [btn("Set up…", lazy("./settings.js", "openSettingsAt", "midi"))] },
       { at: "connect", title: hue.paired ? "Smart lamps and a spare desk" : "A spare desk", optional: true, ok: hue.paired || sb.following ? true : null,
         status: [hue.paired ? `Hue: ${count(hue.links, "lamp")}` : "", sb.following ? `backup of ${sb.host}` : ""].filter(Boolean).join(" · ") || "optional: a second computer that takes over if this one stops",
         buttons: [hue.paired && btn("Philips Hue…", lazy("./settings.js", "openSettingsAt", "hue")), btn("Spare desk…", lazy("./settings.js", "openSettingsAt", "standby"))].filter(Boolean) }] },

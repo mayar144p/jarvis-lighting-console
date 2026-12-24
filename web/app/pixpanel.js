@@ -8,18 +8,17 @@
 // desk and sends its frames.  An NDI source (live video from the network,
 // the desktop app) is kept by name and sent the same way while this screen
 // uses it.
-import { act, post, token } from "./api.js";
+import { post, token } from "./api.js";
 import { hasExtra } from "./extras.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { $, h, toast, confirmBox, promptBox } from "./ui.js";
+import { $, h, toast, promptBox } from "./ui.js";
 import { ndiFeed, ndiHere } from "/js/ndi.js";
 import { pickNdiSource, NDI_HOWTO } from "./ndipick.js";
 import { fxSettings, fxTile, openFx, renderRunning, runningFx } from "./effects.js";
-import { drawnPicture } from "./fxpicture.js";
 import { speedRow } from "./fxrows.js";
 import { icon } from "./icons.js";
-import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, editDrawing, openLayout, selectedPanels, suits, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
+import { PATTERNS, cellsPicture, colourRow, matrixBlock, patternPicture, segRow, through, openDraw, openLayout, selectedPanels, suits, readPictureFile, pictureToPixels, shrinkTo } from "./pixdraw.js";
 
 const MAX_ANIM_PIXELS = 64 * 64 * 64;   // the desk keeps an animation up to this many pixels, all frames together
 

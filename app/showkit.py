@@ -325,11 +325,6 @@ def changes(eng) -> list[dict]:
     return out
 
 
-def corrections(eng, limit: int = 12) -> list[str]:
-    """The changes in words: "<show> (<page>): <what>"."""
-    return [f"{c['show']} ({c['page']}): {c['text']}" for c in changes(eng)][:limit]
-
-
 def learning(eng) -> dict:
     """The changes sorted out: habits (the same change in two or more
     shows - do it that way from now on) and one-offs (one show's own - keep

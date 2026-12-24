@@ -259,11 +259,6 @@ class GdtfShare:
         return {"ok": True, "user": self.user,
                 "summary": f"signed in to GDTF Share as {self.user}"}
 
-    def logout(self) -> dict:
-        self.clear_session()
-        self.last_error = self.last_error_code = ""
-        return {"ok": True, "summary": "signed out of GDTF Share"}
-
     # -- 2. get list ------------------------------------------------------
     def fetch_list(self, force: bool = False) -> dict:
         """The revision catalogue, cached on disk and searched locally."""

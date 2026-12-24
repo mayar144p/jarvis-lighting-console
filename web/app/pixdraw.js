@@ -6,7 +6,7 @@
 import { wirePic } from "./winparts.js";
 import { run } from "./actions.js";
 import { state } from "./store.js";
-import { h, modal, toast, promptBox, confirmBox } from "./ui.js";
+import { h, modal, toast } from "./ui.js";
 import { beamsPicture, drawnPicture } from "./fxpicture.js";
 import { speedRow } from "./fxrows.js";
 import { isGif, readGif, thinFrames } from "./gif.js";
@@ -145,7 +145,7 @@ export const frameCap = (cols, rows) => Math.max(1, Math.min(MAX_FRAMES, Math.fl
 const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
-export const FITS = [["fit", "Whole picture"], ["fill", "Fill the panel (crop the edges)"], ["stretch", "Stretch to the panel"]];
+const FITS = [["fit", "Whole picture"], ["fill", "Fill the panel (crop the edges)"], ["stretch", "Stretch to the panel"]];
 
 /** A picture (a PNG, JPG...) as cols x rows pixels, "#rrggbb" each.  Shrunk
  * in halves so every pixel is the average of what it covers (a logo stays a

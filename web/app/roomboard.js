@@ -10,12 +10,13 @@ import { crowdWay, djFront } from "/js/djway.js";
 import { along, areaOf, boxOf, crossing, curved, lengthOf, pushWall, resize, roundCorner, setLength, snap, tidy } from "./roomgeo.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const s = (tag, attrs = {}, ...kids) => {
+export const svg = (tag, attrs = {}, ...kids) => {
   const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
   e.append(...kids.filter((x) => x !== null && x !== undefined));
   return e;
 };
+const s = svg;
 const m1 = (v) => (Math.round(v * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping: false });
 const typed = (v) => parseFloat(String(v || "").replace(",", "."));
 

@@ -824,7 +824,7 @@ class LooksMixin:
             if slot and slot.get("hex") and slot["hex"].lower() != "#000000":
                 return slot["hex"]
             if slot and slot.get("name"):
-                from app.showdesign import _to_hex
+                from app.colournames import _to_hex
                 hx = _to_hex(str(slot["name"]).split(" ")[0].lower()) or _to_hex(str(slot["name"]).lower())
                 if hx:
                     return hx

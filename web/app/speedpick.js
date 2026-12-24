@@ -59,4 +59,3 @@ export const SPEED_PRESETS = [["Slow", 0.3, "About one cycle every 3 s"], ["Medi
   ["Fast", 3, "Three times the normal speed"]];
 // a movement: seconds for one turn
 export const TURN_PRESETS = [["Slow", 16], ["Medium", 8], ["Fast", 4], ["Very fast", 2, "As fast as most motors can follow"]];
-export const SIZE_PRESETS = [["Small", 10], ["Medium", 20], ["Big", 45], ["Huge", 90]];

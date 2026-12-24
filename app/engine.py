@@ -116,7 +116,7 @@ _UNDO_WORDS = {
     "playback_mode": "Change a cue list", "playback_bind": "Change a cue list",
     "set_address": "Change an address", "auto_patch": "Auto-address", "patch_clear": "Clear the patch", "patch_from_csv": "Import a patch",
     "patch_move_free": "Move to free addresses", "change_type": "Change the light's type", "rename_head": "Rename a light", "duplicate_heads": "Copy lights",
-    "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", "import_show": "Bring in a show",
+    "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", 
     "backup_restore": "Restore from backup", "restore_version": "An earlier version", "save_show": "Save the show", "show_new": "New show", "show_template": "A ready-made show",
     "set_limits": "Limits", "clear_limits": "Clear the limits", "mirror_pan": "Mirror the pan", "park": "Park", "unpark": "Unpark",
     "keep_facing": "Keep facing", "dj_place": "Move the DJ", "keep_out_here": "Keep beams out", "stay_in": "Stay in a zone", "venue_zones": "Change the zones", "place_many": "Move lights", "fan": "Fan", "flip": "Flip",
@@ -431,6 +431,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         self.timeline = tl_mod.normalise(state.get("timeline") or {})
         self.quick_active = {k: v for k, v in self.quick_active.items()
                              if v.get("btn") or any(b["id"] == k for b in self.quick)}
+        self._quick_recentre()
         self.mode = state.get("mode", self.mode)
         # Limits and orientation come back with the patch, so an undo
         # restores a fixture's rigging as well as its position.
@@ -1071,42 +1072,6 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 summary += f", {uncontrolled} NOT controllable"
             return {"heads": out, "driven": driven_total, "total": channel_total,
                     "uncontrolled": uncontrolled, "summary": summary}
-
-    def capabilities(self, heads: list[int] | None = None) -> dict:
-        """What the selection can actually do, and what it cannot.
-
-        Selecting eight heads and setting Tilt writes to two of them.
-        Nothing anywhere said so: `set_attribute` loops the selection and
-        calls `_set_programmer` per head, which quietly does nothing for a
-        head whose `map` has no such role.  The operator sees the fader
-        move for some lights and assumes the rest are at zero, rather
-        than that they have no Tilt channel at all.
-        """
-        with self.lock:
-            if heads:
-                wanted = {int(h) for h in heads}
-                rows = [h for h in self.patch if h["head_no"] in wanted]
-            else:
-                rows = [h for h in self.patch if h["head_no"] in self.selected]
-            total = len(rows)
-            have: dict[str, list[int]] = {}
-            for head in rows:
-                for role in set(head.get("map") or []):
-                    if role in ("raw", "unused", ""):
-                        continue
-                    have.setdefault(role, []).append(head["head_no"])
-            partial = sorted(
-                (role for role, who in have.items() if len(who) < total),
-                key=lambda r: (len(have[r]), r))
-            return {
-                "heads": total,
-                "roles": sorted(have),
-                "partial": [{"role": r, "heads": sorted(have[r]),
-                             "missing": total - len(have[r])} for r in partial],
-                "summary": (f"{len(have)} attribute(s) across {total} head(s)"
-                            + (f"; {len(partial)} not on every head"
-                               if partial else "")),
-            }
 
     # The attribute families the encoder grid is paged by.  These are the
     # same nine pools grandMA uses, minus the three that only exist for

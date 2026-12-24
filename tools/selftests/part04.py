@@ -1180,7 +1180,8 @@ def test_console_only() -> None:
     # be there, and they are checked by RUNNING them, because a panel that
     # calls a route which 404s is not an AI capability.
     check("with the plain-text compiler and the offline fallback",
-          "console_ai.plan" in main_src and "offline=" in main_src, "")
+          "console_ai.plan(message, offline=True, eng=eng)" in (ROOT / "app" / "assistant.py").read_text(encoding="utf-8")
+          and "offline=" in main_src, "")
     skills_src = (ROOT / "app" / "aiskills.py").read_text(encoding="utf-8")
     check("and show-from-a-prompt, one of the Copilot's own tools",
           '@_tool("design_show"' in skills_src and "autoshow.design(" in skills_src and "/api/console/assistant" in main_src, "")
@@ -1189,11 +1190,9 @@ def test_console_only() -> None:
           all(x in (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8")
               for x in ("set_output", "save_show", "load_show",
                         "patch_clear", "remove_heads")), "")
-    check("`llm` and `showdesign` were NOT collateral: the console's AI "
-          "needs both, and deleting them would have broken it silently",
-          all((ROOT / "app" / n).exists() for n in ("llm.py", "showdesign.py"))
-          and bool(re.search(r"from \. import [^\n]*\bllm\b[^\n]*\bshowdesign\b",
-                             (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8"))), "")
+    check("`llm` was NOT collateral: the console's AI needs it",
+          (ROOT / "app" / "llm.py").exists()
+          and bool(re.search(r"from \. import [^\n]*\bllm\b", (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8"))), "")
 
     # `style.css` and `viz.js` are SHARED.  The assistant page loaded them
     # too, which is exactly why they look like part of it and must not be
@@ -1227,25 +1226,6 @@ def test_console_only() -> None:
     # The invariant that actually matters: a top-level overlay must not have
     # a hidden modal in its ancestry, because that is what makes it
     # unreachable with no error and nothing on screen to explain it.
-    # show-from-a-prompt draws on the REAL rig now, so a patched desk is
-    # previewed on its own positions rather than a synthetic ten-head rig
-    # nobody has.  Asserted here as well as in test_showdesign because this
-    # is the behaviour the removal CHANGED, and it is the one an operator
-    # would notice.
-    from app import showdesign as sd
-    stage = sd._stage_from_patch(
-        [{"head_no": 1, "x": -2.0, "y": 4.0, "z": 0.0, "role": "wash"},
-         {"head_no": 2, "x": 2.0, "y": 4.0, "z": 0.0, "role": "beam"}],
-        "goalpost")
-    check("show-from-a-prompt stages on the patched rig at its own positions",
-          stage and stage.get("from_rig")
-          and [f["x"] for f in stage["fixtures"]] == [-2.0, 2.0]
-          and stage["width"] > 4.0, json.dumps(stage)[:180])
-    check("and falls back to nothing usable for an unpositioned or empty "
-          "patch, so the caller draws a synthetic stage instead",
-          sd._stage_from_patch([], "goalpost") is None
-          and sd._stage_from_patch(
-              [{"head_no": 1, "x": None, "y": None}], "goalpost") is None, "")
 
 
 def test_colour_picker() -> None:

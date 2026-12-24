@@ -12,11 +12,6 @@
         Turn validated steps into engine calls with explicit selection
         steps, and run them as ONE undoable edit that rolls back on failure.
 
-    generate(prompt, eng=None)
-        Show from a brief: the model designs two or three concepts for the
-        rig that is patched (palettes, cue lists, timing per design role);
-        the deterministic designer in showdesign.py is the fallback.
-
 SAFETY - the model can only emit actions on an allowlist, each with a fixed
 set of parameters.  It cannot arm the output, open or save show files,
 import anything, replace or clear the patch, or delete heads or groups;
@@ -27,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import fixture_kind, fxlib, llm, showdesign
+from . import fixture_kind, fxlib, llm, colournames
 from . import venue as venue_mod
 from .engine import ACTIONS as ENGINE_ACTIONS
 
@@ -46,7 +41,6 @@ DENY_ACTIONS = frozenset({
     "motion_set", "motion_test", "motion_test_end", "motion_get", "output_set", "output_get",
     "fx_arm", "fx_fire", "fx_fog", "fx_laser", "fx_kill", "fx_reload", "fx_status",
     "quick_fx_defaults", "remember_open", "own_strobe", "light_test", "light_tested", "zero_dark",
-    "import_show",
     "import_scan", "patch_clear", "patch_from_csv", "remove_heads",
     "group_delete", "delete_preset", "delete_cue", "set_lock", "unlock",
     "set_limits", "clear_limits", "set_orient", "remap_heads", "export_patch",
@@ -320,10 +314,6 @@ PLAN_SCHEMA = {
 # ---------------------------------------------------------------------------
 # validation
 # ---------------------------------------------------------------------------
-
-def _extract_json(text: str) -> dict:
-    return llm.extract_json(text)
-
 
 def _is_value(key: str, value) -> bool:
     """A parameter value: a scalar, a flat list, or a flat object (params)."""
@@ -614,7 +604,7 @@ def _fallback(text: str) -> dict:
     # --- colour: first mentioned colour (skipping avoid/no constructions) -
     hex_match = re.search(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b", low)
     colour_hits: list[tuple[int, int, str]] = []
-    for name, hexcode in sorted(showdesign.COLOR_NAMES,
+    for name, hexcode in sorted(colournames.COLOR_NAMES,
                                 key=lambda item: -len(item[0])):
         for m in re.finditer(rf"(?<![\w-]){re.escape(name)}(?![\w-])", low):
             before = low[max(0, m.start() - 12):m.start()]
@@ -763,7 +753,7 @@ def _fallback(text: str) -> dict:
     section = re.search(r"\b(?:during|in|for|on|at)\s+the\s+(intro|build\s*-?\s*up|build|drop|breakdown|"
                         r"chorus|verse|outro|bridge|break|finale|ending|peak|lift|groove)\b", low)
     if colour_chase:
-        attrs = {"colours": [showdesign._name_of(hx) for hx in distinct[:8]]}
+        attrs = {"colours": [colournames._name_of(hx) for hx in distinct[:8]]}
         every = re.search(r"\bevery\s+(\d+|other|two|four)\s+beats?\b|\bevery\s+(bar)\b|\b(half|double)[- ]time\b", low)
         if every:
             word = every.group(1) or every.group(2) or every.group(3)
@@ -809,7 +799,7 @@ def _fallback(text: str) -> dict:
         if any(s["target"] == "auto" and s["action"] in _ON_LIGHTS for s in steps):
             reply += " On the lights you picked, or all of them if you picked none."
         if len(distinct) > 1 and any(s["action"] == "set_colour" for s in steps):
-            more = " and ".join(showdesign._name_of(hx).lower() for hx in distinct[1:])
+            more = " and ".join(colournames._name_of(hx).lower() for hx in distinct[1:])
             reply += f" I left out {more}: ask for a chase or a breathe to go from one colour to the next."
         left = _left_out(low, steps)
         if left:
@@ -850,7 +840,7 @@ def _label(row: dict) -> str:
         return f"level {at.get('level')}%"
     if action == "set_colour":
         hx = _colour_hex(at.get("hex") or at.get("colour"))
-        return f"colour {showdesign._name_of(hx).lower() if hx else at.get('colour')}"
+        return f"colour {colournames._name_of(hx).lower() if hx else at.get('colour')}"
     if action == "run_fx":
         fx = row.get("fx") or {}
         if fx.get("name"):
@@ -877,7 +867,7 @@ def _label(row: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def _colour_hex(value) -> str | None:
-    return showdesign._to_hex(str(value or ""))
+    return colournames._to_hex(str(value or ""))
 
 
 def _head_numbers(target: str) -> list[int]:
@@ -1023,253 +1013,3 @@ def run(calls: list[dict], eng) -> dict:
                     "steps_run": results,
                     "error": str(res.get("error") or "step failed")}
     return {"ok": True, "executed": len(results), "steps_run": results}
-
-
-# ---------------------------------------------------------------------------
-# show from a brief
-# ---------------------------------------------------------------------------
-
-_BRIEF_SYSTEM = """You turn one free-text sentence about a show into a
-STRICT JSON brief for a lighting show designer (nothing but JSON):
-
-{"mood": "<short feel/genre phrase or empty>",
- "event": "<wedding|club night|concert|corporate|gala|festival|birthday|"
-          "theatre|church|party|other or empty>",
- "pace": "slow|medium|fast|mixed|",
- "structure": "goalpost|box|proscenium|ground|open|",
- "colours": ["<colour name or #rrggbb actually mentioned, 0-4>"],
- "avoid": "<colour/thing to leave out or empty>"}
-
-Use empty strings when the text does not say; never invent answers the
-operator did not give.  Keep every field short."""
-
-_PACES = ("slow", "medium", "fast", "mixed", "")
-
-
-def _clean_brief(raw: dict) -> dict:
-    brief = {
-        "mood": str(raw.get("mood") or "").strip()[:200],
-        "event": str(raw.get("event") or "").strip()[:60],
-        "pace": str(raw.get("pace") or "").strip().lower(),
-        "structure": str(raw.get("structure") or "").strip().lower(),
-        "colours": [],
-        "avoid": str(raw.get("avoid") or "").strip()[:120],
-    }
-    if brief["pace"] not in _PACES:
-        brief["pace"] = ""
-    if brief["structure"] not in ("", "goalpost", "box", "proscenium",
-                                  "ground", "open"):
-        brief["structure"] = ""
-    colours = raw.get("colours")
-    if isinstance(colours, (list, tuple)):
-        for c in colours:
-            name = str(c).strip()
-            if name and name not in brief["colours"] and len(brief["colours"]) < 4:
-                brief["colours"].append(name)
-    return brief
-
-
-def _brief_fallback(prompt: str) -> dict:
-    """Keyword extraction - deterministic and honest about what it missed."""
-    low = " " + prompt.lower().strip() + " "
-    brief = {"mood": " ".join(prompt.split())[:200], "event": "",
-             "pace": "", "structure": "", "colours": [], "avoid": ""}
-    for word, value in (("goalpost", "goalpost"), ("box truss", "box"),
-                        ("full box", "box"), ("proscenium", "proscenium"),
-                        ("theatre", "proscenium"), ("theater", "proscenium"),
-                        ("ground", "ground"), ("tower", "ground"),
-                        ("stand", "ground"), ("open floor", "open"),
-                        ("no rig", "open")):
-        if word in low:
-            brief["structure"] = value
-            break
-    if re.search(r"\bslow\b|\belegan|\bcalm\b|\bballad\b|\bmellow\b", low):
-        brief["pace"] = "slow"
-    elif re.search(r"\bfast\b|\bpunch|\benerget|\baggress|\bupbeat\b|"
-                   r"\bhigh[- ]energy\b", low):
-        brief["pace"] = "fast"
-    elif re.search(r"\bmixed\b|\bvaried\b|\bbuild\b", low):
-        brief["pace"] = "mixed"
-    for word, event in (("wedding", "wedding"), ("club", "club night"),
-                        ("techno", "club night"), ("rave", "club night"),
-                        ("corporate", "corporate"), ("gala", "gala"),
-                        ("festival", "festival"), ("birthday", "birthday"),
-                        ("theatre", "theatre"), ("theater", "theatre"),
-                        ("church", "church"), ("concert", "concert"),
-                        ("gig", "concert"), ("party", "party")):
-        if re.search(rf"\b{re.escape(word)}\b", low):
-            brief["event"] = event
-            break
-    ban = re.search(r"\b(?:avoid|no|without|never)\s+([^,.;]{2,40})", low)
-    ban_span = (ban.start(), ban.end()) if ban else None
-    if ban:
-        brief["avoid"] = ban.group(1).strip()
-
-    def mentioned(term: str) -> bool:
-        for m in re.finditer(rf"(?<![\w-]){re.escape(term)}(?![\w-])", low):
-            if ban_span and ban_span[0] <= m.start() < ban_span[1]:
-                continue
-            return True
-        return False
-
-    hits = []
-    for name, hexcode in showdesign.COLOR_NAMES:
-        if mentioned(name):
-            hits.append(name)
-        elif mentioned(hexcode):
-            hits.append(hexcode)
-    brief["colours"] = hits[:4]
-    return brief
-
-
-def extract_brief(prompt: str, offline: bool = False) -> dict:
-    """Free text -> {"brief": {...}, "source": "llm"|"fallback"}."""
-    text = str(prompt or "").strip()
-    if not text:
-        return {"brief": _clean_brief({}), "source": "fallback"}
-    if not offline and llm.available():
-        try:
-            answer = llm.chat([{"role": "system", "content": _BRIEF_SYSTEM},
-                               {"role": "user", "content": text}])
-            raw = _extract_json(str(answer.get("content") or ""))
-            return {"brief": _clean_brief(raw), "source": "llm"}
-        except (llm.LLMError, ValueError) as exc:
-            return {"brief": _clean_brief(_brief_fallback(text)),
-                    "source": "fallback",
-                    "note": f"offline brief (AI: {exc})"[:300]}
-    return {"brief": _clean_brief(_brief_fallback(text)), "source": "fallback"}
-
-
-DESIGN_SYSTEM = """You are a lighting designer.  Design two or three genuinely
-DIFFERENT show concepts for the brief, for the rig described below - each
-with its own palette, dynamics and timing.
-
-Each concept: a name, a one-line tagline, a palette of 3-5 "#rrggbb"
-colours, and 4-8 cues in running order.  Each cue sets, for each DESIGN ROLE
-of the rig that should be lit, a colour (from the palette, or "#ffffff") and
-an intensity 0-100; roles left out are dark.  Give each cue a fade (seconds,
-0.1-20) and a hold (seconds before an automatic next cue, 0 = wait for GO).
-Respect colours the brief bans.  Use only the roles listed."""
-
-DESIGN_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "concepts": {"type": "array", "minItems": 1, "maxItems": 3, "items": {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string"},
-                "tagline": {"type": "string"},
-                "palette": {"type": "array", "items": {"type": "string"}},
-                "cues": {"type": "array", "minItems": 1, "maxItems": 10, "items": {
-                    "type": "object",
-                    "properties": {
-                        "name": {"type": "string"},
-                        "fade_s": {"type": "number"},
-                        "hold_s": {"type": "number"},
-                        "looks": {"type": "array", "items": {
-                            "type": "object",
-                            "properties": {"role": {"type": "string"},
-                                           "hex": {"type": "string"},
-                                           "level": {"type": "number"}},
-                            "required": ["role", "level"]}},
-                    },
-                    "required": ["name", "looks"]}},
-            },
-            "required": ["name", "cues"]}},
-    },
-    "required": ["concepts"],
-}
-
-
-def _rig_roles(eng) -> dict[str, list[int]]:
-    roles: dict[str, list[int]] = {}
-    if eng is None:
-        return roles
-    with eng.lock:
-        for h in eng.patch:
-            roles.setdefault(fixture_kind.design_role(h), []).append(h["head_no"])
-    return roles
-
-
-def _clean_concepts(raw: dict, roles: dict, stage: dict) -> list[dict]:
-    """The model's concepts in the importer's format, or ValueError."""
-
-    def num(v, lo, hi, default):
-        try:
-            return round(max(lo, min(hi, float(v))), 2)
-        except (TypeError, ValueError):
-            return default
-
-    out = []
-    for i, c in enumerate((raw.get("concepts") or [])[:3]):
-        if not isinstance(c, dict):
-            continue
-        palette = [h for h in (showdesign._to_hex(str(x))
-                               for x in c.get("palette") or []) if h][:6]
-        cues = []
-        for n, q in enumerate((c.get("cues") or [])[:10], 1):
-            if not isinstance(q, dict):
-                continue
-            colours, intensity, active = {}, {}, []
-            for look in q.get("looks") or []:
-                if not isinstance(look, dict):
-                    continue
-                role = str(look.get("role") or "").strip().lower()
-                if role not in roles:
-                    continue
-                level = int(num(look.get("level"), 0, 100, 0))
-                colours[role] = showdesign._to_hex(str(look.get("hex") or "")) or "#ffffff"
-                intensity[role] = level
-                if level > 0:
-                    active.append(role)
-            if not intensity:
-                continue
-            cues.append({"n": len(cues) + 1,
-                         "name": str(q.get("name") or f"Cue {n}")[:40],
-                         "fade_s": num(q.get("fade_s"), 0.1, 30, 2.0),
-                         "hold_s": num(q.get("hold_s"), 0, 300, 0.0),
-                         "active": active, "colours": colours,
-                         "intensity": intensity})
-        if not cues:
-            continue
-        out.append({"id": i, "name": str(c.get("name") or f"Concept {i + 1}")[:48],
-                    "tagline": str(c.get("tagline") or "")[:140],
-                    "strategy": "ai",
-                    "palette": [{"name": showdesign._name_of(h), "hex": h}
-                                for h in palette],
-                    "cues": cues, "stage": stage})
-    if not out:
-        raise ValueError("the AI returned no usable concepts")
-    return out
-
-
-def generate(prompt: str, variant: int = 0, offline: bool = False, eng=None) -> dict:
-    """Brief -> 2-3 concepts for the rig.  Nothing touches the engine."""
-    text = str(prompt or "").strip()
-    roles = _rig_roles(eng)
-    note = None
-    if text and roles and not offline and llm.available():
-        try:
-            stage = showdesign._stage_from_patch(eng.patch, "goalpost") or {}
-            rig = "\n".join(f"- role {r}: heads {_span(h)}" for r, h in roles.items())
-            raw = llm.structured(
-                [{"role": "system",
-                  "content": DESIGN_SYSTEM + "\n\nRIG DESIGN ROLES:\n" + rig},
-                 {"role": "user", "content": text}],
-                "design", "Two or three show concepts for this rig.",
-                DESIGN_SCHEMA, temperature=0.8)
-            concepts = _clean_concepts(raw, roles, stage)
-            brief = _clean_brief(_brief_fallback(text))
-            return {"brief": brief, "source": "llm", "design": {
-                "ok": True, "concepts": concepts, "brief": brief,
-                "assumptions": [f"designed for the {sum(len(h) for h in roles.values())}"
-                                " fixture(s) you have patched"],
-                "questions": [], "variant_index": -1}}
-        except (llm.LLMError, ValueError) as exc:
-            note = f"template designer (AI: {exc})"[:300]
-    taken = extract_brief(text, offline=True if note else offline)
-    design = showdesign.design(taken["brief"], variant_index=int(variant))
-    out = {"brief": taken["brief"], "source": taken["source"], "design": design}
-    if note or taken.get("note"):
-        out["note"] = note or taken["note"]
-    return out

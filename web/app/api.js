@@ -78,7 +78,7 @@ export class ApiError extends Error {}
 // leave a button or a dialog "working…" until the page was reloaded).
 // Every request gives up in time; the slow ones get longer.
 export const DEFAULT_WAIT_MS = 30000;
-const SLOW = /^\/api\/(ai|console\/(assistant|ai|autoshow|generate|doctor|scan|rdm|import_show|load|save|models|network|underlay|media_frame|bug_report)|gdtf\/|fixtures\/(from_manual|import|library\/install|real_model))/;
+const SLOW = /^\/api\/(ai|console\/(assistant|autoshow|doctor|scan|rdm|load|save|models|network|underlay|media_frame|bug_report)|gdtf\/|fixtures\/(from_manual|import|library\/install|real_model))/;
 export const waitFor = (path) => (SLOW.test(path) ? 300000 : DEFAULT_WAIT_MS);
 
 export async function request(path, body, opts = {}) {

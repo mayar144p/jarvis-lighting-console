@@ -448,6 +448,15 @@ def test_dj_anywhere() -> None:
             e.act("record_cue", playback=1, name="DJ")
             e.act("aim_at", x=b["x"], y=b.get("y", 0) + 1.2, z=b["z"])
             pal = json.dumps(e.palettes["position"][-1])
+            # ...a button that holds the aim, one that moves round it, one on another set, and a step effect
+            q1 = e.act("quick_set", slot="free", button={"kind": "custom", "label": "DJ", "target": {"heads": heads}, "values": {str(n): {k: v for k, v in e.programmer[n].items() if k in ("pan", "tilt")} for n in heads},
+                                             "fx_list": [{"name": "circle", "params": {}}], "mode": "latch"})["id"]
+            e.act("quick_profile", new="Other", copy=True)
+            st = {"values": {str(n): dict(e.programmer[n]) for n in heads}}
+            e.act("step_fx_save", fx={"name": "DJ and out", "steps": [st, {"values": {str(n): {"dimmer": 0} for n in heads}}]})
+            e.act("quick_press", id=q1, down=True)
+            kept = lambda: json.dumps([e._steps(), e.quick, e._profiles_saved()["sets"]], sort_keys=True)  # noqa: E731
+            was_kept, was_mid = kept(), repr([f.get("centre") for f in e.fx])
             before, was = dict(e.programmer), (dj()["x"], dj()["z"], dj()["rot"])
             r = e.act("dj_place", at="back-right")
             check("the DJ in the corner: the lights that pointed at the DJ point there again, and it says so",
@@ -456,6 +465,11 @@ def test_dj_anywhere() -> None:
             cue = e._playback(1)["stack"][-1]["values"]
             now = e.palettes["position"][-1]["per"]
             check("...in the saved position and in the cue too", all(miss(hs[int(n)], v) < 0.35 for vals in (now, cue) for n, v in vals.items() if "pan" in v), "")
+            btn = next(b for b in e.quick if b["id"] == q1)
+            check("...in the step effect and the button that hold it", all(miss(hs[int(n)], v) < 0.35 for vals in (e._steps()[-1]["steps"][0]["values"], btn["values"]) for n, v in vals.items())
+                  and "dimmer" in e._steps()[-1]["steps"][1]["values"][str(heads[0])], str(btn)[:300])
+            mids = [f["centre"] for f in e.fx if f.get("centre")]
+            check("...the button's movement, running, goes round the new place", len(mids) == 1 and all(miss(hs[n], v) < 0.35 for n, v in mids[0].items()), str(mids)[:300])
             z = next(x for x in e.venue["zones"] if x["kind"] == "dj")
             from app import venue as V
             cx, cz = V.zone_centroid(z)
@@ -465,6 +479,13 @@ def test_dj_anywhere() -> None:
             check("...the zone ends at the walls", all(V.point_in_polygon(a, b, D.outline(e.venue)) for a, b in pts), str(z["points"]))
             e.act("undo")
             check("...and one Undo puts all of it back", (dj()["x"], dj()["z"], dj()["rot"]) == was and e.programmer == before and json.dumps(e.palettes["position"][-1]) == pal, "")
+            check("...buttons, step effects and what runs too", kept() == was_kept and repr([f.get("centre") for f in e.fx]) == was_mid, "")
+            shared = e.act("quick_set", slot="free", button={"kind": "custom", "label": "One aim", "target": {"heads": heads[:1]}, "attrs": {k: v for k, v in e.programmer[heads[0]].items() if k in ("pan", "tilt")}})["id"]
+            e.act("dj_place", at="left")
+            btn = next(b for b in e.quick if b["id"] == shared)
+            check("a button with one aim for all its lights: each its own now", miss(hs[heads[0]], (btn.get("values") or {}).get(str(heads[0])) or {"pan": 0, "tilt": 0}) < 0.35, str(btn)[:300])
+            e.act("undo"); e.act("undo")
+            e.act("quick_release_all")
             # by hand: dragged (its set as one), the same
             one = dj()
             r = e.act("venue_set_move", id=one["id"], dx=1.5, dz=0.5, turn=30) if one.get("group") else e.act("venue_update", id=one["id"], changes={"x": one["x"] + 1.5, "z": one["z"] + 0.5, "rot": 30})

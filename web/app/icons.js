@@ -96,7 +96,6 @@ export function icon(name, cls = "") {
   return s;
 }
 
-export const ICON_NAMES = Object.keys(P);
 
 // The old text symbols (▾ ▸ ◀ ▶ ⛶ ☰ ♪) and the emoji once used as icons
 // (📷 🎙 🗣 📱 📖 👍 👎 💡 ⚡ 🔎 🎧 🔒 ✋ ⚠) on buttons, chips, labels, menus

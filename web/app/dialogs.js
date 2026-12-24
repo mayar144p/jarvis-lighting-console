@@ -145,17 +145,14 @@ export async function openShowMenu(anchor, menuFn) {
     { icon: "copy", label: "Save as…", run: () => saveShow("") },
     current ? { icon: "undo", label: "Earlier versions…", run: () => openVersions(current) } : null,
     "-",
-    { icon: "warn", label: "Check the show…", hint: "what is wrong, and the key that fixes it", run: () => import("./showcheck.js").then((m) => m.openShowCheck()) },
     { icon: "plot", label: "Paperwork…", hint: "light plot, patch sheet, rigging, to print", run: () => window.open("/plot.html", "_blank") },
     "-",
-    { icon: "upload", label: "Bring in, send out", hint: "another computer, plots, other desks", sub: [
+    { icon: "upload", label: "Bring in, send out", hint: "another computer, a QLC+ show", sub: [
       { head: "Another computer" },
       { label: "Save everything to a file…", hint: "the show, its fixtures, each light's settings and its files", run: saveEverything },
       { label: "Open everything from a file…", hint: "a .haze file (or an older .jarvis one)", run: openEverything },
       current ? { label: "Export (download)", hint: "the show alone", run: () => exportShow(current) } : null,
-      { head: "Plots and other desks" },
-      { label: "Import MVR plot…", hint: "Vectorworks, Capture, grandMA3: lights patched and placed", run: importMvr },
-      { label: "Export as MVR", hint: "the patch and the rigging, for other programs", run: exportMvr },
+      { head: "Another program" },
       { label: "Open a QLC+ show…", hint: "a .qxw file: its lights, scenes and chasers come in as cue lists", run: importQlc },
     ] },
     { icon: "usb", label: "Backup", hint: "a USB stick or a cloud folder", sub: [
@@ -353,7 +350,7 @@ export function importQlc() {
   pick.click();
 }
 
-async function exportMvr() {
+export async function exportMvr() {
   const t = token();
   const r = await fetch("/api/mvr/export", { headers: t ? { "X-Haze-Token": t } : {} });
   if (!r.ok) {
@@ -482,7 +479,6 @@ const KEY_GROUPS = [
   ["The desk", [["/ or Ctrl+K", "the command bar"], ["Ctrl+Z / Ctrl+Shift+Z", "undo / redo"], ["Ctrl+S", "save the show"],
     ["F1 / F2 / F3", "Set up / Build / Play"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
 ];
-const KEYS = KEY_GROUPS.flatMap(([, rows]) => rows);
 const SYNTAX = [
   ["1-4 red", "select 1 to 4, colour red"], ["1.3.5 dimmer 70", "select 1, 3 and 5, dimmer 70"], ["1 thru 8 @ 50", "select 1 to 8 at 50 %"],
   ["all warm white", "every light warm white"], ["1-4 pan 90", "pan 90° (each light's own range)"], ["group 2 zoom 200", "a group, at an exact number (0 to 255)"],

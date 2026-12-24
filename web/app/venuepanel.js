@@ -3,7 +3,7 @@
 // two-point scale.  Every change is one engine action, so Undo takes it back.
 import { cards, venuePic } from "./winparts.js";
 import { openRoomDialog } from "./roomdialog.js";
-import { ZONE_KINDS, zoneOf, zoneTint } from "./zoneshape.js";
+import { ZONE_KINDS, zoneOf } from "./zoneshape.js";
 import { VenueEditor } from "/js/stage/editor.js";
 import { outlineOf } from "/js/stage/venue.js";
 import { fillet, sharpCorners } from "/js/stage/fillet.js";
@@ -14,9 +14,11 @@ import { hasExtra } from "./extras.js";
 import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
 import { count, $, h, menu, toast, promptBox, confirmBox, choiceBox, typingInField, anyModal, modal } from "./ui.js";
-import { sheet, showTab, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
+import { sheet, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
 import { shortcutsOn } from "./shortcuts.js";
-import { openPlotCheck, openSetup, openVenueSettings } from "./plotcheck.js";
+import { djWhere, openWhereDj } from "./djplan.js";
+import { in3d } from "./view3d.js";
+import { openPlotCheck, openVenueSettings } from "./plotcheck.js";
 import { num, field, amount, pair, three, fromWalls, ends, oneOf, pics, fold, howItHangs, whichWay, stepper, drawn as icon } from "./itemform.js";
 
 let stage = null;
@@ -874,40 +876,6 @@ function setBody(s, mates) {
   ].filter(Boolean);
 }
 
-// Where the DJ stands: a plan of the room with a place at every wall, in every
-// corner and in the middle.  The lights that point at the DJ go along.
-const DJ_AT = [["back-left", "Back left corner"], ["back", "Back wall"], ["back-right", "Back right corner"], ["left", "Left wall"], ["middle", "In the middle"], ["right", "Right wall"],
-  ["front-left", "Front left corner"], ["front", "Front wall, at the audience end"], ["front-right", "Front right corner"]];
-const DJ_TURN = { "back-left": -45, back: 0, "back-right": 45, left: -90, middle: 0, right: 90, "front-left": -135, front: 180, "front-right": 135 };
-function djSpot() {
-  const o = (venue().objects || []).find((x) => x.kind === "dj_booth"), R = stage.room;
-  if (!o || !R) return "";
-  const col = (o.x - R.x0) / (R.x1 - R.x0), row = (o.z - R.z0) / (R.z1 - R.z0), k = (f) => (f < 0.38 ? 0 : f > 0.62 ? 2 : 1);
-  const [name] = DJ_AT[k(row) * 3 + k(col)], off = Math.abs((((o.rot || 0) - DJ_TURN[name] + 540) % 360) - 180);
-  return off < 20 ? name : "";
-}
-export function djWhere(done) {
-  const now = djSpot();
-  return h("div.vi-field", h("span", "Where the DJ stands"),
-    h("div.dj-at", { role: "group", "aria-label": "Where the DJ stands" }, ...DJ_AT.map(([k, label]) => h("button" + (k === now ? ".on" : ""), {
-      type: "button", title: `${label}. The lights that point at the DJ go along`, "aria-label": label, "aria-pressed": String(k === now),
-      onclick: async () => { const r = await run("dj_place", { at: k }, { toast: true }); if (r.ok && done) done(); },
-    }, (() => {
-      // the booth with the DJ behind it, against its wall, and what the DJ looks at
-      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), g = document.createElementNS(NS, "g");
-      const [ud, lr] = [k.startsWith("back") ? -1 : k.startsWith("front") ? 1 : 0, k.endsWith("left") ? -1 : k.endsWith("right") ? 1 : 0], c = ud && lr ? 16 : 0;
-      svg.setAttribute("viewBox", "-42 -26 84 52"); svg.setAttribute("aria-hidden", "true");
-      g.setAttribute("transform", `translate(${lr * (c ? 42 - c : 29)} ${ud * (c ? 26 - c : 13)}) rotate(${DJ_TURN[k]})`);
-      for (const [cls, d] of [["see", "M-9 3L-20 24H20L9 3Z"], ["", "M-10 -2.5a1.500 1.500 0 0 1 1.500-1.500h17a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-17a1.500 1.500 0 0 1-1.500-1.500z M-2.800 -8a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0-5.600 0"]]) {
-        const p = document.createElementNS(NS, "path");
-        p.setAttribute("d", d); if (cls) p.setAttribute("class", cls);
-        g.append(p);
-      }
-      svg.append(g);
-      return svg;
-    })()))),
-    h("p.muted.small", "Or drag it: near a wall it turns its back to it, in a corner it looks out of it. Hold Alt to put it down exactly as it is."));
-}
 /** What went along with a moved thing ("4 lights that pointed at the DJ..."), with a way back. */
 function followed(r) {
   if (r && r.ok && r.followed) toast(r.followed[0].toUpperCase() + r.followed.slice(1), "ok", 7000, { label: "Undo", run: () => run("undo") });
@@ -1005,7 +973,7 @@ async function paintAdd(box) {
     { k: "scurve", l: "S curve", run: () => rigShapes("scurve") },
     { k: "library", l: "Corner, frame, goal post", hint: "the rigging library: real pieces, sizes and trim", run: () => rigShapes("frame") },
   ];
-  const special = [...(split[2] || []), { k: "zones", l: "Zones…", hint: "Dance floor, bar, VIP, keep out", run: () => openZones() }];
+  const special = split[2] || [];
   let pods = [];
   const find = h("input.lib-find", { type: "search", value: findText, placeholder: "Search: truss, bar, screen…", "aria-label": "Search the library" });
   const list = h("div.arr-lib");
@@ -1093,7 +1061,7 @@ function paintDraw(box) {
  *  only the ones clicked on the plan. */
 async function roundCorners() {
   const pts = outlineOf(venue());
-  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Draw the room…)", "bad"); return; }
+  if (!pts || pts.length < 3) { toast("Make the room first (Draw → Walls, or Room → Make the room…)", "bad"); return; }
   const got = await promptBox("Round the corners", "How round (metres)", "1", { ok: "Next" });
   const r = parseFloat(String(got || "").replace(",", "."));
   if (!(r > 0)) return;
@@ -1145,40 +1113,23 @@ const rigShapes = (shape) => import("./rigdialog.js").then((m) => m.openRigShape
 // the lights hung in it - to open again at the next gig there.
 const venues = () => (state.snap && state.snap.venues) || [];
 
-// what the set-up guide and venue settings open
-function venueTools(btn) {
-  return {
-    templates: () => openRoomDialog(), walls: () => drawRoom(), room: () => openRoomDialog("shape"), plan: () => $("#plan-file").click(),
-    model: () => (venue().shell ? openShell() : pickShellFile()), photo: roomFromPhoto,
-    stage: () => run("venue_stage", { x: 0, z: 0, width: 8, depth: 4, height: 0.6 }, { toast: true }),
-    booth: () => addItem("dj_booth", "DJ booth"), whichWay: () => openWhichWay(),
-    truss: () => drawRig("truss"), pipe: () => drawRig("pipe"), add: () => showTab("add"),
-    rigging: () => import("./rigdialog.js").then((m) => m.openRigShapes()),
-    lights: () => { toPlan(); hint("Drag lights from the list onto a truss in the plan, or drag them in the plan to move them", "", [["← →", "a little"]], "Done"); },
-    check: () => openPlotCheck(stage, editor), save: saveVenue,
-  };
-}
-
 // ------------------------------------------------------------ Room
-// The room itself, the step-by-step set-up and the checks, and My venues
+// The room itself, the checks, and My venues
 function paintRoom(box) {
   const v = venue();
   const R = v.room || {};
   const list = venues();
   const line = (label, hintText, fn, o = {}) => h("button.arr-link" + (o.danger ? ".danger" : ""), { type: "button", onclick: fn }, h("b", label), hintText ? h("span", hintText) : null);
   const n = (k) => (v[k] || []).length;
-  const tools = (e) => venueTools(e.currentTarget);
   const size = stage.room ? `${r2(stage.room.w)} × ${r2(stage.room.d)} m, ${r2(R.height || stage.room.h)} m high` : "";
   box.replaceChildren(
     h("div.arr-room", h("b", v.name || "This room"), h("span", size),
       h("span", `${n("rigging")} rigging · ${n("objects")} object${n("objects") === 1 ? "" : "s"} · ${n("zones")} zone${n("zones") === 1 ? "" : "s"} · ${((state.snap && state.snap.patch) || []).length} lights`)),
     h("h3", "The room"),
-    line("Choose a room…", "ten ready-made rooms, picked by picture", () => openRoomDialog()),
-    line("Draw the room…", "its walls on a board, over a floor plan if you have one", () => openRoomDialog("shape")),
-    line("Name, floor, walls and sky…", "how it looks", (e) => openVenueSettings(tools(e))),
-    line("Which way round…", "where the DJ is: the names on the floor follow it", () => openWhichWay()),
-    h("h3", "Set up and check"),
-    line("Set up step by step…", "room, stage, rigging, lights, check", (e) => openSetup(tools(e))),
+    line("Make the room…", "a ready-made one, drawn on a board, or described in words", () => openRoomDialog()),
+    line("Name, floor, walls and sky…", "how it looks", () => openVenueSettings()),
+    line("Where the DJ is…", "at any wall or corner: the maps and the lights go along", () => openWhereDj()),
+    h("h3", "Check it"),
     line("Check the plot…", "lights outside the room or not hung, low trusses, lights into walls", () => openPlotCheck(stage, editor)),
     line("Rigging report…", "loads, pick-up points, a parts list", () => import("./rigdialog.js").then((m) => m.openRigReport())),
     h("h3", "My venues"),
@@ -1210,74 +1161,6 @@ export async function resetVenue() {
       h("p.muted.small", "Your lights stay where they are. Undo brings it all back.")),
     foot: [h("button.btn", { dataset: { first: "1" }, onclick: () => close() }, "Cancel"),
       h("button.btn.danger", { onclick: () => { close(); run("venue_reset", { keep_room: keep === "keep" }, { toast: true }); } }, "Empty it")],
-  });
-}
-
-// Which way round: after the room is modelled, say where the DJ is - a
-// side of the plan, or a tap where the DJ stands - and the desk turns
-// everything that goes by it: the floor's DJ / back / left / right, the
-// Position tab's map and spots, "left" and "right" in Match the real room.
-export function openWhichWay() {
-  const v = venue();
-  const pts = outlineOf(v.room ? v : { room: { width: 16, depth: 20, back: -1 } });
-  const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const W = x1 - x0, D = z1 - z0, pad = Math.max(W, D) * 0.08;
-  const NS = "http://www.w3.org/2000/svg";
-  const el = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const [k, val] of Object.entries(a)) e.setAttribute(k, val); return e; };
-  const svg = el("svg", { viewBox: `${x0 - pad} ${z0 - pad} ${W + pad * 2} ${D + pad * 2}`, class: "ww-plan" });
-  const or = () => (state.snap && state.snap.venue_orient) || null;
-  let mode = "booth";
-  const draw = () => {
-    const o = or();
-    svg.replaceChildren(el("polygon", { points: pts.map((p) => p.join(",")).join(" "), class: "ww-room" }));
-    for (const z of v.zones || []) if (z.points && z.points.length > 2) {
-      svg.append(el("polygon", { points: z.points.map((p) => p.join(",")).join(" "), class: "ww-zone", style: zoneTint(z.kind) }));
-      const [cx, cz] = [z.points.reduce((a, p) => a + p[0], 0) / z.points.length, z.points.reduce((a, p) => a + p[1], 0) / z.points.length];
-      const t = el("text", { x: cx, y: cz, class: "ww-zt", "font-size": Math.max(W, D) / 30 });
-      t.textContent = z.name || z.kind;
-      svg.append(t);
-    }
-    if (o) {
-      const [bx, , bz] = o.booth, f = (o.front * Math.PI) / 180, L = Math.max(W, D) / 6;
-      svg.append(el("line", { x1: bx, y1: bz, x2: bx + Math.sin(f) * L, y2: bz + Math.cos(f) * L, class: "ww-face", "stroke-width": Math.max(W, D) / 120 }),
-        el("circle", { cx: bx, cy: bz, r: Math.max(W, D) / 40, class: "ww-dj" }));
-      const t = el("text", { x: bx, y: bz - Math.max(W, D) / 25, class: "ww-djt", "font-size": Math.max(W, D) / 26 });
-      t.textContent = "DJ";
-      svg.append(t);
-    }
-  };
-  const at = (ev) => { const m = svg.getScreenCTM().inverse(); const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); return [+p.x.toFixed(2), +p.y.toFixed(2)]; };
-  svg.addEventListener("click", async (ev) => {
-    const [x, z] = at(ev);
-    if (mode === "booth") await run("venue_orient", { booth: [x, z], front: "centre" }, { toast: true });
-    else {
-      const o = or();
-      if (o) await run("venue_orient", { front: (Math.atan2(x - o.booth[0], z - o.booth[2]) * 180 / Math.PI + 360) % 360 }, { toast: true });
-    }
-    draw();
-  });
-  // a side of the plan: the DJ at the middle of that wall, facing the room
-  const booth = (v.objects || []).some((o) => o.kind === "dj_booth");
-  const side = async (k) => {
-    if (booth) { await run("dj_place", { at: { top: "back", bottom: "front" }[k] || k }, { toast: true }); draw(); return; }
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const b = { top: [cx, z0 + D * 0.08], bottom: [cx, z1 - D * 0.08], left: [x0 + W * 0.08, cz], right: [x1 - W * 0.08, cz] }[k];
-    await run("venue_orient", { booth: b, front: "centre" }, { toast: true });
-    draw();
-  };
-  const modeRow = h("div.chip-row", ...[["booth", "Tap where the DJ stands"], ["front", "Tap the way the DJ faces"]].map(([k, l]) =>
-    h("button.chip" + (mode === k ? ".on" : ""), { onclick: (e) => { mode = k; for (const c of e.currentTarget.parentNode.children) c.classList.toggle("on", c === e.currentTarget); } }, l)));
-  draw();
-  const close = sheet({
-    title: "Which way round is the room?",
-    body: h("div.ww",
-      h("p.small", booth ? "Where is the DJ? The booth goes there in the 3D and on every map, and the lights that point at the DJ go along. Left, right, front and back go by it everywhere." : "Where is the DJ? Left, right, front and back go by it everywhere: the 3D, the Position tab, matching the real room."),
-      h("div.ww-map", ...[["top", "The DJ is at this end"], ["left", "The DJ is on this side"], ["right", "The DJ is on this side"], ["bottom", "The DJ is at this end"]].map(([k, l]) =>
-        h(`button.ww-side.${k}`, { type: "button", title: `The DJ is at the ${k} of the plan`, onclick: () => side(k) }, l)), svg,
-        ...(booth ? ["back-left", "back-right", "front-left", "front-right"] : []).map((k) => h(`button.ww-side.${k}`, { type: "button", title: `The DJ is in the ${k.replace("-", " ")} corner`, "aria-label": `${k.replace("-", " ")} corner`, onclick: () => side(k) }))),
-      h("div.ww-foot", modeRow, h("button.btn.small.ghost", { title: "From the DJ booth, a DJ zone or the stage, and the dance floor", onclick: async () => { await run("venue_orient", { clear: "all" }, { toast: true }); draw(); } }, "Work it out for me"))),
-    foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
 }
 
@@ -1345,6 +1228,7 @@ export function venueList() {
 }
 
 export function setArranging(on) {
+  if (!stage) { if (on) in3d("arrange"); return; }         // (no 3D in this window: its own window arranges)
   arranging = !!on;
   document.body.classList.toggle("arranging", arranging);
   $("#arrange-btn").classList.toggle("on", arranging);
@@ -1356,7 +1240,7 @@ export function setArranging(on) {
     const empty = !(v.rigging || []).length && !((v.room || {}).outline || []).length && !(v.objects || []).length;
     let seen = false;
     try { seen = !!localStorage.getItem("haze.setupSeen"); localStorage.setItem("haze.setupSeen", "1"); } catch (e) { seen = true; }
-    if (empty && !seen) setTimeout(() => openSetup(venueTools($("#arr-tabs"))), 300);
+    if (empty && !seen) setTimeout(() => openRoomDialog(), 300);
   }
   if (!arranging) { hint(null); renderInspector(null); }
   $("#stage-hint").textContent = arranging

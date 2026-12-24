@@ -64,7 +64,6 @@ CONFIRM = {
     "venue_describe": "Make the room from the description",
     "venue_shape": "Change the room's shape",
     "change_type": "Change the fixture type of lights",
-    "import_show": "Make a cue stack from the design",
     "group_delete": "Delete a group",
     "delete_cue": "Delete a cue",
     "delete_preset": "Delete a preset",

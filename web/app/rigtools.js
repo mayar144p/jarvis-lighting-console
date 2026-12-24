@@ -1,8 +1,5 @@
-// The rig tools, each where it is wanted rather than on a tab of its own:
-//  * Limits and orientation - each light's menu and the side panel's tools:
-//    how far an attribute may go, which way pan and tilt run, match with the real light.
-//  * The selection's shortcuts - the Lights ⋯: the same type as the
-//    first, the movers, the lights with gobos, one light at a time.
+// Limits and orientation, from a light's own menu: how far an attribute may go,
+// which way pan and tilt run, match with the real light.
 import { run } from "./actions.js";
 import { patch, selected } from "./store.js";
 import { h, modal, toast } from "./ui.js";
@@ -76,19 +73,4 @@ export function openLimits(heads = selected()) {
     foot: [moving ? h("button.btn#match-btn", { onclick: () => { close(); import("./matchroom.js").then((m) => m.openMatchRoom(heads)); } }, "Match with the real light…") : null,
       h("span.grow"), h("button.btn", { onclick: () => close() }, "Done")].filter(Boolean),
   });
-}
-
-/** Select by kind, one light at a time (the Lights ⋯). */
-export function selectItems() {
-  const sel = selected();
-  return [
-    { label: "The same type as the first", hint: sel.length ? "" : "select one first", disabled: !sel.length, run: () => run("select_similar", { head: sel[0] }) },
-    { label: "Every moving light", run: () => run("select_query", { role: "pan" }, { toast: true }) },
-    { label: "Every light with gobos", run: () => run("select_query", { role: "gobo" }, { toast: true }) },
-    "-",
-    { label: "One at a time: the next light", disabled: sel.length < 2, run: () => run("select_step", { step: "next" }, { toast: true }) },
-    { label: "One at a time: the light before", disabled: sel.length < 2, run: () => run("select_step", { step: "prev" }, { toast: true }) },
-    { label: "All of them again", run: () => run("select_step", { step: "all" }, { toast: true }) },
-    "-",
-  ];
 }

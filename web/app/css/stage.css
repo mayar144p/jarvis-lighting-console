@@ -154,7 +154,6 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .stage-hud.bottom-right > .hud-btn.on { color: var(--lit); }
 .stage canvas.box-select { cursor: crosshair; }
 .stage-wrap { container-type: inline-size; }
-.ok-text { color: var(--go); }
 .warn-text { color: var(--blind); }
 /* Where the DJ stands: the room from above, a place at every wall and corner */
 .dj-at { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border: 2px solid var(--line-strong); border-radius: var(--r); background: var(--well); }
@@ -165,12 +164,6 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .dj-at button:hover svg { fill: var(--text); }
 .dj-at .on, .dj-at .on:hover { background: var(--lit); }
 .dj-at .on svg, .dj-at .on:hover svg { fill: var(--lit-ink); }
-.ww-room { fill: var(--raised); stroke: var(--line-strong); stroke-width: 0.08; }
-.ww-zone { fill: color-mix(in srgb, var(--zc) 16%, transparent); stroke: color-mix(in srgb, var(--zc) 70%, transparent); stroke-width: 0.05; }
-.ww-zt { fill: var(--text-2); text-anchor: middle; dominant-baseline: middle; }
-.ww-dj { fill: var(--lit); }
-.ww-djt { fill: var(--lit); text-anchor: middle; font-weight: 700; }
-.ww-face { stroke: var(--lit); stroke-linecap: round; }
 .rec-pill i { flex: none; aspect-ratio: 1; }
 
 @keyframes rec-blink { 50% { opacity: .25; } }
@@ -220,20 +213,6 @@ body.hint-seen #stage-hint:not(.must) { display: none; }
 .pc-well.none .ic { color: var(--text-2); }
 .pc-well p { margin: 3px 0 0; color: var(--text-2); font-size: var(--t-s); line-height: 1.4; }
 .pc-well p + p { margin-top: 10px; }
-/* the set-up: the steps as numbers on a line, one step's ways as drawings */
-.su { display: grid; gap: 18px; }
-.su-steps { display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
-.su-steps li { position: relative; display: flex; flex: 1; }
-.su-steps li:last-child { flex: none; }
-.su-steps li:not(:last-child)::after { content: ""; flex: 1; align-self: center; height: 1px; margin: 0 6px; background: var(--line-strong); }
-.su-steps li.done::after { background: var(--lit); }
-.su-steps button { display: grid; place-items: center; width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); padding: 0; border: 0; border-radius: 50%; background: var(--raised); color: var(--text-2); font-size: var(--t-s); font-weight: 600; }
-.su-steps button:hover { background: var(--hover); color: var(--text); }
-.su-steps .done button { box-shadow: inset 0 0 0 1px var(--lit); color: var(--lit); }
-.su-steps .on button { background: var(--lit); color: var(--lit-ink); }
-.su-body h3 { margin: 0 0 4px; color: var(--text); font-size: var(--t-l); }
-.su-body .lib-tile { cursor: pointer; }
-.su-body p { margin: 0 0 14px; color: var(--text-2); line-height: 1.4; }
 
 /* Blind / Live and BLACKOUT, where the output column is not on screen: the
    3D's own window, and full screen.  The page's own keys, in one row */
@@ -319,8 +298,7 @@ body.arranging #stage-look { right: calc(var(--arr-w) + 10px); }
 .arr .form-grid > .muted { grid-column: 1 / -1; }
 .arr .rig-shapes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .arr .rig-shape { padding: 8px 2px; font-size: var(--t-xs); }
-.arr .ww-plan { max-height: 34vh; }
-.arr .select { width: 100%; }
+.arr .arr .select { width: 100%; }
 .arr .form-grid + *, .arr .row-btns:not(:is(.vi-form, .venue-inspector) > *), .arr .muted + .form-grid { margin-top: 10px; }
 /* a narrow 3D (beside the programmer): the panel goes under the room */
 @container (max-width: 700px) {
@@ -392,3 +370,6 @@ input.lc-fader::-moz-range-thumb { width: calc(10px * var(--ctl)); height: calc(
 @media (pointer: coarse) { .aim-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .aim-ring::before { inset: 13px; } }
 body.arranging .aim-rings { display: none; }
 body.gig .stage-hud button { min-height: calc(42px * var(--ctl)); }
+/* (Where the DJ is, in Arrange's panel: the plan over the rest) */
+.arr .dw { grid-template-columns: minmax(0, 1fr); height: auto; }
+.arr .dw-board { height: 36vh; }

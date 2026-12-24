@@ -626,7 +626,7 @@ def _show_palettes(d: dict, a: dict, eng, calls: list[dict]) -> tuple[dict, dict
     """Calls recording the show's colours and aims as palettes: ({hex:
     palette n}, {(target, group): palette n}).  A palette of the same name
     (the show built again) is recorded over, not added twice."""
-    from app import showdesign
+    from app import colournames
     groups, targets = a["groups"], a["targets"]
     name = str(d.get("name") or "Show")[:28]
     have = {k: {str(p.get("name") or ""): p["n"] for p in eng.palettes.get(k) or []} for k in ("colour", "position")}
@@ -645,7 +645,7 @@ def _show_palettes(d: dict, a: dict, eng, calls: list[dict]) -> tuple[dict, dict
     for hx in dict.fromkeys(lk["colour"].lower() for lk in looks if lk.get("colour")):
         if not colour_heads:
             break
-        label = f"{name} · {showdesign._name_of(hx)}"
+        label = f"{name} · {colournames._name_of(hx)}"
         if label in col.values():
             label += f" {hx}"
         n = number("colour", label)

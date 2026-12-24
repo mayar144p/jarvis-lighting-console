@@ -1,6 +1,5 @@
 // Arrange: the plot check (what is wrong with the rig, each with a Show and,
-// where there is one, a Fix), the step-by-step room set-up, and the venue's
-// settings in one place.
+// where there is one, a Fix), and the room's name and surfaces.
 import { finishPicker } from "./finishes.js";
 import { outlineOf } from "/js/stage/venue.js";
 import { state } from "./store.js";
@@ -142,53 +141,12 @@ export function openPlotCheck(stage, editor) {
   });
 }
 
-// ------------------------------------------------------------ set-up
-// each step: its name, one line, and the ways to do it [drawing, name, tool, what it means]
-const STEPS = [
-  ["The room", "Pick a room like yours, or draw it.", [
-    ["library", "Choose a room", "templates", "Ready-made rooms, picked by picture"], ["walls", "Draw the walls", "walls", "Click the corners on the plan; type a length for an exact wall"],
-    ["dim", "Type its size", "room", "How wide, deep and high"], ["plan", "Trace a floor plan", "plan", "A picture, a PDF or a CAD drawing (DXF)"],
-    ["photo", "Photo or sketch", "photo", "The Copilot reads it and builds the room"], ["model", "3D model", "model", "SketchUp (.dae), .glb, .obj or .stl"]]],
-  ["Stage and DJ", "Put them in, then say which way round the room is.", [
-    ["stage", "Add the stage", "stage", "8 × 4 m, 60 cm high: change it after"], ["dj_booth", "Add the DJ booth", "booth", "Then drag it to where it stands"],
-    ["round", "Which way round", "whichWay", "Where the DJ stands, and which way the crowd is"]]],
-  ["Truss and pipes", "Draw them where they hang, or take a ready shape.", [
-    ["truss", "Draw a truss", "truss", "Two clicks: where it starts and where it ends"], ["pipe", "Draw a pipe", "pipe", "Two clicks: where it starts and where it ends"],
-    ["ring", "Corner, circle, frame", "rigging", "Truss in a shape, each as a picture"], ["more", "Everything else", "add", "Stands, towers, ladders, and the trusses you saved"]]],
-  ["Lights", "Drag them from the list onto a truss in the plan: they hang along it, 50 cm apart.", [
-    ["point", "Show me on the plan", "lights", "Opens the plan; drag lights in it to move them"]]],
-  ["Check", "Find what is outside the room, not hung, too low, or pointing into a wall.", [
-    ["check", "Check the plot", "check", "Each thing found has a fix"]]],
-];
-
-/** Set the room up step by step: each step opens the tools for it; the
- *  guide remembers where you got to (Room → Set up step by step). */
-export function openSetup(tools) {
-  let step = 0;
-  try { step = Math.min(STEPS.length - 1, +localStorage.getItem("haze.setupStep") || 0); } catch (e) { /* first time */ }
-  const nav = h("ol.su-steps"), body = h("div.su-body");
-  const back = h("button.btn", { onclick: () => { step = Math.max(0, step - 1); draw(); } }, "Back");
-  const next = h("button.btn.primary", { onclick: () => { if (step < STEPS.length - 1) { step++; draw(); } else close(); } });
-  const draw = () => {
-    try { localStorage.setItem("haze.setupStep", String(step)); } catch (e) { /* private */ }
-    const [title, says, ways] = STEPS[step];
-    nav.replaceChildren(...STEPS.map(([t], i) => h("li" + (i === step ? ".on" : i < step ? ".done" : ""),
-      h("button", { type: "button", title: t, "aria-label": `Step ${i + 1}: ${t}`, "aria-current": i === step ? "step" : null, onclick: () => { step = i; draw(); } }, i < step ? "✓" : String(i + 1)))));
-    body.replaceChildren(h("h3", title), h("p", says),
-      h("div.arr-grid", ...ways.map(([pic, name, tool, tip]) => h("button.lib-tile", { type: "button", title: tip, onclick: () => { close(); tools[tool](); } }, drawn(pic), h("span", name)))));
-    back.disabled = step === 0;
-    next.textContent = step < STEPS.length - 1 ? `Next: ${STEPS[step + 1][0]}` : "Done";
-  };
-  const close = sheet({ title: "Set up the room", body: h("div.su", nav, body), foot: [back, h("span.grow"), next] });
-  draw();
-}
-
 // ------------------------------------------------------------ settings
 const CEILINGS = [["flat", "Flat ceiling"], ["open", "Open roof (beams)"], ["none", "No roof (outdoors)"]];
 const SKIES = [["night", "Night"], ["city", "City at night"], ["dusk", "Dusk"], ["overcast", "Overcast"], ["day", "Day"]];
 
-/** The venue's settings in one place: name, size, surfaces, which way round. */
-export function openVenueSettings(tools) {
+/** The room's name, size and surfaces. */
+export function openVenueSettings() {
   const v = (state.snap && state.snap.venue) || {};
   const room = v.room || {};
   const sel = (opts, val) => { const s = h("select.select", ...opts.map(([k, l]) => h("option", { value: k }, l))); s.value = val; return s; };
@@ -208,14 +166,10 @@ export function openVenueSettings(tools) {
     title: "Name, floor, walls and sky",
     body: h("div.form-grid",
       f("Name", name),
-      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls, or Draw the room… for its height.") : null,
+      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls.") : null,
       shaped ? null : f("Width (m)", w), shaped ? null : f("Depth (m)", d), f("Height (m)", ht),
       f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Colour of the walls", walls),
-      h("div.fin-field", h("span", "Walls"), wall), h("div.fin-field", h("span", "Floor"), floor),
-      h("div.row-btns", { style: { gridColumn: "1 / -1" } },
-        h("button.btn.small", { onclick: () => { close(); tools.whichWay(); } }, "Which way round…"),
-        h("button.btn.small", { onclick: () => { close(); tools.room(); } }, "Draw the room…"),
-        h("button.btn.small", { onclick: () => { close(); tools.save(); } }, "Save the venue…"))),
+      h("div.fin-field", h("span", "Walls"), wall), h("div.fin-field", h("span", "Floor"), floor)),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
       h("button.btn.primary", { onclick: async () => {
         const p = { name: name.value.trim() || undefined, height: +ht.value || undefined, floor: floor.value, ceiling: ceiling.value, wall: wall.value };

@@ -154,8 +154,6 @@ kbd { padding: 0 5px; border-radius: 3px; background: var(--raised); color: var(
 
 /* ----------------------------------------------------------------- panel */
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
-.panel-head { display: flex; align-items: center; gap: 8px; min-height: calc(40px * var(--ctl)); padding: 0 var(--pad); }
-.panel-head h2 { flex: 1; }
 
 /* ----------------------------------------------------------------- fader */
 /* a slot, a level line in the fader's own colour (--c), a cap */

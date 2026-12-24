@@ -370,8 +370,8 @@ const STEPS = [
   ["25-zones", async (p) => { await closeAll(p); await p.click("#vis-show"); await p.click('.menu button:has-text("Zones")'); await p.waitForTimeout(500); }],
   ["26-arrange-add", arrTab("add"), { click: "#arr-tab", again: arrTab("add") }],
   // (Arrange's own pages open in its panel, beside the room)
-  ["27-room-shape", arrSheet("room", "Draw the room…"), { click: ".modal", again: arrSheet("room", "Draw the room…") }],
-  ["27a-choose-room", arrSheet("room", "Choose a room…"), { click: "#arr-sheet", again: arrSheet("room", "Choose a room…") }],
+  ["27-room-shape", arrSheet("room", "Make the room…"), { click: ".modal", again: arrSheet("room", "Make the room…") }],
+  ["27a-where-dj", arrSheet("room", "Where the DJ is…"), { click: "#arr-sheet", again: arrSheet("room", "Where the DJ is…") }],
   ["28-rigging", arrSheet("add", "Corner, frame"), { click: "#arr-sheet", again: arrSheet("add", "Corner, frame") }],
   ["29-arrange-draw", arrTab("draw"), { click: "#arr-tab", again: arrTab("draw") }],
   ["30-arrange-room", arrTab("room"), { click: "#arr-tab", again: arrTab("room") }],
@@ -454,7 +454,7 @@ const STEPS = [
   }],
 ];
 // the steps on the 3D's toolbar and the venue editor: in the 3D's own window
-const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "27a-choose-room", "28-rigging",
+const IN_3D = new Set(["23-views-menu", "24-crowd-menu", "25-zones", "26-arrange-add", "27-room-shape", "27a-where-dj", "28-rigging",
   "29-arrange-draw", "30-arrange-room", "31-arrange-done", "62-stage-full"]);
 
 // The 3D's own window, opened as the operator opens it: the navigation's 3D

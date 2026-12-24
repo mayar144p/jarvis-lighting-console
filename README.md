@@ -196,7 +196,7 @@ hold your AI key.
   Connect → Output: pick the node's address and read the network check (it
   says when this computer isn't on the node's network). **Check the
   show…**, under the show's name, checks the rest.
-- **A playback does nothing:** **Check the show…** lists cues and buttons
+- **A playback does nothing:** the **Checklist** lists cues and buttons
   that point at lights no longer patched.
 - **The copilot says offline:** add an AI in Settings → AI. The offline
   rules still handle common requests.

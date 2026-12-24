@@ -435,11 +435,11 @@ class AttrMixin:
         if role.startswith("wheel") and any(not x.get("hex") for x in slots):
             # a slot named "Red" with no colour in the file: the colour of
             # its name, so the picker can land on it and the 3D shows it
-            from app.showdesign import hex_from_name
+            from app.colournames import hex_from_name
             slots = [dict(x, hex=hex_from_name(x.get("name") or "")) if not x.get("hex") and hex_from_name(x.get("name") or "")
                      else x for x in slots]
         if role.startswith("wheel") and any(self._NUMBERED.match(str(x.get("name") or "")) and x.get("hex") for x in slots):
-            from app.showdesign import colour_name
+            from app.colournames import colour_name
             seen: dict = {}
             out = []
             for x in slots:

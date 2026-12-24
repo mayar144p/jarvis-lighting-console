@@ -2,8 +2,9 @@
 import { state, on, patch, selected } from "./store.js";
 import { deleteSaved, usedItem } from "./whereused.js";
 import { run, select } from "./actions.js";
+import { in3d, tell3d } from "./view3d.js";
 import { count, $, h, menu, promptBox, confirmBox, toast, modal } from "./ui.js";
-import { openAddDialog, openChannels, openProfileEditor, openCsvImport, openMotionCalibration, openLightTest } from "./dialogs.js";
+import { openAddDialog, openChannels, openProfileEditor, openMotionCalibration, openLightTest } from "./dialogs.js";
 import { post, get } from "./api.js";
 import { isDrawn, modelDefs } from "./real3d.js";
 import { openBugReport } from "./bugreport.js";
@@ -207,14 +208,14 @@ function wireGroups() {
   });
   list.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".grp-row");
-    if (row && window.hazeStage) window.hazeStage.frame(rowHeads(row));
+    if (row) tell3d("frame", rowHeads(row));
   });
   // a group under the pointer: its lights pointed out in the 3D view
   let peeking = null;
   const peek = (row) => {
     if (row === peeking) return;
     peeking = row;
-    if (window.hazeStage && window.hazeStage.setPeek) window.hazeStage.setPeek(row ? rowHeads(row) : []);
+    tell3d("peek", row ? rowHeads(row) : []);
   };
   list.addEventListener("pointerover", (e) => peek(e.target.closest(".grp-row")));
   list.addEventListener("pointerleave", () => peek(null));
@@ -507,7 +508,7 @@ export function rowMenu(btn, head) {
   menu(btn, [
     { label: "Test this light…", run: () => openLightTest(hd) },
     { label: "Select all of this type", run: () => run("select_similar", { head }) },
-    { label: "Frame on stage", run: () => window.hazeStage && window.hazeStage.frame([head]) },
+    { label: "Show it in the 3D", run: () => in3d("frame", [head]) },
     "-",
     ...groupItems(heads, (hd.body && hd.body.label) || hd.model || ""),
     { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(sameSelection(head))) },
@@ -559,7 +560,7 @@ export function foldMenu(anchor, heads) {
   menu(anchor, [
     { label: `Select these ${n}`, run: () => select(heads) },
     { label: "Test them…", run: () => openLightTest(first) },
-    { label: "Frame on stage", run: () => window.hazeStage && window.hazeStage.frame(heads) },
+    { label: "Show them in the 3D", run: () => in3d("frame", heads) },
     "-",
     ...groupItems(heads, `${first.body && first.body.label ? first.body.label : first.model} ×${heads.length}`),
     { label: "Make a colour row of buttons…", hint: "one button per colour, one at a time", run: () => import("./quickbuttons.js").then((m) => m.makeColourRow(heads)) },
@@ -715,12 +716,13 @@ export const patchCleanup = () => [
 ];
 
 // the picked lights, and only them: the patch's own tools are on the Lights page
-async function toolsMenu(btn) {
+function toolsMenu(btn) {
   const sel = selected();
-  const { selectItems } = await import("./rigtools.js");
   const hl = (state.snap && state.snap.highlight) || {};
   menu(btn, [
-    ...selectItems(),
+    { label: "Every moving light", run: () => run("select_query", { role: "pan" }, { toast: true }) },
+    { label: "Every light with gobos", run: () => run("select_query", { role: "gobo" }, { toast: true }) },
+    "-",
     { label: hl.on ? "Highlight off" : "Highlight the selection", disabled: !hl.on && !sel.length,
       run: () => run("highlight", { state: !hl.on }, { toast: true }) },
     { label: "Solo the selection", hint: "the rest dark", disabled: !sel.length,
@@ -731,8 +733,6 @@ async function toolsMenu(btn) {
     { label: "Unpark the selection", disabled: !sel.length || !sel.some((n) => parked().includes(n)), run: () => run("unpark", { heads: sel }, { toast: true }) },
     { label: `Unpark all${parked().length ? ` (${parked().length})` : ""}`, disabled: !parked().length, run: () => run("unpark", { all: true }, { toast: true }) },
     { label: "Clear the selection's values", hint: "the rest of the programmer stays", disabled: !sel.length, run: () => run("clear_heads", { heads: sel }, { toast: true }) },
-    "-",
-    { label: "Limits and orientation…", hint: "how far it may go, which way up", disabled: !sel.length, run: () => import("./rigtools.js").then((m) => m.openLimits(sel)) },
     "-",
     { label: "Everything about the patch…", hint: "addresses, DMX, import: the Lights page", run: () => import("./workspaces.js").then((m) => m.usePage("lights")) },
   ]);
@@ -835,8 +835,8 @@ export function initFixtures() {
   });
   $("#fx-rows").addEventListener("dblclick", (e) => {
     const tr = e.target.closest("tr[data-head]");
-    if (!tr || !window.hazeStage) return;
-    window.hazeStage.frame(tr.dataset.fold ? tr.dataset.fold.split(",").map(Number) : [+tr.dataset.head]);
+    if (!tr) return;
+    tell3d("frame", tr.dataset.fold ? tr.dataset.fold.split(",").map(Number) : [+tr.dataset.head]);
   });
   // find a light: the field opens under the heading, Esc closes it
   const findBox = $("#fx-toolbar"), find = $("#fx-filter"), findBtn = $("#fx-find");

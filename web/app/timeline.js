@@ -838,7 +838,6 @@ export function initTimeline() {
       { label: `Tempo: ${+(+doc().bpm || 120).toFixed(1)} BPM…`, run: setTempo },
       { label: "Tap the tempo", hint: "tap here along with the music (three taps or more)", keep: true, run: tapTempo },
       hasExtra("timecode") && { label: "Follow timecode…", hint: "MIDI (MTC) or audio (LTC)", run: () => menu(btn, timecodeItems()) },
-      { label: "Songs…", hint: "a light show per song; follow the DJ's decks", run: () => import("./songs.js").then((m) => m.openSongs()) },
       "-",
       { label: "Remove the music", disabled: !doc().audio, danger: true, run: () => run("timeline_set", { clear_audio: true }) },
     ].filter(Boolean));

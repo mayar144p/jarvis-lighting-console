@@ -31,7 +31,7 @@ effect at once.
       live on 2.x.x.x or 10.x.x.x; the laptop must be on the same range.
 - [ ] Patch your lights at the addresses set on the fixtures (Lights →
       **+ Add lights**, pick the model **and the mode the light is set to**, type the
-      start address).  Lights **⋯ → DMX map…**: no red clashes.
+      start address).  **Lights → DMX map…** (at the universes): no red clashes.
 - [ ] Press **Go live…** and confirm.  It turns red, top right: **Live**.
 
 **You should see:** nothing changes on the lights yet (no levels set).
@@ -115,5 +115,5 @@ Select the moving heads:
 ## What to send back
 
 - The ticks, and a line for every "no": *light name / mode / what it did*.
-- A screenshot of **Lights ⋯ → DMX map…** and of any odd 3D view.
+- A screenshot of **Lights → DMX map…** and of any odd 3D view.
 - The node's make and model.

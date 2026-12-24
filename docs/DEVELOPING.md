@@ -90,7 +90,7 @@ is the 15-minute check with real lights.
 │   ├── profiles.py        built-in generic profiles
 │   ├── llm.py             OpenAI-compatible client (tool-call structured output)
 │   ├── console_ai.py      copilot: rig context, allowlist, plans, offline compiler
-│   ├── showdesign.py      show-from-a-brief concepts
+│   ├── colournames.py     a colour's name, and the colour a name means
 │   ├── doctor.py          show health checks
 │   └── config.py          .env loading and defaults
 ├── web/

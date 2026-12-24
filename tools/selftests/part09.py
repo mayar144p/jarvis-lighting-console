@@ -3008,7 +3008,8 @@ def test_ai_measures_light() -> None:
             e.shutdown()
             cfg.DATA = saved
     cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
-    check("the copilot measures in the 3D when the AI asks", "r.need_light" in cj and "luxReport(" in cj and "light }" in cj, "")
+    check("the copilot measures in the 3D when the AI asks", "r.need_light" in cj and 'ask3d("lux", spots' in cj and "light }" in cj
+          and "st.luxReport(" in (ROOT / "web" / "app" / "view3d.js").read_text(encoding="utf-8"), "")
 
 
 def test_ai_operator() -> None:
@@ -3220,7 +3221,7 @@ def test_colour_fixes() -> None:
     print("colour: modes, names, wheels, 3D")
     from app import engine as eng, fixlib
     from app.engine_base import default_mode
-    from app.showdesign import colour_name, hex_from_name
+    from app.colournames import colour_name, hex_from_name
 
     def modes(src, key):
         it = fixlib.load(src, key)[0]
@@ -5335,7 +5336,7 @@ def test_workspaces() -> None:
     js = """
 const W = await import(process.argv[1]);
 const f = (s, m) => W.frameFor(s, m);
-console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
+console.log(JSON.stringify({ bottoms: W.BOTTOMS,
   bad: W.clean({ mode: "<b>", sideW: 5000, workW: 10, tab: "<img>", by: { program: { bottom: "x", max: "yes" }, live: { bottom: "groups" } } }),
   none: W.clean(null),
   setup: f({}, "setup"), program: f({}, "program"), live: f({}, "live"),
@@ -5351,7 +5352,8 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS, names: W.BOTTOM_NAMES,
         return
     check("the dock's four tabs: Buttons, Cues, Timeline, Group faders",
           got["bottoms"] == ["buttons", "faders", "timeline", "groups"]
-          and [got["names"][k] for k in got["bottoms"]] == ["Buttons", "Cues", "Timeline", "Group faders"], str(got["names"]))
+          and re.findall(r'data-mode="(\w+)"[^>]*>(?:<[^>]*>)*([A-Z][a-z ]+)', html[html.index('id="pb-mode"'):html.index('id="pb-mode"') + 1500])[:4]
+          == [("buttons", "Buttons"), ("faders", "Cues"), ("timeline", "Timeline"), ("groups", "Group faders")], str(got["bottoms"]))
     bad = got["bad"]
     check("a damaged save: widths kept in range, a known mode and tab, no stray markup",
           bad["mode"] == "program" and bad["sideW"] == 620 and bad["workW"] == 220 and bad["tab"] == ""
@@ -7716,7 +7718,7 @@ def test_look_and_reach() -> None:
     named = set(re.findall(r'["\'`]([a-z][a-z0-9_]+)["\'`]', web))
     # reached another way: their own routes (save / load / scan / CSV / RDM / rekordbox),
     # queries other screens answer, the assistant's building blocks, or Ready?'s Fix (fix_floating)
-    elsewhere = {"cue_info", "fix_floating", "fx_status", "get_limits", "import_scan", "import_show", "load_show", "patch_clear",
+    elsewhere = {"cue_info", "fix_floating", "fx_status", "get_limits", "import_scan", "load_show", "patch_clear",
                  "patch_from_csv", "patch_list", "rdm_compare", "remap_heads", "save_show", "set_venue",
                  "songs_import", "venue_build", "venue_info",
                  # (a room in words: the Room dialog asks /api/console/room, which has the AI read it too)
@@ -8272,7 +8274,7 @@ def test_b3_buttons() -> None:
             nb = next(x for x in e.quick if x["id"] == b["id"])
             check("...Update button saves the change back, same place and name",
                   nb["label"] == "Red" and nb["slot"] == b["slot"] and nb.get("values", {}).get("1") != before
-                  and nb.get("keep") == ["colour"] and e.quick_public_editing() is None, r.get("summary", ""))
+                  and nb.get("keep") == ["colour"] and e.quick_editing is None, r.get("summary", ""))
             # page tiles and sizes
             r1 = e.act("quick_set", page=1, slot=20, button={"kind": "folder", "label": "Movers", "to_page": 3})
             r2 = e.act("quick_set", page=1, slot=21, button={"kind": "label", "label": "DROPS"})
@@ -8465,9 +8467,6 @@ def test_b5_room() -> None:
             dj = next(o for o in e.venue["objects"] if o["kind"] == "dj_booth")
             check("...the booth in the 3D is put there and turned with it, not only a mark on a map",
                   (dj["x"], dj["z"]) == (3, 12) and abs((dj["rot"] + now["front"] + 180) % 360 - 180) < 0.2, str(dj))
-            fwd, right = V.dj_frame(e.venue)
-            check("...the DJ's right is to the right of the way they face", abs(fwd[0] * right[0] + fwd[1] * right[1]) < 1e-6
-                  and fwd[0] * right[1] - fwd[1] * right[0] > 0, f"{fwd} {right}")
             spots = {s["key"]: s for s in e._move_spots()}
             check("the lights know where the middle is (a Middle spot, unless the floor's centre is it)",
                   "middle" in spots or any(abs(s["x"]) < 0.3 and abs(s["z"] - 6) < 0.3 for s in spots.values()), str(list(spots)))
@@ -8488,8 +8487,8 @@ def test_b5_room() -> None:
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
     ar = (ROOT / "web" / "app" / "aimroom.js").read_text(encoding="utf-8")
-    check("the room to point on: from the audience / the DJ / above and turned, set the booth / middle / front, the spot moved as the picture lies",
-          '["dj", "DJ"' in af and '"venue_orient"' in af and 'h("div.aim-spotpad"' in af and "photo.pick(px, py)" in ar
+    check("the room to point on: from the audience / the DJ / above and turned, the spot moved as the picture lies",
+          '["dj", "DJ"' in af and "openWhereDj()" in af and 'h("div.aim-spotpad"' in af and "photo.pick(px, py)" in ar
           and "roomphoto.js" in ar and "export function nudgeRoom" in ar, "")
     check("...it redraws when objects, trusses or lights move", "state.snap.venue.objects" in mv and "state.snap.venue.rigging" in mv
           and "x.yaw" in mv, "")
@@ -8554,8 +8553,8 @@ def test_b6_layouts() -> None:
     dos = set(re.findall(r'do="(\w+)"', Path(_doc.__file__).read_text(encoding="utf-8")
                          + (Path(_doc.__file__).parent / "showreview.py").read_text(encoding="utf-8")))
     check("...the Checklist turns each into a key", dos and all(re.search(rf"^  {d}: \[", sc, re.M) for d in dos), str(dos))
-    check("...in one place: the menu, the box at the top and the check-in all lead there",
-          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("dialogs.js", "cmdbar.js", "checkin.js"))
+    check("...in one place: the page in the navigation, the box at the top and the check-in all lead there",
+          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("cmdbar.js", "checkin.js", "showcheck.js"))
           and "doctor" not in (web / "copilot.js").read_text(encoding="utf-8"), "")
 
 
@@ -10851,8 +10850,8 @@ def test_council_fixes() -> None:
     check("...Spread on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
           'act("spread", {' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
           and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
-          and "...selectItems()," in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") and "export function selectItems()" in rt
-          and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"', '"select_query"', '"select_step"'))
+          and (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8").count('run("select_query", { role:') >= 2
+          and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"'))
           and all(f'"{a}"' in (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
     from app.engine_spread import SHAPES as spread_shapes
     wj = (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
@@ -11199,7 +11198,7 @@ def test_clarity() -> None:
           "In a row across the stage" in lc and '"Arrange ▾"' in lc and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
-          and all(t in cb for t in ("Choose a room…", "Starter looks…", "Rigging report…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
+          and all(t in cb for t in ("Make the room…", "Where the DJ is…", "Starter looks…", "Rigging report…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
     check("...a query of several words finds by every word", "typed.every((w) => vocab.some((v) => v.startsWith(w)))" in cb, "")
     check("Settings keeps the desk's own, Connect has what it talks to; Show backups and Spare desk named apart",
           "export const CONNECT_PAGES" in st and "Venue" not in st.split("export const SETTINGS_PAGES")[1].split("];")[0] and '["backup", "Show backups"' in st and '["standby", "Spare desk"' in st
@@ -11388,9 +11387,9 @@ def test_programmer_overhaul() -> None:
           "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
           and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")
     check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
-    ar = (web / "aimroom.js").read_text(encoding="utf-8")
-    check("while the DJ or the middle is being set, both are drawn on the room, the DJ with an arrow the way they face",
-          "if (hooks.setting()) djMarks(ctx, px, hooks.booth());" in ar and "The DJ, facing the arrow" in ar and "The middle" in ar, "")
+    dp = (web / "djplan.js").read_text(encoding="utf-8")
+    check("while the DJ or the middle is being set, both are drawn on the room's own plan, the DJ with a handle the way they face",
+          all(f'grip("{g}"' in dp for g in ("dj", "turn", "mid")) and "contents({ ...v, objects:" in dp, "")
     wh = (web / "wheels.js").read_text(encoding="utf-8")
     check("a value the selection doesn't have is greyed in its place (the row never shifts)", 'el.classList.add("off")' in wh and ".pv.off {" in css, "")
     ws = (web / "workspaces.js").read_text(encoding="utf-8")
@@ -11473,8 +11472,9 @@ def test_shapes_drawn_palettes_fit() -> None:
     vp = (web / "venuepanel.js").read_text(encoding="utf-8")
     check("the floor's DJ / back / left / right follow where the DJ is, inside the room's own outline",
           "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
-    check("Which way round: the DJ at a side of the plan, or tapped, or worked out", "export function openWhichWay()" in vp
-          and 'line("Which way round…"' in vp and '"venue_orient", { booth: b, front: "centre" }' in vp, "")
+    dp = (web / "djplan.js").read_text(encoding="utf-8")
+    check("Where the DJ is: dragged, turned, at one of nine places, or worked out", "export function openWhereDj()" in dp
+          and 'line("Where the DJ is…"' in vp and 'send("dj_place", { at: key })' in dp and 'send("venue_orient", { clear: "all" })' in dp, "")
     cp = (web / "copilot.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("the Copilot: wider (its edge sizes it), one box, one microphone, no tabs",
@@ -11788,17 +11788,17 @@ def test_learn_from_corrections() -> None:
             d = autoshow.validate(autoshow.fallback_design(a, "halloween"), a)
             d["name"] = "Halloween"
             showkit.build(e, d, None)
-            check("nothing changed yet: nothing to learn", showkit.corrections(e) == [], str(showkit.corrections(e)))
+            check("nothing changed yet: nothing to learn", showkit.changes(e) == [], str(showkit.changes(e)))
             st = next(b for b in e.quick if b["kind"] == "strobe")
             e.act("quick_set", page=st["page"], slot=st["slot"], clear=True)
             c = next(b for b in e.quick if b["kind"] == "fx" and b["label"] == "Circle")
             e.act("quick_set", page=c["page"], slot=c["slot"],
                   button={**{k: v for k, v in c.items() if k not in ("id", "page", "slot")}, "params": {"speed": 0.05}})
-            got = showkit.corrections(e)
+            got = [c["text"] for c in showkit.changes(e)]
             check("a strobe taken off and a movement slowed are seen", any("took off" in x and "Strobe" in x for x in got)
                   and any("speed" in x and "Circle" in x for x in got), str(got))
             e.act("quick_profile_use", name="Default")
-            check("...even with another profile in use", len(showkit.corrections(e)) == len(got), "")
+            check("...even with another profile in use", len(showkit.changes(e)) == len(got), "")
             new = assistant.learn_from_corrections(e)
             check("they're worked out live from the shows (never written down, so undoing an edit unlearns it)",
                   new and assistant.learn_from_corrections(e) == new and not any(n in assistant.notes() for n in new), str(new))
@@ -13399,9 +13399,9 @@ def test_setup_screen() -> None:
     ss = (web / "setupscreen.js").read_text(encoding="utf-8")
     mh = (web / "modehub.js").read_text(encoding="utf-8")
     css = desk_css()
-    check("the patch: every column, + Add lights, Import, Auto-address, Find nodes",
+    check("the patch: every column, + Add lights, Import, Auto-address",
           all(f'"{c}"' in ss for c in ("No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"))
-          and all(k in ss for k in ('"+ Add lights"', '"Import ▾"', '"Auto-address"', '"Find nodes"', '"auto_patch"')), "")
+          and all(k in ss for k in ('"+ Add lights"', '"Import ▾"', '"Auto-address"', '"auto_patch"')), "")
     lp, pt = (web / "lightpics.js").read_text(encoding="utf-8"), (ROOT / "web" / "js" / "stage" / "portrait.js").read_text(encoding="utf-8")
     check("...or as pictures: each kind of light once with its own 3D photographed, its lights a key each with the address",
           "function kindCard(of)" in ss and "kindsOf(list).map(kindCard)" in ss and '"haze.lightsView"' in ss and "h(\"b\", String(y.head_no))" in ss
@@ -13895,8 +13895,8 @@ def test_easier_screens() -> None:
     prog = (web / "app" / "programmer.js").read_text(encoding="utf-8")
     css = (web / "app" / "css" / "program.css").read_text(encoding="utf-8") + (web / "app" / "css" / "shell.css").read_text(encoding="utf-8")
     check("the jobs are Set up / Build / Play (the saved name stays 'live')",
-          'MODE_NAMES = { setup: "Set up", program: "Build", live: "Play" }'
-          in (web / "app" / "wslayouts.js").read_text(encoding="utf-8"), "")
+          'export const MODES = ["setup", "program", "live"];' in (web / "app" / "wslayouts.js").read_text(encoding="utf-8")
+          and all(f">{w}<" in html for w in ("Set up", "Build")) and 'data-page="play"' in html, "")
     check("on Play with the output not live, a bar says the lights don't see it, with Go live",
           'hintBar("blind-play"' in ws and "goLive()" in ws and "outputState()" in ws, "")
     check("the lock is offered as a bar once the output is live - never a dialog over the show",

@@ -211,22 +211,22 @@ function pbMenu(btn, n) {
   const pb = ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n) || {};
   const f = pb.follow || {};
   const b = pb.bind || {};
+  // (the Cues page has its cues, how it plays and Record under the cards)
+  const small = document.body.dataset.page !== "cues";
   menu(btn, [
-    { label: "Record a cue…", hint: "the look in Program", run: () => openCueDialog(n) },
-    { label: "Its cues…", hint: "names, times, order", run: () => openCueList(n) },
-    "-",
+    ...(small ? [{ label: "Record a cue…", hint: "the look in Program", run: () => openCueDialog(n) },
+      { label: "Its cues…", hint: "names, times, order", run: () => openCueList(n) }, "-"] : []),
     { label: shortcutsOn() ? "Keys and MIDI…" : "MIDI…", hint: bindText(b) || (shortcutsOn() ? "a key or a pad for GO, Flash, the fader" : "a pad for GO, Flash, the fader"), run: () => openBind(n) },
     { label: b.swop ? "Flash button: back to Flash" : "Flash button works as Swop", hint: b.swop ? "" : "this one alone while held",
       run: () => run("playback_bind", { playback: n, ...b, swop: !b.swop }, { toast: true }) },
     "-",
-    { label: (f.on ? "✓ " : "") + "Plays by itself", hint: "each cue starts the next one, without GO", run: () => run("follow_set", { playback: n, on: !f.on }, { toast: true }) },
-    { label: (f.loop ? "✓ " : "") + "Loops", hint: "after the last cue, the first again", run: () => run("follow_set", { playback: n, loop: !f.loop }, { toast: true }) },
+    ...(small ? [{ label: (f.on ? "✓ " : "") + "Plays by itself", hint: "each cue starts the next one, without GO", run: () => run("follow_set", { playback: n, on: !f.on }, { toast: true }) },
+      { label: (f.loop ? "✓ " : "") + "Loops", hint: "after the last cue, the first again", run: () => run("follow_set", { playback: n, loop: !f.loop }, { toast: true }) }] : []),
     { label: "Fader fade time…", hint: pb.xfade_s ? `${pb.xfade_s} s` : "straight away", run: async () => {
       const v = await promptBox("Fader fade time", "Seconds the lights take to follow its fader (0 = straight away)", String(pb.xfade_s ?? 0));
       if (v !== null) run("playback_level", { playback: n, level: pb.level ?? 100, xfade: +v || 0 });
     } },
     "-",
-    { label: "Stop", disabled: !pb.active, run: () => run("playback_release", { playback: n }) },
     { label: "Delete this cue list", danger: true, disabled: !(pb.stack || []).length, run: async () => {
       if (!(await confirmBox("Delete this cue list?", `${listName(pb)} and its ${(pb.stack || []).length} cue${(pb.stack || []).length === 1 ? "" : "s"} go. Undo brings them back.`, { ok: "Delete", danger: true }))) return;
       for (let i = (pb.stack || []).length; i >= 1; i--) await run("delete_cue", { playback: n, cue: i }, { silentError: true });
@@ -658,12 +658,6 @@ function wireModes() {
   let saved = "buttons";
   try { saved = localStorage.getItem("haze.bottom") || saved; } catch (e) { /* ignore */ }
   set(modes.some((b) => b.dataset.mode === saved) ? saved : "buttons");
-}
-
-/** Show one of the dock's tabs: buttons, faders (Cues), timeline or groups. */
-export function setBottom(mode) {
-  const b = document.querySelector(`#pb-mode button[data-mode="${mode}"]`);
-  if (b) b.click();
 }
 
 // A playback's key (GO) and, from a controller on this device, its pads

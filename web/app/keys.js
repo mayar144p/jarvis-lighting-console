@@ -9,7 +9,7 @@ import { copilotOpen, closeCopilot } from "./copilot.js";
 import { focusedPlayback } from "./playbacks.js";
 import { openHelp, openCueDialog, saveShow } from "./dialogs.js";
 import { makeGroup } from "./fixtures.js";
-import { stagePanel } from "./view3d.js";
+import { stagePanel, tell3d } from "./view3d.js";
 import { shortcutsOn } from "./shortcuts.js";
 
 // The cue the focused playback is on: the one O, I and D act on.
@@ -109,7 +109,7 @@ export function initKeys() {
     if (low === "g") return makeGroup();
     if (low === "f") {
       const sel = selected();
-      stagePanel().then((m) => { const st = m && m.getStage(); if (st) st.frame(sel.length ? sel : null); });
+      tell3d("frame", sel.length ? sel : null);
       return;
     }
     if (k === "ArrowUp" || k === "ArrowDown") {

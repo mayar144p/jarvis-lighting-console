@@ -10,7 +10,7 @@ import { state, on, outputState } from "./store.js";
 import { run } from "./actions.js";
 import { $, h, toast, menu, confirmBox, promptBox, hintBar, closeHintBar } from "./ui.js";
 import { aiModes, setAiMode } from "./aisettings.js";
-import { stagePanel } from "./view3d.js";
+import { ask3d, sees3d } from "./view3d.js";
 import { currentPage, lastButton } from "./quickbuttons.js";
 import { rigThumb } from "./rigthumb.js";
 import { icon } from "./icons.js";
@@ -55,9 +55,8 @@ function shrink(url, side = 768) {
 
 async function viewShot() {
   try {
-    const m = await stagePanel();
-    const st = m && m.getStage();
-    return st ? await shrink(st.photo(1024)) : null;
+    const url = sees3d() ? await ask3d("photo", 1024) : null;
+    return url ? await shrink(url) : null;
   } catch (e) { return null; }
 }
 
@@ -65,11 +64,7 @@ async function viewShot() {
 // AI sent them (a head still moving would be read on its way)
 async function lightReadings(spots) {
   try {
-    const m = await stagePanel();
-    const st = m && m.getStage();
-    if (!st || !st.luxReport) return null;
-    for (let i = 0; i < 30 && st.lightsSettled && !st.lightsSettled(); i++) await new Promise((ok) => setTimeout(ok, 100));
-    return st.luxReport(Array.isArray(spots) ? spots : null);
+    return sees3d() ? await ask3d("lux", spots, 12000) : null;
   } catch (e) { return null; }
 }
 
@@ -350,7 +345,7 @@ async function send(text) {
     const eyes = assistantOn() && aiSees();
     const shot = !with_ && eyes && seesView() ? await viewShot() : null;
     r = await ask({ message: text, session: id, image: with_ ? with_.image || null : shot, view: !with_ && !!shot, file: with_ ? with_.file : null, preview: true,
-      can_see: eyes && !!(window.hazeStage && !window.hazeStage.failed), screen: screenContext() });
+      can_see: eyes && sees3d(), screen: screenContext() });
     // it asked to see its changes, or to measure the light: the 3D takes them in first
     while (r.ok && (r.need_view || r.need_light)) {
       if (id === chat.id) say(r.need_light ? "Measuring the light" : "Looking at the 3D view");
@@ -479,7 +474,7 @@ async function renderSuggest() {
   if (ai && !lights) jobs.push(["camera", "Set up my rig from a photo", null]);
   if (ai && lights) jobs.push(["spark", shows ? "Another show like this one" : "Build a whole show", shows ? "Christmas, programmed the same way as this show" : "Design me a show: "]);
   if (ai && lights && shows) jobs.push(["update", "Change one part, in three versions", "Give me three versions of the drop: "]);
-  if (ai && lights && !zones) jobs.push(["cube", "Draw the room", "Draw the dance floor, the VIP, the bar and the DJ booth"]);
+  if (ai && lights && !zones) jobs.push(["cube", "Draw the zones", "Draw the dance floor, the VIP, the bar and the DJ booth"]);
   if (ai) jobs.push(["file", "Make a light from its manual", null]);
   if (!ai && lights) jobs.push(["button", "Make 8 colour buttons", "Make 8 colour buttons"]);
   if (ai && lights) jobs.push(["check", "Check the show before doors", "Check the show before doors"]);
@@ -642,12 +637,10 @@ export function initCopilot() {
   $("#ai-more").addEventListener("click", (e) => menu(e.currentTarget, [
     { label: "Let it run the lights…", icon: "itself", hint: "it changes them live with the music; touch the desk to take over", disabled: !assistantOn(),
       run: () => { if (!((state.lite || {}).autopilot || {}).on) run("autopilot", { by: "ai" }, { silentError: true }); import("./autopilot.js").then((m) => m.openAutopilot()); } },
-    { label: "DJ requests…", icon: "phone", hint: "a link for the DJ or the host to ask for things from their phone", disabled: !assistantOn(), run: () => import("./djreq.js").then((m) => m.openRequestsLink()) },
     "-",
     { label: "What it has learned…", icon: "book", hint: "how you like things: tell it, change it or take it away", run: () => import("./ailearning.js").then((m) => m.openLearning()) },
-    { label: seesView() ? "Stop showing it the 3D view" : "Show it the 3D view", icon: "eye", hint: seesView() ? "each message takes a small picture of it along" : "it answers better when it sees what you see", disabled: !assistantOn() || !aiSees(),
+    { label: seesView() ? "Stop showing it the 3D view" : "Show it the 3D view", icon: "eye", hint: !sees3d() ? "while the 3D view is open" : seesView() ? "each message takes a small picture of it along" : "it answers better when it sees what you see", disabled: !assistantOn() || !aiSees(),
       run: () => { try { localStorage.setItem("haze.ai.view", seesView() ? "off" : "on"); } catch (x) { /* a private window */ } } },
-    { label: "AI settings…", icon: "setup", run: () => import("./settings.js").then((m) => m.openSettingsAt("ai")) },
   ]));
   // Online / On this computer / Both
   $("#ai-status").addEventListener("click", (e) => {

@@ -91,7 +91,6 @@
   --plot-bg: #0c0c0d;
   --plot-sel: #4fd0ee;
   /* a white's colour temperature, warm to cold (the Colour tab's White strip) */
-  --kelvin: linear-gradient(90deg, #ff8a1f, #ffd9a8, #fff4e6, #e6f0ff, #b9d0ff);
 
   /* attribute families: a dot, a level line - never a whole control */
   --f-dim: #e3c04a;
@@ -102,16 +101,13 @@
 
   /* label strips: the operator's own names (groups, playbacks, buttons) */
   --s-red: #c9483f;
-  --s-orange: #d6792c;
   --s-amber: #d9a32e;
   --s-yellow: #c9b03a;
-  --s-lime: #84b03d;
   --s-green: #4ea767;
   --s-teal: #3aa29a;
   --s-blue: #4a8dd6;
   --s-violet: #8a70d2;
   --s-magenta: #ae5fc6;
-  --s-pink: #c85d9b;
   --s-grey: #686b70;
 
   /* shape: one corner for controls, a smaller one inside them, one for what floats */
@@ -128,8 +124,6 @@
   --ctl: calc(var(--ctl-base) * var(--ctl-user) * var(--ctl-gig));
 
   /* sizes: three control heights, one spacing unit */
-  --u: 4px;
-  --gap: 8px;
   --pad: 12px;
   --h-s: calc(24px * var(--ctl));
   --h: calc(28px * var(--ctl));
@@ -156,10 +150,10 @@
 :root[data-textsize="large"] { --ts-user: 1.15; --ctl-user: 1.08; }
 :root[data-textsize="xl"] { --ts-user: 1.32; --ctl-user: 1.16; }
 /* Density: more on screen, or more room around it */
-:root[data-density="compact"] { --ctl-user: .9; --gap: 6px; --pad: 10px; }
+:root[data-density="compact"] { --ctl-user: .9; --pad: 10px; }
 :root[data-density="compact"][data-textsize="large"] { --ctl-user: .98; }
 :root[data-density="compact"][data-textsize="xl"] { --ctl-user: 1.06; }
-:root[data-density="roomy"] { --ctl-user: 1.14; --gap: 10px; --pad: 14px; }
+:root[data-density="roomy"] { --ctl-user: 1.14; --pad: 14px; }
 :root[data-density="roomy"][data-textsize="large"] { --ctl-user: 1.22; }
 :root[data-density="roomy"][data-textsize="xl"] { --ctl-user: 1.3; }
 /* Gig mode: every control big enough for a finger in the dark */
@@ -168,9 +162,9 @@
    step up a little so they read from the same distance.
    A 1440p-class monitor at 100 % (2560 x 1440): */
 @media (min-width: 2200px) and (min-height: 1250px) {
-  :root { --ts-base: 1.15; --ctl-base: 1.15; --gap: 10px; --pad: 14px; }
+  :root { --ts-base: 1.15; --ctl-base: 1.15; --pad: 14px; }
 }
 /* a 4K-class monitor at 100 % (3840 x 2160): */
 @media (min-width: 3000px) and (min-height: 1700px) {
-  :root { --ts-base: 1.45; --ctl-base: 1.45; --gap: 12px; --pad: 18px; --r: 5px; --r-float: 10px; }
+  :root { --ts-base: 1.45; --ctl-base: 1.45; --pad: 18px; --r: 5px; --r-float: 10px; }
 }

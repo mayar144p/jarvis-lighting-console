@@ -29,7 +29,7 @@ button { cursor: pointer; }
 /* modes that take the pointer over (the 3D's picking and walking, What's
    this?) and the guide pointing out a part: they win over whatever the
    part itself says - its own pointer is set by the code it runs */
-.stage canvas:is(.picking, .following) { cursor: crosshair !important; }
+.stage canvas.picking { cursor: crosshair !important; }
 .stage canvas.walking { cursor: grab !important; }
 body.whats-this, body.whats-this * { cursor: help !important; }
 .gc-pulse { outline: 2px solid var(--lit) !important; }

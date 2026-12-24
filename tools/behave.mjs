@@ -392,9 +392,9 @@ check("the command bar finds a guide topic ('strobe safety')", /How to: Strobe s
 check("...a lighting word ('gobo')", /What is .gobo.\?/.test(await cmd("gobo")), "");
 check("...and a button on the screen now ('arrange')", /Show me: Arrange/.test(await cmd("arrange")), await p.locator(".cmdbar, .modal").last().innerText().catch(() => ""));
 await p.evaluate(() => import("/app/helpmode.js").then((m) => m.whatsThis())); await sleep(300);
-await p.getByRole("button", { name: "Arrange the room", exact: true }).first().click(); await sleep(1200);
+await p.getByRole("button", { name: "Arrange in the 3D", exact: true }).first().click(); await sleep(1200);
 const wt = await p.locator(".modal .guide-card").innerText().catch(() => "");
-check("What's this? then a click on 'Arrange the room' opens its card (and doesn't arrange)", /Arrange/.test(wt), wt.slice(0, 120));
+check("What's this? then a click on 'Arrange in the 3D' opens its card (and doesn't arrange)", /Arrange/.test(wt), wt.slice(0, 120));
 await closeModals();
 await p.evaluate(() => import("/app/helpmode.js").then((m) => m.explainScreen())); await sleep(1200);
 check("Explain this screen opens the card for the screen you're on", (await p.locator(".modal .guide-card").count()) === 1, "");
@@ -661,6 +661,28 @@ console.log("The DJ in a corner, and the lights that point at the DJ");
   await p3.locator('.dj-at [aria-label="Left wall"]').click(); await sleep(700);
   check("a place tapped on the small plan: the DJ stands there", (await booth()).rot === -90, JSON.stringify(await booth()));
   await act("undo");
+
+  // the desk's window (no 3D in it) and the 3D's own: asked from one, done in the other
+  console.log("The desk and the 3D's own window");
+  {
+    const d = await p3.context().newPage(), bad = []; d.on("pageerror", (e) => bad.push(String(e)));
+    await d.goto(BASE); await d.waitForFunction(() => import("/app/view3d.js").then((m) => m.sees3d()), null, { timeout: 20000 });
+    await p3.evaluate(() => { window.stillHere = 1; });
+    await d.evaluate(() => import("/app/view3d.js").then((m) => m.in3d("truss")));
+    await p3.waitForFunction(() => /truss/i.test((document.querySelector("#arr-sheet") || {}).innerText || ""), null, { timeout: 15000 });
+    check("Add truss on the desk opens it in the 3D window, which isn't loaded again", await p3.evaluate(() => window.stillHere === 1), "");
+    const got = await d.evaluate(() => import("/app/view3d.js").then(async (m) => [String(await m.ask3d("photo", 320)).slice(0, 11), Array.isArray(await m.ask3d("lux", null))]));
+    check("...and the desk gets the 3D's picture and its light readings (the Copilot's eyes)", got[0] === "data:image/" && got[1], JSON.stringify(got));
+    // Where the DJ is: dragged into a corner, and back with its own Undo
+    await d.evaluate(() => import("/app/djplan.js").then((m) => m.openWhereDj())); await d.locator("[data-g=dj] .dw-hit").waitFor();
+    const home = await booth(), h0 = await d.locator("[data-g=dj] .dw-hit").boundingBox(), w = await d.locator(".dw-svg .rb-wall").boundingBox();
+    await d.mouse.move(h0.x + h0.width / 2, h0.y + h0.height / 2); await d.mouse.down(); await d.mouse.move(w.x + w.width / 2, w.y + w.height / 2, { steps: 4 }); await d.mouse.move(w.x + 10, w.y + w.height - 10, { steps: 4 }); await d.mouse.up(); await sleep(700);
+    const put = await booth();
+    check("Where the DJ is: dragged into the front left corner, the DJ looks out of it and says what went along", Math.abs(put.rot + 135) < 1 && /DJ is moved/.test(await d.locator(".dw-said").innerText()), JSON.stringify(put));
+    await d.locator(".dw-said button").click(); await sleep(600);
+    check("...its Undo puts everything back", JSON.stringify(await booth()) === JSON.stringify(home) && bad.length === 0, bad.join(" | "));
+    await d.close();
+  }
 
   // the Position tab's picture: a big room, closer, a press while closer
   console.log("Position: the picture of the room in a big room, and closer");

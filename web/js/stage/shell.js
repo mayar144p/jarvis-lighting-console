@@ -109,12 +109,6 @@ export function placeShell(holder, inner, s) {
   });
 }
 
-/** The model's box in metres as placed now (for fitting the room to it). */
-export function shellBox(holder) {
-  holder.updateMatrixWorld(true);
-  return new THREE.Box3().setFromObject(holder);
-}
-
 /** A guess at an OBJ / STL file's units from its size (a room is a few
  *  metres to a hundred or two; glTF is metres and COLLADA says its own). */
 export function guessScale(box, type) {

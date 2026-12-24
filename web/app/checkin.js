@@ -64,7 +64,7 @@ export async function openCheckin() {
     ...part("Other lights here", loose.map((x) => foundRow("new", null, x.name, `${addr(x)}${x.footprint ? ` · ${x.footprint} channels` : ""}`,
       h("button.btn.small", { onclick: () => run("add_heads", { query: x.name, universe: x.universe, address: x.address }, { toast: true }) }, "Add it")))),
     h("div.row-btns",
-      h("button.btn", { onclick: () => { close(); import("./showcheck.js").then((m) => m.openShowCheck()); } }, "Check the show…"),
+      h("button.btn", { onclick: () => { close(); import("./showcheck.js").then((m) => m.openShowCheck()); } }, "Open the checklist"),
       h("span.muted.small", "A light swapped in keeps the number, groups, cues and songs. Undo takes each back.")));
   if (!pairs.length && !differ.length && !alone.length && !loose.length) toast("Every light here is as the show expects", "ok");
 }

@@ -17,7 +17,7 @@ import json
 import re
 from typing import Callable
 
-from . import aichats, aitools, aiwindows, autoshow, console_ai, howto, llm, roomsense, showdesign, showkit, websearch
+from . import aichats, aitools, aiwindows, autoshow, console_ai, howto, llm, roomsense, colournames, showkit, websearch
 from . import venue as venue_mod
 from .aiprompt import ALLOWED, CONFIRMABLE, _area
 from .engine_base import _READ_ONLY
@@ -114,7 +114,7 @@ def check_lights(eng, heads=None) -> dict:
             item = {"head": n, "name": f"{h.get('manufacturer') or ''} {h.get('model') or ''}".strip(),
                     "level": round(float(r.get("a") or 0) * 100), "colour": None}
             if r.get("on"):
-                item["colour"] = showdesign._name_of(r.get("hex") or "#ffffff")
+                item["colour"] = colournames._name_of(r.get("hex") or "#ffffff")
             if "pan" in h["map"] and "tilt" in h["map"] and isinstance(r.get("pan"), (int, float)):
                 land = _landing(eng, h, float(r["pan"]), float(r.get("tilt") or 0.5))
                 if land is None or land[2] > 0.06:

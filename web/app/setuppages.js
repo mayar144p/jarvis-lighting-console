@@ -158,7 +158,7 @@ export function openConnection(key) {
 function connections(groups) {
   const s = snap();
   const out = groups.flatMap((g) => g.steps).find((st) => st.title === "Output");
-  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {}, sg = s.songs || {};
+  const o = s.output || {}, hue = s.hue || {}, sb = s.standby || {}, osc = s.osc || {}, t = s.tempo || {};
   const pads = connectedControllers();
   const failing = s.live && o.errors && o.recent_error !== false;
   return [
@@ -167,9 +167,7 @@ function connections(groups) {
         about: "How the desk reaches the lights: the network and its nodes, or a USB box." }]],
     ["Music", [
       { k: "decks", lamp: ["prodj", "link", "midi", "sound"].includes(t.source) ? "go" : "", title: "Tempo and DJ decks", status: tempoLine(s) + (t.prodj && !t.decks ? ", listening for CDJs, none heard yet" : t.decks ? `, ${t.decks} deck${t.decks === 1 ? "" : "s"}` : ""),
-        about: "Effects and buttons locked to the beat follow this tempo." },
-      { k: "songs", lamp: sg.follow ? "go" : "", title: "Songs", status: (sg.songs || []).length ? `${sg.songs.length} song${sg.songs.length === 1 ? "" : "s"} with a light show${sg.follow ? ", started by the decks" : ""}` : "none yet",
-        about: "A light show for each song. The DJ's decks start it when the track plays, or you do." }]],
+        about: "Effects and buttons locked to the beat follow this tempo." }]],
     ["Hands on it", [
       { k: "midi", lamp: pads.length ? "go" : "", title: "MIDI controllers", status: pads.length ? pads.map((c) => c.layout || c.name).join(", ") : "none plugged in",
         about: "" },

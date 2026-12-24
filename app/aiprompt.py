@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from . import aitools, aiwindows, console_ai, howto, roomsense, showdesign, showkit, websearch
+from . import aitools, aiwindows, console_ai, howto, roomsense, colournames, showkit, websearch
 from .engine import ACTIONS as ENGINE_ACTIONS
 from .engine import Engine
 
@@ -530,7 +530,7 @@ def system(eng, message: str = "", job: str = "", picture: bool = False, short: 
         about = kinds | ({"picture"} if picture else set()) | ({"howto"} if howto.is_howto(message) else set()) \
             | ({"ready"} if re.search(r"\b(ready|check|doors)\b", message, re.I) else set())
         rules = _short_rules(SYSTEM, about)
-    text = rules.format(actions=ref, colours=", ".join(n for n, _h in showdesign.COLOR_NAMES[:24]),
+    text = rules.format(actions=ref, colours=", ".join(n for n, _h in colournames.COLOR_NAMES[:24]),
                          effects=", ".join(sorted(console_ai.fxlib.FX)),
                          design="" if short and "build" not in kinds else roomsense.DESIGN_KNOWLEDGE)
     text += "\n" + roomsense.describe(roomsense.plan(eng))

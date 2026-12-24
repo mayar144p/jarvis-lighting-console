@@ -135,7 +135,7 @@ leaves by the default route only.
   **allowlist** of actions and parameters. It denies arming, show files,
   imports and deleting heads. Plans are previewed, then applied with
   `act_batch`. A deterministic keyword compiler covers the offline case.
-* `showdesign.py` turns a brief into concepts staged on the patched rig.
+* `colournames.py` has a colour's name, and the colour a name means.
 * `autoshow.py` builds a whole show in three layers. `analyse` makes groups by
   type and location, capabilities, aim targets and song facts. The **design**
   (sections × group looks, hits, master) comes from the model or an offline
@@ -155,12 +155,10 @@ leaves by the default route only.
 | `/api/fixtures` | GET | public: library search, with the physical type of each |
 | `/api/console` | POST | `{action, params}` → `Engine.act` |
 | `/api/console/stream` | GET | live server-sent events (below) |
-| `/api/console/ai` | POST | copilot: plan, or apply previewed `steps` |
-| `/api/console/generate` | POST | show concepts from a brief |
 | `/api/console/peek` | POST | what a cue, look, button, palette or effect would look like (`{cue, playback}`, `{look}`, `{button}`, `{palette, kind}`, `{fx, params}`, `{steps}` `{spot}` or `{formation}` for the selected lights, `{at}` seconds into the timeline, or `{ask}` for a Copilot plan); changes nothing |
 | `/api/console/song_colours` | POST | the light of the whole timeline as colours, a column per moment and a row per height the lights hang at (`{v, have}`: only the parts not worked out yet); changes nothing |
 | `/api/console/look_pics` | POST | the small pictures: `{want: {key: what}, have: {key: v}}` → those that changed |
-| `/api/console/scan`, `/patch`, `/save`, `/load`, `/import_show`, `/midi`, `/look` | POST | rig and show operations |
+| `/api/console/scan`, `/patch`, `/save`, `/load`, `/midi`, `/look` | POST | rig and show operations |
 | `/api/gdtf/*` | GET/POST | GDTF Share login, search, download, geometry and models |
 | `/api/console/underlay`, `/api/console/audio` | POST/GET | floor-plan images and timeline audio, stored by content hash |
 | `/api/console/network` | GET | adapters, output target, reachability check |
@@ -245,12 +243,20 @@ Vanilla ES modules loaded by an import map. No bundler; three.js is vendored.
 * The room: `roomdialog.js` chooses or makes one, `finishes.js` is the wall
   and floor pictures, `app/roomsets.py` the furniture placed in sets.
   Where the DJ stands is `app/djplace.py` (`web/js/djway.js` on screen), and
-  what follows a moved booth, bar or couch (zones, saved aims) is
-  `app/engine_follow.py`. The
+  what follows a moved booth, bar or couch (zones, and the aims saved in
+  positions, looks, cues, step effects and quick buttons) is
+  `app/engine_follow.py`. `djplan.js` is the window it is set in. The
   pictures in `web/img/rooms` are photographs of the real 3D, taken by
   `tools/roompics.mjs`: run it again after changing a room, a finish or a set.
   The numbers behind a beam (travel, motors, strobe) are in
   `js/stage/lightmath.js`, shared with the 3D.
+* The 3D is a window of its own, and only that one draws it. The other
+  windows ask it through `view3d.js`: `in3d(what)` does something in it
+  (Arrange, Add truss, show a light), opening it when it is closed (the ask
+  waits in localStorage, `haze.3d.ask`); `ask3d` gets an answer (its picture,
+  light readings, for the Copilot) and `tell3d` just tells it, both over the
+  BroadcastChannel `haze.3d`. Don't call the stage from anything the desk's
+  own window can open: it isn't there.
 * Round the 3D: `stagepanel.js` is its toolbar and menus, `lightcard.js` the
   card of the light picked. `arrangepanel.js` is the panel Arrange opens
   beside the room; `venuepanel.js` fills it (Add, Draw, Room and the picked

@@ -39,7 +39,6 @@ from tools.selftests.part01 import (  # noqa: E402
     test_gdtf,
     test_gdtf_spec,
     test_sacn,
-    test_showdesign,
 )
 from tools.selftests.part02 import (  # noqa: E402
     test_aim,
@@ -469,7 +468,6 @@ def _standalone_suites():
     ("colour on the wire", test_colour_picker),
     ("single app", test_console_only),
     ("web app", test_web_app),
-    ("show design", test_showdesign),
     ("api auth", test_api_auth),
     ("gdtf geometry", test_gdtf_geometry),
     ("fx library", test_fx_library),

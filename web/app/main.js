@@ -1,10 +1,10 @@
 // Haze: boot the desk.
 import { get, openStream } from "./api.js";
 import { state, emit, setSnapshot, applySnapDiff, setLite, setLooks } from "./store.js";
-import { $, toast } from "./ui.js";
+import { toast } from "./ui.js";
 import { initTopbar } from "./topbar.js";
 import { initFixtures } from "./fixtures.js";
-import { HAS_3D, showNo3d, stagePanel } from "./view3d.js";
+import { HAS_3D, showNo3d, stagePanel, wire3d } from "./view3d.js";
 import { initProgrammer } from "./programmer.js";
 import { initRigView } from "./rigview.js";
 import { initPeek } from "./peek.js";
@@ -92,6 +92,7 @@ async function boot() {
       showNo3d();
     }
   }
+  wire3d();
   if (WINDOW !== "stage") initRigView();
   initPeek();
   initProgrammer();

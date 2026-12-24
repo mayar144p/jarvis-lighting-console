@@ -193,7 +193,7 @@ class PixelsMixin:
         stage-out, up, centre-out, around ...), still (speed 0) or
         scrolling (rounds a second, or locked to `beats`)."""
         raw = colours if isinstance(colours, (list, tuple)) else str(colours or "").replace(" and ", ",").split(",")
-        names = dict(__import__("app.showdesign", fromlist=["COLOR_NAMES"]).COLOR_NAMES)
+        names = dict(__import__("app.colournames", fromlist=["COLOR_NAMES"]).COLOR_NAMES)
         hexes = []
         for c in raw:
             c = str(c).strip().lower()

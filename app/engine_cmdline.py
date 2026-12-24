@@ -474,7 +474,7 @@ class CommandMixin:
 
         # ---- a colour by name: `1-4 red`, `all deep blue`, `3 #ff8800` -
         colour_text = " ".join(tokens[i:])
-        from app import showdesign as _sd
+        from app import colournames as _sd
         hexcode = _sd._to_hex(colour_text) if not _is_num(colour_text) else None
         if hexcode and (len(tokens) == i + 1 or _attr_role(tok) is None):
             plan.append(("set_colour", {"hex": hexcode}))

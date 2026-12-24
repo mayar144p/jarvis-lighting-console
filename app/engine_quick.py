@@ -1129,6 +1129,18 @@ class QuickMixin:
             run["until"] = time.monotonic() + float(btn["seconds"])
         run.setdefault("owners", set()).add(owner)
 
+    def _quick_recentre(self) -> None:
+        """The movement of every button that is on goes round where the button
+        aims now (its aim followed the DJ, or an Undo took that back)."""
+        by_id = {b["id"]: b for b in self.quick}
+        for key, run in self.quick_active.items():
+            btn, ids = by_id.get(key), run.get("fx_ids") or []
+            centre = self._quick_centre(btn, run["heads"]) if btn and ids else {}
+            if centre:
+                for row in self.fx:
+                    if row.get("id") in ids:
+                        row["centre"] = centre
+
     def _quick_rivals(self, btn: dict) -> list[dict]:
         """The buttons that are on and can't be on together with this one."""
         on = [b for b in self.quick if b["id"] != btn["id"] and b["id"] in self.quick_active
@@ -1816,9 +1828,6 @@ class QuickMixin:
 
     # -- a button opened in the programmer, changed, and saved back -----------
     EDITABLE = frozenset({"custom", "colour", "flash", "fx", "move"})
-
-    def quick_public_editing(self):
-        return self.__dict__.get("quick_editing")
 
     def _a_quick_edit(self, id=None, **_):
         """Open a button in the programmer: its lights selected, its values

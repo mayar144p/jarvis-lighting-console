@@ -94,8 +94,6 @@ function outputMenu(anchor) {
       toast("Blind - nothing leaves this computer");
     } } : null,
     "-",
-    { label: "Blackout", run: () => run("blackout", { state: 1 }) },
-    "-",
     { label: "The night's recap…", hint: "how long, cues, buttons, what didn't work", run: () => import("./recap.js").then((m) => m.openRecap()) },
   ]);
 }
@@ -109,7 +107,7 @@ function renderOutput() {
   const [label, sub] = LABELS[st];
   $("#out-label").textContent = label;
   $("#out-sub").textContent = st === "live" ? `to ${(s.output && s.output.host) || "the lights"}` : sub;
-  $("#out-state").title = st === "live" ? "Live: the lights follow the desk. Click for Stop, Blind and Blackout"
+  $("#out-state").title = st === "live" ? "Live: the lights follow the desk. Click to stop, or go back to blind"
     : st === "blind" ? "Blind: nothing leaves this computer - safe to program. Click to go live" : "Ready: the output is stopped. Click to go live or back to blind";
   // the 3D's own window (and full screen) has no output column: the same there
   const vis = $("#vis-out");

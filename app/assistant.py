@@ -37,7 +37,7 @@ import re
 import threading
 import time
 
-from . import aichats, aiexamples, aipreview, aiwindows, console_ai, howto, llm, roomsense, showdesign, websearch  # noqa: F401
+from . import aichats, aiexamples, aipreview, aiwindows, console_ai, howto, llm, roomsense, colournames, websearch  # noqa: F401
 from .aiprompt import (ALLOWED, CONFIRMABLE, EXTRA, LIGHT_TOOL, MAX_READS, MAX_VIEWS, SEE_TOOL, SYSTEM, TOOLS,  # noqa: F401
                        route, screen_text, system, tools_for)
 from .aiskills import (REQUEST_TOOLS, _do, _heads_list, _request_refuses, _texts, add_fixture, build_show,  # noqa: F401

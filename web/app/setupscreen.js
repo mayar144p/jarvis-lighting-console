@@ -32,11 +32,10 @@ export function paintSetupScreen(box) {
           h("button.btn.primary", { type: "button", onclick: lazy("./dialogs.js", "openAddDialog") }, "+ Add lights"),
           h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => importMenu(e.currentTarget) }, "Import ▾"),
           h("button.btn", { type: "button", title: "Every light from 1.001 on, no gaps or overlaps (Undo takes it back)", onclick: autoAddress }, "Auto-address"),
-          h("button.btn", { type: "button", title: "The DMX nodes on the network", onclick: lazy("./fixtures.js", "scanRig") }, "Find nodes"),
           h("span.grow"),
           h("div.seg.su-view", { role: "group", "aria-label": "How the lights are shown" }, ...VIEWS.map(([k, label, tip]) =>
             h("button", { type: "button", title: tip, dataset: { view: k }, onclick: () => setView(k) }, label))),
-          h("button.btn.ghost.icon", { type: "button", "aria-label": "More for the patch", title: "DMX map, ask the lights (RDM), venue check-in, export the patch", onclick: (e) => patchMenu(e.currentTarget) }, "⋯")),
+          h("button.btn.ghost.icon", { type: "button", "aria-label": "More for the patch", title: "Ask the lights (RDM), venue check-in, the library, export", onclick: (e) => patchMenu(e.currentTarget) }, "⋯")),
         h("div.su-kindlist#su-kindlist", { "aria-label": "The lights, kind by kind" }),
         h("div.su-table-wrap", h("table.su-table",
           h("thead", h("tr", ...["No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"].map((t, i) =>
@@ -75,19 +74,18 @@ function importMenu(anchor) {
   menu(anchor, [
     { label: "A plot (MVR)…", hint: "from Capture, Vectorworks, grandMA…", run: lazy("./dialogs.js", "importMvr") },
     { label: "A patch (CSV)…", hint: "number, model, mode, address", run: lazy("./dialogs.js", "openCsvImport") },
-    { label: "A QLC+ show…", hint: "its lights, scenes and chasers", run: lazy("./dialogs.js", "importQlc") },
   ]);
 }
 
 function patchMenu(anchor) {
   menu(anchor, [
-    { label: "DMX map…", hint: "who uses which channels", run: lazy("./fixtures.js", "openDmxMap") },
     { label: "Ask the lights (RDM)…", hint: "model, mode and address from each light", run: lazy("./fixtures.js", "openRdm") },
     { label: "Venue check-in…", hint: "the lights found here against the show", run: lazy("./checkin.js", "openCheckin") },
     { label: "Match colours across brands…", hint: "LEDs differ: make one model's red the others' red", run: lazy("./colourmatch.js", "openColourMatch") },
     "-",
     { label: "Fixture library…", hint: "every light type there is, and your own files", run: lazy("./settings.js", "openSettingsAt", "library") },
-    { label: "Export the patch (CSV)", run: lazy("./fixtures.js", "exportCsv") },
+    { label: "Export the patch (CSV)", hint: "for a spreadsheet", run: lazy("./fixtures.js", "exportCsv") },
+    { label: "Export the plot (MVR)", hint: "the lights and the rigging, for other programs", run: lazy("./dialogs.js", "exportMvr") },
     "-",
     ...patchCleanup(),
   ]);

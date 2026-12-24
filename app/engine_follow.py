@@ -3,7 +3,8 @@
 A light pointed at the DJ, at the bar or at a VIP table is pointed at a PLACE,
 but what is saved is its pan and tilt.  When the thing is moved in the room,
 every saved position whose beam ends on it is worked out anew for where it
-stands now: in the programmer, the saved positions and looks, and the cues.
+stands now: in the programmer, the saved positions and looks, the cues, the
+steps of step effects and the quick buttons (every set of them).
 """
 from __future__ import annotations
 
@@ -58,7 +59,8 @@ class FollowMixin:
     # ------------------------------------------------------------------
     def _aim_follow(self, moves: list[dict]) -> dict:
         """Every saved position that was on a moved thing, on it again:
-        {lights, places} (places: saved positions, looks and cues changed)."""
+        {lights, places} (places: saved positions, looks, cues, step effects
+        and buttons changed)."""
         if not moves:
             return {"lights": [], "places": 0}
         movers = {h["head_no"]: h for h in self.patch if "pan" in h["map"] and "tilt" in h["map"]}
@@ -97,6 +99,38 @@ class FollowMixin:
                 if got:
                     cue["values"] = got
                     places += 1
+        steps = []
+        for fx in self._steps():                              # (a step that is a saved position follows by itself)
+            new = [new_rows(st.get("values") or {}) for st in fx["steps"]]
+            if any(new):
+                fx = {**fx, "steps": [{**st, "values": got} if got else st for st, got in zip(fx["steps"], new)]}
+                places += 1
+            steps.append(fx)
+        self.step_fx = steps
+
+        def button(b: dict) -> dict:
+            rows = dict(b.get("values") or {}) if b.get("kind") != "laser" else {}
+            same = {r: v for r, v in (b.get("attrs") or {}).items() if r in ("pan", "tilt")}
+            if same:                                          # one aim for all its lights: each gets its own now
+                for n in self._quick_heads(b):
+                    if n in movers:
+                        rows[str(n)] = {**same, **(rows.get(str(n)) or {})}
+            got = new_rows(rows)
+            if not got:
+                return b
+            had = b.get("values") or {}
+            return {**b, "values": {n: r for n, r in got.items() if n in had or r is not rows[n]}}
+
+        def buttons(lst: list[dict]) -> list[dict]:
+            nonlocal places
+            out = [button(b) for b in lst]
+            places += sum(a is not b for a, b in zip(lst, out))
+            return out
+        self.quick = buttons(self.quick)
+        sets = self._profiles()["sets"]
+        for name, s in list(sets.items()):                    # the other sets of buttons
+            sets[name] = {**s, "quick": buttons(s.get("quick") or [])}
+        self._quick_recentre()
         return {"lights": sorted(done), "places": places}
 
     def _follow_row(self, h: dict, row: dict, moves: list[dict], memo: dict) -> dict | None:

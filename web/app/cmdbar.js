@@ -15,7 +15,7 @@ import { icon } from "./icons.js";
 import { openAddDialog, openHelp, openSettings, saveShow, openCueDialog } from "./dialogs.js";
 import { openShowCheck } from "./showcheck.js";
 import { askCopilot } from "./copilot.js";
-import { HAS_3D, stagePanel } from "./view3d.js";
+import { HAS_3D, in3d, stagePanel } from "./view3d.js";
 import { SETTINGS_PAGES, CONNECT_PAGES, openSettingsAt } from "./settings.js";
 import { shortcutsOn } from "./shortcuts.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
@@ -66,12 +66,13 @@ const ACTIONS = [
   { t: "Open a QLC+ show…", w: "import_qlc", k: "import qlc qlcplus qxw scenes chasers move over", run: () => lazy("./dialogs.js", "importQlc") },
   { t: "DMX map…", w: "dmx_map", k: "dmx map addresses clash channels universe", run: () => lazy("./fixtures.js", "openDmxMap") },
   { t: "Address them all", k: "auto address patch readdress clashes", run: () => run("auto_patch", {}, { toast: true }) },
-  { t: "Arrange the room", w: "arrange", k: "arrange room move lights place 3d", run: () => lazy("./venuepanel.js", "setArranging", true) },
+  { t: "Arrange the room", w: "arrange", k: "arrange room move lights place 3d", run: () => in3d("arrange") },
   { t: "Starter looks…", w: "starter_looks", k: "starter looks ready-made ideas looks for my lights", run: () => lazy("./starters.js", "openStarters") },
-  { t: "Choose a room…", w: "room_templates", k: "ready-made room template club warehouse theatre outdoor walls brick make room", run: () => lazy("./roomdialog.js", "openRoomDialog") },
-  { t: "Draw the room…", w: "draw_room", k: "room shape and size make room walls draw floor plan describe", run: () => lazy("./roomdialog.js", "openRoomDialog", "shape") },
+  { t: "Make the room…", w: "room_templates", k: "choose a room ready-made template club warehouse theatre outdoor walls brick size describe in words", run: () => lazy("./roomdialog.js", "openRoomDialog") },
+  { t: "Make the room: draw it…", w: "draw_room", k: "draw the room shape and size walls floor plan", run: () => lazy("./roomdialog.js", "openRoomDialog", "shape") },
+  { t: "Where the DJ is…", w: "where_dj", k: "dj booth move corner wall which way round front of the room faces middle", run: () => lazy("./djplan.js", "openWhereDj") },
   { t: "Empty the room…", danger: true, k: "reset venue clear room redesign start again empty", run: () => lazy("./venuepanel.js", "resetVenue") },
-  { t: "Add truss…", w: "truss", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => lazy("./rigdialog.js", "openRigShapes") },
+  { t: "Add truss…", w: "truss", k: "rigging truss bars pipes hang circle frame goal post tower", run: () => in3d("truss") },
   { t: "Rigging report…", w: "rig_report", k: "rigging report weight load points kg parts list truss", run: () => lazy("./rigdialog.js", "openRigReport") },
   { t: "Find nodes", w: "find_nodes", k: "find nodes scan network art-net sacn search", run: () => lazy("./fixtures.js", "scanRig") },
   { t: "Ask the lights (RDM)…", w: "rdm", k: "rdm ask lights discover address mode", run: () => lazy("./fixtures.js", "openRdm") },
@@ -98,7 +99,7 @@ const ACTIONS = [
 const PLACES = [
   { w: "page_checklist", page: "check" }, { w: "page_lights", page: "lights" }, { w: "page_room", page: "room" }, { w: "page_connect", page: "connect" },
   { w: "page_program", page: "program" }, { w: "page_cues", page: "cues" }, { w: "page_buttons", page: "buttons" }, { w: "page_timeline", page: "timeline" }, { w: "page_play", page: "play" },
-  { w: "output" }, { w: "midi" }, { w: "osc" }, { w: "phone" }, { w: "video" }, { w: "hue" }, { w: "timecode" }, { w: "standby" },
+  { w: "output" }, { w: "decks" }, { w: "midi" }, { w: "requests" }, { w: "osc" }, { w: "phone" }, { w: "video" }, { w: "hue" }, { w: "timecode" }, { w: "standby" },
   { w: "screen" }, { w: "safety" }, { w: "ai" },
 ];
 /** Open a window or a page by its name (the Copilot, "I'll open it for you"). */

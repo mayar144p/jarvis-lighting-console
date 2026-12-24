@@ -18,14 +18,15 @@ WINDOWS: dict[str, str] = {
     "find_nodes": "Find nodes", "rdm": "Ask the lights (RDM)", "test_light": "Test a light", "match_colours": "Match colours across brands",
     "import_plot": "Import a plot (MVR)", "import_patch": "Import a patch (CSV)", "import_qlc": "Open a QLC+ show",
     # the room
-    "arrange": "Arrange the room", "room_templates": "Choose a room", "draw_room": "Draw the room", "zones": "Zones",
+    "arrange": "Arrange the room", "room_templates": "Make the room", "draw_room": "Make the room: draw it", "where_dj": "Where the DJ is",
+    "zones": "Zones",
     "keep_out": "Keep beams off a place", "truss": "Add truss", "rig_report": "Rigging report", "match_room": "Match the real room",
     # the show
     "record_cue": "Record cue", "starter_looks": "Starter looks", "photo_colours": "Colours from a photo", "songs": "Songs",
     "check_show": "Check the show", "check_in": "Venue check-in", "rider": "Tonight's rider", "recap": "The night's recap",
     "practise": "Practise with a recorded set", "autopilot": "Autopilot", "clock": "Run by the clock", "hand_over": "Hand over to a guest",
     # connecting and settings
-    "output": "Output", "midi": "MIDI controllers", "midi_monitor": "MIDI monitor", "osc": "Stream Deck and OSC",
+    "output": "Output", "decks": "Tempo and DJ decks", "requests": "Requests from the DJ", "midi": "MIDI controllers", "midi_monitor": "MIDI monitor", "osc": "Stream Deck and OSC",
     "phone": "Phones and other computers", "video": "Video (NDI)", "hue": "Philips Hue", "timecode": "Timecode", "standby": "Spare desk",
     "screen": "Screen & 3D", "safety": "Safety", "backup": "Show backups", "ai": "AI settings", "help": "Help",
 }

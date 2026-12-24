@@ -493,13 +493,6 @@ def orientation(v: dict) -> dict:
             "set": sorted(o)}
 
 
-def dj_frame(v: dict) -> tuple[tuple[float, float], tuple[float, float]]:
-    """(forward, right) unit vectors on the floor (x, z) as the DJ sees it."""
-    a = math.radians(orientation(v)["front"])
-    fwd = (math.sin(a), math.cos(a))
-    return fwd, (-fwd[1], fwd[0])
-
-
 def clean_underlay(raw) -> dict | None:
     if not isinstance(raw, dict) or not raw.get("id"):
         return None

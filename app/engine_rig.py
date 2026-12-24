@@ -351,7 +351,7 @@ class RigMixin:
         "group_create", "group_edit", "group_delete", "record_cue", "insert_cue",
         "delete_cue", "move_cue", "rename_cue", "edit_cue", "record_palette",
         "include_palette", "record_preset", "include_preset", "delete_preset", "rename_preset",
-        "set_output", "set_dmx_target", "save_show", "load_show", "import_show", "restore_version",
+        "set_output", "set_dmx_target", "save_show", "load_show", "restore_version",
         "show_rename", "show_copy", "show_delete", "backup", "backup_restore", "hue", "hue_pair", "hue_link",
         "song_save", "songs_import", "song_rename", "song_delete", "song_link", "schedule", "import_qlc",
         "venue_save", "venue_open", "venue_delete",
@@ -1105,6 +1105,8 @@ class RigMixin:
         raw = dict(item) if isinstance(item, dict) else {
             k: v for k, v in params.items() if not k.startswith("_")}
         v, made = venue_mod.add_item(self.venue, raw)
+        if made["kind"] == "dj_booth" and v.get("orient"):     # the booth says where the DJ is, not an older press on a map
+            v["orient"] = {k: x for k, x in v["orient"].items() if k == "centre"}
         self._set_venue_doc(v)
         return self._venue_result(f"added {made['kind']} {made['id']}",
                                   item=made, id=made["id"])
@@ -1562,11 +1564,9 @@ class RigMixin:
                     p.update(x=round(nx, 3), z=round(nz, 3), y=round(max(0.0, float(p.get("y") or 0) + rise), 3),
                              rot=round((float(p.get("rot") or 0) + m["to"][2] - m["from"][2] + 540) % 360 - 180, 2))
         v["orient"] = o
-        self._store_followed(v)
-        now = venue_mod.orientation(self.venue)
-        return {**self._venue_result("the DJ booth, the middle and the front set"), "orient": now,
-                "summary": f"DJ booth at x {now['booth'][0]:g} z {now['booth'][2]:g}, middle at x {now['centre'][0]:g} "
-                           f"z {now['centre'][1]:g}, the DJ faces {now['front']:g}°"}
+        said = self._store_followed(v)
+        what = "worked out again" if clear else "the DJ is moved" if booth is not None else "the DJ is turned" if front is not None else "the middle of the floor is set"
+        return self._venue_result(f"{what}{said}", orient=venue_mod.orientation(self.venue))
 
     def _a_venue_info(self, **_):
         return {"venue": venue_mod.describe(self.venue),

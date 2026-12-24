@@ -1,5 +1,5 @@
 // Connect's pages, each a picture of what is connected to what, the choice
-// to make, and how it stands now: the tempo and the DJ's decks, the songs,
+// to make, and how it stands now: the tempo and the DJ's decks,
 // MIDI controllers, a phone or tablet, requests from the DJ, OSC and the
 // Stream Deck, Philips Hue, a spare desk.  (Output is in settings.js, video
 // in ndisettings.js, timecode in timecode.js.)
@@ -99,13 +99,6 @@ export function tempoPane() {
     light(src, "sound", s.tempo, !s.tempo ? "this computer listens for the beat" : s.listening ? "listening" : "on: press Listen in Sound");
     speed.checked = !!t.follow;
   });
-  return el;
-}
-
-// --------------------------------------------------------------- the songs
-export function songsPane(card) {
-  const el = h("div.out-box.cn-songs", card.el);
-  follow(el, () => card.draw());
   return el;
 }
 

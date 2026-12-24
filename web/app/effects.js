@@ -51,7 +51,6 @@ const SETTINGS = {};
 let opened = null;                    // the tile whose settings are open, started or not
 export function fxSettings(kind, fn, stamp = () => 0) { SETTINGS[kind] = { fn, stamp }; }
 export function openFx(key) { opened = key; picked = null; renderRunning(true); }
-export const openedFx = () => opened;
 const settingsOf = (key) => { const s = key && SETTINGS[key.split(":")[0]]; return s ? s.fn(key) : null; };
 const keyOf = (f) => (f.pix === "gradient" ? "paint:gradient" : f.pix === "matrix" ? `paint:${(f.params || {}).effect}` : f.pix ? `media:${(f.params || {}).media}` : f.lib === "roam" ? "roam" : null);
 /** The one of this kind that runs on the selected lights. */

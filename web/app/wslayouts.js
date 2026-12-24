@@ -7,12 +7,10 @@ export const MIN_W = 220, MAX_W = 620;
 // what the tray under the programmer (and Play) can show; "faders" is the
 // cue lists with their faders
 export const BOTTOMS = ["buttons", "faders", "timeline", "groups"];
-export const BOTTOM_NAMES = { buttons: "Buttons", faders: "Cues", timeline: "Timeline", groups: "Group faders" };
 
 // Three jobs, in the order a show is made: get the rig ready, build the
 // show, play it.
 export const MODES = ["setup", "program", "live"];
-export const MODE_NAMES = { setup: "Set up", program: "Build", live: "Play" };   // ("Live" is only the output)
 
 // The pages, each one press away in the navigation on the left:
 //   [id, its name, the job it belongs to, what it is for]

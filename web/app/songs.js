@@ -41,12 +41,13 @@ export function songsCard() {
   const problem = h("p.small.warn");
   const list = h("div.ra-songs");
   const fromUsb = () => import("./rekordbox.js").then((m) => m.openRekordboxImport((l) => { latest = l && l.songs ? l : null; key = ""; if (!el.isConnected) openSongs(); draw(); }));
+  const keepIt = () => keepAsSong().then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } });
   const more = h("button.btn", { type: "button", "aria-haspopup": "menu", onclick: (e) => menu(e.currentTarget, [
-    { label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: () => keepAsSong().then((r) => { if (r && r.songs) { latest = r.songs; key = ""; draw(); } }) },
+    { label: "Keep the timeline as a song…", hint: "its music, parts, cues and effects", run: keepIt },
     { label: "From a rekordbox USB…", hint: "the DJ's tracks, their parts and tempo; no music files", run: fromUsb },
-    songs().songs.length ? "-" : null,
-    songs().songs.length ? { label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows } : null,
-  ].filter(Boolean)) }, "Add songs ▾");
+    "-",
+    { label: "Make shows for songs…", hint: "a show designed for each of them", run: openSongShows },
+  ]) }, "Add songs ▾");
   const el = h("section.ra-card", { id: "ra-songs", "aria-label": "Songs" },
     h("header", h("h3", "Songs"), h("span.grow"), more),
     h("p.ra-what", "A song has a light show of its own, the same every night."),
@@ -81,13 +82,16 @@ export function songsCard() {
     const k = JSON.stringify(s);
     if (k === key) return;
     key = k;
+    more.hidden = !s.songs.length;                // (the empty list has the same keys)
     follow.checked = !!s.follow;
     between.querySelectorAll("button").forEach((b) => { const lit = b.dataset.k === (s.between || "autopilot"); b.classList.toggle("on", lit); b.setAttribute("aria-pressed", String(lit)); });
     problem.hidden = !s.fallback_problem;
     problem.textContent = s.fallback_problem ? `The autopilot can't fill in: ${s.fallback_problem}.` : "";
     list.replaceChildren(...(s.songs.length ? s.songs.map((x) => row(x, s))
       : [h("div.empty-note", icon("music"), h("b", "No songs yet"), h("p", "Bring the DJ's tracks from their rekordbox USB stick: their parts and tempo come along. Or build a show on the timeline and keep it as a song."),
-        h("div.row-btns", h("button.btn", { type: "button", onclick: fromUsb }, "From a rekordbox USB…"), h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("timeline")) }, "Open the timeline")))]));
+        h("div.row-btns", h("button.btn", { type: "button", onclick: fromUsb }, "From a rekordbox USB…"), ((state.snap || {}).timeline || {}).tracks && state.snap.timeline.tracks.some((t) => t.clips.length)
+          ? h("button.btn", { type: "button", onclick: keepIt }, "Keep the timeline as a song…")
+          : h("button.btn", { type: "button", onclick: () => import("./workspaces.js").then((m) => m.usePage("timeline")) }, "Open the timeline")))]));
   }
   return { el, draw };
 }

@@ -132,4 +132,3 @@ export function initHints() {
   // Shift+F1: What's this?
   document.addEventListener("keydown", (e) => { if (shortcutsOn() && e.key === "F1" && e.shiftKey) { e.preventDefault(); whatsThis(); } });
 }
-export const _rules = RULES;          // (tests)

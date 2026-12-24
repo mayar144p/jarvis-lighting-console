@@ -758,8 +758,6 @@ class Handler(BaseHTTPRequestHandler):
                 except gdtfshare.GdtfShareError as exc:
                     return self._json({"error": exc.message, "code": exc.code,
                                        **client.status()}, 200)
-            if route == "/api/gdtf/logout":
-                return self._json(gdtf_share().logout())
             if route == "/api/fixtures/from_manual":
                 # A manual (its chart's words, a PDF, a photo, a link) -> a
                 # DRAFT for the operator to check, with what to look at;
@@ -914,10 +912,9 @@ class Handler(BaseHTTPRequestHandler):
                 gdtf_geom.clear_manifest_cache()
                 return self._json({**done, **client.status()})
             if route in ("/api/console", "/api/console/patch",
-                         "/api/console/import_show",
                          "/api/console/save", "/api/console/load",
-                         "/api/console/scan", "/api/console/ai",
-                         "/api/console/generate", "/api/console/midi",
+                         "/api/console/scan",
+                         "/api/console/midi",
                          "/api/console/underlay", "/api/console/shell", "/api/console/audio",
                          "/api/console/autoshow", "/api/console/rdm", "/api/console/rekordbox",
                          "/api/console/look", "/api/console/room", "/api/console/sound",
@@ -1004,12 +1001,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = eng.act("patch_clear")
             else:
                 raise ValueError(f"unknown patch action {action!r}")
-            return self._console_result(eng, result)
-        if route == "/api/console/import_show":
-            result = eng.act("import_show",
-                             concept=body.get("concept"),
-                             playback=body.get("playback"),
-                             name=str(body.get("name", "")))
             return self._console_result(eng, result)
         if route == "/api/console/save":
             result = eng.act("save_show", name=str(body.get("name", "")))
@@ -1145,34 +1136,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not result["map"].get("ok"):
                     result["ok"] = False
             result["midi"] = midi.status()
-            return self._console_result(eng, result)
-        if route == "/api/console/ai":
-            # Compile only unless the operator explicitly applies: the
-            # plan-first shape keeps "ask before changing anything".
-            if isinstance(body.get("steps"), list):
-                # Apply the previewed steps exactly (re-validated, no second model call).
-                result = {**console_ai._validate(
-                    {"reply": body.get("reply") or "OK.",
-                     "steps": body["steps"]}), "source": "preview"}
-            else:
-                result = console_ai.plan(str(body.get("message", "")),
-                                         offline=bool(body.get("offline")),
-                                         eng=eng, history=body.get("history"))
-            if body.get("apply"):
-                try:
-                    calls = console_ai.resolve(result["steps"], eng)
-                    result["run"] = console_ai.run(calls, eng)
-                except ValueError as exc:      # bad target in a step
-                    result["run"] = {"ok": False, "executed": 0,
-                                     "steps_run": [], "error": str(exc)}
-                if result["run"].get("ok"):
-                    result["reply"] = (
-                        f"{result['reply']} [ran "
-                        f"{result['run']['executed']} step(s)]")
-                else:
-                    result["reply"] = (
-                        f"{result['reply']} [failed: "
-                        f"{result['run'].get('error')}]")
             return self._console_result(eng, result)
         if route == "/api/console/autoshow":
             # Preview a whole-show design for this rig, or build a design
@@ -1492,10 +1455,6 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/console/input":
             # DMX input observability: frames, per-universe age + staleness.
             return self._json(dmxin.snapshot())
-        if route == "/api/console/profiles":
-            # Rich fixture definitions (functions, ranges, defaults, bits).
-            return self._json({"profiles": [profiles.export(p)
-                                            for p in profiles.PROFILES]})
         if route == "/api/console/channels":
             # The DMX truth for the selection (on demand, not on the live feed).
             heads = None
@@ -1549,16 +1508,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "heads must be a list of numbers"},
                                       400)
             return self._json(self._engine().attribute_state(heads))
-        if route == "/api/console/capabilities":
-            # What the selection can do, and which attributes it cannot.
-            heads = None
-            if query.get("heads"):
-                try:
-                    heads = [int(x) for x in query["heads"].split(",") if x.strip()]
-                except ValueError:
-                    return self._json({"error": "heads must be a list of numbers"},
-                                      400)
-            return self._json(self._engine().capabilities(heads))
         if route == "/api/console/stream":
             return self._stream()
         if route == "/api/console/look":

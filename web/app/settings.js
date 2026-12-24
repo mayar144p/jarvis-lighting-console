@@ -16,11 +16,10 @@ import { HAS_3D, set3d, stagePanel } from "./view3d.js";
 import { run } from "./actions.js";
 import { icon } from "./icons.js";
 import { othersPane } from "./remotepanel.js";
-import { huePane, midiPane, oscPane, songsPane, standbyPane, tempoPane, wire } from "./connectpanes.js";
+import { huePane, midiPane, oscPane, standbyPane, tempoPane, wire } from "./connectpanes.js";
 import { requestsPane } from "./djreq.js";
-import { songsCard } from "./songs.js";
 import { ndiPanel } from "./ndisettings.js";
-import { count, h, modal, toast, confirmBox } from "./ui.js";
+import { count, h, modal, toast } from "./ui.js";
 import { shortcutsOn } from "./shortcuts.js";
 
 // ============================================================== settings
@@ -205,8 +204,7 @@ function outputSection(con) {
       h("div.ow-set", h("label.field", h("span", "Address"), ip), h("label.field", h("span", "Protocol"), proto), kindField, usbField, useBtn), usbHint),
     h("section.ow-found", nodes, adapters, h("div.row-btns", findBtn, h("button.btn", { onclick: refresh }, "Check again"))),
     h("section", h("h3", "Try it"), h("div.ow-tools",
-      tool("node", virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…", "see everything that is sent, with no lights plugged in", () => openNodeMonitor()),
-      tool("bulb", "Ask the lights (RDM)…", "what each one is, where it is addressed", () => import("./fixtures.js").then((m) => m.openRdm())))),
+      tool("node", virtualNodeOn() ? "Virtual node (on)…" : "Virtual node…", "see everything that is sent, with no lights plugged in", () => openNodeMonitor()))),
     h("details.out-more", h("summary.small", "More universes: a node per universe, sACN priority"),
       routesBox, h("div.form-grid", priField)),
     h("p.muted.small", "Kept with the show, so each venue has its own. A change counts straight away."));
@@ -226,9 +224,11 @@ export const SETTINGS_PAGES = [
 ];
 export const CONNECT_PAGES = [
   ["output", "Output", "output dmx node art-net sacn usb universe ip network send"],
+  ["decks", "Tempo and DJ decks", "tempo bpm tap beat cdj xdj pro dj link ableton decks"],
   ["midi", "MIDI controllers", "midi controller monitor learn launchpad apc pads faders"],
   ["osc", "Stream Deck and OSC", "osc stream deck touchosc companion qlab resolume"],
   ["phone", "Phones and other computers", "phone tablet remote qr code other computer laptop network pairing"],
+  ["requests", "Requests from the DJ", "dj host requests phone link ask"],
   ["video", "Video (NDI)", "ndi video network led screen wall media server resolume obs vmix send out stream camera"],
   ["hue", "Philips Hue", "hue lamps smart bridge"],
   ["timecode", "Timecode", "timecode mtc ltc smpte follow timeline clock"],
@@ -244,7 +244,6 @@ export async function settingsPane(key) {
     output: () => [outputSection(status.console || {})],
     midi: () => midiPane(status.midi || {}),
     decks: () => [tempoPane()],
-    songs: () => [songsPane(songsCard())],
     osc: () => [oscPane()],
     phone: () => [othersPane()],
     requests: requestsPane,

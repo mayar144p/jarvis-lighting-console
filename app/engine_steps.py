@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import time
 
-from app import showdesign
+from app import colournames
 from app import stepfx as stepfx_mod
 from app import timeline as tl_mod
 from app import venue as venue_mod
@@ -82,7 +82,7 @@ class StepsMixin:
         the show.  `beats`: beats a step (on the beat = 1).  `rig`: the
         lights on that truss.  `section` ("drop"): a clip over that part of
         the timeline instead of running now."""
-        names = dict(showdesign.COLOR_NAMES)
+        names = dict(colournames.COLOR_NAMES)
         raw = colours if isinstance(colours, (list, tuple)) else str(colours or "").replace(" and ", ",").split(",")
         hexes, labels = [], []
         for c in raw:
@@ -93,7 +93,7 @@ class StepsMixin:
             if hx is None:
                 raise ValueError(f"which colour is {c!r}?")
             hexes.append(hx)
-            labels.append(c if not c.startswith("#") else showdesign._name_of(c).lower())
+            labels.append(c if not c.startswith("#") else colournames._name_of(c).lower())
         if not 2 <= len(hexes) <= 8:
             raise ValueError("a chase needs 2 to 8 colours")
         if rig:

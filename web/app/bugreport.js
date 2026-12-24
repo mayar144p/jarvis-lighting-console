@@ -6,6 +6,7 @@
 import { request, token, recentErrors } from "./api.js";
 import { head as headOf } from "./store.js";
 import { h, modal, toast } from "./ui.js";
+import { ask3d, sees3d } from "./view3d.js";
 
 // the page's own recent errors, for the report
 const pageErrors = [];
@@ -74,7 +75,7 @@ export function openBugReport(head = null) {
     saveBtn.disabled = sendBtn.disabled = true;
     sending.textContent = viaRelay ? "Sending the report…" : "Saving the report…";
     let picture = "";
-    try { picture = window.hazeStage ? window.hazeStage.photo(1600) : ""; } catch { /* no 3D in this window */ }
+    try { picture = (sees3d() && (await ask3d("photo", 1600))) || ""; } catch { /* no picture, then */ }
     const d = await ask(payload({ picture, send: viaRelay }));
     busy = false;
     saveBtn.disabled = sendBtn.disabled = false;

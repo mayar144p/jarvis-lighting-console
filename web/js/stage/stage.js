@@ -1476,7 +1476,7 @@ export class Stage {
     };
     dom.addEventListener("pointerdown", (ev) => {
       if (ev.button !== 0 || !this.wire || !this.opts.onMoveLights || this.plotLocked) return;
-      if (this.editing || this.pickOnce || this._follow || this.walking) return;
+      if (this.editing || this.pickOnce || this.walking) return;
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
       const inst = this._hit(ev);
       if (!inst) return;
@@ -1745,7 +1745,7 @@ export class Stage {
 
   /** The lights that get a ring to aim them by: the selected moving ones. */
   _aimable() {
-    if (!this.opts.onAim || this.options.aimRings === false || this.editing || this.walking || this.filming || this.recording || this._follow || this.pickOnce) return [];
+    if (!this.opts.onAim || this.options.aimRings === false || this.editing || this.walking || this.filming || this.recording || this.pickOnce) return [];
     const out = [];
     for (const n of this.selected) {
       const inst = this.fixtures.get(n);
@@ -2272,7 +2272,7 @@ export class Stage {
     let box = null;
     // (Select box: a plain drag draws the box)
     dom.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== 0 || this.editing || this.pickOnce || !this.opts.onBox || this.walking || this._follow) return;
+      if (ev.button !== 0 || this.editing || this.pickOnce || !this.opts.onBox || this.walking) return;
       if (this._plotDragging) return;                        // a light is being moved (_plotDrag)
       if (!ev.shiftKey && !this.boxSelect) return;
       const wrap = dom.parentElement;
@@ -2375,69 +2375,6 @@ export class Stage {
     if (!u) return;
     const v = this.built.venue.underlay || {};
     u.visible = this.editing && v.show !== false;
-    this.dirty = true;
-  }
-
-  /** Follow mode: press and drag in the view and `cb(point)` gets every
-   *  surface point the pointer crosses (the lights follow it); a ring marks
-   *  the spot.  Right-drag still orbits.  `follow(null)` ends it. */
-  follow(cb, onEnd) {
-    const dom = this.renderer.domElement;
-    if (!this._followWired) {
-      this._followWired = true;
-      let drag = false;
-      const at = (ev) => {
-        const p = this.surfacePoint(ev);
-        if (!p || !this._follow) return;
-        this._followMark(p);
-        this._follow.cb(p, ev.type === "pointerup");
-      };
-      dom.addEventListener("pointerdown", (ev) => {
-        if (!this._follow || ev.button !== 0 || this.editing) return;
-        ev.stopImmediatePropagation();
-        this.controls.enabled = false;
-        drag = true;
-        try { dom.setPointerCapture(ev.pointerId); } catch { /* old browsers */ }
-        at(ev);
-      }, true);
-      dom.addEventListener("pointermove", (ev) => {
-        if (!this._follow) return;
-        if (drag) { ev.stopImmediatePropagation(); at(ev); }
-      }, true);
-      const end = (ev) => {
-        if (!drag) return;
-        drag = false;
-        this.controls.enabled = true;
-        if (ev && ev.type === "pointerup") { ev.stopImmediatePropagation(); at(ev); }
-      };
-      dom.addEventListener("pointerup", end, true);
-      dom.addEventListener("pointercancel", end, true);
-      window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && this._follow) this.follow(null);
-      }, true);
-    }
-    const prev = this._follow;
-    this._follow = cb ? { cb, onEnd } : null;
-    dom.classList.toggle("following", !!cb);
-    if (!cb) {
-      if (this._followRing) { this._followRing.visible = false; this.dirty = true; }
-      if (prev && prev.onEnd) prev.onEnd();
-    }
-  }
-
-  _followMark(p) {
-    if (!this._followRing) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 40).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.08, 20).rotateX(-Math.PI / 2), ring.material);
-      ring.add(dot);
-      ring.renderOrder = 999;
-      dot.renderOrder = 999;
-      this.scene.add(ring);
-      this._followRing = ring;
-    }
-    this._followRing.position.set(p.x, p.y + 0.02, p.z);
-    this._followRing.visible = true;
     this.dirty = true;
   }
 

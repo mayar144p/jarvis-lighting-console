@@ -99,7 +99,7 @@ def _copies(ranges: dict, values: dict, role: str):
 
 
 def hex_from_name(name: str) -> str | None:
-    from app.showdesign import hex_from_name as named    # (showdesign imports the engine)
+    from app.colournames import hex_from_name as named    # (colournames imports the engine)
     return named(name)
 
 

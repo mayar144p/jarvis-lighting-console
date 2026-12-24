@@ -8,7 +8,6 @@ const AWAY = 44, FINEST = 0.12, TWICE = 350;
 const inHand = new Set();
 /** Let go of every fader (the screen locked, the phone put away). */
 export function dropFaders() { for (const f of [...inHand]) f(); }
-export const faderHeld = () => inHand.size > 0;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") dropFaders(); });
 window.addEventListener("pagehide", dropFaders);
 
