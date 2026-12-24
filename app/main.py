@@ -960,7 +960,7 @@ class Handler(BaseHTTPRequestHandler):
             if eng.__dict__.get("ai_operator"):
                 from app import ai_operator
                 ai_operator.take_over(eng, action)
-            res = eng.act(action, **params)
+            res = eng.act_in(str(body.get("stroke") or ""), action, params)
             if res.get("ok"):
                 # two people editing at once: a heads-up when another screen
                 # just changed the same cue / button / palette / room

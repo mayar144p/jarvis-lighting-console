@@ -81,8 +81,12 @@ try {
 const CLIENT = Math.random().toString(36).slice(2, 10);
 const headers = (json) => ({ ...(json ? { "Content-Type": "application/json" } : {}), "X-Haze-Client": "remote-" + CLIENT, ...(code ? { "X-Haze-Token": code } : {}) });
 
+// (one drag of a finger is one Undo on the desk, also when it rests on the way)
+const drag = { id: "", till: 0, n: 0 };
+addEventListener("pointerdown", () => { drag.id = `${CLIENT}.${++drag.n}`; drag.till = Infinity; }, true);
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { drag.till = performance.now() + 2500; }, true);
 async function act(action, params = {}) {
-  const r = await fetch("/api/console", { method: "POST", headers: headers(true), body: JSON.stringify({ action, params }) });
+  const r = await fetch("/api/console", { method: "POST", headers: headers(true), body: JSON.stringify({ action, params, stroke: performance.now() < drag.till ? drag.id : "" }) });
   if (r.status === 401) { askCode("That code didn't work - type the one the desk shows now."); throw new Error("code"); }
   const d = await r.json().catch(() => ({}));
   const res = d.result || {};

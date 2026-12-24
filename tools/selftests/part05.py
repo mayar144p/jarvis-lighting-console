@@ -51,6 +51,18 @@ def test_web_app() -> None:
     mods = sorted((web / "app").glob("*.js")) + sorted((web / "js").rglob("*.js"))
     srcs = {m: m.read_text(encoding="utf-8") for m in mods}
 
+    # A class name used for two things: the later style file squashes the other
+    # (the look cards' pictures slid under their names that way)
+    boxed: dict[str, dict[str, set]] = {}
+    for f in sorted((web / "app" / "css").glob("*.css")):
+        css = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
+        for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            props = {p.split(":")[0].strip() for p in body.split(";")} & {"padding", "background", "height"}
+            for one in map(str.strip, sels.split(",")):
+                if props and re.fullmatch(r"\.[\w-]+", one):
+                    boxed.setdefault(one, {}).setdefault(f.name, set()).update(props)
+    twice = {k: sorted(v) for k, v in boxed.items() if len(v) > 1 and set.intersection(*list(v.values())[:2])}
+    check("no class name stands for two different things in two style files", not twice, str(twice))
     check("pdf.js is vendored for PDF floor plans",
           (web / "vendor" / "pdfjs" / "pdf.min.mjs").is_file()
           and (web / "vendor" / "pdfjs" / "pdf.worker.min.mjs").is_file(), "")

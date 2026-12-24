@@ -177,7 +177,7 @@ export function phonePic() {
     h("div.ph-top", h("i"), h("span.on", "Buttons"), h("span", "Faders"), h("span", "Cues")),
     h("div.ph-grid", ...(bs.length ? bs.map((b) => h("div", { style: { "--c": b.colour || "var(--line-strong)" } }, rigThumb({ button: b.id }), h("b", b.label || "")))
       : Array.from({ length: 12 }, () => h("div")))),
-    h("div.ph-foot", h("span.bo", "Blackout"), h("i"), h("span", "Release"))));
+    h("div.phone-foot", h("span.bo", "Blackout"), h("i"), h("span", "Release"))));
 }
 // ------------------------------------------------------ OSC, Stream Deck
 const HEARS = [["/haze/go 1", "GO on cue list 1"], ["/haze/cue 1 3", "cue 3 of list 1"], ["/haze/master 0.8", "the master at 80%"], ["/haze/blackout 1", "blackout on (0 = off)"],

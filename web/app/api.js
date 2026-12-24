@@ -136,9 +136,20 @@ export function onErrors(fn) { listeners.add(fn); }
 export const get = (path) => request(path);
 export const post = (path, body = {}) => request(path, body);
 
+// The drag under way: from the finger or the mouse button going down until just
+// after it is let go.  The desk makes all of one drag a single Undo, also when
+// it rests on the way.
+const drag = { id: "", till: 0 };
+const page = Math.random().toString(36).slice(2, 8);
+let drags = 0;
+addEventListener("pointerdown", () => { drag.id = `${page}.${++drags}`; drag.till = Infinity; }, true);
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { drag.till = performance.now() + 2500; }, true);
+addEventListener("pointermove", (e) => { if (!e.buttons && drag.till === Infinity) drag.till = 0; }, true);   // (let go outside the window)
+const stroke = () => (performance.now() < drag.till ? drag.id : "");
+
 /** One engine action. Resolves to the result object ({ok, error, ...}). */
 export async function act(action, params = {}) {
-  const d = await post("/api/console", { action, params });
+  const d = await post("/api/console", { action, params, ...(stroke() ? { stroke: stroke() } : {}) });
   return d.result || {};
 }
 

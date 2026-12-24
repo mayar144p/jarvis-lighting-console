@@ -163,7 +163,6 @@
 .out-ok { color: var(--go); }
 .out-bad { color: var(--blind); font-size: var(--t); }
 
-.man { display: flex; flex-direction: column; gap: 10px; }
 .man-review .chan-table td { vertical-align: top; }
 .man-review .chan-table input, .man-review .chan-table select { width: 100%; }
 .man-mode { margin-top: 12px; }

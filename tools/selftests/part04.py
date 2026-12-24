@@ -760,6 +760,21 @@ def test_undo(tmp: Path) -> None:
                   len(e.snapshot()["groups"]),
                   {k: len(v) for k, v in e.snapshot()["palettes"].items()},
                   cue_count(), base))
+        # one drag that rests on the way is still one step; the next drag is its own
+        e.act("clear_programmer")
+        e.act("select_all")
+        clock[0] += 10
+        n0 = len(e._undo)
+        for v in (10, 40, 90):
+            e.act_in("p.1", "set_intensity", {"level": v})
+            clock[0] += 5.0
+        check("a drag that rests for seconds on the way is one Undo", len(e._undo) == n0 + 1, str(len(e._undo) - n0))
+        e.act_in("p.2", "set_intensity", {"level": 20})
+        check("...and the next drag is the next one", len(e._undo) == n0 + 2, str(len(e._undo) - n0))
+        e.act("undo")
+        e.act("undo")
+        check("...undone, it is as before the drag", not e.programmer, str(e.programmer))
+        clock[0] += 10
         # Two cues 400 ms apart are TWO cues - discrete edits must not
         # coalesce, or recording the first is impossible to keep.
         e.act("set_intensity", level=20)

@@ -524,8 +524,8 @@ function themeRow() {
     // three small screens to choose from: the same rows, larger or closer
     const seg = (label, items, now, draw, pick) => h("div.ow-ways.look-pick", { role: "group", "aria-label": label }, ...items.map(([k, name]) =>
       h("button" + (k === now ? ".on" : ""), { type: "button", "aria-pressed": String(k === now), onclick: () => { pick(k); paint(); } }, draw(k), h("b", name))));
-    const letters = (k) => h("span.look-pic.letters", { dataset: { k }, "aria-hidden": "true" }, "Aa");
-    const rows = (k) => h("span.look-pic.rows", { dataset: { k }, "aria-hidden": "true" }, ...Array.from({ length: { compact: 5, standard: 4, roomy: 3 }[k] }, () => h("i")));
+    const letters = (k) => h("span.look-ex.letters", { dataset: { k }, "aria-hidden": "true" }, "Aa");
+    const rows = (k) => h("span.look-ex.rows", { dataset: { k }, "aria-hidden": "true" }, ...Array.from({ length: { compact: 5, standard: 4, roomy: 3 }[k] }, () => h("i")));
     const dark = h("input", { type: "checkbox", checked: t.mode === "showdark" });
     dark.addEventListener("change", () => setTheme({ mode: dark.checked ? "showdark" : "normal" }));
     const bright = h("input", { type: "range", min: 30, max: 100, step: 5, value: Math.round(t.bright * 100), "aria-label": "Panel brightness" });

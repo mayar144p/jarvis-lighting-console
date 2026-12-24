@@ -484,17 +484,20 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
         to 100 then undoing would leave the fader at 90.  Keeping the
         oldest state is what makes one undo feel like one undo.
         """
+        # one drag of a finger or the mouse is one undo however long it rests
+        # on the way: the screens say which drag an action belongs to
+        stroke = getattr(self.__dict__.get("_stroke"), "id", "")
         now = self._clock()
         top = self._undo[-1] if self._undo else None
         if (label in UNDO_COALESCE and top
                 and top["action"] == label
-                and (now - top["at"]) <= UNDO_COALESCE_S):
+                and ((now - top["at"]) <= UNDO_COALESCE_S or (stroke and top.get("stroke") == stroke))):
             top["at"] = now
             self._undo_label = label
             return False
         turn = (self.__dict__.get("_careful") or {}).get(threading.get_ident())
         self._undo.append({"action": label, "state": self._undo_state(),
-                           "at": now, **({"ai": turn.id} if turn is not None else {})})
+                           "at": now, **({"stroke": stroke} if stroke else {}), **({"ai": turn.id} if turn is not None else {})})
         if len(self._undo) > UNDO_LIMIT:
             del self._undo[0]
         self._redo.clear()
@@ -573,6 +576,15 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "can_undo": True, "can_redo": bool(self._redo),
                 "summary": "Done again: " + undo_words(entry.get("label") or entry["action"])}
 
+
+    def act_in(self, stroke: str, action: str, params: dict) -> dict:
+        """An action that is part of one drag (its number, from the screen)."""
+        mark = self.__dict__.setdefault("_stroke", threading.local())
+        mark.id = str(stroke or "")[:40]
+        try:
+            return self.act(action, **params)
+        finally:
+            mark.id = ""
 
     def act(self, action: str, **params) -> dict:
         """Run one console action. Always returns a result dict.
