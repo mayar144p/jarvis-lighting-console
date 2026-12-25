@@ -43,6 +43,18 @@ export function venuePic(v) {
   return h("div.venue-pic", el);
 }
 
+/** The room on the desk from above, with its lights: as a saved one. */
+export function roomPic() {
+  const s = state.snap || {}, v = s.venue || {}, R = v.room || {}, st = v.stage;
+  const box = (cx, z, w, d) => [[cx - w / 2, z], [cx + w / 2, z], [cx + w / 2, z + d], [cx - w / 2, z + d]];
+  return venuePic({ plan: {
+    outline: (R.outline || []).length > 2 ? R.outline : R.width && R.depth ? box(+R.cx || 0, R.back ?? -1, +R.width, +R.depth) : [],
+    stage: st && st.width ? box(+st.x || 0, +st.z || 0, +st.width, +st.depth || 2) : null,
+    rigs: (v.rigging || []).filter((g) => g.a && g.b).map((g) => [g.a[0], g.a[2], g.b[0], g.b[2]]),
+    lights: (s.patch || []).map((x) => x.pos || x).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => [q.x, q.z]),
+  } });
+}
+
 /** How a panel's pixels are wired: the line from pixel 1 to the last. */
 export function wirePic(cols, rows, order, start) {
   const c = Math.max(1, Math.min(64, cols || 1)), r = Math.max(1, Math.min(64, rows || 1)), pts = [];

@@ -52,7 +52,7 @@ export function h(tag, attrs, ...children) {
 
 // ------------------------------------------------------------------ toasts
 /** What the desk did, for people: "4 head(s)" reads "4 lights". */
-export const plain = (text) => String(text).replace(/(\d+) ([a-z]+)\(s\)/gi, (_, n, w) => `${n} ${w === "head" ? "light" : w}${n === "1" ? "" : "s"}`).replace(/([a-z])\(s\)/gi, "$1s");
+export const plain = (text) => String(text).replace(/(\d+) ([a-z]+(?: [a-z]+)?)\((e?s)\)/gi, (_, n, w, s) => `${n} ${w === "head" ? "light" : w}${n === "1" ? "" : s}`).replace(/([a-z])\((e?s)\)/gi, "$1$2");
 
 /** "1 light", "4 lights". */
 export const count = (n, word) => `${n} ${word}${+n === 1 ? "" : "s"}`;
@@ -176,7 +176,7 @@ export function confirmBox(title, text, { ok = "OK", danger = false, pic = dange
 // A question with its own buttons (the desktop app's "Close Haze?" and
 // questions come here instead of the system's grey box).
 // Resolves with the index of the pressed button; closing it is `cancel`.
-export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1, pic = "help" } = {}) {
+export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], primary = 0, cancel = 0, danger = -1, focus = -1, pic = danger >= 0 ? "warn" : buttons.length > 1 ? "help" : "check" } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (i) => { if (!done) { done = true; resolve(i); close(); } };
@@ -184,7 +184,7 @@ export function choiceBox(title, { message = "", detail = "", buttons = ["OK"], 
     const rest = buttons.map((_, i) => i).filter((i) => i !== cancel && i !== primary);
     const order = cancel === primary ? [...rest, primary] : [cancel, ...rest, primary].filter((i) => i >= 0 && i < buttons.length);
     const close = modal({
-      title, pic,
+      title, pic, danger: danger >= 0,
       body: [message ? h("p.ask-main", message) : null, detail ? h("p", detail) : null],
       foot: order.map((i) => h("button.btn" + (i === danger ? ".danger" : i === primary ? ".primary" : ""),
         { dataset: i === focus ? { first: "1" } : {}, onclick: () => finish(i) }, buttons[i])),

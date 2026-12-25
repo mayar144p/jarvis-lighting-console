@@ -351,7 +351,7 @@ export async function openDraw(existing = null, { pickPicture = false } = {}) {
         // an animated GIF: its frames become the drawing's, each with its own time
         const drawn = frames.length > 1 || frames.some((f) => f.some((c) => c !== "#000000"));
         if (drawn && !await confirmBox("Use this moving picture?", `Its ${got.frames.length} frames take the place of what is drawn here.`,
-          { ok: "Use it", pic: "play" })) return;
+          { ok: "Use it", pic: h("div", h("img.whole", { src: URL.createObjectURL(file), alt: "", onload: (e) => URL.revokeObjectURL(e.target.src) })) })) return;
         gifFrames = got.frames; gifDelays = got.delays; picture = null; at = 0;
         const keep = Math.min(got.frames.length, frameCap(cols, rows));
         if (got.thinned || keep < got.frames.length)
@@ -448,7 +448,19 @@ export function openLayout() {
   const p = panels[0];
   const w = { cols: p.cols, rows: p.rows, order: p.order || "rows", start: p.start || "tl" };
   const pic = h("div.wire-box");
-  const draw = () => pic.replaceChildren(wirePic(w.cols, w.rows, w.order, w.start));
+  // (as many as the light has: any other number can't be right)
+  const has = p.cols * p.rows, sum = h("p.quiet"), set = h("button.btn.primary", { onclick: async () => {
+    const r = await run("set_grid", { heads: panels.map((x) => x.head_no), cols: w.cols, rows: w.rows,
+      order: w.order, start: w.start }, { toast: true });
+    if (r.ok) close();
+  } }, "Set");
+  const draw = () => {
+    pic.replaceChildren(wirePic(w.cols, w.rows, w.order, w.start));
+    const n = w.cols * w.rows;
+    sum.textContent = n === has ? `${n} pixels, as many as it has.` : `${n} pixels, but it has ${has}.`;
+    sum.classList.toggle("warn", n !== has);
+    set.disabled = n !== has;
+  };
   const num = (k, label) => h("input", { type: "number", min: 1, max: 64, value: w[k], "aria-label": label, oninput: (e) => { w[k] = Math.max(1, Math.min(64, Math.round(+e.target.value) || 1)); draw(); } });
   const pick = (k, label, list) => {
     const box = h("div.wire-picks", { role: "radiogroup", "aria-label": label });
@@ -465,16 +477,12 @@ export function openLayout() {
   const close = modal({ wide: true,
     title: `Panel layout: ${panels.length > 1 ? `${panels.length} lights` : p.name}`,
     body: h("div.lw.wire-win", h("aside", pic, h("p.quiet", "The line runs from pixel 1 to the last one.")), h("div.lw-main",
-      h("section", h("h3", "Pixels"), h("div.wire-size", num("cols", "Pixels across"), h("span", "across"), num("rows", "Pixels down"), h("span", "down"))),
+      h("section", h("h3", "Pixels"), h("div.wire-size", num("cols", "Pixels across"), h("span", "across"), num("rows", "Pixels down"), h("span", "down")), sum),
       h("section", h("h3", "How it is wired"), pick("order", "How it is wired", [["rows", "Row by row"], ["snake", "Rows, back and forth"], ["cols", "Column by column"], ["snake_cols", "Columns, back and forth"]])),
       h("section", h("h3", "Pixel 1 is at the"), pick("start", "Where pixel 1 is", [["tl", "top left"], ["tr", "top right"], ["bl", "bottom left"], ["br", "bottom right"]])),
       h("section", h("h3", "Not sure?"), h("p.quiet", "A red dot should run along the rows from the top left. If it jumps about, try another wiring."), test))),
     foot: [h("button.btn", { onclick: async () => { const r = await run("set_grid", { heads: panels.map((x) => x.head_no), clear: true }, { toast: true }); if (r.ok) close(); } }, "Back to the guess"),
       h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
-      h("button.btn.primary", { onclick: async () => {
-        const r = await run("set_grid", { heads: panels.map((x) => x.head_no), cols: w.cols, rows: w.rows,
-          order: w.order, start: w.start }, { toast: true });
-        if (r.ok) close();
-      } }, "Set")],
+      set],
   });
 }

@@ -569,7 +569,7 @@ let quitAsk = null;
 function confirmQuit(win) {
   if (!quitAsk) {
     quitAsk = ask(win, {
-      title: "Close Haze?", type: "question", buttons: ["Keep the desk open", "Close Haze"], primary: 0, cancel: 0, danger: 1,
+      title: "Close Haze?", type: "question", pic: "quit", buttons: ["Keep the desk open", "Close Haze"], primary: 0, cancel: 0, danger: 1,
       detail: "The show is saved. The lights stop getting DMX from this computer.",
     }).then((r) => { if (r === 1) quitting = true; return r === 1; })
       .finally(() => { quitAsk = null; });
@@ -818,7 +818,7 @@ async function machineSwipes(lock) {
     });
     again = false;
     if (machineSwipesOff() === lock) await ask(win, { title: lock ? "Windows swipes are off" : "Windows swipes are back", message: "Sign out and in once for it to start.", buttons: ["OK"], cancel: 0 });
-    else again = await ask(win, { title: fingers ? "Half done" : "Nothing changed", message: fingers ? "Windows didn't get the OK for swipes from the edge." : "Windows didn't get the OK.",
+    else again = await ask(win, { title: fingers ? "Half done" : "Nothing changed", pic: "warn", message: fingers ? "Windows didn't get the OK for swipes from the edge." : "Windows didn't get the OK.",
       buttons: ["Leave it", "Try again"], primary: 1, cancel: 0 }) === 1;
   }
   menu();

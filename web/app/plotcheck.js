@@ -146,37 +146,28 @@ const SKIES = [["night", "Night"], ["city", "City at night"], ["dusk", "Dusk"], 
 
 /** The room's name, size and surfaces. */
 export function openVenueSettings() {
-  const v = (state.snap && state.snap.venue) || {};
-  const room = v.room || {};
-  const sel = (opts, val) => { const s = h("select.select", ...opts.map(([k, l]) => h("option", { value: k }, l))); s.value = val; return s; };
-  const num = (val, step = 0.1) => h("input", { type: "number", step, min: 1, value: val });
-  const name = h("input", { type: "text", value: v.name || "", placeholder: "e.g. Club Nova" });
-  const w = num(room.width), d = num(room.depth), ht = num(room.height);
-  const floor = finishPicker("floor", room.floor || "concrete");
-  const ceiling = sel(CEILINGS, room.ceiling || "flat");
-  const sky = sel(SKIES, SKIES.some(([k]) => k === room.sky) ? room.sky : "night");
-  const walls = h("input", { type: "color", value: room.wall_colour || "#3a3d45" });
-  let painted = false;                          // (a finish comes in its own colour until one is picked)
-  walls.addEventListener("input", () => { painted = true; });
-  const wall = finishPicker("wall", room.wall || "plaster");
-  const shaped = (room.outline || []).length > 2;
+  const v = (state.snap && state.snap.venue) || {}, room = v.room || {};
+  // (each change is made at once: the 3D beside it is the picture of it)
+  const set = (params) => run("venue_room", params);
   const f = (label, el) => h("label.vi-field", h("span", label), el);
+  const sel = (label, opts, val, key) => { const s = h("select.select", { onchange: (e) => { set({ [key]: e.target.value }); if (key === "ceiling") roof(e.target.value); } }, ...opts.map(([k, l]) => h("option", { value: k }, l))); s.value = val; return f(label, s); };
+  const num = (label, key) => f(label, h("input", { type: "number", step: 0.1, min: 1, value: room[key], onchange: (e) => { if (+e.target.value >= 1) set({ [key]: +e.target.value }); } }));
+  const shaped = (room.outline || []).length > 2;
+  const sky = sel("Sky", SKIES, SKIES.some(([k]) => k === room.sky) ? room.sky : "night", "sky");
+  const wall = h("div.fin-field", h("div.fin-head", h("span", "Walls"),
+    h("input", { type: "color", value: room.wall_colour || "#3a3d45", "aria-label": "Colour of the walls", title: "Their colour", onchange: (e) => set({ wall_colour: e.target.value }) })),
+    finishPicker("wall", room.wall || "plaster", (k) => set({ wall: k })));
+  // (a field has a sky and no walls)
+  const roof = (c) => { sky.hidden = c !== "none"; wall.hidden = c === "none"; };
+  roof(room.ceiling || "flat");
   const close = sheet({
     title: "Name, floor, walls and sky",
     body: h("div.form-grid",
-      f("Name", name),
-      shaped ? h("p.muted.small", "The room has a drawn shape: change it with Draw → Walls.") : null,
-      shaped ? null : f("Width (m)", w), shaped ? null : f("Depth (m)", d), f("Height (m)", ht),
-      f("Ceiling", ceiling), f("Sky (no roof)", sky), f("Colour of the walls", walls),
-      h("div.fin-field", h("span", "Walls"), wall), h("div.fin-field", h("span", "Floor"), floor)),
-    foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("span.grow"),
-      h("button.btn.primary", { onclick: async () => {
-        const p = { name: name.value.trim() || undefined, height: +ht.value || undefined, floor: floor.value, ceiling: ceiling.value, wall: wall.value };
-        if (painted) p.wall_colour = walls.value;
-        if (ceiling.value === "none") p.sky = sky.value;
-        if (!shaped) Object.assign(p, { width: +w.value || undefined, depth: +d.value || undefined });
-        const r = await run("venue_room", p, { toast: true });
-        if (r.ok) close();
-      } }, "Apply")],
+      f("Name", h("input", { type: "text", value: v.name || "", placeholder: "e.g. Club Nova", onchange: (e) => { if (e.target.value.trim()) set({ name: e.target.value.trim() }); } })),
+      shaped ? null : num("Width (m)", "width"), shaped ? null : num("Depth (m)", "depth"), num("Height (m)", "height"),
+      sel("Ceiling", CEILINGS, room.ceiling || "flat", "ceiling"), sky,
+      shaped ? h("p.muted.small", "Its shape is drawn: change it with Draw → Walls.") : null,
+      wall, h("div.fin-field", h("span", "Floor"), finishPicker("floor", room.floor || "concrete", (k) => set({ floor: k })))),
+    foot: [h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
   });
 }

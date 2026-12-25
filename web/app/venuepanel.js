@@ -1,7 +1,7 @@
 // Arrange: what its side panel holds (arrangepanel.js) - Add, Draw, Room and
 // the settings of whatever is picked - and the floor-plan upload with its
 // two-point scale.  Every change is one engine action, so Undo takes it back.
-import { cards, venuePic } from "./winparts.js";
+import { cards, litPic, roomPic, venuePic } from "./winparts.js";
 import { openRoomDialog } from "./roomdialog.js";
 import { ZONE_KINDS, zoneOf } from "./zoneshape.js";
 import { VenueEditor } from "/js/stage/editor.js";
@@ -832,7 +832,9 @@ function podBtn(id, found) {
   return h("button.btn.small", {
     title: "Keep this truss and the lights on it, to drop into any venue (Add → Your saved trusses)",
     onclick: async () => {
-      const name = await promptBox("Save this truss with its lights", "", found.name || "Front truss", { ok: "Save", pic: "save", note: "It goes in Add, under Your saved trusses, for any venue." });
+      const on = ((state.snap && state.snap.patch) || []).filter((x) => (x.mount || {}).rig === id).map((x) => x.head_no);
+      const name = await promptBox(on.length ? "Save this truss with its lights" : "Save this truss", "", found.name || "Front truss", { ok: "Save", pic: on.length ? litPic(on) : "save",
+        note: `${on.length ? `With ${on.length === 1 ? "its light" : `its ${on.length} lights`}. ` : "No lights hang on it yet. "}It goes in Add, under Your saved trusses, for any venue.` });
       if (name) run("pod_save", { id, name }, { toast: true });
     },
   }, "Save for later…");
@@ -1179,7 +1181,7 @@ function saveVenue() {
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
   const close = modal({
     title: "Save this venue",
-    body: h("div.small-win", h("label.field", h("span", "Name"), name),
+    body: h("div.small-win", roomPic(), h("label.field", h("span", "Name"), name),
       lights ? cards("What to save", [["both", "bulb", "Room and lights", `${count(lights, "light")} with ${lights === 1 ? "its address and place" : "their addresses and places"}`],
         ["room", "plot", "Room only", "The room, its trusses and zones"]], what, (k) => { what = k; }) : null),
     foot: [h("button.btn", { onclick: () => close() }, "Cancel"), h("button.btn.primary", { onclick: save }, "Save")],

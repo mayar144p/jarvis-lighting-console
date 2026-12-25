@@ -9,11 +9,12 @@ import { ways, wire } from "./connectpanes.js";
 import { choice } from "./menuparts.js";
 
 const now = () => (((state.snap || {}).timeline || {}).transport || {}).timecode || {};
+const said = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const typed = (v) => (String(v).includes(":") ? String(v).split(":").reduce((a, x) => a * 60 + (+x || 0), 0) : +v || 0);
 
 async function follow(ltc) {
   const off = await promptBox(ltc ? "Follow audio timecode" : "Follow MIDI timecode", "The timecode at which the timeline starts",
-    now().offset ? String(now().offset) : "0", { ok: "Follow", pic: ltc ? "mic" : "sliders", note: "In seconds, or as h:mm:ss.", picks: [["0", "0:00"], ["3600", "1:00:00"], ["36000", "10:00:00"]] });
+    said(+now().offset || 0), { ok: "Follow", pic: ltc ? "mic" : "sliders", note: "Hours, minutes and seconds.", picks: ["0:00:00", "1:00:00", "10:00:00"].map((t) => [t, t]) });
   if (off === null) return;
   if (ltc) {
     try { await startLtc(); } catch (err) { toast(err.message || String(err), "bad", 7000); return; }

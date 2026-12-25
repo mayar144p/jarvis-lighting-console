@@ -2252,7 +2252,7 @@ like chairs, are counted and left out). With a show already patched you choose *
 show** or **Start again from the file** (the old lights and trusses go, and the room
 is sized to the plot). What couldn't come in is listed: a GDTF missing from
 the file, or a mode the file doesn't have (the light gets its first mode).
-The whole import is one Undo.
+The whole import is one Undo, and **Take it all back** in that window does the same.
 
 A light whose GDTF isn't in the MVR comes in from the desk's own fixtures or
 the libraries when one has the same maker and model (the import says so;
@@ -2296,7 +2296,7 @@ where they hang. With a show already patched you choose **Add to this show**
 or **Start again from the file** (your lights and cue lists go). What doesn't come over is
 listed: the virtual console, the timeline, scripts and matrices that show a
 picture. Make those again with the desk's own buttons, timeline and Draw on
-the panels. The whole import is one Undo.
+the panels. The whole import is one Undo, and **Take it all back** in that window does the same.
 
 ### Build a fixture yourself
 

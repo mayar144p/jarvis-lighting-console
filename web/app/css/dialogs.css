@@ -351,7 +351,8 @@
 .fin-head b { font-weight: 500; }
 .fin-head input[type="color"] { width: calc(36px * var(--ctl)); height: calc(22px * var(--ctl)); }
 .fin-field { grid-column: 1 / -1; display: grid; gap: 6px; }
-.fin-field > span { color: var(--text-2); font-size: var(--t-s); }
+:is(.fin-field, .vi-field)[hidden] { display: none; }
+.fin-field > span, .fin-field .fin-head span { color: var(--text-2); font-size: var(--t-s); }
 .snd { display: grid; gap: 14px; }
 .snd p { margin: 0; }
 .snd-top { display: grid; grid-template-columns: minmax(0, 1fr) calc(210px * var(--ctl)); gap: 20px; align-items: stretch; }
@@ -482,10 +483,14 @@
 /* Draw on the panels */
 
 /* where something saved is used: a line for each place, a tap goes there */
-.wu { display: grid; gap: 4px; }
-.wu-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: var(--h-l, calc(40px * var(--ctl))); padding: 0 12px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); text-align: left; }
+.wu { display: grid; gap: 2px; max-height: min(calc(320px * var(--ctl)), 50vh); margin-left: -8px; overflow: auto; }
+.wu-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border: 0; border-radius: var(--r); background: none; color: var(--text); text-align: left; }
 .wu-row:hover { background: var(--hover); }
-.wu-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.wu-pic { position: relative; display: grid; flex: none; place-items: center; width: calc(60px * var(--ctl)); height: calc(38px * var(--ctl)); overflow: hidden; border-radius: 4px; background: var(--well); color: var(--text-3); }
+.wu-pic .rig-thumb { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wu-name { display: grid; flex: 1; min-width: 0; }
+.wu-name :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.wu-name small { color: var(--text-3); font-weight: 400; }
 .wu-go { color: var(--text-3); }
 /* zones: laid on the room's plan or on a picture of it, each in the colour
    of what it is for (--zc, web/app/zoneshape.js) */

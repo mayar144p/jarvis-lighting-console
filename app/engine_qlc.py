@@ -589,24 +589,23 @@ class QlcMixin:
 
         notes = []
         if matched:
-            notes.append(f"{matched} light(s) were already here at the same address - used those")
+            notes.append(f"{matched} light(s) were here already at the same address, so those are used")
         if unknown:
             kinds = sorted(set(unknown))
-            notes.append(f"not in the fixture library, so plain channels: {', '.join(kinds[:6])}"
+            notes.append(f"Not in the library, so with plain channels: {', '.join(kinds[:6])}"
                          + (f" and {len(kinds) - 6} more" if len(kinds) > 6 else ""))
         if skipped:
-            notes.append(f"{len(set(skipped))} light(s) have unnamed channels: their values "
-                         "in those channels were left out")
+            notes.append(f"What the show set on channels without a name is left out, on {len(set(skipped))} light(s)")
         if no_room:
-            notes.append(f"no free playback for: {', '.join(no_room)}")
+            notes.append(f"No free cue list for: {', '.join(no_room)}")
         if shapes_new:
-            notes.append("movement shapes made for the EFX: " + ", ".join(s["name"] for s in shapes_new))
+            notes.append("Movement shapes made for its EFX: " + ", ".join(s["name"] for s in shapes_new))
         if gridded:
             notes.append(f"{gridded} LED panel(s) got their pixel layout from the QLC+ group")
         if near:
-            notes.append("no exact match here, so the nearest: " + ", ".join(near[:6]))
+            notes.append("No exact match here, so the nearest: " + ", ".join(near[:6]))
         if show["left_out"]:
-            notes.append("not brought in (Haze makes these its own way): "
+            notes.append("Not brought in, Haze makes these its own way: "
                          + ", ".join(f"{n} {k}" for k, n in show["left_out"].items()))
         cue_total = sum(m["cues"] for m in made)
         summary = (f"from QLC+: {len(new_heads)} light(s) added"

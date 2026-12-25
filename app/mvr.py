@@ -109,12 +109,12 @@ def read(data: bytes | Path) -> dict:
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
-        raise ValueError("not an MVR file (it isn't a zip)") from None
+        raise ValueError("This isn't an MVR file.") from None
     with zf:
         names = {n.replace("\\", "/"): n for n in zf.namelist()}
         scene = next((names[n] for n in names if n.rsplit("/", 1)[-1] == SCENE), None)
         if scene is None:
-            raise ValueError("not an MVR file (no GeneralSceneDescription.xml inside)")
+            raise ValueError("This isn't an MVR file: there is no plot in it (GeneralSceneDescription.xml).")
         if zf.getinfo(scene).file_size > MAX_XML:
             raise ValueError("the plot inside the MVR is too big")
         xml = zf.read(scene)
@@ -499,6 +499,11 @@ def write(patch: list[dict], rigging: list[dict], gdtf_files: dict[str, Path], s
     return buf.getvalue()
 
 
+def _said(spec: str) -> str:
+    """A light's file name as its maker and model: "Martin@MAC Aura.gdtf"."""
+    return re.sub(r"\.gdtf$", "", spec.rsplit("/", 1)[-1], flags=re.I).replace("@", " ").strip()
+
+
 # -- onto the desk -------------------------------------------------------------------
 def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict:
     """Patch and place an MVR plot on the desk (one undo step).
@@ -526,9 +531,9 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
             fid, how = _from_library(eng, spec)
             if fid:
                 types[spec] = fid
-                matched.append(f"{spec}: its GDTF isn't in the MVR - {how}")
+                matched.append(f"{_said(spec)}: the plot has no file for it, so {how}. Check its mode.")
             else:
-                problems.append(f"{spec}: its GDTF file isn't in the MVR, and no library has it")
+                problems.append(f"{_said(spec)}: the plot has no file for it, and no library has it either.")
             continue
         path = gdtf_dir / name
         if path.is_file() and path.read_bytes() != blob:     # another light with the same file name
@@ -653,7 +658,7 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
             want_at = f"{params.pop('universe')}.{params.pop('address')}"
             r = eng.act("add_heads", **params)
             if r.get("ok"):
-                moved.append(f"{lt['name'] or lt['gdtf']}: {want_at} was taken - patched at the next free address")
+                moved.append(f"{lt['name'] or lt['gdtf']}: {want_at} was taken, so it has the next free address")
         if not r.get("ok"):
             problems.append(f"{lt['name'] or lt['gdtf']}: {r.get('error')}")
             continue
@@ -672,8 +677,8 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
     from .aipreview import one_step
     one_step(eng, top, before, "Import MVR" if heads else None)
     skipped = len(plot["lights"]) - len(heads)
-    summary = f"MVR: {len(heads)} light(s) patched and placed" + (f", {trusses} truss(es)" if trusses else "") \
-        + (f", {objects} object(s)" if objects else "") + (f"; {skipped} not imported" if skipped else "")
+    summary = f"{len(heads)} light(s)" + (f", {trusses} truss(es)" if trusses else "") \
+        + (f", {objects} object(s)" if objects else "") + " from the plot" + (f"; {skipped} light(s) not imported" if skipped else "")
     return {"ok": bool(heads), "heads": heads, "trusses": trusses, "objects": objects, "types": len(types), "skipped": skipped,
             "problems": problems[:40], "notes": (matched + moved)[:40], "version": plot["version"], "summary": summary,
             **({} if heads else {"error": "no light could be imported: " + "; ".join(problems[:3])})}
@@ -704,14 +709,14 @@ def _from_library(eng, spec: str) -> tuple[int | None, str]:
         return norm(k) == want_k and (not want_m or norm(m).startswith(want_m[:5]) or want_m.startswith(norm(m)[:5]))
     for row in fixtures.search(eng.db_path, f"{maker} {model}".strip(), limit=20, fuzzy=True):
         if same(row["manufacturer"], row["model"]):
-            return row["id"], f"used the installed {row['manufacturer']} {row['model']}"
+            return row["id"], "your own file for it is used"
     for row in fixlib.search(f"{maker} {model}".strip(), limit=20):
         if same(row["manufacturer"], row["model"]):
             done = fixtures.store_parsed(eng.db_path, fixlib.load(row["src"], row["key"]), f"{row['src']}:{row['key']}")
             fid = ((done.get("imported") or [{}])[0]).get("fixture_id")
             if fid:
                 lib = fixlib.SOURCES.get(row["src"], {}).get("name", row["src"])
-                return fid, f"used {row['manufacturer']} {row['model']} from the {lib} (check its mode)"
+                return fid, f"the one from the {lib} is used"
     return None, ""
 
 

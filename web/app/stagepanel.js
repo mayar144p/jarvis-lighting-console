@@ -40,7 +40,7 @@ async function startVR() {
     if (e && e.webgl) {
       const ok = await confirmBox("Draw the 3D another way for VR?",
         "Haze reloads the 3D once for it. Then choose Walk round in VR again.",
-        { ok: "Reload the 3D" });
+        { ok: "Reload the 3D", pic: "headset" });
       if (ok) { try { localStorage.setItem("haze.renderer", "webgl"); } catch (err) { /* private */ } location.reload(); }
     } else toast("VR couldn't start: " + ((e && e.message) || e), "bad", 7000);
   }

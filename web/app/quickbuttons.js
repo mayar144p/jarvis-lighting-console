@@ -1471,7 +1471,7 @@ function leavePanel(all = true) {
 // changes in the open settings: save them, drop them, or stay
 async function maySwap() {
   if (!panel || !panel.dirty()) return true;
-  const n = await choiceBox("Save the changes?", { message: `${panel.title} has changes that aren't saved.`, buttons: panel.save ? ["Cancel", "Don't save", "Save"] : ["Cancel", "Don't save"], cancel: 0, primary: panel.save ? 2 : 1 });
+  const n = await choiceBox("Save the changes?", { message: `“${panel.title}” has changes that aren't saved.`, buttons: panel.save ? ["Cancel", "Don't save", "Save"] : ["Cancel", "Don't save"], cancel: 0, primary: panel.save ? 2 : 1 });
   return n === 2 ? panel.save() : n === 1;
 }
 async function openEditor(slot, b, does = "") {
@@ -1823,7 +1823,7 @@ function editButton(slot, btn, does = "") {
     return r.ok;
   };
   const close = (editing ? dockPanel : modal)({
-    title: btn ? `${btn.label || "Button"} (${(quick().names || {})[page] || page}.${slot})` : `New button (${(quick().names || {})[page] || page}.${slot})`,
+    title: btn ? btn.label || "Button" : "New button",
     wide: true,
     body,
     dirty: () => JSON.stringify(toButton(s)) !== was, save,

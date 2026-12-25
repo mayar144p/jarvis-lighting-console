@@ -4885,7 +4885,7 @@ def test_mvr() -> None:
             r = mvr.import_into(e, data, tmp / "gdtf")
             heads = {h["name"]: h for h in e.patch}
             check("6 lights patched and placed, the one with no GDTF named", r["ok"] and len(heads) == 6 and r["skipped"] == 1
-                  and "Nobody@Nothing.gdtf" in r["problems"][0], str(r))
+                  and "Nobody Nothing" in r["problems"][0], str(r))
             check("each at its own address, in its own mode", (heads["Beam 2"]["universe"], heads["Beam 2"]["address"]) == (1, 7)
                   and (heads["Floor L"]["universe"], heads["Floor L"]["address"]) == (2, 1) and heads["Beam 1"]["mode"] == "6 Channel")
             check("a mode its file doesn't have: the first mode, and said", heads["Floor R"]["mode"] == "6 Channel"
@@ -4926,8 +4926,8 @@ def test_mvr() -> None:
             n = len(e.patch)
             r = mvr.import_into(e, _mvr_file(gdtf, with_gdtf=False), tmp / "gdtf3")
             check("a plot whose GDTF files are missing: the lights the desk already has come in from its own fixtures, and it says so",
-                  r["ok"] and len(e.patch) > n and any("used the installed" in x for x in r["notes"])
-                  and any("Nobody@Nothing" in p and "no library has it" in p for p in r["problems"]), str(r.get("notes"))[:200])
+                  r["ok"] and len(e.patch) > n and any("your own file for it is used" in x for x in r["notes"])
+                  and any("Nobody Nothing" in p and "no library has it" in p for p in r["problems"]), str(r.get("notes"))[:200])
         finally:
             e.shutdown()
 

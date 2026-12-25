@@ -5,6 +5,7 @@
 import { act } from "./api.js";
 import { state } from "./store.js";
 import { h, modal, confirmBox, toast } from "./ui.js";
+import { icon } from "./icons.js";
 import { litPic } from "./winparts.js";
 import { rigThumb } from "./rigthumb.js";
 
@@ -31,12 +32,13 @@ export async function openWhereUsed(kind, id, name) {
   if (!r.ok) { toast(r.error || "The desk didn't answer", "bad"); return; }
   let close = () => {};
   const row = (u) => h("button.wu-row", { type: "button", title: "Go there", onclick: () => { close(); open(u); } },
-    h("b", u.name), h("small.muted", u.where[0].toUpperCase() + u.where.slice(1)), h("span.wu-go", "›"));
+    h("span.wu-pic", u.what === "cue" ? rigThumb({ cue: u.cue, playback: u.playback }) : icon({ button: "button", timeline: "music" }[u.what] || "wave")),
+    h("span.wu-name", h("b", u.name), h("small", u.where[0].toUpperCase() + u.where.slice(1))), h("span.wu-go", "›"));
   close = modal({
-    title: `Where “${name}” is used`,
+    title: `Where “${name}” is used`, pic: savedPic(kind, id),
     body: r.uses.length ? h("div.wu", ...r.uses.map(row))
-      : h("p.muted", "Nowhere yet: no cue, button or song plays it. It can be changed or deleted without anything else changing."),
-    foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Close")],
+      : h("p", "Nowhere yet: no cue, button or song plays it, so nothing else changes with it."),
+    foot: h("button.btn.primary", { onclick: () => close() }, "Close"),
   });
 }
 

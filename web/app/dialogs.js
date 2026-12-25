@@ -1,12 +1,12 @@
 // Dialogs: add fixtures, fixture profiles, DMX channels, CSV import, shows
 // and help.  Cues, settings and the one-light dialogs live in their own
 // files and are re-exported here, so `./dialogs.js` still has them all.
-import { cards, litPic, venuePic } from "./winparts.js";
+import { cards, litPic, roomPic, venuePic } from "./winparts.js";
 import { get, post, token } from "./api.js";
 import { openNewShow, startTour } from "./welcome.js";
-import { state, patch, selected } from "./store.js";
+import { state, on, patch, selected } from "./store.js";
 import { run } from "./actions.js";
-import { h, menu, modal, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
+import { h, menu, modal, plain, toast, confirmBox, promptBox, closeTopModal } from "./ui.js";
 import { dropZone } from "./dropzone.js";
 import { icon } from "./icons.js";
 import { keys, top } from "./menuparts.js";
@@ -57,7 +57,7 @@ export async function openChannels(heads) {
 export async function openProfileEditor(hd) {
   const found = await get("/api/fixtures?q=" + encodeURIComponent(`${hd.manufacturer} ${hd.model}`)).catch(() => ({}));
   const item = (found.results || []).find((r) => r.manufacturer === hd.manufacturer && r.model === hd.model);
-  if (!item) { toast("This fixture's profile is not in the library (a generic stand-in)", "bad"); return; }
+  if (!item) { toast("This light isn't in your library, so its channels can't be named: add its own file with Add lights, then change its type", "bad"); return; }
   const prof = await get("/api/fixtures/profile?id=" + item.id).catch((e) => ({ error: e.message }));
   if (prof.error) { toast(prof.error, "bad"); return; }
   const m = (prof.modes || []).find((x) => x.name === hd.mode) || (prof.modes || [])[0];
@@ -77,8 +77,9 @@ export async function openProfileEditor(hd) {
       h("td" + (role.controllable ? "" : ".raw"), roleWord(role.role) + nth),
       h("td.mono", role.min ?? ""), h("td.mono", role.max ?? ""));
   });
-  modal({
+  const close = modal({
     title: `What each channel does: ${prof.model}`, wide: true,
+    foot: [h("span.muted.small.grow", "Each name is kept as you type it."), h("button.btn.primary", { onclick: () => close() }, "Done")],
     body: h("div.lw", h("aside", lightFace(hd, m.name === hd.mode ? "" : m.name)),
       h("div.lw-main", h("p.lw-q", "Call a channel what it does, and it gets its control: “Zoom”, “Shutter”, “Colour wheel”."),
         h("p.muted.small", "Where it says “Nothing yet”, Haze has no control for the channel: give it a clearer name. This is for every light of this model."),
@@ -287,6 +288,20 @@ export function addOrStart(file, lights, add, fresh) {
   });
 }
 
+/** What came in from another program: the room it made, what to know. */
+function cameIn(title, summary, parts, note) {
+  const pic = h("div", roomPic());
+  const off = on("snapshot", () => { if (pic.isConnected) pic.replaceChildren(roomPic()); });
+  const close = modal({
+    title, onClose: () => off(),
+    body: h("div.small-win.came-in", pic, h("p.big", plain(summary)),
+      ...parts.filter(([, list]) => (list || []).length).map(([t, list]) => h("section", h("h3", t), h("ul", ...list.map((x) => h("li", plain(x)))))),
+      note ? h("p.quiet", note) : null),
+    foot: [h("button.btn", { onclick: async () => { const r = await run("undo", {}, { toast: true }); if (r.ok) close(); } }, icon("undo"), "Take it all back"),
+      h("span.grow"), h("button.btn.primary", { onclick: () => close() }, "Done")],
+  });
+}
+
 // MVR: a plot from Vectorworks, Capture, grandMA3, Depence... comes in
 // with every light patched (its own GDTF, mode and address) and placed;
 // lights hung in a row get a truss.  One Undo takes it all back.
@@ -311,15 +326,13 @@ export function importMvr() {
       headers: { "Content-Type": "application/x-haze-upload", ...(t ? { "X-Haze-Token": t } : {}) },
     });
     const d = await r.json().catch(() => ({ error: `import failed (${r.status})` }));
-    if (!d.ok) { toast(d.error || "Nothing could be imported", "bad"); if (!(d.problems || []).length) return; }
-    const list = (title, items) => (items && items.length ? h("section", h("h3", title), h("ul", ...items.map((x) => h("li", x)))) : null);
-    modal({
-      title: d.ok ? "The plot is in" : "The plot couldn't be opened",
-      body: h("div.small-win.came-in",
-        h("p.big", d.summary || d.error || ""),
-        d.ok ? h("p.quiet", "Every light came with its own file, mode and address from the plot. Undo takes it all back.") : null,
-        list("Changed on the way", d.notes), list("Not imported", d.problems)),
-    });
+    if (!d.ok) {
+      const close = modal({ title: `${file.name} couldn't be opened`, pic: "warn",
+        body: [h("p.ask-main", d.error || "Nothing in it could be imported."), ...(d.problems || []).slice(0, 6).map((x) => h("p", x))],
+        foot: h("button.btn.primary", { onclick: () => close() }, "OK") });
+      return;
+    }
+    cameIn("The plot is in", d.summary || "", [["Changed on the way", d.notes], ["Not imported", d.problems]], (d.notes || []).length || (d.problems || []).length ? "" : "Every light came with its own file, mode and address from the plot.");
   });
   pick.click();
 }
@@ -345,14 +358,10 @@ export function importQlc() {
     if (!r.ok) return;
     const lists = r.lists || [];
     const notes = r.notes || [];
-    modal({
-      title: "The QLC+ show is in",
-      body: h("div.small-win.came-in",
-        h("p.big", (r.summary || "").replace(/^from QLC\+: /, "From QLC+: ") + "."),
-        lists.length ? h("section", h("h3", "Cue lists"), h("ul", ...lists.map((x) => h("li", `${x.playback}: ${x.name} (${x.cues} cue${x.cues === 1 ? "" : "s"})`)))) : null,
-        notes.length ? h("section", h("h3", "Good to know"), h("ul", ...notes.map((x) => h("li", x)))) : null,
-        h("p.quiet", "QLC+ doesn't keep where lights hang, so they are in a row on a truss: drag them to their places on Room. Undo takes it all back.")),
-    });
+    const said = (r.summary || "").replace(/^from QLC\+: /, "");
+    cameIn("The QLC+ show is in", said.charAt(0).toUpperCase() + said.slice(1),
+      [["Cue lists", lists.map((x) => `${x.playback}: ${x.name}, ${x.cues} cue${x.cues === 1 ? "" : "s"}`)], ["Good to know", notes]],
+      "QLC+ doesn't keep where lights hang, so they are in a row on a truss: drag them to their places on Room.");
   });
   pick.click();
 }
