@@ -688,6 +688,8 @@ lines itself, and a macro without a button gets one on a page called *Macros*.
 *Where:* Groups (the side panel, top) → + (or the selection's Group… under the lights)
 
 A group is a set of lights you pick often (the back truss, the floor PARs).
+The first lights you add come with theirs: one for each kind of light and one
+for each truss. With no groups in the list, **Make them for me** makes those.
 
 1. Select the lights (click, Ctrl+click, or drag in the 3D / the list).
 2. Press **+** beside *Groups* (or **Group…** → **Make a group of them…**
@@ -720,7 +722,8 @@ add the first lights of a show) shows twelve looks made for the lights and the
 room you have, from doors open to the big white moment, each as a picture of
 your own rig; rest the pointer on one to see it move. Untick the ones you
 don't want and press **Keep**: they are saved as looks, with a button for each
-on a page called Looks. A rig without moving lights, or without colour, is
+on a page called Looks. Tick **A cue each** and they go into the first empty cue
+list too, in the order of a night, so **GO** plays them one after another. A rig without moving lights, or without colour, is
 offered the ones it can do. Moved the rig to another room? Open it again: the
 ones you kept are made anew for it.
 
@@ -783,10 +786,70 @@ at once, movement in 4 s) and **Do something else with it…** (press a
 button, start the timeline). What is set shows in words under the cue's name;
 press it to change it.
 
+**Cues from your looks.** With looks saved, **Make cues of your looks…** makes
+them all in one go: tap the looks in the order you play them, set how long each
+**Fades in over**, and press **Make the cues**. It is on the Cues page, in the
+middle of an empty list and in the **⋯** at the top of one with cues in it.
+
+**A note** in the cue's **⋯** (**Note…**, "wait for the singer") is for whoever
+plays the show: it stands on Play and on the phone when that cue is next.
+
 For the whole list: **Plays by itself** and **Loops** are at the top, and in the
 **⋯** beside them **Carry on from the cues before** (tracking: a cue holds only
 what it changes) and **Move while dark** (move in black: the lights go to their
 place unseen, before the cue that needs them there).
+
+### Change several cues together
+
+*Where:* Cues (tick the box beside a cue)
+
+1. Tick the cues (Shift+click ticks all of them up to there). The top of the list
+   becomes the keys for the ones you ticked.
+2. **Fade in** gives them all the same fade. **Then…** says what comes after each of
+   them.
+3. **Add the look in Program** puts what you have set there into every one of them;
+   the rest of each cue stays. **Take out…** takes a part out: the level, the
+   colour, the position, the beam or the effects, of the selected lights or of
+   all. To swap something, take it out and add the new one.
+4. **Copy…** puts them in the list once more, or in another cue list. For one cue
+   it is in its **⋯** too.
+5. **Delete** takes them away. Each of these is one Undo.
+
+On the keyboard: Ctrl+A ticks them all, Ctrl+C and Ctrl+V copy them (also
+into another list), Ctrl+D makes one more, Delete takes them away.
+
+### Copy from light to light
+
+*Where:* Lights → ⋯ → Do as another light…
+
+One light does what another one does. Pick the light to copy, what to take
+(all of it, or only its level, colour, position, beam or effects), and how it
+should point: **At the same spot**, **The same way** or **As a mirror**.
+
+* **Now** puts it on the lights as if you had set it by hand.
+* **In the whole show** puts them in every cue, look, button and group the other
+  light is in, with pictures of each cue before and after. That is how new lights
+  come into a finished show: after adding lights the desk offers it (**Put
+  them in the show…**). Copies of a light (**Duplicate**) are in the show at once.
+
+Lights of another kind get the same colour in their own way, and point at the
+same place in the room. One Undo takes it all back.
+
+### One colour for another, in the whole show
+
+*Where:* Cues → ⋯ → Change a colour in the whole show…
+
+Pick a colour the show uses and the one that should take its place: every cue,
+look, button and saved colour changes, with pictures before and after. Only
+in some cues: tick them on the Cues page and press **Change a colour…**.
+
+### Only a part of a look or a cue
+
+*Where:* Program → Saved (right-click a look; for a cue, its ⋯ on the Cues page)
+
+Under **Only a part of it** are its level, colour, position, beam and effects: a
+press puts that part alone on the selected lights, such as only the colours of
+your opening cue.
 
 ### Effects
 
@@ -1013,6 +1076,18 @@ button that failed), with the time. When you stop sending, a line in the
 title bar offers **See the recap**. The last 30 nights are kept on this
 computer; pick one from the list. **Copy as text** puts it on the clipboard
 for the venue or your notes. Closing the app while live keeps the night too.
+
+### Fix later
+
+*Where:* Play → Fix later (also in full screen and on the phone)
+
+Something looks wrong in the middle of the show and there is no time for it?
+One tap on **Fix later** keeps the cue that is on, what ran with it and the time.
+**Say what…** on the message adds a few words, or leave that for tomorrow.
+
+The next day the list is on the **Checklist**, with a picture of each cue:
+**Open the cue** goes to it, **Fixed** takes it off the list. It is kept even if
+you never pressed Save that night.
 
 ### Tonight's rider
 
@@ -1577,11 +1652,15 @@ time.
 
 ### Keyboard
 
-Keyboard shortcuts are off for now: the desk is played with the pointer and
-the touch screen, so a stray key can't fire the rig. Typing in a box, Enter
-to confirm it, Esc to close a dialog or a menu, and the arrow keys on a
-slider you have clicked work as ever. Undo and redo are the arrows in the
-title bar.
+The usual keys always work: Ctrl+Z and Ctrl+Y (undo, redo), Ctrl+S (save the
+show), Ctrl+A (all the lights, or all the cues on Cues), Ctrl+C, Ctrl+V and Ctrl+D
+(copy, paste, one more), Delete on what is picked, / or Ctrl+K for the box at
+the top, Esc to close, ? for the list of keys.
+
+The keys that play the show are off until you want them, so a stray key can't
+fire the rig: **HAZE → Settings → Screen & 3D → Play from the keyboard**. Then Space
+is GO, X is Blackout (Shift+X brings the lights back), T taps the tempo, and a
+button or a cue list can have a key of its own. It counts for this computer.
 
 ### Command bar
 
@@ -2064,6 +2143,20 @@ the computer). It also offers a **template**, or an empty show, and a short
 It's a normal show, so change anything. A template, or **Empty show**, is
 one Undo, and that brings back the show that was open.
 
+### The first lights, and looks for them
+
+*Where:* Checklist → Add lights…
+
+1. On the **Checklist**, press **Add lights…** and type the rig: "8 mac aura,
+   8 led par". Press **Enter**, then the bright key at the bottom. They hang where such
+   lights go, with free addresses, and come in groups.
+2. The bar at the top asks if you want a dozen looks: **Show me**. Tick **A cue
+   each** if you want a cue list as well, and press **Keep all 12**.
+3. That is a show: **Play** opens with a button for each look and, if you
+   ticked it, **GO** for the cues.
+4. Make your own the same way as ever: a group, its colour, **Save…**. A button
+   you give no name is named after what it does ("Amber circle").
+
 ## Look and help
 
 *Where:* HAZE → Settings → Look
@@ -2347,9 +2440,11 @@ Press the star to keep a light at the top: your **Favourites** and the lights
 you **Used lately** are there before you type anything.
 
 **One light.** Pick it, set the **Mode, as set on the light** and **How many**,
-and press **Add it**. Typing the number works too: "6x slimpar" adds six.
+and press **Add it**. Typing the number works too: "6 slimpar" adds six.
 
-**A whole rig.** Press **+** on each kind of light to put it on **Your list**.
+**A whole rig.** Type it in the search, all on one line: "8 mac aura, 6 slimpar,
+2 hazer". What each part finds shows underneath; **Enter** puts them all on
+**Your list**. Or press **+** on each kind of light to put it there.
 The list shows how many of each, their mode and the DMX addresses they'll get,
 with the universe drawn underneath: what is there now, and what is coming.
 Press an address to choose the universe and first address yourself, or to give

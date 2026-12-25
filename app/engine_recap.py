@@ -92,7 +92,7 @@ class RecapMixin:
         if night is None or not self.live:
             return
         action = entry["action"]
-        if action in ("status", "timecode_ltc", "recap", "set_output") or action.endswith("_get"):
+        if action in ("status", "timecode_ltc", "recap", "set_output", "fix_later") or action.endswith("_get"):
             return
         night["actions"] += 1
         hour = datetime.now().strftime("%H:00")

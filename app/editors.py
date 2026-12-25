@@ -17,15 +17,15 @@ _lock = threading.Lock()
 _last: dict[tuple, tuple[str, float]] = {}
 _seen: dict[str, float] = {}
 
-CUES = ("record_cue", "edit_cue", "delete_cue", "insert_cue", "move_cue", "rename_cue", "cue_set")
+CUES = ("record_cue", "edit_cue", "delete_cue", "insert_cue", "move_cue", "rename_cue", "cue_set", "cues_edit", "copy_cue", "cues_from_looks")
 BUTTONS = ("quick_set", "quick_edit", "quick_update", "quick_style", "quick_move", "quick_from_programmer")
 PALETTES = ("record_palette", "palette_edit", "rename_preset", "record_preset", "delete_preset")
-GROUPS = ("group_create", "group_edit", "group_delete")
+GROUPS = ("group_create", "groups_make", "group_edit", "group_delete")
 
 
 def _key(action: str, p: dict) -> tuple | None:
     if action in CUES:
-        return ("cue", str(p.get("playback") or 1), str(p.get("cue") or p.get("n") or "new"))
+        return ("cue", str(p.get("playback") or 1), str(p.get("cue") or p.get("n") or (p.get("cues") or ["new"])[0]))
     if action in BUTTONS:
         return ("button", str(p.get("id") or f"{p.get('page')}:{p.get('slot')}"))
     if action in PALETTES:

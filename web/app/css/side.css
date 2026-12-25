@@ -43,6 +43,8 @@
 /* held: the group flashes */
 .grp-row.flashing { background: var(--pressed); }
 .grp-row.flashing .grp-sq { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--lit)) 50%, transparent); }
+.grp-make { grid-column: 1 / -1; justify-self: start; min-height: calc(34px * var(--ctl)); padding: 0 12px; border: 0; border-radius: var(--r); background: var(--raised); color: var(--text); font-weight: 600; }
+.grp-make:hover { background: var(--hover); }
 .grp-empty { grid-column: 1 / -1; margin: 0; padding: 0 0 2px; color: var(--text-3); font-size: var(--t-s); }
 /* dragging lights onto a group */
 body.dragging-heads .grp-row { outline: 1px dashed color-mix(in srgb, var(--lit) 45%, transparent); outline-offset: -1px; }

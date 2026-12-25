@@ -82,13 +82,15 @@ const under0 = (o) => o.y + (o.hung ? (o.fam === "mover" ? 1.42 : 0.86) : (o.fam
  *  The one pointed at and the picked ones choose first. */
 let spotsKey = "", spots = new Map();
 function numbersAt(f, isPicked) {
-  const all = scene.size >= 15, key = JSON.stringify([f, hover, all, scene.heads.map((o) => [o.n, Math.round(o.x), Math.round(o.y), isPicked(o)])]);
+  // (a big rig picked whole: a dot each, their numbers would hide the picture)
+  const crowd = scene.heads.reduce((n, o) => n + (isPicked(o) ? 1 : 0), 0) > 60;
+  const all = scene.size >= 15 && scene.heads.length <= 80, key = JSON.stringify([f, hover, all, crowd, scene.heads.map((o) => [o.n, Math.round(o.x), Math.round(o.y), isPicked(o)])]);
   if (key === spotsKey) return spots;
   spotsKey = key; spots = new Map();
   const rank = (o) => (o.n === hover ? 0 : isPicked(o) ? 1 : 2), placed = [];
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const bodies = scene.heads.map((o) => { const [cx, cy] = middle(o), rx = o.s * o.w * 0.42, ry = o.s * (o.fam === "mover" ? 0.7 : o.fam === "bar" ? 0.22 : 0.42); return [o.n, [cx - rx, cy - ry, cx + rx, cy + ry]]; });
-  for (const o of scene.heads.filter((x) => all || rank(x) < 2).sort((a, b) => rank(a) - rank(b) || a.n - b.n)) {
+  for (const o of scene.heads.filter((x) => (crowd ? rank(x) < 1 : all || rank(x) < 2)).sort((a, b) => rank(a) - rank(b) || a.n - b.n)) {
     const w = f * (0.55 * String(o.n).length + (rank(o) < 2 ? 0.8 : 0.35)), hh = f * 1.24, y = under0(o), top = o.y - (o.hung ? 0.55 : o.fam === "mover" ? 1.35 : 0.8) * o.s;
     const box = ([x, yy]) => [x - w / 2, yy - hh / 2, x + w / 2, yy + hh / 2];
     let at = null, best = 1e9;

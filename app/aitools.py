@@ -35,7 +35,7 @@ MORE = (
     "unpark", "venue_add", "venue_set", "venue_set_move", "dj_place", "venue_set_apart", "venue_align", "venue_array", "venue_camera", "venue_ceiling",
     "venue_info", "venue_orient", "venue_preview", "venue_rig", "venue_room", "venue_stage", "venue_update", "keep_facing",
     "fx_kill", "colour_cal_get", "fx_status", "vis_source", "recap", "media_get", "wall_size",
-    "duplicate_heads", "venue_duplicate", "pod_list", "pod_insert",
+    "duplicate_heads", "light_like", "swap_colour", "cues_edit", "copy_cue", "include_cue", "groups_make", "cues_from_looks", "venue_duplicate", "pod_list", "pod_insert",
     # the rest of the desk: everything an operator does by hand
     "beam_spot", "palette_defaults", "palette_edit", "playback_bind", "room_fit", "select_step",
     "show_files", "show_templates", "show_copy", "stay_in", "keep_out_here", "venue_zones", "zones_suggest", "tempo_phrase", "venue_underlay", "venue_shell",
@@ -120,6 +120,7 @@ CONFIRM = {
 # tests on the real lights, the AI's own preview (blind); and what needs a
 # file, a pairing or somebody at the light (it opens the window instead).
 NEVER = frozenset({
+    "fix_later",                                   # (the operator's own list of the night)
     "set_lock", "unlock", "set_dmx_target", "virtual_node", "standby", "standby_take", "standby_stop",
     "light_test", "light_tested", "zero_dark", "motion_test", "motion_test_end", "remember_open", "match_room", "match_here",
     "blind", "backup", "hue", "hue_pair", "import_qlc", "songs_import", "import_scan", "patch_from_csv", "media_save", "show_export",

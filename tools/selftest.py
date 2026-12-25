@@ -409,6 +409,16 @@ from tools.selftests.part12 import (  # noqa: E402
     test_ai_offline_answers,
     test_ai_short_instructions,
 )
+from tools.selftests.part13 import (  # noqa: E402
+    test_from_nothing,
+    test_button_names,
+    test_row_leans_together,
+    test_cue_notes,
+    test_fix_later,
+    test_whole_cues,
+    test_whole_light_like,
+    test_whole_swap_colour,
+)
 
 
 def _suites():
@@ -775,6 +785,14 @@ def _standalone_suites():
     ("Copilot: what it may do", test_ai_permissions),
     ("Copilot: without an AI", test_ai_offline_answers),
     ("Copilot: short instructions for the offline AI", test_ai_short_instructions),
+    ("The whole show: a light does as another light", test_whole_light_like),
+    ("The whole show: one colour for another", test_whole_swap_colour),
+    ("The whole show: several cues, copies, only a part", test_whole_cues),
+    ("A show from nothing", test_from_nothing),
+    ("Buttons name themselves", test_button_names),
+    ("A row of lights moves together", test_row_leans_together),
+    ("Notes on cues", test_cue_notes),
+    ("Fix later", test_fix_later),
     )
 
 

@@ -10,7 +10,7 @@ export function offerRecap(rec) {
   const errs = (rec.errors || []).length;
   hintBar("recap", "The night: " + rec.lines[0].replace(/\.$/, ""),
     [{ label: "See the recap", primary: true, run: () => openRecap(rec.file) }],
-    { detail: errs ? `${count(errs, "thing")} didn't work` : "nothing failed", kind: errs ? "warn" : "" });
+    { detail: [errs ? `${count(errs, "thing")} didn't work` : "nothing failed", rec.fix ? `${count(rec.fix, "thing")} to fix on the Checklist` : ""].filter(Boolean).join(" · "), kind: errs ? "warn" : "" });
 }
 
 // a thing that didn't work, called by what was pressed

@@ -375,9 +375,12 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 #qb-lock.on { background: var(--blind-face); color: var(--blind); }
 /* a narrow dock: the page tabs get a row of their own (sooner in Live,
    where the dock has more keys) */
+@container dock (max-width: 1240px) {
+  body[data-mode="live"].dock-max .qb-pages button:not(.qb-newpage, .qb-back) { min-width: calc(64px * var(--ctl)); }
+}
 @container dock (max-width: 1080px) {
   body[data-mode="live"] .qb-pages { order: 50; flex: 1 0 100%; }
-  .qb-quant > span { display: none; }
+  .qb-quant > span, #qb-fix > span { display: none; }
 }
 /* the timeline in the tray keeps its keys on one row: icons where they say
    enough (the Timeline page has them all, with their names) */

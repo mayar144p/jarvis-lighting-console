@@ -903,8 +903,8 @@ function wireLanes() {
     }
   }, { passive: false });
   document.addEventListener("keydown", (e) => {
-    if (!visible || typingInField(e) || !shortcutsOn()) return;     // (off for now - shortcuts.js)
-    if (e.key === " " && e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); run(transport.playing ? "timeline_pause" : "timeline_play"); }
+    if (!visible || typingInField(e)) return;
+    if (e.key === " " && e.shiftKey && shortcutsOn()) { e.preventDefault(); e.stopImmediatePropagation(); run(transport.playing ? "timeline_pause" : "timeline_play"); }
     if ((e.key === "Delete" || e.key === "Backspace") && selectedClip && !document.querySelector(".modal-scrim")) {
       e.preventDefault(); e.stopImmediatePropagation();
       run("timeline_clip", { id: selectedClip, remove: true });

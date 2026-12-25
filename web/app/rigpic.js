@@ -276,7 +276,8 @@ function drawBeam(ctx, scene, o, b, look, k) {
       gr.addColorStop(0, rgba(c, af * A * 1.25)); gr.addColorStop(0.25, rgba(c, af * A * 0.8)); gr.addColorStop(0.7, rgba(c, af * A * 0.34)); gr.addColorStop(1, rgba(c, b.onFloor ? af * A * 0.05 : 0));
       return gr;
     };
-    for (const [wf, af] of scene.mini ? [[0.95, 0.32], [0.45, 0.4]] : [[1.05, 0.13], [0.74, 0.15], [0.44, 0.17], [0.2, 0.2]]) {
+    // (many lights: narrow beams close together, two layers look the same as four)
+    for (const [wf, af] of scene.mini ? [[0.95, 0.32], [0.45, 0.4]] : scene.heads.length > 60 ? [[0.95, 0.24], [0.42, 0.32]] : [[1.05, 0.13], [0.74, 0.15], [0.44, 0.17], [0.2, 0.2]]) {
       ctx.fillStyle = g(af * narrow);
       const s = w0 * Math.min(1, wf + 0.25), e = Math.max(1, b.r * wf);
       ctx.beginPath();

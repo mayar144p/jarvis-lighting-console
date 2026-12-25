@@ -16,7 +16,7 @@ let key = "", bar = null, says = null;
 export function drawCueStrip(box, { pb, lists, name, pick, record, open }) {
   const stack = pb.stack || [], cur = pb.index, f = pb.follow || {};
   const nextAt = stack[cur + 1] ? cur + 1 : f.loop && stack.length ? 0 : -1, next = stack[nextAt];
-  const k = JSON.stringify([pb.n, cur, !!pb.active, nextAt, stack.map((c) => [c.n, c.name]), lists.map((x) => [x.n, name(x), !!x.active])]);
+  const k = JSON.stringify([pb.n, cur, !!pb.active, nextAt, stack.map((c) => [c.n, c.name, c.note]), lists.map((x) => [x.n, name(x), !!x.active])]);
   if (k !== key || !box.firstChild) {
     key = k;
     const had = box.querySelector(".cs-cues"), left = had && had.dataset.pb === String(pb.n) ? had.scrollLeft : 0;
@@ -26,8 +26,8 @@ export function drawCueStrip(box, { pb, lists, name, pick, record, open }) {
       "-", { icon: "cues", label: "Open the Cues page", hint: "faders, times, loops", run: open }]) },
     h("small", `List ${pb.n}`), h("b", name(pb)), icon("caret"));
     const cues = h("ol.cs-cues", { "aria-label": `The cues of ${name(pb)}`, dataset: { pb: pb.n } }, ...stack.map((c, i) => h("li" + (i === cur ? pb.active ? ".on" : ".was" : i === nextAt ? ".next" : ""),
-      h("button", { type: "button", title: `Go to ${label(c)}`, dataset: { peek: JSON.stringify({ cue: c.n, playback: pb.n }) }, onclick: () => run("cue_go", { playback: pb.n, cue: i + 1 }) },
-        rigThumb({ cue: c.n, playback: pb.n }), h("span", h("i", String(i + 1)), label(c)), i === cur ? bar : null))),
+      h("button", { type: "button", title: `Go to ${label(c)}${c.note ? `\n${c.note}` : ""}`, dataset: { peek: JSON.stringify({ cue: c.n, playback: pb.n }) }, onclick: () => run("cue_go", { playback: pb.n, cue: i + 1 }) },
+        rigThumb({ cue: c.n, playback: pb.n }), h("span", h("i", String(i + 1)), label(c), c.note ? icon("note") : null), i === cur ? bar : null))),
     h("li.cs-add", h("button", { type: "button", title: "Record this look as the next cue of this list (Shift+click: straight away, no questions)", onclick: (e) => record(e, pb.n) }, h("b", "+"), h("span", "Record a cue"))));
     box.replaceChildren(list, cues, h("div.cs-keys",
       pressNow(h("button", { type: "button", title: "Back one cue", "aria-label": "Back one cue" }, icon("back")), () => run("cue_back", { playback: pb.n })),
@@ -40,6 +40,6 @@ export function drawCueStrip(box, { pb, lists, name, pick, record, open }) {
   }
   const fade = pb.fading;
   bar.style.width = fade ? `${Math.max(0, Math.min(1, fade[0] / fade[1])) * 100}%` : "0";
-  const t = fade ? `fading ${Math.max(0, fade[1] - fade[0]).toFixed(1)} s` : pb.active && f.on && f.in > 0 ? `by itself in ${Math.round(f.in)} s` : next ? label(next) : "the last cue";
+  const t = fade ? `fading ${Math.max(0, fade[1] - fade[0]).toFixed(1)} s` : pb.active && f.on && f.in > 0 ? `by itself in ${Math.round(f.in)} s` : next ? next.note || label(next) : "the last cue";
   if (says.textContent !== t) says.textContent = t;
 }

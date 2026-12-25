@@ -17,6 +17,7 @@ from pathlib import Path
 from app import djplace, fixlib, riglib, roomsets, roomshape
 from app import venue as venue_mod
 from app.engine_base import UNDO_EXCLUDED, _attr_role, _clamp, _secrets_equal, _truthy, attr_domain
+from app.engine_whole import PARTS
 
 
 class RigMixin:
@@ -348,8 +349,8 @@ class RigMixin:
     })
 
     LOCK_LIBRARY = frozenset({
-        "group_create", "group_edit", "group_delete", "record_cue", "insert_cue",
-        "delete_cue", "move_cue", "rename_cue", "edit_cue", "record_palette",
+        "group_create", "groups_make", "group_edit", "group_delete", "cues_from_looks", "record_cue", "insert_cue",
+        "delete_cue", "move_cue", "rename_cue", "edit_cue", "cues_edit", "copy_cue", "include_cue", "light_like", "swap_colour", "record_palette",
         "include_palette", "record_preset", "include_preset", "delete_preset", "rename_preset",
         "set_output", "set_dmx_target", "save_show", "load_show", "restore_version",
         "show_rename", "show_copy", "show_delete", "backup", "backup_restore", "hue", "hue_pair", "hue_link",
@@ -773,10 +774,12 @@ class RigMixin:
             pos = (pos // 512 + 1) * 512
         return pos // 512 + 1, pos % 512 + 1
 
-    def _copy_heads(self, rows, dx=0.0, dy=0.0, dz=0.0, mounts=None) -> list[int]:
+    def _copy_heads(self, rows, dx=0.0, dy=0.0, dz=0.0, mounts=None, join=True) -> list[int]:
         """New lights just like `rows` (type, mode, look of the profile,
         aim, limits, name), each at the next free address, moved by
-        dx/dy/dz - or hung on `mounts[head_no]` = {rig, t}."""
+        dx/dy/dz - or hung on `mounts[head_no]` = {rig, t}.  `join`: each does
+        in the whole show (cues, looks, buttons, groups) what the light it is
+        a copy of does."""
         next_no = max((h["head_no"] for h in self.patch), default=0) + 1
         taken, made, old = [], [], list(self.patch)
         try:
@@ -806,13 +809,17 @@ class RigMixin:
         if mounts:
             self._reflow_mounts()
         self.patch_rev += 1
+        if join:
+            srcs = sorted(rows, key=lambda h: h["head_no"])
+            self._copied_into = self._like_show([(s, self._head(n)) for s, n in zip(srcs, made, strict=True)], set(PARTS), "same", True)
         return made
 
-    def _a_duplicate_heads(self, heads=None, dx=0.5, dy=0.0, dz=0.0, rig=None, select=True, **_):
+    def _a_duplicate_heads(self, heads=None, dx=0.5, dy=0.0, dz=0.0, rig=None, select=True, join=True, **_):
         """Copy lights: the same type and mode, each at the next free DMX
         address, `dx`/`dz` m along (a copy beside the original).  With
         `rig` the copies hang on that rig, at the points nearest them.
-        The copies become the selection."""
+        A copy is in the same cues, looks, buttons and groups as its original
+        (not with `join` false).  The copies become the selection."""
         rows = self._cmd_rows(heads) if heads else self._require_selection()
         if not rows:
             raise ValueError("pick the lights to copy")
@@ -826,10 +833,15 @@ class RigMixin:
                 near = venue_mod.nearest_rig({"rigging": [target]}, float(h.get("x") or 0) + float(dx),
                                              float(h.get("y") or 0) + float(dy), float(h.get("z") or 0) + float(dz), reach=1e9)
                 mounts[h["head_no"]] = {"rig": target["id"], "t": near[1] if near else 0.5}
-        made = self._copy_heads(rows, dx, dy, dz, mounts)
+        made = self._copy_heads(rows, dx, dy, dz, mounts, _truthy(join))
         if select:
             self._a_select_heads(heads=made)
-        return {"heads": made, "summary": f"{len(made)} light(s) copied: #{made[0]}" + (f"-{made[-1]}" if len(made) > 1 else "")}
+        return {"heads": made, "summary": f"{len(made)} light(s) copied: #{made[0]}" + (f"-{made[-1]}" if len(made) > 1 else "") + (self._copied_text() if _truthy(join) else "")}
+
+    def _copied_text(self) -> str:
+        """...and where in the show the copies are, in a few words."""
+        done = self.__dict__.get("_copied_into") or {}
+        return ", in the same " + self._places_text(done) if any(done.values()) else ""
 
     def _a_venue_duplicate(self, id=None, dx=0.0, dz=2.0, lights=True, whole=False, **_):
         """Copy one truss / pipe / object `dx`/`dz` m along - with the

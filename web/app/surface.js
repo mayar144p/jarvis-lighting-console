@@ -12,6 +12,7 @@ import { run } from "./actions.js";
 import { on } from "./store.js";
 import { icon } from "./icons.js";
 import { choice, keys, sw, top } from "./menuparts.js";
+import { fixNow } from "./fixlater.js";
 import { desk } from "./quickbuttons.js";
 import { openAdd, openNewPage } from "./qbadd.js";
 import { tap as tapTempo, tempo } from "./tempo.js";
@@ -99,6 +100,7 @@ function playFoot(pages) {
   const t = tempo();
   return [tabs, m === "buttons" ? pageKeys(pages, false) : h("div.grow"),
     pressNow(h("button.sf-tempo", { type: "button", title: "Tap it on the beat" }, h("b", t ? t.bpm.toFixed(1) : "–"), h("small", "tap")), () => tapTempo()),
+    keyBtn("", "flag", "Fix later", () => fixNow(), { title: "Keep this cue and the time on the Checklist, for tomorrow" }),
     m === "buttons" ? editKey() : null,
     keyBtn("", "eye", "View", (e) => showMenu(e.currentTarget), { "aria-haspopup": "menu" }),
     WIN && !document.fullscreenElement ? keyBtn("", "full", "Desk", closeSurface, { title: "The title bar and the rest again" }) : keyBtn("", "full", "Leave", closeSurface, { title: "Leave full screen" })];
@@ -208,6 +210,7 @@ const tintMenu = (anchor, b, set) => desk.pickColour(anchor, b.tint || "", (c) =
 export function initSurface() {
   const key = $("#qb-full");
   key.addEventListener("click", () => openSurface());
+  $("#qb-fix").addEventListener("click", () => fixNow());
   on("qbsetup", () => { sel = null; drawn = ""; draw(); });
   on("qbsnap", () => draw());
   desk.onPick((b, slot) => (onSurface() ? (pick(b, slot), true) : false));

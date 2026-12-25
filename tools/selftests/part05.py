@@ -94,8 +94,8 @@ def test_web_app() -> None:
     dlg = dialogs_js()
     keys = (web / "app" / "keys.js").read_text(encoding="utf-8")
     check("the cue list edits what comes after a cue: waits for GO, or the next by itself after so many seconds",
-          'run("edit_cue", { playback: n, cue: c.n, follow: sel.value === "wait" ? 0 : firstWait(pb, c) })' in dlg
-          and '"Waits for GO"' in dlg and '"Next by itself after"' in dlg and 'followState(c) !== "wait"' in dlg, "")
+          'run("cues_edit", { playback: n, cues: [c.n], follow: sel.value === "wait" ? 0 : firstWait(pb, c) })' in dlg
+          and '"Waits for GO"' in dlg and '"Next by itself after"' in dlg, "")
     check("the cue list draws a cue's fade and the wait after it",
           all(f'"seg-{k}"' in dlg for k in ("fade", "follow")), "")
     check("a cue can be inserted from the list and the keyboard",

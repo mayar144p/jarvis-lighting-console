@@ -263,3 +263,14 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
   .su-side { border-top: 1px solid var(--line); }
 }
 body.gig .su-table td { height: calc(40px * var(--ctl)); }
+/* what was kept with Fix later during the show */
+.fix[hidden] { display: none; }
+.fix-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.fix-row { display: grid; grid-template-columns: calc(132px * var(--ctl)) minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: calc(12px * var(--ctl)) 0; border-bottom: 1px solid var(--line); }
+.fix-pic { display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; border-radius: var(--r); background: var(--well); color: var(--text-3); }
+.fix-text { display: grid; gap: 4px; min-width: 0; }
+.fix-text > div { display: flex; align-items: baseline; gap: 10px; }
+.fix-text b { font-size: var(--t-l); font-weight: 600; }
+.fix-text small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
+.fix-text input { width: 100%; max-width: 62ch; }
+.fix-keys { display: flex; gap: 8px; }

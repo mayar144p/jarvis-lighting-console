@@ -297,7 +297,7 @@ function rigSays() {
   return names.length ? ["On", names.slice(0, 3).join("  +  ") + (names.length > 3 ? `  +  ${names.length - 3} more` : "")] : ["Nothing playing", ""];
 }
 
-const cues = cueDeck({ h, act, press: pressNow, rig, get: () => ({ lists: playbacksWithCues(), blackout: !!snapOr("blackout", false) }) });
+const cues = cueDeck({ h, act, press: pressNow, rig, tell: note, get: () => ({ lists: playbacksWithCues(), blackout: !!snapOr("blackout", false) }) });
 
 // ------------------------------------------------------------------- pages
 let page = 1;

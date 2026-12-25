@@ -41,6 +41,26 @@ class SelectMixin:
         return {"n": n, "name": label, "heads": members,
                 "summary": f"group {label}: {len(members)} heads"}
 
+    def _a_groups_make(self, **_):
+        """The groups most shows want, made in one go: one for each kind of
+        light and one for each truss.  Lights that are a group already
+        aren't made one again."""
+        have = {frozenset(int(h) for h in g.get("heads") or []) for g in self.groups}
+        names = {str(g.get("name") or "").lower() for g in self.groups}
+        made = []
+        for a in self._auto_groups():
+            heads, name = frozenset(a["heads"]), str(a["name"])[:60]
+            if heads in have or a["kind"] == "rig" and len(heads) < 2:
+                continue
+            k = 2
+            while name.lower() in names:
+                name, k = f"{a['name']} {k}", k + 1
+            self._a_group_create(name=name, heads=sorted(heads))
+            have.add(heads)
+            names.add(name.lower())
+            made.append(name)
+        return {"groups": made, "summary": f"{len(made)} group{'' if len(made) == 1 else 's'} made" + (": " + ", ".join(made) if made else "")}
+
     def _group(self, n=None, group=None) -> dict:
         num = int(n if n is not None else group)
         g = next((g for g in self.groups if int(g["n"]) == num), None)

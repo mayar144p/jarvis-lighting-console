@@ -149,7 +149,7 @@ class CueMixin:
             entry["refs"] = refs
         if old is not None and old.get("times"):
             entry["times"] = dict(old["times"])       # its part times stay
-        for k in ("delay_s", "fan_s", "fan_dir"):        # and its delay and fan
+        for k in ("delay_s", "fan_s", "fan_dir", "note", "actions", "block"):    # and its delay, fan, note and what else it does
             if old is not None and old.get(k) not in (None, ""):
                 entry[k] = old[k]
         fx_list = list((old or {}).get("fx") or []) if old is not None and mode == "merge" else []
@@ -164,8 +164,9 @@ class CueMixin:
             fx_list.append(item)
         if fx_list:
             entry["fx"] = fx_list
-        # recorded effects now live in the cue, as the programmer does
-        if fx_ids:
+        # recorded effects now live in the cue, as the programmer does (`keep`:
+        # they run on, with the values that stay)
+        if fx_ids and not _truthy(keep):
             self.fx = [f for f in self.fx if f["id"] not in fx_ids]
         if old is not None and follow is None and old.get("follow_s") is not None:
             entry["follow_s"] = old["follow_s"]

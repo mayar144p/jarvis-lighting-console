@@ -58,6 +58,8 @@ class OutputMixin:
                     "summary": "output started" +
                                (" (dry run)" if self.dry_run else " - LIVE")}
         recap = self._night_end() if self.live else None
+        if recap:
+            recap["fix"] = len(self.fix_later_public())
         self.live = False
         self._stop_output()
         return {"live": False, "recap": recap, "summary": "output stopped"}

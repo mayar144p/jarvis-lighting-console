@@ -40,6 +40,12 @@
 .al-more:hover b { color: var(--text); }
 .al-cant { flex: none; align-self: start; padding: 6px 8px; border: 0; background: none; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .al-cant:hover { color: var(--text); }
+.al-typed { display: grid; grid-template-columns: calc(40px * var(--ctl)) minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 8px; border-bottom: 1px solid var(--line); }
+.al-typed b { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+.al-typed span { font-weight: 600; }
+.al-typed.none span { color: var(--blind); }
+.al-typed small { display: block; color: var(--text-2); font-weight: 400; }
+.al-all { margin: 12px 8px; justify-self: start; }
 .al-shown { display: grid; grid-template-columns: calc(210px * var(--ctl)) minmax(0, 1fr); gap: 16px; flex: none; }
 .al-shown[hidden] { display: none; }
 .al-pv { position: relative; min-height: calc(172px * var(--ctl)); border-radius: var(--r); background: var(--well); overflow: hidden; }
@@ -49,10 +55,20 @@
 .al-card > small { color: var(--text-3); }
 .al-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .al-title b { font-size: var(--t-l); font-weight: 600; line-height: 1.2; }
-.al-set { display: grid; grid-template-columns: minmax(0, 1fr) calc(76px * var(--ctl)); gap: 10px; width: 100%; margin: 6px 0; }
+.al-set { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; margin: 6px 0; }
+.al-set .field { flex: 1 1 calc(130px * var(--ctl)); min-width: 0; }
+.al-set .al-n { flex: 0 1 calc(76px * var(--ctl)); }
 .al-set .select { width: 100%; }
 .al-rig { flex: 1; min-height: 0; margin-top: 10px; border-top: 1px solid var(--line); overflow-y: auto; }
 .al-line { display: grid; grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: calc(42px * var(--ctl)); padding: 3px 0 3px 8px; border-radius: var(--r); }
+/* a narrow list (big buttons): the name has a line of its own */
+.al-rig { container-type: inline-size; }
+@container (max-width: 520px) {
+  .al-line { grid-template-columns: auto minmax(0, 1fr) auto auto; row-gap: 2px; border-bottom: 1px solid var(--line); }
+  .al-line .al-name { grid-column: 1 / 4; grid-row: 1; }
+  .al-line > .icon-x { grid-column: 4; grid-row: 1; }
+  .al-line > .al-where { grid-column: 3 / -1; }
+}
 .al-line.open { background: var(--raised); }
 .al-line > .select { width: 100%; }
 .al-count { display: inline-flex; align-items: center; }
@@ -330,6 +346,8 @@
 .starter-tick { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border: 1.5px solid var(--text-2); border-radius: 50%; background: var(--panel); }
 .starter[aria-pressed="true"] .starter-tick { border-color: var(--lit); background: var(--lit); }
 .starter[aria-pressed="true"] .starter-tick::after { content: ""; position: absolute; left: 7px; top: 3px; width: 4px; height: 9px; border: solid var(--lit-ink); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.starter-tick.nr { display: grid; place-items: center; min-width: 22px; width: auto; padding: 0 6px; border-radius: 11px; color: var(--lit-ink); font-size: var(--t-s); font-weight: 700; font-variant-numeric: tabular-nums; }
+.starter[aria-pressed="true"] .starter-tick.nr::after { content: none; }
 .starter-btns { display: flex; align-items: center; gap: 8px; min-height: calc(28px * var(--ctl)); }
 .rooms-foot { position: sticky; bottom: calc(-1 * var(--pad)); z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px 18px; margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--panel); }
 .rooms-foot[hidden], .rooms-walls[hidden] { display: none; }

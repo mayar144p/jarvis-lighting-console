@@ -11148,8 +11148,8 @@ def test_room_by_pointing() -> None:
           and 'body:is([data-lock="locked"], [data-lock="operate"]) :is(#prog-record' in css
           and "document.body.dataset.lock = lk" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
     dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
-    check("Help in tabs: Getting started, Command line - and the keys, grouped, only while the shortcuts are on",
-          '[["start", "Getting started"], ...(keysOn ? [["keys", "Keys"]] : []), ["cmd", "Command line"]]' in dj and "KEY_GROUPS" in dj, "")
+    check("Help in tabs: Getting started, Keys (those that play the show only once they are on), Command line",
+          '[["start", "Getting started"], ["keys", "Keys"], ["cmd", "Command line"]]' in dj and "group(KEY_GROUPS[0])" in dj and "KEY_GROUPS" in dj, "")
     mp = (ROOT / "web" / "app" / "matchplan.js").read_text(encoding="utf-8")
     check("Match the real room: the crosses are dragged on a plan of the room, with how far each is from the wall and the stage",
           "onMark(held.mark" in mp and "from the ${m.side}" in mp and "from the ${m.deep}" in mp, "")
@@ -13488,26 +13488,30 @@ def test_setup_screen() -> None:
 
 
 def test_shortcuts_off() -> None:
-    """The keyboard shortcuts are off for now: one switch (shortcuts.js, off unless
-    localStorage says so) in front of every handler - the desk's keys, a button's and a
-    playback's own key, the timeline's, help's, arranging's, the 3D view's; Esc still closes;
-    no tooltip, menu or message points at a key that does nothing; the key fields hide."""
+    """The keys that play the show wait for one switch (shortcuts.js, Settings -> Screen & 3D):
+    GO, Blackout, the numbers, a button's and a playback's own key, the 3D view's.  The usual
+    keys that only edit (undo, save, copy, select all, delete) always work; no tooltip, menu or
+    message points at a key that does nothing; the key fields hide."""
     web = ROOT / "web" / "app"
     sc = (web / "shortcuts.js").read_text(encoding="utf-8")
     check("one switch, off unless turned on", 'localStorage.getItem("haze.shortcuts") === "1"' in sc and "export function shortcutsOn()" in sc, "")
     keys = (web / "keys.js").read_text(encoding="utf-8")
     esc_at, gate_at = keys.find('if (e.key === "Escape") {'), keys.find("if (!shortcutsOn()) return;")
     check("...the desk's keys wait on it, Esc still closes before it", 0 <= esc_at < gate_at, "")
+    undo_at, go_at, x_at = keys.find('=== "z"'), keys.find('if (k === " ")'), keys.find('if (low === "x")')
+    check("undo, save and select all always work; GO and Blackout only once turned on",
+          0 <= undo_at < gate_at < go_at and gate_at < x_at and 0 <= keys.find('=== "s"') < gate_at and 0 <= keys.find('=== "a") {') < gate_at, "")
+    st_js = (web / "settings.js").read_text(encoding="utf-8")
+    check("the switch is in Settings, and in Help", "Play from the keyboard" in st_js and "setShortcuts(play.checked)" in st_js and "setShortcuts(true)" in (web / "dialogs.js").read_text(encoding="utf-8"), "")
     guarded = {"playbacks.js": "if (!shortcutsOn()) return;", "quickbuttons.js": "if (!shortcutsOn()) return [];",
-               "timeline.js": "!shortcutsOn()) return;", "helpmode.js": "shortcutsOn() && e.key === \"F1\"",
-               "venuepanel.js": 'if (!shortcutsOn() && ev.key !== "Escape") return;'}
-    check("...and so do a playback's and a button's own key, the timeline, What's this?, arranging",
+               "timeline.js": 'e.key === " " && e.shiftKey && shortcutsOn()'}
+    check("...and so do a playback's and a button's own key, and the timeline's play",
           all(g in (web / f).read_text(encoding="utf-8") for f, g in guarded.items()), "")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     check("...and the 3D view's keys (the same switch)", 'localStorage.getItem("haze.shortcuts") === "1"' in st and "if (!keysOn()) return;" in st, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     code = "".join((web / f).read_text(encoding="utf-8") for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
-    dead = [k for k in ("(Ctrl+Z)", "(Ctrl+Shift+Z)", "Blackout (X)", "(F1)", "(F2)", "(F3)", "<kbd>/</kbd>", "(Shift+Space)", "Full (F)", "(Ctrl+A)", "key F", "hint: \"G\"", "hint: \"X\"", "hint: \"T\"")
+    dead = [k for k in ("Blackout (X)", "(F1)", "(F2)", "(F3)", "<kbd>/</kbd>", "(Shift+Space)", "Full (F)", "(Ctrl+A)", "key F", "hint: \"G\"", "hint: \"X\"", "hint: \"T\"")
             if k in html or k in code]
     check("no tooltip or menu points at a key that does nothing", not dead, ", ".join(dead))
     msgs = "".join(f.read_text(encoding="utf-8") for f in web.glob("*.js") if f.name not in ("keys.js", "shortcuts.js"))

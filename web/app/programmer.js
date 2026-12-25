@@ -9,6 +9,7 @@ import { openStarters } from "./starters.js";
 import { mixedHex, paletteFits, paletteTile, savePalette, noneYet, renderPools } from "./palettes.js";
 import { rigThumb } from "./rigthumb.js";
 import { renderSavedFx, saveEffect } from "./savedfx.js";
+import { partKeys } from "./wholeshow.js";
 import { changeSaved, deleteSaved, usedItem } from "./whereused.js";
 import { MOVE_FX, fxName, headCount, initEffects, loadFx, renderRunning, savable } from "./effects.js";
 import { wake } from "./fxpicture.js";
@@ -1264,13 +1265,14 @@ function buttonPages() {
 }
 
 // what the selected lights do now, as a button that holds them
-export async function makeHoldButton() {
+// (`cue`: a cue list, for the same thing as its next cue too)
+export async function makeHoldButton({ cue = 0 } = {}) {
   const heads = sel();
   if (!heads.length) { toast("Select the lights first"); return; }
   const have = familiesFor(heads);
   const keep = new Set(have.size ? have : KEEP.map(([k]) => k));
   const lights = `${heads.length} light${heads.length === 1 ? "" : "s"}`;
-  const name = h("input", { type: "text", maxlength: 24, placeholder: "e.g. Slow circle red" });
+  const name = h("input", { type: "text", maxlength: 24, placeholder: "Empty: named after its colour and movement", onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); $("#hold-make").click(); } } });
   let toPage = buttonPages().some(([p]) => p === buttonsPage) ? buttonsPage : 1;
   const where = h("div.chip-row");
   const drawWhere = () => where.replaceChildren(...buttonPages().map(([p, l]) => h("button.chip" + (p === toPage ? ".on" : ""),
@@ -1285,9 +1287,7 @@ export async function makeHoldButton() {
       "aria-pressed": String(keep.has(k)), onclick: () => { if (keep.has(k)) keep.delete(k); else keep.add(k); draw(); } }, l)));
     const words = KEEP.filter(([k]) => keep.has(k)).map(([, l]) => l.split(" ")[0]);
     sum.textContent = keep.size ? `The button: ${words.join(" + ")} · ${lights}.` : "Pick at least one.";
-    if (!name.value.trim() && !name.dataset.typed) name.placeholder = words.length === 1 ? `e.g. ${words[0]} for ${lights}` : "e.g. Slow circle red";
   };
-  name.addEventListener("input", () => { name.dataset.typed = "1"; });
   draw();
   const body = h("div.qe", nowPic(heads),
     row("Name", name),
@@ -1295,20 +1295,22 @@ export async function makeHoldButton() {
     row("On the page", where),
     h("p.quiet", "Buttons lie on top of each other: a colour button pressed over a moving one changes the colour, and it keeps moving."));
   const ok = await new Promise((resolve) => {
-    const close = modal({ title: "Make a button", body, onClose: () => resolve(false), foot: [h("span.grow"),
+    const close = modal({ title: cue ? "Make a button and a cue" : "Make a button", body, onClose: () => resolve(false), foot: [h("span.grow"),
       h("button.btn", { onclick: () => { resolve(false); close(); } }, "Cancel"),
       // answer first: closing the window counts as Cancel (onClose), and
       // whichever answer comes first is the one that counts
-      h("button.btn.primary", { onclick: () => { if (!keep.size) return; resolve(true); close(); } }, "Make it")] });
+      h("button.btn.primary", { id: "hold-make", onclick: () => { if (!keep.size) return; resolve(true); close(); } }, "Make it")] });
   });
   if (!ok) return;
   const groups = (state.snap && state.snap.groups) || [];
   const set = new Set(heads);
   const g = groups.find((x) => x.heads.length === set.size && x.heads.every((n) => set.has(n)));
   const all = keep.size === KEEP.length;
-  const r = await run("quick_from_programmer", { label: (name.value || "My look").trim().slice(0, 24),
+  // (the cue first: the button takes what it holds out of the programmer)
+  if (cue && !(await run("record_cue", { playback: cue, name: name.value.trim(), keep: true })).ok) return;
+  const r = await run("quick_from_programmer", { label: name.value.trim(),
     ...(all ? {} : { keep: [...keep] }), ...(g ? { group: g.n } : { heads }), page: toPage });
-  if (r.ok) toast(r.summary, "ok", 6000);
+  if (r.ok) toast(cue ? `The next cue in cue list ${cue}, and ${r.summary}` : r.summary, "ok", 6000);
 }
 
 // ----------------------------------------------------------------- looks
@@ -1359,6 +1361,8 @@ function lookTile(p) {
         (p.types || []).length ? { icon: "play", label: `Play on every ${(p.type_labels || p.types).join(" / ")}`, hint: "any light of these kinds",
           run: () => run("include_preset", { preset: p.n, on: "types" }, { toast: true }) } : null,
         usedItem("look", p.n, p.name),
+        { head: "Only a part of it" },
+        partKeys(p.name, (k) => run("include_preset", { preset: p.n, parts: [k] }, { toast: true })),
         "-",
         { icon: "bin", label: "Delete…", danger: true, run: () => deleteSaved("look", p.n, p.name, () => run("delete_preset", { preset: p.n })) },
       ]);
@@ -1479,9 +1483,9 @@ export function saveMenu(anchor) {
   menu(anchor, [
     { head: "To play it" },
     cards([
-      { icon: "button", label: "As a button…", hint: noSel ? first : "one tap brings it back", disabled: noSel, run: makeHoldButton },
+      { icon: "button", label: "As a button…", hint: noSel ? first : "one tap brings it back", disabled: noSel, run: () => makeHoldButton() },
       { icon: "go", label: "As the next cue", hint: next, run: nextCue },
-      { icon: "both", label: "A button and the next cue", hint: noSel ? first : "both at once", disabled: noSel, run: async () => { const r = await nextCue(); if (r && r.ok !== false) makeHoldButton(); } },
+      { icon: "both", label: "A button and the next cue", hint: noSel ? first : "both at once", disabled: noSel, run: () => makeHoldButton({ cue: pb }) },
       { icon: "cues", label: "A cue, with its options…", hint: "which list, where, its times", run: () => openCueDialog(pb) },
     ]),
     { head: "To use again, on the Saved page" },

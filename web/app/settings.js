@@ -20,7 +20,7 @@ import { huePane, midiPane, oscPane, standbyPane, tempoPane, wire } from "./conn
 import { requestsPane } from "./djreq.js";
 import { ndiPanel } from "./ndisettings.js";
 import { count, h, modal, toast } from "./ui.js";
-import { shortcutsOn } from "./shortcuts.js";
+import { setShortcuts, shortcutsOn } from "./shortcuts.js";
 
 // ============================================================== settings
 // ---- Connect -> Output: where the DMX goes at this venue -------------
@@ -315,12 +315,15 @@ function screenPane() {
   const swipes = window.hazeDesk && window.hazeDesk.swipes ? h("div") : null;
   if (swipes) import("./screens.js").then((m) => m.swipesRow()).then((r) => { if (r) swipes.replaceWith(r); });
   const tips = h("input", { type: "checkbox", checked: tipsOn(), onchange: () => setTips(tips.checked) });
-  // (a choice about the number keys: only while the keyboard shortcuts are on - shortcuts.js)
-  const digits = !shortcutsOn() ? null : (() => {
+  // the keys that play the show, and with them what the number keys do
+  const play = h("input", { type: "checkbox", checked: shortcutsOn(), onchange: () => { setShortcuts(play.checked); digits.hidden = !play.checked; } });
+  const digits = (() => {
     const box = h("input", { type: "checkbox" });
     try { box.checked = localStorage.getItem("haze.digitsSelect") === "1"; } catch (e) { /* fine */ }
     box.addEventListener("change", () => { try { localStorage.setItem("haze.digitsSelect", box.checked ? "1" : "0"); } catch (e) { /* fine */ } });
-    return sw(box, "Number keys pick lights 1 to 9", "normally they start a command: 1 THRU 4 @ 70");
+    const row = sw(box, "Number keys pick lights 1 to 9", "normally they start a command: 1 THRU 4 @ 70");
+    row.hidden = !shortcutsOn();
+    return row;
   })();
   const where = (k, name, says) => h("button" + ((k === "in") === HAS_3D ? ".on" : ""), { type: "button", "aria-pressed": String((k === "in") === HAS_3D), onclick: () => { if ((k === "in") !== HAS_3D) set3d(k === "in"); } },
     h("span.scr-ex", { dataset: { k }, "aria-hidden": "true" }, h("i"), h("i")), h("b", name), h("small", says));
@@ -341,6 +344,7 @@ function screenPane() {
     h("section", h("h3", "While you work"), h("div.look-checks",
       peekRow(),
       sw(tips, "Hover help", "rest the pointer on any control for what it does"),
+      sw(play, "Play from the keyboard", "Space is GO, X is Blackout, T taps the tempo. Undo, save and copy always work"),
       digits,
       updateRow())))];
 }

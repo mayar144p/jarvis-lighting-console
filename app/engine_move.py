@@ -200,7 +200,10 @@ class MoveMixin:
         """{head_no: {"pan": (lo, hi), "tilt": (lo, hi)}} as fractions: the
         pan/tilt each mover needs to reach every corner and edge of the dance
         floor from where it hangs (solved without flipping between them), a
-        little margin added.  Cached per patch / venue."""
+        little margin added.  A head reaches a place two ways (tilted one
+        way, or turned half round and tilted the other): lights that hang
+        together use the same one (in a circle, one of a row leaned
+        against the rest), and the second is kept beside it (_eff_limits).  Cached per patch / venue."""
         key = (self.patch_rev, json.dumps((self.venue or {}).get("zones") or [], sort_keys=True))
         cache = getattr(self, "_floor_cache", None)
         if cache and cache[0] == key:
@@ -211,6 +214,8 @@ class MoveMixin:
         by_id = {z["id"]: z for z in zones if z.get("points")}
         # a light kept in a zone (Keep lights in a zone) has its movements
         # sized to THAT zone - the bar, the VIP area - not the dance floor
+        rows: dict = {}
+        other: dict = {}
         for h in self.patch:
             if "pan" not in h["map"] or "tilt" not in h["map"] or h.get("x") is None:
                 continue
@@ -224,16 +229,39 @@ class MoveMixin:
             mid = self._aim_solve(h, cx, y0, cz)
             if mid is None:
                 continue
-            fps, fts = [mid[0]], [mid[1]]
-            for x, z in ring:
-                s = self._aim_solve(h, x, y0, z, near=(mid[2], mid[3]))
-                if s is not None:
-                    fps.append(s[0])
-                    fts.append(s[1])
-            m = 0.01
-            out[h["head_no"]] = {"pan": (max(0.0, min(fps) - m), min(1.0, max(fps) + m)),
-                                 "tilt": (max(0.0, min(fts) - m), min(1.0, max(fts) + m))}
-        self._floor_cache = (key, out)
+            ways = {}
+            for near in ((mid[2], mid[3]), (mid[2] - 180, -mid[3]), (mid[2] + 180, -mid[3])):
+                way = self._aim_solve(h, cx, y0, cz, near=near)
+                if way is None or (k := way[3] >= 0) in ways and abs(ways[k][0]) <= abs(way[2]):
+                    continue
+                fps, fts = [way[0]], [way[1]]
+                for x, z in ring:
+                    s = self._aim_solve(h, x, y0, z, near=(way[2], way[3]))
+                    if s is not None:
+                        fps.append(s[0])
+                        fts.append(s[1])
+                m = 0.01
+                ways[k] = (way[2], {"pan": (max(0.0, min(fps) - m), min(1.0, max(fps) + m)),
+                                    "tilt": (max(0.0, min(fts) - m), min(1.0, max(fts) + m))})
+            row = ((h.get("mount") or {}).get("rig") or round(float(h.get("y") or 0)), h.get("model"), round(self._head_yaw(h) / 10), own["id"])
+            rows.setdefault(row, {})[h["head_no"]] = ways
+        for mates in rows.values():
+            # the way that turns the row the least
+            turn = {k: sum(abs(w[k][0]) if k in w else 360 for w in mates.values()) for k in (True, False)}
+            best = turn[True] <= turn[False]
+            picked = {n: (w.get(best) or w[not best])[1] for n, w in mates.items()}
+            # a row over the edge of the floor: a corner just behind one light
+            # was reached by turning it round, so it alone could not cross
+            # straight down and circled far from the others.  Each tilts at
+            # least as far as the middle one of its row
+            los, his = (sorted(x["tilt"][i] for x in picked.values()) for i in (0, 1))
+            lo, hi = los[len(los) // 2], his[len(his) // 2]
+            for n, w in mates.items():
+                one = picked[n]
+                out[n] = {"pan": one["pan"], "tilt": (min(one["tilt"][0], lo), max(one["tilt"][1], hi)) if best in w else one["tilt"]}
+                if len(w) > 1:
+                    other[n] = w[not best][1]
+        self._floor_cache = (key, out, other)
         return out
 
     def _a_pad_info(self, heads=None, **_):
@@ -275,11 +303,20 @@ class MoveMixin:
         axes = " and ".join(a for a in ("pan", "tilt") if out[a])
         return {**out, "summary": f"{len(rows)} light(s): {axes}"}
 
-    def _eff_limits(self, h: dict, floor: bool) -> dict:
+    def _eff_limits(self, h: dict, floor: bool, at=None) -> dict:
         """A head's pan/tilt range as fractions: its own range, narrowed to
-        the dance floor when `floor` - {"pan": (lo, hi), "tilt": (lo, hi)}."""
+        the dance floor when `floor` - {"pan": (lo, hi), "tilt": (lo, hi)}.
+        `at` (pan, tilt): where it points; on the floor the other way round,
+        it stays that way round."""
         out = {}
         fl = self._floor_limits().get(h["head_no"]) if floor else None
+        two = self._floor_cache[2].get(h["head_no"]) if fl and at else None
+        if two:
+            def off(f):
+                return max(max(f[r][0] - v, v - f[r][1], 0.0) for r, v in zip(("pan", "tilt"), at))
+            # (pointing straight down is neither: a row stays together)
+            if off(two) == 0 and off(fl) > 0.06:
+                fl = two
         for role in ("pan", "tilt"):
             if role not in h["map"]:
                 continue

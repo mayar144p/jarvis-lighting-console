@@ -60,13 +60,13 @@
       <svg class="ic chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4"/></svg>
     </button>
     <div class="undo-group tb-pair" role="group" aria-label="Undo and redo">
-      <button class="tb-btn icon" id="undo-btn" title="Undo" aria-label="Undo" disabled>
+      <button class="tb-btn icon" id="undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 2.8L2.4 6l3.2 3.2"/><path d="M2.8 6h6.7a3.7 3.7 0 010 7.4H6"/></svg>
       </button>
       <button class="tb-btn icon undo-more" id="undo-more" title="The last changes - undo back to any of them" aria-label="Undo history" aria-haspopup="menu" disabled>
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5l4 4 4-4"/></svg>
       </button>
-      <button class="tb-btn icon" id="redo-btn" title="Redo" aria-label="Redo" disabled>
+      <button class="tb-btn icon" id="redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.4 2.8L13.6 6l-3.2 3.2"/><path d="M13.2 6H6.5a3.7 3.7 0 000 7.4H10"/></svg>
       </button>
     </div>
@@ -75,7 +75,7 @@
     <div class="cmd-group tb-pair" role="group" aria-label="Command line">
       <button class="tb-btn palette-btn" id="palette-btn" title="One box for the AI and the desk: ask in plain English (“warm wash, slow”) or type a command (1 thru 6 at 70)">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
-        <span>Ask for a look, find anything, or type a command…</span><kbd id="palette-key" hidden>Ctrl K</kbd>
+        <span>Ask for a look, find anything, or type a command…</span><kbd id="palette-key">Ctrl K</kbd>
       </button>
       <button class="tb-btn ai" id="ai-btn" title="The Copilot: ask it, or give it a job. (What you type in the box beside it goes here too.)" aria-label="Copilot"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M6.5 1.8l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7L1.5 6.8l3.7-1.3zM12.2 9.7l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></svg><span>Copilot</span></button>
       <!-- a notice stands exactly over this box while it asks, never over a control -->
@@ -508,6 +508,8 @@
           <input type="file" id="tl-audio-file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" hidden>
         </div>
         <div class="dock-tools" data-for="groups" hidden><span class="grow"></span></div>
+        <button class="btn live-only" id="qb-fix" title="Something looks wrong? One tap keeps this cue and the time; it waits on the Checklist for tomorrow">
+          <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 14V2.500M4 3c3-1.800 5 1.500 8.500 0v6c-3.500 1.500-5.500-1.800-8.500 0"/></svg><span>Fix later</span></button>
         <button class="btn icon live-only" id="qb-full" aria-label="Full screen" title="This page on the whole screen, made for a touch screen">
           <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
         <button class="btn icon" id="dock-fold" hidden aria-label="The tray under the programmer" aria-expanded="false">

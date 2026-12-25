@@ -23,7 +23,7 @@ const FIXES = {
   change_type: [["Choose the light…", (i) => import("./fixtures.js").then((m) => m.openChangeType(i.heads))], test],
   profile: [["Name the channels…", (i) => headOf(i) && import("./dialogs.js").then((m) => m.openProfileEditor(headOf(i)))]],
   light_test: [test],
-  groups: [["Make one per kind", makeGroups]],
+  groups: [["Make the groups", () => run("groups_make", {}, { toast: true })]],
   cue_list: [["Open the cues", (i) => import("./cuedialogs.js").then((m) => m.openCueList(i.playback || 1))]],
   record: [["Record a cue…", lazy("./cuedialogs.js", "openCueDialog")]],
   save: [["Save the show…", () => import("./dialogs.js").then((m) => m.saveShow())]],
@@ -32,13 +32,6 @@ const FIXES = {
   go_live: [["Go live…", lazy("./topbar.js", "goLive")]],
   floor_safe: [],
 };
-
-async function makeGroups() {
-  const kinds = new Map();
-  for (const x of patch()) kinds.set(x.model, [...(kinds.get(x.model) || []), x.head_no]);
-  for (const [name, heads] of kinds) if (!(await run("group_create", { name, heads })).ok) return;
-  toast(`${kinds.size} group${kinds.size === 1 ? "" : "s"} made, one per kind of light`, "ok");
-}
 
 let found = null;                 // the last answer
 let told = null;                  // who else wants to know (the Checklist's top)

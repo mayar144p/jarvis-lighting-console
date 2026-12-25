@@ -781,7 +781,7 @@ class PatchMixin:
         return {"universes": self._universe_count(),
                 "summary": f"auto-patched {len(self.patch)} heads"}
 
-    def _a_patch_list(self, fixtures=None, start=None, plan_only=False, hang=False, **_):
+    def _a_patch_list(self, fixtures=None, start=None, plan_only=False, hang=False, groups=False, **_):
         """Auto-patch a list of desired fixtures with computed addresses.
 
         fixtures: the list plan_addresses accepts (query/fixture_id/
@@ -790,6 +790,8 @@ class PatchMixin:
         boundary.  plan_only=True returns the address plan without
         patching anything - a dry run of the auto-patcher.  hang=True puts
         each kind of light where it goes in the room (Add lights does).
+        groups=True makes a group of each kind and each truss too, when the
+        show has none (the first lights of a show).
         """
         plan = self.plan_addresses(fixtures, start=start)
         if plan_only:
@@ -810,7 +812,8 @@ class PatchMixin:
         added = self._apply_plan(plan)
         if hang:
             self._share_out(added)
-        return {"heads": added, "patched": len(self.patch), "plan": plan,
+        made = self._a_groups_make()["groups"] if groups and not self.groups else []
+        return {"heads": added, "patched": len(self.patch), "plan": plan, "groups": made,
                 "summary": f"patched {len(added)} head(s) automatically"}
 
     # The columns a patch sheet actually needs, in the order a lighting

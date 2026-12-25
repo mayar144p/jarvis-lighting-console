@@ -120,9 +120,9 @@ class CueModesMixin:
         return n
 
     # -- cue options: block + actions -------------------------------------
-    def _a_cue_set(self, playback=None, cue=None, block=None, actions=None, **_):
-        """A cue's `block` (in a tracking list: start afresh here) and its
-        `actions` [{"action", "args"}] - what it does as it plays."""
+    def _a_cue_set(self, playback=None, cue=None, block=None, actions=None, note=None, **_):
+        """A cue's `note` to whoever runs the show ("wait for the singer"),
+        its `block` (in a tracking list: start afresh here) and its `actions` [{"action", "args"}] - what it does as it plays."""
         pb = self._playback(playback if playback is not None else 1)
         num = int(cue or 0)
         if not 1 <= num <= len(pb["stack"]):
@@ -142,10 +142,15 @@ class CueModesMixin:
             else:
                 entry.pop("actions", None)
             said.append(f"{len(clean)} action(s)")
+        if note is not None:
+            entry["note"] = " ".join(str(note).split())[:200]
+            if not entry["note"]:
+                entry.pop("note")
+            said.append("note" if entry.get("note") else "no note")
         if not said:
-            raise ValueError("give block or actions")
+            raise ValueError("give note, block or actions")
         return {"playback": pb["n"], "cue": num, "block": bool(entry.get("block")),
-                "actions": entry.get("actions") or [], "summary": f"cue {num}: " + ", ".join(said)}
+                "actions": entry.get("actions") or [], "note": entry.get("note") or "", "summary": f"cue {num}: " + ", ".join(said)}
 
     def _run_cue_actions(self, pb: dict, cue: dict) -> list[str]:
         """Play a cue's actions (app/engine_several.py); errors are

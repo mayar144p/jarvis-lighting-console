@@ -16,6 +16,8 @@ import { firstBad, foundBox, foundCount, lookAgain, onFound } from "./showcheck.
 import { addExtra, hasExtra } from "./extras.js";
 import { timecodeLine, timecodeOn } from "./timecode.js";
 
+import { fixBox, paintFixes } from "./fixlater.js";
+
 const snap = () => state.snap || {};
 const lazy = (mod, fn, ...args) => () => import(mod).then((m) => m[fn](...args));
 const toPage = (p) => () => import("./workspaces.js").then((m) => m.usePage(p));
@@ -56,7 +58,7 @@ function paintChecklist(box, groups) {
   const bad = lights ? firstBad() : null, left = lights ? foundCount() : 0;
   const key = sign(groups) + JSON.stringify([bad && [bad.title, bad.detail], left]);
   onFound(() => { if (box.isConnected && box.dataset.page === "check") paintChecklist(box, groups); });
-  if (box.dataset.key === key && box.querySelector(".ck")) { lookAgain(box.querySelector("#ck-found")); return; }
+  if (box.dataset.key === key && box.querySelector(".ck")) { paintFixes(box.querySelector("#ck-fix")); lookAgain(box.querySelector("#ck-found")); return; }
   box.dataset.key = key;
   const judged = all.filter((st) => (st.ok !== null || st.wait) && !st.optional);
   const done = judged.filter((st) => st.ok).length, total = judged.length + left;
@@ -69,6 +71,7 @@ function paintChecklist(box, groups) {
         h("div.ck-bar", { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": done, "aria-label": "How much is done" },
           h("i", { style: { width: `${total ? (100 * done) / total : 0}%` } })))),
     bad ? nextFound(bad) : nextStep(next, done === total),
+    fixBox(),
     lights ? foundBox() : null,
     h("div.ck-groups", ...groups.map((g) => h("section.ck-group", { "aria-label": g.name },
       h("div.ck-group-head", h("h3", g.name),

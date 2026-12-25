@@ -50,11 +50,11 @@ export function cueShots(n) {
   const el = h("div.pb-shots");
   let key = "", bar = null, left = null;
   const shot = (cls, cue, label) => h("div.pb-shot." + cls, cue ? { dataset: { peek: JSON.stringify({ cue: cue.n, playback: n }) } } : {},
-    cue ? rigThumb({ cue: cue.n, playback: n }) : null, h("div.pb-cap", h("small", label), cue ? h("b", { title: cueLabel(cue) }, cueLabel(cue)) : null));
+    cue ? rigThumb({ cue: cue.n, playback: n }) : null, h("div.pb-cap", h("small", label), cue ? h("b", { title: cueLabel(cue) }, cueLabel(cue)) : null, cue && cue.note ? h("span.cue-note", { title: cue.note }, cue.note) : null));
   return { el, set(pb) {
     const stack = pb.stack || [], cur = pb.index >= 0 ? stack[pb.index] : null, f = pb.follow || {};
     const next = stack[pb.index + 1] || (f.loop && cur ? stack[0] : null);
-    const k = JSON.stringify([stack.length, cur && [cur.n, cur.name], next && [next.n, next.name], !!pb.active, !!f.loop]);
+    const k = JSON.stringify([stack.length, cur && [cur.n, cur.name, cur.note], next && [next.n, next.name, next.note], !!pb.active, !!f.loop]);
     if (k !== key) {
       key = k;
       bar = h("i.pb-time"); left = h("span.pb-left");
@@ -457,13 +457,13 @@ function renderMini(pbs) {
     m.name.textContent = listName(pb);
     // the picture and the words: what GO brings next, or, at the end, what is on
     const next = stack[pb.index + 1] || (cur && pb.follow && pb.follow.loop ? stack[0] : null), show = next || cur;
-    const k = JSON.stringify([pb.n, show && show.n, next && next.name, cur && cur.name, pb.index, stack.length]);
+    const k = JSON.stringify([pb.n, show && show.n, next && next.name, next && next.note, cur && cur.name, pb.index, stack.length]);
     if (k !== m.key) {
       m.key = k;
       m.pic.replaceChildren(rigThumb({ cue: show.n, playback: pb.n }));
       m.el.dataset.peek = JSON.stringify({ cue: show.n, playback: pb.n });
       m.pick.setAttribute("aria-label", `Show ${listName(pb)} large`);
-      m.cue.replaceChildren(...(cur ? [h("b", cueLabel(cur)), h("span", next ? `then ${cueLabel(next)}` : stack.length > 1 ? "the last one" : "")] : [h("span", stack.length > 1 ? `GO starts ${cueLabel(next)}` : "Off")]));
+      m.cue.replaceChildren(...[...(cur ? [h("b", cueLabel(cur)), next && next.note ? null : h("span", next ? `then ${cueLabel(next)}` : stack.length > 1 ? "the last one" : "")] : [next && next.note ? null : h("span", stack.length > 1 ? `GO starts ${cueLabel(next)}` : "Off")]), next && next.note ? h("em.cue-note", { title: next.note }, next.note) : null].filter(Boolean));
     }
     m.lvl.style.width = `${pb.level ?? 100}%`;
     m.el.classList.toggle("active", !!pb.active);

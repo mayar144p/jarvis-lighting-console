@@ -470,6 +470,7 @@ class ShowMixin:
             was, self.show_file = self.show_file, label
         if not was:
             from app import aichats
+            self._fix_follow("", label)
             aichats.follow("", label)                   # (what was talked about before it had a name)
         self.show_dir.mkdir(parents=True, exist_ok=True)
         path = self.show_dir / f"{label}.json"
@@ -720,6 +721,7 @@ class ShowMixin:
         from app import aichats, ailearn
         aichats.follow(src, dst)
         ailearn.follow(src, dst)
+        self._fix_follow(src, dst)
         return {"show": dst, "summary": f"renamed {src!r} to {dst!r}"}
 
     def _a_show_copy(self, name="", new="", **_):

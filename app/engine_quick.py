@@ -1782,6 +1782,27 @@ class QuickMixin:
             what.append(", ".join(sorted(beam)[:4]))
         return what
 
+    def _name_it(self, nums: list[int], keep=()) -> str:
+        """A name for what these lights do now, when none was given: its
+        colour, or colours, and its movement ("Amber circle")."""
+        from app.colournames import colour_name
+        heads, seen, moves = [h for h in self.patch if h["head_no"] in set(nums)], [], []
+        if not keep or "colour" in keep:
+            for hx in self._look_hexes(heads, lambda h: self.programmer.get(h["head_no"])):
+                w = colour_name(hx).lower()
+                if w not in seen and w != "off":
+                    seen.append(w)
+        for f in self._programmer_fx():
+            if set(f.get("heads") or []) & set(nums) and f.get("lib") in fxlib_mod.FX and (not keep or self._fx_family(f["lib"]) in keep):
+                moves.append(fxlib_mod.FX[f["lib"]]["label"].lower())
+        name = " ".join([" and ".join(seen[:1 if moves else 2])] + moves[:1]).strip() or "my look"
+        name, k = (name[0].upper() + name[1:])[:22].strip(), 2
+        have = {str(b.get("label") or "").lower() for b in self.quick}
+        base = name
+        while name.lower() in have:
+            name, k = f"{base[:21]} {k}", k + 1
+        return name
+
     def _a_quick_from_programmer(self, label="", page=1, heads=None, group=None, on=True, keep=None, slot=None, **_):
         """Make a button of what the selected lights do now - position,
         colour, gobo..., and the movement or effects running on them - and
@@ -1796,7 +1817,7 @@ class QuickMixin:
         if not nums:
             raise ValueError("select the lights first")
         want = [k for k in self.KEEPS if k in (keep or [])] if isinstance(keep, (list, tuple)) else []
-        raw = self._quick_capture({"label": str(label or "My look")[:24], "kind": "custom", "mode": "latch",
+        raw = self._quick_capture({"label": str(label or "").strip()[:24] or self._name_it(nums, want), "kind": "custom", "mode": "latch",
                                    "target": target, "hold": True, **({"keep": want} if want else {})},
                                   live=True)
         res = self._a_quick_set(page=page, slot=slot if slot not in (None, "") else "free", button=raw)

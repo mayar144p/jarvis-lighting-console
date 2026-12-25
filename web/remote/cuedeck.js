@@ -12,19 +12,20 @@ const BOUNCE = 110;                              // ms: a worn or wet screen's s
 
 /** `rig`: the live picture's element (it moves in here while this shows);
  *  `get()`: {lists, link}; `press(el, fn)`: act as the finger lands. */
-export function cueDeck({ h, act, press, rig, get }) {
+export function cueDeck({ h, act, press, rig, get, tell }) {
   let n = 0, pick = null, kStack = "", kOrder = "", kGo = "", kChips = "", rows = new Map(), last = 0;
   try { n = +sessionStorage.getItem(KEY) || 0; } catch (e) { /* ignore */ }
 
   const chips = h("nav.rm-lists", { "aria-label": "Cue lists" });
+  const flag = h("button.rm-flag", { type: "button", "aria-label": "Fix later: keep this cue on the desk's Checklist" }, "Fix later");
   const says = h("small"), name = h("b"), time = h("em");
   const input = h("input", { type: "range", min: 0, max: 100, value: 100, "aria-label": "Level of this cue list" });
   const out = h("output", "100");
   const level = h("div.rm-fd.up.rm-level", h("i.rm-fd-rail"), h("i.rm-fd-fill"), h("i.rm-fd-cap"), input, out);
-  const hero = h("div.rm-hero", h("div.rm-hero-pic", h("div.rm-hero-rig"), h("span.rm-hero-says", says, name, time)), level);
+  const hero = h("div.rm-hero", h("div.rm-hero-pic", h("div.rm-hero-rig"), h("span.rm-hero-says", says, name, time), flag), level);
   const later = h("div.rm-coming"), scroll = h("div.rm-cue-scroll", hero, later);
-  const pic = h("span.rm-go-pic"), goSays = h("small"), goName = h("em"), bar = h("i.rm-go-bar");
-  const go = h("button.rm-go", { type: "button", "aria-label": "GO" }, bar, pic, h("span.rm-go-txt", h("b", "GO"), goSays, goName));
+  const pic = h("span.rm-go-pic"), goSays = h("small"), goName = h("em"), goNote = h("span.rm-note"), bar = h("i.rm-go-bar");
+  const go = h("button.rm-go", { type: "button", "aria-label": "GO" }, bar, pic, h("span.rm-go-txt", h("b", "GO"), goSays, goName, goNote));
   const back = h("button", { type: "button" }, "Back"), rel = h("button", { type: "button" }, "Release");
   const deck = h("div.rm-godeck", h("div.rm-gosmall", back, rel), go);
   const el = h("section.rm-cues", chips, scroll, deck);
@@ -47,6 +48,7 @@ export function cueDeck({ h, act, press, rig, get }) {
     if (navigator.vibrate) navigator.vibrate(12);
   });
   press(back, () => { const p = list(); if (p) act("cue_back", { playback: p.n }).catch(() => {}); });
+  press(flag, () => { const p = list(); act("fix_later", p && p.active ? { playback: p.n } : {}).then((r) => { if (r && r.summary) tell(r.summary.replace(/^to/, "To")); }).catch(() => {}); if (navigator.vibrate) navigator.vibrate(12); });
   press(rel, () => { const p = list(); if (p) act("playback_release", { playback: p.n }).catch(() => {}); });
 
   const choose = (k) => {
@@ -83,12 +85,12 @@ export function cueDeck({ h, act, press, rig, get }) {
       if (!now || now.n !== p.n) return;
       pick = pick && pick.cue === c.n ? null : { list: p.n, cue: c.n, index: now.index, active: !!now.active };
       draw();
-    } }, rigThumb({ cue: c.n, playback: p.n }), h("i", String(c.n)), h("b", label(c)), h("small", c.fade_s ? secs(c.fade_s) : ""));
+    } }, rigThumb({ cue: c.n, playback: p.n }), h("i", String(c.n)), h("b", label(c), c.note ? h("span", c.note) : null), h("small", c.fade_s ? secs(c.fade_s) : ""));
     return b;
   }
   /** The cues after the one GO brings, then the ones already played. */
   function drawRows(p, at) {
-    const k = JSON.stringify([p.n, p.stack.map((c) => [c.n, c.name, c.fade_s])]);
+    const k = JSON.stringify([p.n, p.stack.map((c) => [c.n, c.name, c.fade_s, c.note])]);
     if (k !== kStack) { kStack = k; kOrder = ""; rows = new Map(p.stack.map((c) => [c.n, row(p, c)])); pick = pick && rows.has(pick.cue) ? pick : null; }
     const on = p.active ? p.index : -1, order = JSON.stringify([on, at]);
     if (order !== kOrder) {
@@ -119,7 +121,7 @@ export function cueDeck({ h, act, press, rig, get }) {
     say(name, cur ? `${cur.n}  ${label(cur)}` : title(p));
     say(time, f ? `${left.toFixed(1)} s` : "");
     drawRows(p, at);
-    const k = JSON.stringify([p.n, nxt && [nxt.n, nxt.name, nxt.fade_s], !!pick]);
+    const k = JSON.stringify([p.n, nxt && [nxt.n, nxt.name, nxt.fade_s, nxt.note], !!pick]);
     if (k !== kGo) {
       kGo = k;
       go.classList.toggle("end", !nxt);
@@ -127,6 +129,7 @@ export function cueDeck({ h, act, press, rig, get }) {
       pic.replaceChildren(...(nxt ? [rigThumb({ cue: nxt.n, playback: p.n })] : []));
       showThumbs(pic);
       say(goName, nxt ? `${nxt.n}  ${label(nxt)}` : "That was the last cue");
+      say(goNote, (nxt && nxt.note) || "");
       go.setAttribute("aria-label", nxt ? `GO: ${label(nxt)}` : "GO: that was the last cue");
     }
     // (a cue that goes on by itself says in how long, once its fade is done)

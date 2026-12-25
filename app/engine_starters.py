@@ -28,10 +28,10 @@ class StartersMixin:
                                 "target": {"heads": sorted(heads)}})
         return {**s.presets[0], "starter": key}, btn
 
-    def _a_starter_keep(self, keys=None, buttons=True, **_):
+    def _a_starter_keep(self, keys=None, buttons=True, cues=False, **_):
         """Save the starter looks `keys` as looks (all of them when none are
-        named) and, with `buttons`, as buttons on a page of their own.  One
-        kept before is made anew for the rig as it is now."""
+        named) and, with `buttons`, as buttons on a page of their own; with
+        `cues`, as cues in the first empty cue list too.  One kept before is made anew for the rig as it is now."""
         want = [str(k) for k in keys] if isinstance(keys, (list, tuple)) else [x[0] for x in starters.offered(starters.Rig(self))]
         if not want:
             raise ValueError("pick the looks to keep")
@@ -49,8 +49,10 @@ class StartersMixin:
                 self._a_quick_set(page=page, slot=same["slot"] if same else "free",
                                   button={**btn, "tint": (entry.get("hexes") or [None])[0]})
         n = len(made)
-        return {"looks": n, "page": page,
-                "summary": f"{n} starter look{'' if n == 1 else 's'} saved" + (f", with a button each on page {page} ({PAGE})" if page else "")}
+        lst = self._a_cues_from_looks(looks=[e["n"] for _k, e, _b in made])["playback"] if _truthy(cues) else None
+        return {"looks": n, "page": page, "playback": lst,
+                "summary": f"{n} starter look{'' if n == 1 else 's'} saved" + (f", with a button each on page {page} ({PAGE})" if page else "")
+                           + (f" and a cue each in cue list {lst}" if lst else "")}
 
     def _starter_page(self) -> int:
         """The page they were put on before, else the first empty one."""

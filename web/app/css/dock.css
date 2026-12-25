@@ -237,18 +237,32 @@ body[data-page="cues"] .pb-cues { flex: 1; width: auto; border-left: 0; border-t
 .cue-table tbody tr.sel { background: var(--raised); box-shadow: inset 3px 0 0 var(--go); }
 .cue-table tr.dragging { opacity: .45; }
 .cue-table tr.drop td { box-shadow: inset 0 2px 0 var(--lit); }
-.cue-grip { position: relative; width: calc(80px * var(--ctl)); min-width: calc(80px * var(--ctl)); }
-.cue-table td.cue-grip { padding-left: 22px; text-align: left; }
+.cue-grip { position: relative; width: calc(96px * var(--ctl)); min-width: calc(96px * var(--ctl)); }
+.cue-table td.cue-grip { padding-left: calc(36px * var(--ctl)); text-align: left; }
 .cue-grip b { display: block; font-size: var(--t-xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .cue-grip small { display: block; color: var(--text-2); font-size: var(--t-s); white-space: nowrap; }
 .sel > .cue-grip b, .sel > .cue-grip small { color: var(--go); }
-.cue-grip-h { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); color: var(--text-3); letter-spacing: -2px; opacity: 0; }
-tr:hover > .cue-grip .cue-grip-h { opacity: 1; }
+.cue-table td.cue-grip { cursor: pointer; }
+.cue-grip input { position: absolute; left: 8px; top: 50%; width: calc(18px * var(--ctl)); height: calc(18px * var(--ctl)); margin: 0; transform: translateY(-50%); opacity: .35; }
+tr:hover > .cue-grip input, .picking .cue-grip input, .cue-grip input:checked, .cue-grip input:focus-visible { opacity: 1; }
+.cue-table tbody tr.picked { background: color-mix(in srgb, var(--lit) 12%, transparent); }
+.cl-picked { background: color-mix(in srgb, var(--lit) 10%, var(--panel)); }
+.cl-picked > b { font-size: var(--t-l); font-variant-numeric: tabular-nums; }
+.cl-picked .cue-secs { gap: 4px; padding-left: 10px; }
+.cl-picked .cue-secs small { color: var(--text-2); font-size: var(--t); }
 .cue-table .cue-pic { width: calc(150px * var(--ctl)); }
 .cue-pic .rig-thumb { display: block; width: calc(138px * var(--ctl)); height: calc(76px * var(--ctl)); border-radius: var(--r); }
 .cue-name input { width: 100%; min-width: calc(150px * var(--ctl)); height: var(--h); padding: 0 8px; border-color: transparent; background: transparent; font-size: var(--t-l); font-weight: 600; text-overflow: ellipsis; }
 .cue-table tr:hover input[type="text"], .cue-table input[type="text"]:focus { border-color: var(--line-strong); background: var(--base); }
 .cue-more { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 8px 0; color: var(--text-2); font-size: var(--t-s); }
+.cue-note { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: fit-content; max-width: 100%; padding: 2px 8px; border: 0; border-radius: var(--r-s); background: var(--lit); color: var(--lit-ink); font-family: inherit; font-size: var(--t-s); font-style: normal; font-weight: 600; line-height: 1.3; text-align: left; }
+.pb-cap .cue-note { margin-top: 5px; }
+.pb-shot.now .cue-note { background: var(--scrim); color: var(--text); }
+button.cue-note { cursor: pointer; }
+button.cue-note:hover { filter: brightness(1.08); }
+.cs-cues svg { flex: none; width: 12px; height: 12px; margin-left: 4px; }
+tr.found > td { animation: cue-found 2.5s; }
+@keyframes cue-found { 0%, 60% { background: color-mix(in srgb, var(--lit) 22%, transparent); } }
 .cue-more > span { display: inline-flex; align-items: center; gap: 5px; }
 .cue-more svg { width: 12px; height: 12px; color: var(--lit); }
 .cue-more .warn { color: var(--blind); }

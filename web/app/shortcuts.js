@@ -1,13 +1,14 @@
-// The keyboard's shortcuts - X for blackout, Space for GO, the number keys,
-// Ctrl+Z, F1-F3, a button's or a playback's own key, the 3D view's keys -
-// are off for now: the desk is played with the pointer and the touch
-// screen, so a stray key can't fire the rig.  Typing in a box, Enter to
-// confirm it, Esc to close a dialog or a menu, and the arrow keys on a
-// slider that has the focus work as ever.
+// The keys that PLAY the show - Space for GO, X for blackout, the number keys,
+// a button's or a cue list's own key - wait for the operator to turn them on
+// (Settings -> Screen & 3D, on this computer): the desk is played with the
+// pointer and the touch screen, and a stray key must not fire the rig.
 //
-// One switch brings every shortcut back (localStorage "haze.shortcuts" =
-// "1"): the code behind them is kept, and the checks that test them turn
-// it on.
+// The usual keys that only edit are always on: Ctrl+Z, Ctrl+S, Ctrl+A,
+// Ctrl+C / V / D, Delete on what is picked, Ctrl+K and / for the box on top.
+// So are typing in a box, Enter, Esc and the arrows on a slider.
 export function shortcutsOn() {
   try { return localStorage.getItem("haze.shortcuts") === "1"; } catch (e) { return false; }
+}
+export function setShortcuts(on) {
+  try { localStorage.setItem("haze.shortcuts", on ? "1" : "0"); } catch (e) { /* a private window */ }
 }

@@ -13,6 +13,7 @@ import { initSelBar, renderSelBar } from "./selbar.js";
 import { lightPic } from "./lightpics.js";
 import { icon } from "./icons.js";
 import { litPic } from "./winparts.js";
+import { likeItem } from "./wholeshow.js";
 import { choice, keys, sw, top, typed } from "./menuparts.js";
 import { groupSwatches } from "./groupcolourmenu.js";
 import { lightFace } from "./lightwin.js";
@@ -166,7 +167,7 @@ function renderGroups(sel) {
   const list = $("#grp-list");
   const all = userGroups();
   const groups = [...all.filter((g) => !isAuto(g)), ...all.filter(isAuto)];
-  const sig = JSON.stringify([groups.map((g) => [g.n, g.name, g.heads, g.colour])]);
+  const sig = JSON.stringify([groups.map((g) => [g.n, g.name, g.heads, g.colour]), !patch().length]);
   if (sig !== groupSig) {
     groupSig = sig;
     list.replaceChildren(...(groups.length ? groups.map((g) => {
@@ -176,7 +177,8 @@ function renderGroups(sel) {
       return h("div.grp-row" + (isAuto(g) ? ".auto" : ""), { role: "listitem", dataset: { group: g.n, heads: (g.heads || []).join(",") },
         title: `${g.name}: ${n} light${n === 1 ? "" : "s"} - tap to select them, hold to flash them, right-click to change the group` },
         sq, h("span.grp-name", g.name), h("span.grp-n", String(n)), lamps(g.heads || []));
-    }) : [h("p.grp-empty", "Select some lights, then + to make a group of them.")]));
+    }) : patch().length ? [h("button.grp-make", { type: "button", title: "One for each kind of light and one for each truss", onclick: () => run("groups_make", {}, { toast: true }) }, "Make them for me"),
+      h("p.grp-empty", "or select some lights and press +.")] : [h("p.grp-empty", "They come with the first lights.")]));
     $("#grp-count").textContent = String(groups.length);
     list.classList.toggle("many", groups.length > 8);
     lampEls = null;
@@ -526,6 +528,7 @@ export function rowMenu(btn, head) {
       { icon: "pick", label: "Select all of this type", run: () => run("select_similar", { head }) }]),
     "-",
     ...groupItems(heads, (hd.body && hd.body.label) || hd.model || ""),
+    patch().length > heads.length ? likeItem(heads) : null,
     colourRow(heads),
     "-",
     movesOf(hd) ? moveItems(heads, hd) : limitsItem(heads),
@@ -563,6 +566,7 @@ export function foldMenu(anchor, heads) {
     keys([{ icon: "bulb", label: "Test them…", run: () => openLightTest(first) }, { icon: "locate", label: "Show them in the 3D", run: () => in3d("frame", heads) }, { icon: "pick", label: `Select these ${n}`, run: () => select(heads) }]),
     "-",
     ...groupItems(heads, `${first.body && first.body.label ? first.body.label : first.model} ×${heads.length}`),
+    patch().length > heads.length ? likeItem(heads) : null,
     colourRow(heads),
     "-",
     movesOf(first) ? moveItems(heads, first) : limitsItem(heads),

@@ -17,7 +17,6 @@ import { openShowCheck } from "./showcheck.js";
 import { askCopilot } from "./copilot.js";
 import { HAS_3D, in3d, stagePanel } from "./view3d.js";
 import { SETTINGS_PAGES, CONNECT_PAGES, openSettingsAt } from "./settings.js";
-import { shortcutsOn } from "./shortcuts.js";
 import { guideTopics, glossaryWords, openGuide, pointAt } from "./guidecard.js";
 
 const lazy = (mod, fn, ...args) => import(mod).then((m) => m[fn](...args));
@@ -56,6 +55,9 @@ const ACTIONS = [
   { t: "Keep lights in a zone", k: "stay in zone confine dance floor only bar only", run: () => import("./zones.js").then((m) => m.openZones("stay")) },
   { t: "Room: the plan with every light", k: "plot plan front side rig drawing head numbers design move lights", run: () => toPage("room") },
   { t: "Check the show", w: "check_show", k: "check the show ready preflight doors gig before show diagnose doctor problems wrong", run: () => openShowCheck() },
+  { t: "Fix later: keep what is on", k: "fix later wrong note remember tomorrow flag problem during the show", run: () => lazy("./fixlater.js", "fixNow") },
+  { t: "Change a colour in the whole show…", k: "swap replace colour every blue becomes turquoise all cues looks buttons", run: () => lazy("./wholeshow.js", "openSwapColour") },
+  { t: "Do as another light…", k: "copy from light to light same as like new light join the show cues", run: () => { const s = (state.snap || {}).selected || []; if (s.length) lazy("./wholeshow.js", "openLightLike", s); else toast("Select the light first"); } },
   { t: "Settings", k: "settings preferences options", run: () => openSettings() },
   // every Settings page, opened at that page
   ...CONNECT_PAGES.map(([key, name, words]) => ({ t: `Connect: ${name}`, k: `connect settings ${name.toLowerCase()} ${words}`, run: () => openSettingsAt(key) })),
@@ -402,5 +404,4 @@ export function initCmdbar() {
   });
   $("#cmdbar-scrim").addEventListener("mousedown", (e) => { if (e.target.id === "cmdbar-scrim") close(); });
   $("#palette-btn").addEventListener("click", () => openCmdbar());
-  $("#palette-key").hidden = !shortcutsOn();
 }

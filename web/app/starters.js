@@ -23,6 +23,7 @@ export async function openStarters() {
   // (some kept before: those are ticked, to make them anew for the rig as it is)
   const keep = new Set(looks.filter((x) => !again || x.kept).map((x) => x.key));
   const buttons = h("input", { type: "checkbox", checked: true });
+  const cues = h("input", { type: "checkbox" });
   const go = h("button.btn.primary", { type: "button" });
   const all = h("button.btn.ghost", { type: "button" });
   const cards = looks.map((x) => {
@@ -46,7 +47,7 @@ export async function openStarters() {
   let close = null;
   go.addEventListener("click", async () => {
     go.disabled = true;
-    const r = await run("starter_keep", { keys: looks.map((x) => x.key).filter((k) => keep.has(k)), buttons: buttons.checked });
+    const r = await run("starter_keep", { keys: looks.map((x) => x.key).filter((k) => keep.has(k)), buttons: buttons.checked, cues: cues.checked });
     if (!r.ok) { draw(); return; }
     close();
     toast(`${r.summary}. They are on Program, Saved.`, "ok", 6000);
@@ -57,6 +58,7 @@ export async function openStarters() {
     title: "Starter looks for your lights", wide: true,
     body: h("div.rooms", h("p.muted", again ? "The ticked ones are made again for the room and the lights as they are now. Rest the pointer on one to see it move."
       : "Made for the lights and the room you have. Rest the pointer on one to see it move; untick the ones you don't want."), h("div.room-cards.starters", ...cards)),
-    foot: [h("label.starter-btns", buttons, h("span", "A button for each, on a page called Looks")), h("span.grow"), all, go],
+    foot: [h("label.starter-btns", buttons, h("span", "A button each, on a page called Looks")),
+      h("label.starter-btns", { title: "In the order of the night, in the first empty cue list: GO plays them one after another" }, cues, h("span", "A cue each")), h("span.grow"), all, go],
   });
 }

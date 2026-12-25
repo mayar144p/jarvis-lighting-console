@@ -10,6 +10,10 @@ import { motorStep, strobeLevel, TRAVEL } from "../js/stage/lightmath.js";
 export const now = new Map();                       // head -> what it shows this moment
 const views = new Set();                            // {el, seen(), draw()}
 let raf = 0, last = 0;
+// a computer that can't keep up (a big rig, no graphics card): what one
+// picture takes it, and the page is left alone as long before the next, so
+// keys and faders answer at once.  A quick one draws at the screen's own pace.
+let took = 0, due = 0, timer = 0;
 let calm = false;
 try { calm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* an old browser */ }
 
@@ -64,17 +68,25 @@ function frame(ts) {
   raf = 0;
   const open = [...views].filter((v) => v.seen());
   for (const v of views) if (v.gone && v.gone()) views.delete(v);
-  if (!open.length) { last = 0; return; }
+  if (!open.length) { last = took = 0; return; }
+  if (last && due <= last * 1000) took += (Math.min(400, ts - last * 1000) - took) * 0.2;
+  else if (last) took += (Math.min(400, Math.max(8, ts - due)) - took) * 0.2;
+  due = took > 30 ? ts + 2 * took : 0;
   const t = ts / 1000, dt = Math.min(0.1, Math.max(0.001, t - (last || t - 0.016)));
   last = t;
   let busy = !!(state.peek && state.peek.steps && state.peek.steps.length);
   for (const hd of patch()) if (hd && hd.map && advance({ n: hd.head_no, hd }, t, dt)) busy = true;
   for (const v of open) v.draw();
-  if (busy) wake(); else last = 0;
+  if (busy) wake(); else last = took = 0;
 }
 
 /** Something changed: draw the live pictures (again and again until it settles). */
-export function wake() { if (!raf && views.size) raf = requestAnimationFrame(frame); }
+export function wake() {
+  if (raf || timer || !views.size) return;
+  const rest = last ? due - performance.now() : 0;
+  if (rest > 12) timer = setTimeout(() => { timer = 0; if (!raf) raf = requestAnimationFrame(frame); }, rest);
+  else raf = requestAnimationFrame(frame);
+}
 export function addView(v) { views.add(v); wake(); }
 
 on("snapshot", (s) => {

@@ -919,7 +919,7 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/console/autoshow", "/api/console/rdm", "/api/console/rekordbox",
                          "/api/console/look", "/api/console/room", "/api/console/sound",
                          "/api/console/media_frame", "/api/console/assistant", "/api/console/transcribe",
-                         "/api/console/requests", "/api/console/peek", "/api/console/look_pics",
+                         "/api/console/requests", "/api/console/peek", "/api/console/look_pics", "/api/console/whole", "/api/console/show_colours",
                          "/api/console/song_colours"):
                 return self._console_post(route, body, query)
         except ValueError as exc:
@@ -971,6 +971,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(eng.peek(body))
         if route == "/api/console/look_pics":
             return self._json(eng.look_pics(body.get("want") or {}, body.get("have") or {}))
+        if route == "/api/console/whole":
+            # what a change to the whole show would do (nothing is changed)
+            return self._json(eng.whole_change(body))
+        if route == "/api/console/show_colours":
+            with eng.lock:
+                return self._json({"colours": eng.show_colours(body.get("playback"), body.get("cues"))})
         if route == "/api/console/song_colours":
             return self._json(eng.song_colours(str(body.get("v") or ""), int(body.get("have") or 0)))
         if route == "/api/console/underlay":

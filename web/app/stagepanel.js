@@ -2,7 +2,6 @@
 import { icon } from "./icons.js";
 import { arrangeItems } from "./arrange.js";
 import { choice, keys, line, sw, withKey } from "./menuparts.js";
-import { shortcutsOn } from "./shortcuts.js";
 import { Stage } from "/js/stage/stage.js";
 import { setScreenMediaLoader } from "/js/stage/venue.js";
 import { modelBytes, post, token } from "./api.js";
@@ -100,7 +99,7 @@ function syncRig() {
   $("#stage-hint").textContent = empty
     ? "The stage is empty - add lights and they appear here, modelled for their type and brand."
     : document.body.classList.contains("arranging")
-      ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
+      ? `Arrange: click a light, truss, object or zone to move it · W move · E turn · Del delete · Esc done`
       : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
 }
 
@@ -142,14 +141,13 @@ async function loadScreenMedia(id) {
 // Copy / paste on the plan: the lights copied (their numbers); a paste makes
 // new lights of the same types at the next free addresses (duplicate_heads)
 let plotClip = [];
-const key = (k) => (shortcutsOn() ? k : "");      // (a key is named only while the keys are on)
 
 function plotEdit(what, at) {
   const sel = (state.snap && state.snap.selected) || [];
   if (what === "copy") {
     if (!sel.length) { toast("Select the lights to copy first", "bad"); return; }
     plotClip = [...sel];
-    toast(`${sel.length} light${sel.length === 1 ? "" : "s"} copied: right-click the plan ${shortcutsOn() ? "(or Ctrl+V) " : ""}to paste`);
+    toast(`${sel.length} light${sel.length === 1 ? "" : "s"} copied: right-click the plan (or Ctrl+V) to paste`);
     return;
   }
   const heads = what === "duplicate" ? sel : plotClip;
@@ -175,7 +173,7 @@ function plotEdit(what, at) {
 
 function planMenu(anchor, at) {
   menu(anchor, [
-    { icon: "file", label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: key("Ctrl+V"), disabled: !plotClip.length, run: () => plotEdit("paste", at) },
+    { icon: "file", label: plotClip.length ? `Paste ${plotClip.length} light${plotClip.length === 1 ? "" : "s"} here` : "Paste here", hint: "Ctrl+V", disabled: !plotClip.length, run: () => plotEdit("paste", at) },
     { icon: "fit", label: "Fit the whole room", run: () => stage.fitRoom() },
   ]);
 }
@@ -185,10 +183,10 @@ function plotMenu(anchor, head) {
   if (!stage.wire) return rowMenu(anchor, head);
   const many = sel.includes(head) && sel.length > 1, hd = patch().find((x) => x.head_no === head) || {};
   const edit = keys([
-    { icon: "copy", label: many ? `Duplicate ${sel.length}` : "Duplicate", title: key("Ctrl+D"), run: () => {
+    { icon: "copy", label: many ? `Duplicate ${sel.length}` : "Duplicate", title: "Ctrl+D", run: () => {
       if (!sel.includes(head)) select([head]).then(() => plotEdit("duplicate")); else plotEdit("duplicate");
     } },
-    { icon: "file", label: "Copy", title: key("Ctrl+C"), run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
+    { icon: "file", label: "Copy", title: "Ctrl+C", run: () => { if (!sel.includes(head)) { plotClip = [head]; toast("Light copied"); } else plotEdit("copy"); } },
   ]);
   const own = { icon: "bulb", label: `Light ${head}…`, hint: `${hd.name || hd.model || ""}: its own menu`, run: () => setTimeout(() => rowMenu(anchor, head), 0) };
   if (!many) { menu(anchor, [edit, "-", own]); return; }

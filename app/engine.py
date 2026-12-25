@@ -58,6 +58,7 @@ from app.engine_cues import CueMixin
 from app.engine_fxlayer import FxLayerMixin
 from app.engine_looks import LooksMixin
 from app.engine_peek import PeekMixin
+from app.engine_whole import WholeMixin
 from app.engine_follow import FollowMixin
 from app.engine_rehang import RehangMixin
 from app.engine_starters import StartersMixin
@@ -76,6 +77,7 @@ from app import djrequests
 from app.engine_autopilot import AutopilotMixin
 from app.engine_clock import ClockMixin
 from app.engine_qlc import QlcMixin
+from app.engine_fixlater import FixLaterMixin
 from app.engine_recap import RecapMixin
 from app.rider import RiderMixin
 from app.engine_spread import SpreadMixin
@@ -109,13 +111,14 @@ _UNDO_WORDS = {
     "attach_heads": "Hang lights", "set_orient": "Turn a light", "match_here": "Match a light", "match_forget": "Forget a match", "fader": "Fader", "master": "Master",
     "blackout": "Blackout", "quick_press": "Button", "command": "Command", "load_show": "Open a show",
     "spread": "Spread", "nudge": "A setting",
-    "group_create": "Make a group", "aim_spot": "Aim", "set_attribute": "A setting", "clear_heads": "Clear these lights", "clear_attrs": "Clear a setting",
+    "group_create": "Make a group", "groups_make": "Make the groups", "cues_from_looks": "Cues from looks", "aim_spot": "Aim", "set_attribute": "A setting", "clear_heads": "Clear these lights", "clear_attrs": "Clear a setting",
     "record_preset": "Save a look", "delete_preset": "Delete a look", "rename_preset": "Rename a look", "include_preset": "Put a look on", "include_palette": "Use a palette",
     "palette_defaults": "Ready-made palettes", "starter_keep": "Keep starter looks",
     "edit_cue": "Change a cue", "cue_set": "Change a cue", "insert_cue": "Insert a cue", "move_cue": "Move a cue", "rename_cue": "Rename a cue",
     "playback_mode": "Change a cue list", "playback_bind": "Change a cue list",
     "set_address": "Change an address", "auto_patch": "Auto-address", "patch_clear": "Clear the patch", "patch_from_csv": "Import a patch",
     "patch_move_free": "Move to free addresses", "change_type": "Change the light's type", "rename_head": "Rename a light", "duplicate_heads": "Copy lights",
+    "light_like": "A light as another light", "swap_colour": "One colour for another", "cues_edit": "Change several cues", "copy_cue": "Copy a cue", "include_cue": "Part of a cue",
     "remap_heads": "Read the lights' channels again", "stand_in": "A light standing in", "import_scan": "Add lights", "import_qlc": "Import a QLC+ show", 
     "backup_restore": "Restore from backup", "restore_version": "An earlier version", "save_show": "Save the show", "show_new": "New show", "show_template": "A ready-made show",
     "set_limits": "Limits", "clear_limits": "Clear the limits", "mirror_pan": "Mirror the pan", "park": "Park", "unpark": "Unpark",
@@ -145,7 +148,7 @@ _UNDO_WORDS = {
 # steps done to lights: the Undo list says how many ("Colour · 4 lights")
 _UNDO_LIGHTS = frozenset({"set_colour", "set_intensity", "set_position", "aim_at", "aim_spot", "set_attr_range", "set_attr",
                           "run_fx", "run_fx_named", "run_gradient", "run_matrix", "run_shape", "chase_colours", "roam",
-                          "set_attribute", "spread", "fan", "nudge", "include_palette", "clear_heads", "clear_attrs", "park", "unpark"})
+                          "set_attribute", "spread", "fan", "nudge", "include_palette", "include_cue", "light_like", "clear_heads", "clear_attrs", "park", "unpark"})
 
 
 def undo_words(label: str) -> str:
@@ -161,7 +164,7 @@ def undo_words(label: str) -> str:
     return s[:60]
 
 
-class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, RiderMixin, SpreadMixin, StepsMixin, SeveralMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, RehangMixin, FollowMixin, MatchMixin, StartersMixin, ShowMixin):
+class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPagesMixin, PixelsMixin, FxLayerMixin, MoveMixin, TimelineMixin, TempoMixin, SoundMixin, AutopilotMixin, ClockMixin, QlcMixin, RecapMixin, FixLaterMixin, RiderMixin, SpreadMixin, StepsMixin, SeveralMixin, DeskMixin, OscMixin, HueMixin, SongsMixin, StandbyMixin, CueModesMixin, RoamMixin, ZoneMixin, ProgrammerMixin, CueMixin, OutputMixin, CommandMixin, LooksMixin, PeekMixin, WholeMixin, RehangMixin, FollowMixin, MatchMixin, StartersMixin, ShowMixin):
     """All console state + the DMX output thread. One RLock."""
 
     def __init__(self, db_path: Path | None = None, dry_run: bool = True,
@@ -1431,7 +1434,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "tracking": bool(pb.get("tracking")), "mib": bool(pb.get("mib")),
                 "bind": pb.get("bind") or None,
                 "stack": [{"n": c["n"], "name": c["name"],
-                           "block": bool(c.get("block")),
+                           "block": bool(c.get("block")), "note": c.get("note") or "",
                            "actions": c.get("actions") or None,
                            "fade_s": c["fade_s"], "hold_s": c["hold_s"],
                            "follow_s": c.get("follow_s"),
@@ -1516,6 +1519,7 @@ class Engine(PatchMixin, SelectMixin, AttrMixin, RigMixin, QuickMixin, QuickPage
                 "hue": self.hue_public(),
                 "songs": self.songs_public(),
                 "schedule": self.schedule_public(),
+                "fix_later": self.fix_later_public(),
                 "standby": self.standby_public(),
                 "moves": [dict(m) for m in self.moves],
                 "auto_groups": self._auto_groups(),

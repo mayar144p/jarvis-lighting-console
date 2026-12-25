@@ -25,6 +25,7 @@ from app.engine_base import (
 )
 from app.engine_support import BEAM_ROLES, COLOUR_ROLES, HTP_ROLES, ROLES
 from app.engine_support import logical16 as _logical16
+from app.engine_whole import PART_WORDS, PARTS
 from app.merge import FX_OUTPUT_ROLES
 
 
@@ -509,7 +510,7 @@ class ProgrammerMixin:
                 # a button's pan / tilt offset (its degrees, as a fraction)
                 frac += ((row.get("offset") or {}).get(n) or {}).get(role, 0.0)
                 centre.append(min(1.0, max(0.0, frac)))
-            eff = self._eff_limits(h, self.floor_safe)
+            eff = self._eff_limits(h, self.floor_safe, at=centre)
             for role in ("pan", "tilt"):
                 limits.append(eff.get(role, (0.0, 1.0)))
             where = spatial.get(h["head_no"], u) if spatial and k is None else u
@@ -1354,12 +1355,14 @@ class ProgrammerMixin:
             return []
         return [h for h in self.patch if fixture_kind.describe(h)["type"] in types]
 
-    def _a_include_preset(self, n=None, preset=None, on=None, **_):
+    def _a_include_preset(self, n=None, preset=None, on=None, parts=None, **_):
         """Play a look: on the selection, or - with nothing selected - on the
         lights it was saved from (or, when those aren't patched here, on
         every light of the same kinds).  on="types" plays it on every light
         of those kinds.  Its effects start too, taking over from effects of
-        the same kind already on those lights."""
+        the same kind already on those lights.  `parts`: only its level,
+        colour, position, beam or effects (engine_whole.PARTS)."""
+        part = self._parts_of(parts)
         ref = n if n is not None else preset
         entry = self._by_number_or_name(self.presets, ref)
         if entry is None:
@@ -1381,13 +1384,14 @@ class ProgrammerMixin:
             src = {**(entry.get("values") or {}), **(each.get(str(h["head_no"])) or {})}
             row = {r: v for r, v in src.items() if v is not None and r.split("@", 1)[0] in (h.get("map") or [])}
             row.update(self._fit_colour(h, src, None if str(h["head_no"]) in each else next(iter(entry.get("hexes") or []), None)))
+            row = self._part_row(row, part)
             if not row:
                 continue
             self.programmer.setdefault(h["head_no"], {}).update(row)
             applied += 1
         nums = sorted(h["head_no"] for h in heads)
         started = 0
-        for item in entry.get("fx") or []:
+        for item in (entry.get("fx") or []) if "fx" in part else []:
             group = (fxlib_mod.FX.get(item["name"]) or {}).get("group")
             self.fx = [f for f in self.fx if not (f.get("lib") and set(f.get("heads") or []) & set(nums)
                                                   and (fxlib_mod.FX.get(f["lib"]) or {}).get("group") == group)]
@@ -1400,11 +1404,10 @@ class ProgrammerMixin:
             if not any(r in (h.get("map") or []) for r in (entry.get("values") or {})) and not self._fit_colour(h, entry.get("values") or {}):
                 skipped.append(h["head_no"])
         if not applied and not started:
-            raise ValueError(
-                f"{entry['name']} has nothing for the selected head(s)")
+            raise ValueError(f"{entry['name']} has nothing of that for these lights" if parts else f"{entry['name']} has nothing for the selected lights")
         return {"n": entry["n"], "name": entry["name"], "heads": applied or len(nums),
                 "skipped": skipped, "fx": started,
-                "summary": f"look {entry['name']} on {applied or len(nums)} light(s)"
+                "summary": (f"{' and '.join(PART_WORDS[p] for p in PARTS if p in part)} of " if parts else "") + f"look {entry['name']} on {applied or len(nums)} light(s)"
                            + (f" + {started} effect(s)" if started else "")
                            + (f"; {len(skipped)} had no matching channel" if skipped and applied else "")}
 

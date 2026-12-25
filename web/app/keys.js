@@ -59,10 +59,17 @@ export function initKeys() {
       if (document.body.classList.contains("stage-full")) { stagePanel().then((m) => m && m.toggleFull(false)); return; }
       return;
     }
-    // (the shortcuts are off for now - shortcuts.js; Esc above still closes)
-    if (!shortcutsOn()) return;
     if (ctrl && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdbar(); return; }
     if (ctrl && e.key.toLowerCase() === "s") { e.preventDefault(); saveShow((state.snap && state.snap.show_file) || ""); return; }
+    if (e.key === "/" && !typingInField(e) && !anyModal() && !cmdOpen()) { e.preventDefault(); openCmdbar(); return; }
+    if (!typingInField(e) && !anyModal() && !cmdOpen()) {
+      if (ctrl && e.key.toLowerCase() === "z") { e.preventDefault(); run(e.shiftKey ? "redo" : "undo", {}, { toast: true }); return; }
+      if (ctrl && e.key.toLowerCase() === "y") { e.preventDefault(); run("redo", {}, { toast: true }); return; }
+      if (ctrl && e.key.toLowerCase() === "a") { e.preventDefault(); run("select_all"); return; }
+      if (e.key === "?") { openHelp(); return; }
+    }
+    // (the keys that play the show: only once they are turned on - shortcuts.js)
+    if (!shortcutsOn()) return;
     // F1 / F2 / F3: Set up, Build, Play (as the mode buttons say)
     const fk = { F1: "setup", F2: "program", F3: "live" }[e.key];
     if (fk && !ctrl && !e.altKey && !e.shiftKey && !anyModal()) {     // (Shift+F1: What's this?)
@@ -72,16 +79,12 @@ export function initKeys() {
       return;
     }
     if (typingInField(e) || anyModal() || cmdOpen()) return;
-    if (ctrl && e.key.toLowerCase() === "z") { e.preventDefault(); run(e.shiftKey ? "redo" : "undo"); return; }
-    if (ctrl && e.key.toLowerCase() === "y") { e.preventDefault(); run("redo"); return; }
     if (ctrl || e.altKey) return;
     const k = e.key;
-    if (k === "/") { e.preventDefault(); openCmdbar(); return; }
     // GO is Space (and the GO keys) - never Enter: typed numbers then Enter
     // used to fire the next cue
     if (k === " ") { e.preventDefault(); run("cue_go", { playback: focusedPlayback() }); return; }
     if (k === "Enter") { e.preventDefault(); openCmdbar(); return; }
-    if (k === "?") { openHelp(); return; }
     const low = k.toLowerCase();
     if (low === "t") return e.shiftKey ? downbeat() : tap();
     if (low === "h") {

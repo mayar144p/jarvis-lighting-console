@@ -11,7 +11,7 @@ import { dropZone } from "./dropzone.js";
 import { icon } from "./icons.js";
 import { keys, top } from "./menuparts.js";
 import { openAddDialog } from "./addlights.js";
-import { shortcutsOn } from "./shortcuts.js";
+import { setShortcuts, shortcutsOn } from "./shortcuts.js";
 import { lightFace, roleWord } from "./lightwin.js";
 
 export { openAddDialog };
@@ -488,14 +488,14 @@ async function openEverything() {
 // ================================================================== help
 // Help: three tabs - getting started, the keys (grouped), the command line
 const KEY_GROUPS = [
+  ["Always", [["Ctrl+Z / Ctrl+Y", "undo / redo"], ["Ctrl+S", "save the show"], ["Ctrl+A", "select all the lights, or all the cues on Cues"], ["Ctrl+C / Ctrl+V", "copy and paste the picked cues, or lights on a plan"],
+    ["Ctrl+D", "one more of what is picked"], ["Delete", "what is picked: cues, a clip, a thing in the room"], ["/ or Ctrl+K", "the box on top: ask, find or type a command"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
   ["Playing the show", [["Space", "GO on the picked cue list"], ["B", "back one cue"], ["X", "blackout"], ["Shift+X", "lights back after a blackout"],
-    ["T", "tap the tempo"], ["Shift+T", "this is beat 1"], ["Your keys", "a cue list's own GO key (⋯ → Keys and MIDI)"]]],
+    ["T", "tap the tempo"], ["Shift+T", "this is beat 1"], ["F1 / F2 / F3", "Set up / Build / Play"], ["Your keys", "a cue list's own GO key (⋯ → Keys and MIDI)"]]],
   ["Program", [["R", "record a cue"], ["Shift+click Record here", "record at once, no questions"], ["O", "update the cue that is on (merge)"], ["Shift+O", "replace the cue that is on"],
     ["I / D", "insert a cue after / delete the current one"], ["C", "clear the programmer"], ["L", "locate (open white, centred)"], ["↑ ↓", "intensity ±5 (Shift: ±1)"]]],
   ["Selecting", [["A / Shift+A", "select all / none"], ["G", "make a group of the selection"], ["H / Shift+H", "highlight / solo the selection"],
     ["[ / ]", "previous / next light, one at a time"], ["{ or }", "all of them again"], ["F", "frame the selection in the 3D"], ["0 … 9", "start a command: 1 THRU 4 @ 70 (Enter runs it)"]]],
-  ["The desk", [["/ or Ctrl+K", "the command bar"], ["Ctrl+Z / Ctrl+Shift+Z", "undo / redo"], ["Ctrl+S", "save the show"],
-    ["F1 / F2 / F3", "Set up / Build / Play"], ["Esc", "close"], ["?", "this help"], ["Shift+F1", "What's this? (click anything)"]]],
 ];
 const SYNTAX = [
   ["1-4 red", "select 1 to 4, colour red"], ["1.3.5 dimmer 70", "select 1, 3 and 5, dimmer 70"], ["1 thru 8 @ 50", "select 1 to 8 at 50 %"],
@@ -522,7 +522,12 @@ export function openHelp() {
   const panes = {
     start: () => h("div", h("div.help-do", ...doing.map(([ic, name, says, fn]) => h("button", { type: "button", onclick: fn }, icon(ic), h("b", name), h("small", says)))),
       h("ol.help-steps", ...steps.map(([t, d, ic, links]) => h("li", icon(ic), h("div", h("b", t), h("span", d)), h("div.row-btns", ...links.map(([l, fn]) => h("button.btn.small", { type: "button", onclick: fn }, l))))))),
-    keys: () => h("div.help-groups", ...KEY_GROUPS.map(([title, list]) => h("section.help-card", h("h4", title), rows(list)))),
+    keys: () => {
+      const group = ([title, list]) => h("section.help-card", h("h4", title), rows(list));
+      if (shortcutsOn()) return h("div.help-groups", ...KEY_GROUPS.map(group));
+      return h("div", h("div.help-groups", group(KEY_GROUPS[0])), h("p.muted", "The keys that play the show (Space for GO, X for Blackout and the rest) are off, so a stray key can't fire the rig."),
+        h("button.btn", { type: "button", onclick: () => { setShortcuts(true); show("keys"); } }, "Turn them on for this computer"));
+    },
     cmd: () => h("div", h("p.small", "Type it in the box at the top: a command runs straight away."),
       h("section.help-card", rows(SYNTAX)),
       h("p.muted.small", "Anything else, such as “slow blue wash on the movers”, goes to the Copilot. You see what it does in the 3D before it touches a light.")),
@@ -534,10 +539,8 @@ export function openHelp() {
     for (const b of tabs.children) b.classList.toggle("on", b.dataset.k === k);
     pane.replaceChildren(panes[k]());
   };
-  // (the Keys tab only while the keyboard shortcuts are on - shortcuts.js)
-  const keysOn = shortcutsOn();
-  for (const [k, l] of [["start", "Getting started"], ...(keysOn ? [["keys", "Keys"]] : []), ["cmd", "Command line"]]) tabs.append(h("button", { dataset: { k }, onclick: () => show(k) }, l));
-  show(helpTab === "keys" && !keysOn ? "start" : helpTab);
+  for (const [k, l] of [["start", "Getting started"], ["keys", "Keys"], ["cmd", "Command line"]]) tabs.append(h("button", { dataset: { k }, onclick: () => show(k) }, l));
+  show(helpTab);
   modal({
     title: "Help", wide: true,
     body: h("div.help", tabs, pane),

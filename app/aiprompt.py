@@ -452,11 +452,11 @@ ROUTE_WORDS = {
               "bars", "phrase", "timecode", "intro", "outro", "chorus", "verse"),
 }
 ROUTE_ACTIONS = {
-    "build": ("record_", "cue_", "edit_cue", "insert_cue", "move_cue", "rename_cue", "quick_", "palette_",
+    "build": ("record_", "cue_", "cues_", "copy_cue", "groups_make", "swap_colour", "light_like", "edit_cue", "insert_cue", "move_cue", "rename_cue", "quick_", "palette_",
               "record_palette", "record_preset", "include_", "rename_preset", "group_", "playback_",
               "move_", "step_", "shape_", "show_", "timeline_", "autopilot", "ready_check", "paperwork", "follow_set"),
     "room": ("venue_", "rig_", "patch_", "add_heads", "attach_heads", "auto_patch", "rename_head", "set_address",
-             "set_place", "place_many", "room_fit", "stay_in", "keep_out_here", "floor_safe", "align", "distribute"),
+             "set_place", "place_many", "light_like", "room_fit", "stay_in", "keep_out_here", "floor_safe", "align", "distribute"),
     "music": ("tempo_", "sound_", "timeline_", "autopilot", "follow_set", "move_play", "fx_beats", "speed_master"),
 }
 

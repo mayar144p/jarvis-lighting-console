@@ -15,7 +15,6 @@ import { state, on, head as headOf } from "./store.js";
 import { run, select } from "./actions.js";
 import { count, $, h, toast, promptBox, confirmBox, typingInField, anyModal, modal } from "./ui.js";
 import { sheet, itemPicked, repaint, arrangeBack, setPanel, initArrangePanel } from "./arrangepanel.js";
-import { shortcutsOn } from "./shortcuts.js";
 import { djWhere, openWhereDj } from "./djplan.js";
 import { in3d } from "./view3d.js";
 import { openPlotCheck, openVenueSettings } from "./plotcheck.js";
@@ -1249,7 +1248,7 @@ export function setArranging(on) {
   }
   if (!arranging) { hint(null); renderInspector(null); }
   $("#stage-hint").textContent = arranging
-    ? `Arrange: click a light, truss, object or zone to move it${shortcutsOn() ? " · W move · E rotate · Del delete" : ""} · Esc done`
+    ? `Arrange: click a light, truss, object or zone to move it · W move · E turn · Del delete · Esc done`
     : "Drag to turn · right-drag to slide · scroll to zoom · click a light to select it";
 }
 
@@ -1303,7 +1302,7 @@ export function initVenuePanel(theStage) {
     if (document.querySelector(".menu")) return;    // Esc closes the open menu first
     if (editor.drawing) return;                      // the editor takes its own keys
     const k = ev.key.toLowerCase();
-    if (!shortcutsOn() && ev.key !== "Escape") return;     // (off for now - shortcuts.js; Esc still leaves)
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (k === "w") { editor.setMode("translate"); modeButtons(); ev.stopImmediatePropagation(); }
     else if (k === "e") { editor.setMode("rotate"); modeButtons(); ev.stopImmediatePropagation(); }
     else if ((ev.key === "Delete" || ev.key === "Backspace") && editor.sel) {

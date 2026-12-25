@@ -2429,7 +2429,7 @@ export class Stage {
   _wireKeys() {
     const dom = this.renderer.domElement;
     const views = { 1: "front", 2: "left", 3: "right", 4: "back", 5: "top", 6: "overview", 7: "dj" };
-    // (the desk's shortcuts are off for now: app/shortcuts.js, the same switch)
+    // (the keys that play the show: app/shortcuts.js, the same switch)
     const keysOn = () => { try { return localStorage.getItem("haze.shortcuts") === "1"; } catch (e) { return false; } };
     dom.addEventListener("keydown", (ev) => {
       // (arrow keys move the selected lights in a flat view: always on)

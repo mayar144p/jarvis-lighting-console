@@ -4,7 +4,7 @@ import { get, post, modelBytes } from "./api.js";
 import { HAS_3D } from "./view3d.js";
 import { patch, state } from "./store.js";
 import { run } from "./actions.js";
-import { h, menu, modal, toast, confirmBox } from "./ui.js";
+import { h, hintBar, menu, modal, toast, confirmBox } from "./ui.js";
 import { icon } from "./icons.js";
 import { lightPic } from "./lightpics.js";
 import { gdtfSignIn } from "./gdtfsignin.js";
@@ -57,6 +57,13 @@ export function howMany(text, list = false) {
   return back ? [clampN(back[2]), back[1].trim()] : [1, t];
 }
 
+/** A whole rig on one line: "8 mac aura, 6 slimpar 64 and 2 hazers" -> its
+ *  parts; anything else -> none (a comma in a name is no list). */
+export function rigList(text) {
+  const parts = String(text || "").split(/[\n;,]+|\s\+\s|\s(?:and|och)\s/i).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every((x) => howMany(x, true)[1] !== x) ? parts.slice(0, 40) : [];
+}
+
 /** The Add lights window.  `query` starts the search. */
 // nothing typed yet: the kinds of light there are, each with what finds it
 const BASE = { brand: "generic", brand_name: "Generic", class: "light", cells: 1, style: { body: "#26282c", accent: "#9aa4b2", finish: "matte" }, beam: { min: 12, max: 36 }, features: [] };
@@ -71,7 +78,7 @@ export function openAddDialog(query = "") {
   let shut = false;
   let busy = false;
 
-  const search = h("input.al-q", { type: "search", placeholder: "Brand, model or type… 6x slimpar adds six", value: query, autocomplete: "off", spellcheck: "false", "aria-label": "Search every light", dataset: { first: "1" } });
+  const search = h("input.al-q", { type: "search", placeholder: "Brand or model, or the whole rig: 8 mac aura, 6 slimpar", value: query, autocomplete: "off", spellcheck: "false", "aria-label": "Search every light", dataset: { first: "1" } });
   const results = h("div.al-results", { role: "list" });
   const pv = h("div.al-pv");
   const card = h("div.al-card");
@@ -93,7 +100,8 @@ export function openAddDialog(query = "") {
   close.root.classList.add("al-modal");
 
   // ------------------------------------------------------------ the results
-  let seq = 0, timer = 0;
+  let seq = 0, timer = 0, loose = false;       // (loose: "8 mac aura" typed with no x is eight of them)
+  const asked = () => howMany(search.value, loose);
   const row = (it) => {
     const fav = starred(it);
     const el = h("div.al-row" + (same(it, shown) ? ".on" : ""), { role: "listitem" },
@@ -102,7 +110,7 @@ export function openAddDialog(query = "") {
           h("small", [it.close ? "close match" : "", (it.body && it.body.label) || it.type || "", modesText(it.modes), fromOf(it)].filter(Boolean).join(" · ")))),
       h("button.al-star" + (fav ? ".on" : ""), { type: "button", title: fav ? "Take it off your favourites" : "Keep it at the top", "aria-label": "Favourite", "aria-pressed": String(fav),
         onclick: () => { star(it); find(); } }, fav ? "★" : "☆"),
-      h("button.al-plus", { type: "button", title: "Put it on the list", "aria-label": `Put ${who(it)} on the list`, onclick: () => put(it, howMany(search.value)[0]) }, "+"));
+      h("button.al-plus", { type: "button", title: "Put it on the list", "aria-label": `Put ${who(it)} on the list`, onclick: () => put(it, asked()[0]) }, "+"));
     el._item = it;
     return el;
   };
@@ -110,8 +118,12 @@ export function openAddDialog(query = "") {
 
   async function find() {
     const my = ++seq;
-    const q = howMany(search.value)[1];
-    const [mine, open] = await Promise.all([installed(q), libraries(q)]);
+    const list = rigList(search.value);
+    if (list.length) { await findAll(list, my); return; }
+    loose = false;
+    let q = asked()[1], [mine, open] = await Promise.all([installed(q), libraries(q)]);
+    // ("8 mac aura", with no x: how many, unless a light is called that)
+    if (!mine.length && !open.length && howMany(q, true)[1] !== q) { loose = true; q = asked()[1]; [mine, open] = await Promise.all([installed(q), libraries(q)]); }
     if (my !== seq || shut) return;
     if (q.length < 2) {
       // nothing typed: the lights you use
@@ -148,6 +160,15 @@ export function openAddDialog(query = "") {
         h("b", "Also search GDTF Share"), h("small", "the makers' own files, free account")));
     }
   }
+  // a whole rig typed on one line: what each part finds, and one key for them all
+  async function findAll(list, my) {
+    const found = await Promise.all(list.map(async (r) => { const [n, q] = howMany(r, true); return { n, q, it: (await installed(q))[0] || (await libraries(q))[0] }; }));
+    if (my !== seq || shut) return;
+    const ok = found.filter((f) => f.it);
+    results.replaceChildren(h("h3.al-h", "Your rig, as you typed it"), ...found.map((f) => h("div.al-typed" + (f.it ? "" : ".none"), h("b", `${f.n} ×`), h("span", f.it ? who(f.it) : f.q, f.it ? null : h("small", "in no library")))),
+      ok.length ? h("button.btn.primary.al-all", { type: "button", onclick: typedIn }, `Put ${ok.length === 1 ? "it" : "them"} on the list`) : null);
+  }
+  function typedIn() { const list = rigList(search.value); search.value = ""; pasteList(list).then(find); }
   // the light shown is one of the results (a pick left over from before the
   // search was what got added)
   function keep(items) { show(items.find((x) => same(x, shown)) || items[0] || null); }
@@ -157,8 +178,9 @@ export function openAddDialog(query = "") {
     if (e.key !== "Enter") return;
     e.preventDefault();
     clearTimeout(timer);
+    if (rigList(search.value).length) return typedIn();
     await find();
-    if (shown) { put(shown, howMany(search.value)[0]); search.select(); }
+    if (shown) { put(shown, asked()[0]); search.select(); }
   });
   // a whole rig pasted in: a line each, "6 SlimPAR 64"
   search.addEventListener("paste", (e) => {
@@ -183,7 +205,7 @@ export function openAddDialog(query = "") {
     menu(anchor, [
       { icon: "file", label: "From its manual…", hint: "paste the DMX chart or drop the PDF, ready in a minute", run: () => openManualFixture(back) },
       { icon: "sliders", label: "Build it yourself…", hint: "type in its channels, one by one", run: () => openFixtureBuilder(back) },
-      { icon: "send", label: "Request it…", hint: "it arrives with an update, for everyone", run: () => requestFixture(howMany(search.value)[1]) },
+      { icon: "send", label: "Request it…", hint: "it arrives with an update, for everyone", run: () => requestFixture(asked()[1]) },
     ]);
   }
 
@@ -194,7 +216,7 @@ export function openAddDialog(query = "") {
     const box = card.parentElement;
     box.hidden = !it;
     if (it) {
-      const qty = h("input", { type: "number", min: 1, max: MAX, value: howMany(search.value)[0], "aria-label": "How many" });
+      const qty = h("input", { type: "number", min: 1, max: MAX, value: asked()[0], "aria-label": "How many" });
       const mode = modeSelect(it, (pickMode(it) || {}).name);
       const from = it._origin === "lib" ? "" : it._origin === "share" ? "The maker's file is fetched when you add it." : "";
       card.replaceChildren(
@@ -296,7 +318,7 @@ export function openAddDialog(query = "") {
             h("label.field.al-nm", h("span", "Name"), h("input", { type: "text", maxlength: 40, value: x.name, placeholder: "e.g. Back truss", onchange: (e) => { x.name = e.target.value.trim(); } }))));
         }
         return el;
-      })] : [h("p.al-none", "Making a whole rig? Put each kind of light on a list with +, check the addresses, and add it all at once. You can also paste a list into the search.")]));
+      })] : [h("p.al-none", "Making a whole rig? Put each kind of light on a list with +, check the addresses, and add it all at once. Or type the whole rig in the search: 8 mac aura, 6 slimpar, 2 hazer.")]));
     replan();
     foot();
   }
@@ -386,13 +408,16 @@ export function openAddDialog(query = "") {
         fixtures.push(e);
       }
       const first = !patch().length;
-      const r = await run("patch_list", { fixtures, hang: true });
+      const r = await run("patch_list", { fixtures, hang: true, groups: first });
       if (!r.ok) return;                       // (run says why; the list stays)
       used(list.map((x) => x.item));
       const n = (r.heads || []).length;
-      toast(`${plural(n)} added`, "ok");
+      const made = (r.groups || []).length;
+      toast(`${plural(n)} added${made > 1 ? `, in ${made} groups` : ""}`, "ok");
       close();
       offerLightTest((r.heads || [])[0]);
+      const { hasShow, openLightLike } = await import("./wholeshow.js");
+      if (!first && n && hasShow()) hintBar("join-show", n === 1 ? "The new light is in no cue yet" : `The ${n} new lights are in no cue yet`, [{ label: "Put them in the show…".replace("them", n === 1 ? "it" : "them"), primary: true, run: () => openLightLike(r.heads, { fresh: true }) }]);
       if (first) import("./starters.js").then((m) => m.offerStarters());
     } catch (err) {
       toast(err.message, "bad", 6000);
