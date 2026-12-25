@@ -130,7 +130,7 @@ A new, empty show opens in Set up; otherwise the desk opens as you left it.
 
 **What is connected** shows in the status bar as small chips - CDJs ×2 ·
 master 1, Link, MIDI clock, a controller by name, OSC in (Stream Deck,
-Companion), Hue, Backup desk, Songs follow decks - green when well, amber
+Companion), Hue, Spare desk, Songs follow decks - green when well, amber
 when listening but nothing is heard. Click one to set it up. Nothing
 connected, nothing shown.
 
@@ -1431,6 +1431,11 @@ shows folder's `.bin` (the last 20 are kept), not gone. Renaming, copying
 and deleting need Design mode, like saving. The desk also autosaves as you
 work, and **Earlier versions…** opens any saved state of the show.
 
+**Show backups…** copies every show you save to a second place too: a USB stick,
+OneDrive or another folder (**Browse…** picks one in the desktop app).
+**Back up all shows now** works while the show is locked; choosing the folder
+and bringing a show back wait until it is unlocked.
+
 ### A video for the client
 
 The 3D view's **Capture ▾** → **Record a video…** films the 3D view: pick the camera first, then
@@ -1804,7 +1809,8 @@ can't edit the show.
 
 1. **HAZE → Phones and other computers…** and switch it on (**Only this
    computer can use the desk** becomes **Other devices are let in**). The desk
-   starts again once, so do it before the show.
+   starts again once: during a show the lights hold their look for a few
+   seconds, then the same cue plays on.
 2. Scan the **QR code** there with the phone's camera, on the same Wi-Fi: the
    remote opens, signed in. No camera? Type the address under it and the code.
 3. **On the home screen:** on an iPhone or iPad tap Share → **Add to Home
@@ -1987,7 +1993,7 @@ show while live fades up the same way. Choose 1, 3, 5 or 10 seconds, or
 **At once**. Blind is never slowed (nothing goes out). Kept for this
 desk, not the show.
 
-### A backup desk
+### A spare desk (a backup for the main one)
 
 A second computer can stand by as a spare desk, so a dead laptop doesn't
 take the show with it:
@@ -1995,24 +2001,26 @@ take the show with it:
 1. On the **main** desk: **HAZE → Phones and other computers…**
    and switch it on. Note its address (e.g. `192.168.1.20:8787`) and pairing
    code.
-2. On the **backup** desk: **Connect → Spare desk**, type the address and
+2. On the **spare** desk: **Connect → Spare desk**, type the address and
    the code, and **Follow the main desk**.
 
-The backup copies the main desk's show (every change: lights, cues, buttons,
+The spare desk copies the main desk's show (every change: lights, cues, buttons,
 the room…) and what is live (each playback's cue and fader, the master,
 blackout, the programmer, the timeline and the buttons that are on) twice a
 second. Its own output stays **off** while it follows, and the status bar
-says *Backup desk, following …*: two desks sending to the same lights would fight. Cue
+says *Spare desk, following …*: two desks sending to the same lights would fight. Cue
 actions (OSC to QLab, pressing a button) run on the main desk only.
 
 If the main desk stops answering for the seconds you set (3 by default),
-the backup **takes over**: its output goes on and it carries on from the
-main desk's last cue, faders, timeline and buttons, and every screen says
-so. **Take over now** does it by hand (e.g. when the main desk's output
-broke but the computer still answers). If the main desk comes back, the
-backup warns that both are sending; it never hands back by itself - stop
-one of them. Both desks need to reach the lights (the same network, or a
-USB box moved over). The pairing code stays on the backup computer and is
+the spare desk **takes over**: it does what the main desk was doing (if that
+one was live, this one goes live too, out of blind, with no fade up from
+black) and carries on from its last cue, faders, timeline and buttons, and
+every screen says so. If the main desk's output was off, this one stays off too. **Take over now** does it by hand (e.g. when the main desk's output
+broke but the computer still answers) and always goes live. If the main desk
+is sending too, or comes back and sends, this desk warns you until one of them
+is stopped; it never hands back by itself. **This is the main desk now** clears
+the mark when you stay on this one. Both desks need to reach the lights (the same network, or a
+USB box moved over). The pairing code stays on the spare computer and is
 never saved in a show.
 
 ### Philips Hue lamps
@@ -2138,7 +2146,8 @@ show.
 **Report a problem with this light…** (its fixture file, its DMX and a 3D
 picture go with it).
 Say what's wrong, tick where (DMX, 3D, programmer, effects, cues, a crash) and
-whether to attach the whole show; you see every file before anything goes.
+whether to attach **The whole show** (off until you tick it: a report is
+public, names in the show and all); you see every file before anything goes.
 Keys and passwords are never included. **Send report** files it directly
 (when the desk has the report relay); otherwise **Save report and open
 GitHub** saves a zip to drag into the page that opens.
@@ -2256,7 +2265,8 @@ The whole import is one Undo, and **Take it all back** in that window does the s
 
 A light whose GDTF isn't in the MVR comes in from the desk's own fixtures or
 the libraries when one has the same maker and model (the import says so;
-check its mode).
+check its mode). A plot that Haze itself saved brings back every light, the
+plain ones with no fixture file too.
 
 **Lights → ⋯ → Export the plot (MVR)** saves the patch, the trusses (at their angle,
 with their length in the name) and the objects as an `.mvr`, with the GDTF

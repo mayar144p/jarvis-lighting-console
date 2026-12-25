@@ -211,7 +211,7 @@ def relay_send(path: Path, head: dict | None, what: str, areas: list[str]) -> di
         raise ValueError("REPORT_RELAY must be an https:// address")
     data = path.read_bytes()
     if len(data) > RELAY_MAX:
-        raise ValueError(f"the report is {len(data) / 2 ** 20:.1f} MB - untick \"Attach the whole show\" "
+        raise ValueError(f"the report is {len(data) / 2 ** 20:.1f} MB - untick \"The whole show\" "
                          f"(a relay takes {RELAY_MAX // 2 ** 20} MB), or open it on GitHub")
     q = _issue_fields(head, what, areas, path.name)
     q["files"] = f"Sent from the desk: **{path.name}** (kept by the report relay)."

@@ -416,18 +416,18 @@ function renderMini(pbs) {
   if (!row) return;
   if (!minis.length) {
     hero = heroCard();
-    const rest = h("div.pbm-rest");
-    for (let i = 0; i < PER_PAGE; i++) {
-      const slot = { n: 0 };
-      const name = h("b"), cue = h("small"), lvl = h("i.pbm-lvl"), pic = h("div.pbm-pic");
-      const pick = h("button.pbm-pick", { title: "Show this list large", onclick: () => makeBig(slot.n) });
-      const el = h("div.pbm", h("div.pbm-in", pic, h("div.pbm-top", h("span.pbm-n"), name), cue, h("div.pbm-bar", lvl), pick, miniKeys(slot)));
-      minis.push(Object.assign(slot, { el, name, cue, lvl, pic, pick, key: "" }));
-      rest.append(el);
-    }
-    row.append(hero.el, rest);
+    row.append(hero.el, h("div.pbm-rest"));
   }
-  const page = pbs.slice((pbPage - 1) * PER_PAGE, pbPage * PER_PAGE).filter((pb) => (pb.stack || []).length);
+  // every list that holds cues (no pages here: the row scrolls on)
+  const page = pbs.filter((pb) => (pb.stack || []).length);
+  for (let i = minis.length; i < Math.max(PER_PAGE, page.length - 1); i++) {
+    const slot = { n: 0 };
+    const name = h("b"), cue = h("small"), lvl = h("i.pbm-lvl"), pic = h("div.pbm-pic");
+    const pick = h("button.pbm-pick", { title: "Show this list large", onclick: () => makeBig(slot.n) });
+    const el = h("div.pbm", h("div.pbm-in", pic, h("div.pbm-top", h("span.pbm-n"), name), cue, h("div.pbm-bar", lvl), pick, miniKeys(slot)));
+    minis.push(Object.assign(slot, { el, name, cue, lvl, pic, pick, key: "" }));
+    row.lastChild.append(el);
+  }
   // the large one: the one picked, or the first that is a real list of cues
   const main = page.find((pb) => pb.n === bigPb) || page.find((pb) => pb.stack.length > 1) || page[0];
   row.hidden = !main;

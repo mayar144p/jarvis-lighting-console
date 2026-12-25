@@ -104,7 +104,7 @@ export function patternPicture(effect, on, cls, look = mx) {
       sparkle: (u, v, i) => { const own = [a, ...cols.slice(2)]; return hash(i, step) < sz * 0.5 ? own[Math.floor(hash(i, step, 7) * own.length)] : bg; },
       balls: (u, v) => { const r = 0.5 / many + 0.12, best = Math.min(...balls.map(([x, y]) => Math.hypot(((u - x) * nx) / many, ((v - y) * ny) / many))); return best < r ? mix(bg, a, 1 - best / r) : bg; },
       circles: (u, v) => (Math.abs(Math.trunc((Math.hypot((u - 0.5), (v - 0.5) * (ny / nx)) * 1.4) / sz - t * 2)) % 2 === 0 ? a : bg),
-      checker: (u, v, i, x, j) => ((Math.floor(x * sz * 2) + Math.floor(j * sz * 2) + Math.floor(t * 2)) % 2 === 0 ? a : bg),
+      checker: (u, v, i, x, j) => { const side = Math.max(1, Math.round(sz * 7)); return (Math.floor(x / side) + Math.floor(j / side) + Math.floor(t * 2)) % 2 === 0 ? a : bg; },
       chase: (u, v, i) => (i === cur ? a : bg) }[effect] || (() => a);
   }, on, cls);
 }

@@ -27,7 +27,7 @@ async function ask(body) {
     return await request("/api/console/bug_report", body, { signal: ctl.signal });
   } catch (e) {
     return { error: e && e.name === "AbortError"
-      ? "The desk didn't answer in 25 seconds. Untick \"Attach the whole show\" and try again - or restart the desk."
+      ? "The desk didn't answer in 25 seconds. Untick \"The whole show\" and try again - or restart the desk."
       : (e && e.message) || "The desk didn't answer" };
   } finally {
     clearTimeout(timer);
@@ -44,7 +44,7 @@ export function openBugReport(head = null) {
     ? "What's wrong, and what should happen?  e.g. I press Full and the real light stays dark."
     : "What happened, and what should have happened?" });
   const ticks = AREAS.map(([id, label]) => ({ id, box: h("input", { type: "checkbox" }), label }));
-  const show = h("input", { type: "checkbox", checked: true });
+  const show = h("input", { type: "checkbox" });          // (public, with the names in it: only when the reporter wants it)
   const list = h("ul.report-files");
   const sending = h("p.report-says", { role: "status" });
   const shot = h("img", { alt: "The 3D view as it is now", hidden: true });
@@ -120,7 +120,7 @@ export function openBugReport(head = null) {
         hd ? h("div.field", h("span", "Where does it go wrong?"),
           h("div.report-ticks", ...ticks.map((t) => h("label.check", t.box, h("span", t.label))))) : null, sending),
       h("div.report-goes", h("h3", "What goes along"), shot, list,
-        h("label.check", show, h("span", "The whole show", h("small", "so the same rig can be tried"))), note)),
+        h("label.check", show, h("span", "The whole show", h("small", "public too, names and all; tick it when the rig matters"))), note)),
     foot: [h("span.grow"), h("button.btn", { onclick: () => close() }, "Cancel"),
       saveBtn, sendBtn],
   });

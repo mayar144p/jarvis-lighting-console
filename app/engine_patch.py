@@ -335,6 +335,19 @@ class PatchMixin:
         any profile; otherwise query/fixture_id + mode resolve through the
         fixture DB (mode-aware footprint) or the offline fallback library.
         """
+        own = item.get("own_type")
+        if isinstance(own, dict):
+            # a light with no file anywhere, told whole: what each of its
+            # channels does (a plot the desk wrote itself, app/mvr.py)
+            roles = own.get("map")
+            if not isinstance(roles, list) or not 1 <= len(roles) <= SLOTS \
+                    or not all(isinstance(r, str) and re.fullmatch(r"[\w@.:#-]{1,40}", r) for r in roles):
+                raise ValueError("that light's channels can't be read")
+            fx = {"id": 0, "manufacturer": str(own.get("manufacturer") or "")[:60],
+                  "model": str(own.get("model") or "Light")[:80],
+                  "modes": [{"name": str(own.get("mode") or f"{len(roles)}ch")[:60], "channels": roles}],
+                  "unverified": True}
+            return fx, fx["modes"][0], list(roles)
         raw = item.get("footprint", item.get("channels"))
         if raw is not None and str(raw).strip() != "":
             try:
@@ -556,7 +569,7 @@ class PatchMixin:
 
     def _a_add_heads(self, query="", fixture_id=None, mode=None, qty=1,
                      universe=None, address=None, x=None, y=None, z=None,
-                     role=None, kind=None, name=None, **_):
+                     role=None, kind=None, name=None, own_type=None, **_):
         """Patch qty heads of one fixture type with computed start addresses.
 
         The footprint comes from the fixture profile library and addresses
@@ -569,6 +582,8 @@ class PatchMixin:
                        "mode": mode, "qty": qty, "role": role,
                        "kind": kind, "name": name,
                        "x": x, "y": y, "z": z}
+        if own_type:
+            entry["own_type"] = own_type
         if universe not in (None, ""):
             entry["universe"] = universe
         if address not in (None, ""):

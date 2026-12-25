@@ -46,6 +46,6 @@ It is a small Cloudflare Worker (`worker.mjs`, free plan is plenty).
   `?key=<DOWNLOAD_KEY>` to download, so a public issue never exposes a
   show file.
 - At most 6 reports an hour from one address, 8 MB of zip each (the desk
-  says "untick Attach the whole show" when it is bigger).
+  says "untick The whole show" when it is bigger).
 - Never sees `.env`, keys or passwords: the desk leaves them out of every
   report, as before.

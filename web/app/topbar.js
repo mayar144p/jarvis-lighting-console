@@ -306,9 +306,9 @@ function renderStatus() {
   // a backup desk standing by: its output is off on purpose
   const sb = s.standby || {};
   if (sb.following) {
-    item(out, sb.error ? "bad" : "warn", `Backup desk, following ${sb.host}` + (sb.error ? `: ${String(sb.error).slice(0, 70)}` : " - output off until it takes over"));
+    item(out, sb.error ? "bad" : "warn", `Spare desk, following ${sb.host}` + (sb.error ? `: ${String(sb.error).slice(0, 70)}` : " - output off until it takes over"));
   } else if (sb.took_over && sb.main_back) {
-    item(out, "bad", "The main desk is back and this backup desk is sending too: stop one of them");
+    item(out, "bad", "The main desk is sending too: stop its output, only one of them may send");
   }
   // frame timing: a steady beat, or the lights stutter
   const tm = $("#st-timing");

@@ -72,7 +72,7 @@ TOPICS: list[tuple[str, list[str]]] = [
     (r"Hardware controllers|Stream Deck", ["use a midi controller", "connect my apc40", "set up a stream deck"]),
     (r"MVR", ["import an mvr plot", "export to vectorworks"]),
     (r"Philips Hue", ["make my hue lamps follow", "connect philips hue"]),
-    (r"backup desk", ["set up a backup desk", "run two desks"]),
+    (r"spare desk", ["set up a backup desk", "set up a spare desk", "run two desks"]),
     (r"OSC", ["send osc to qlab", "trigger resolume"]),
     (r"Getting help", ["get help", "undo several changes", "see what a button does", "find a setting",
                        "get the desk to show me step by step"]),

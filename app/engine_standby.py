@@ -96,12 +96,13 @@ class StandbyMixin:
             self._running_was = None
 
     def running_start(self, again: str = "") -> bool:
-        """At the start: carry on (`again` "1", or "2": its lock alone) or
+        """At the start: carry on (`again` "1", "2": its lock alone, "asked":
+        the operator started it again, so it isn't told as a stop) or
         take an old file away; only then is what plays kept (kept earlier,
         this desk's empty state would be written over what was playing)."""
         try:
             if again:
-                return self.carry_on(play=again == "1")
+                return self.carry_on(play=again != "2", asked=again == "asked")
             self._running_drop()
             return False
         finally:
@@ -114,7 +115,7 @@ class StandbyMixin:
             if path is not None:
                 path.unlink(missing_ok=True)
 
-    def carry_on(self, play: bool = True) -> bool:
+    def carry_on(self, play: bool = True, asked: bool = False) -> bool:
         """Haze stopped by itself and is running again: what played, plays
         on (`play` False: only the lock is back, the operator does the rest).
         True when there was something to carry on with."""
@@ -170,6 +171,9 @@ class StandbyMixin:
                     sends = True
                 except ValueError as exc:
                     self._log("carry_on", False, f"couldn't start the output: {exc}"[:200])
+            if asked and sends == bool(live.get("output")):
+                self.act_rev += 1
+                return True                          # as the operator left it: nothing to tell
             self.boot_notice = {
                 "id": "carried_on", "title": "Haze stopped and started again", "at": at, "away": round(gone),
                 "text": ("Same cue, same levels." if sends else "Same cue, same levels. The output was off: press Go live.")
@@ -185,7 +189,8 @@ class StandbyMixin:
             if not cache or cache[0] != self.act_rev:
                 text = self._autosave_payload()
                 cache = self._standby_cache = (self.act_rev, hashlib.sha1(text.encode()).hexdigest()[:16], text)
-            out = {"show_hash": cache[1], "show_file": self.show_file or "", "live": self._live_now(), "at": time.time()}
+            out = {"show_hash": cache[1], "show_file": self.show_file or "", "live": self._live_now(),
+                   "real": not self.dry_run, "at": time.time()}
             if have != cache[1]:
                 out["show"] = json.loads(cache[2])
             return out
@@ -275,15 +280,19 @@ class StandbyMixin:
         if not st["following"]:
             raise ValueError("this desk isn't following a main desk")
         with self.lock:
-            self._standby_takeover("by hand")
+            self._standby_takeover("by hand", by_hand=True)
         return {"standby": self.standby_public(), "summary": "this desk has taken over the lights"}
 
     def _a_standby_stop(self, **_):
-        """Stop following (the output stays as it is)."""
+        """Stop following; after taking over, this is the main desk from now on
+        (the output stays as it is)."""
         st = self._standby()
+        mine = bool(st["took_over"])
         self._standby_stop_thread()
-        st["following"] = False
-        return {"standby": self.standby_public(), "summary": "no longer following the main desk"}
+        st.update({"following": False, "took_over": None, "main_back": False})
+        self.act_rev += 1
+        return {"standby": self.standby_public(),
+                "summary": "this is the main desk now" if mine else "no longer following the main desk"}
 
     def _standby_stop_thread(self) -> None:
         st = self.__dict__.get("_standby_st") or {}
@@ -294,11 +303,16 @@ class StandbyMixin:
 
     def _standby_loop(self, stop: threading.Event) -> None:
         st = self._standby()
-        while not stop.wait(POLL_S):
+        # (after taking over it goes on listening, now and then: the main desk
+        # sending too is the one thing that must be said)
+        while not stop.wait(4 * POLL_S if st["took_over"] else POLL_S):
             try:
                 feed = self._standby_fetch(st["host"], self.__dict__.get("_standby_code", ""), st["show_hash"] or "")
             except ValueError as exc:
                 with self.lock:
+                    if st["took_over"]:
+                        self._standby_main_back(False)
+                        continue
                     st["error"] = str(exc)
                     if st["following"] and st["auto"] and st["last_ok"] is not None \
                             and time.monotonic() - st["last_ok"] >= st["after"]:
@@ -307,12 +321,12 @@ class StandbyMixin:
             with self.lock:
                 if stop.is_set():
                     return
+                if st["took_over"]:
+                    # the main sends while this desk does: say so, never hand back alone
+                    self._standby_main_back(bool((feed.get("live") or {}).get("output")) and bool(feed.get("real", True)))
+                    continue
                 st["last_ok"] = time.monotonic()
                 st["error"] = None
-                if st["took_over"]:
-                    # the main is back while this desk sends: say so, never hand back alone
-                    st["main_back"] = True
-                    continue
                 try:
                     self._standby_apply(feed)
                 except (ValueError, KeyError, TypeError) as exc:
@@ -328,7 +342,7 @@ class StandbyMixin:
                 st["show_file"] = feed.get("show_file") or ""
                 self.act_rev += 1
             live = feed.get("live") or {}
-            st["live"] = live
+            st["live"], st["real"] = live, bool(feed.get("real", True))
             now = self._clock()
             before = (self.master, self.blackout, [(pb["index"], pb["active"], pb.get("level")) for pb in self.playbacks])
             for row in live.get("playbacks") or []:
@@ -378,12 +392,19 @@ class StandbyMixin:
         self._order += 1
         pb["order"] = self._order
 
-    def _standby_takeover(self, why: str) -> None:
-        """Called with the lock held: this desk drives the lights now."""
+    def _standby_main_back(self, on: bool) -> None:
+        st = self._standby()
+        if st["main_back"] != on:
+            st["main_back"] = on
+            self.act_rev += 1
+
+    def _standby_takeover(self, why: str, by_hand: bool = False) -> None:
+        """Called with the lock held: this desk drives the lights now - as
+        the main desk did (by itself it never puts a dark rig on), or
+        whatever that one did when the operator says so."""
         st = self._standby()
         if st["took_over"]:
             return
-        self._standby_stop_thread()
         st["following"] = False
         st["took_over"] = {"at": time.time(), "why": why}
         live = st.get("live") or {}
@@ -402,11 +423,21 @@ class StandbyMixin:
                     self._a_quick_press(id=bid, down=True, immediate=True)
                 except (ValueError, KeyError, TypeError):
                     pass
-        try:
-            self._a_set_output(state=True, confirm=True)
-        except ValueError as exc:
-            st["error"] = f"couldn't start the output: {exc}"[:200]
+        sent = bool(live.get("output"))
+        sends = by_hand or sent
+        if sends:
+            try:
+                # (a spare desk stands blind: it must not stay so, or nobody drives the lights)
+                if self.dry_run and (by_hand or st.get("real", True)):
+                    self._a_set_dry_run(state=False, confirm=True)
+                self._a_set_output(state=True, confirm=True)
+                if sent:
+                    self.__dict__["_ramp_t0"] = None         # the lights held their look: no fade up from black
+            except ValueError as exc:
+                st["error"], sends = f"couldn't start the output: {exc}"[:200], False
         self.boot_notice = {
-            "id": "standby_took_over", "title": "This desk drives the lights now", "at": st["took_over"]["at"],
-            "text": "It carries on from the main desk's last cue, faders, timeline and buttons."}
+            "id": "standby_took_over", "title": "This desk drives the lights now" if sends else "This desk has taken over",
+            "at": st["took_over"]["at"], "by_hand": by_hand, "sends": sends,
+            "text": "It carries on from the main desk's last cue, faders, timeline and buttons."
+                    + ("" if sends else " Its output is off: press Go live for the lights.")}
         self.act_rev += 1

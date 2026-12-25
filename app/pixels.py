@@ -487,7 +487,9 @@ def matrix_frame(p: dict, pts: list[tuple[float, float]], t: float, size: tuple[
             dist = math.hypot(u - 0.5, v - 0.5) * 1.4
             out.append(a if int((dist / max(sz, 0.05)) - t * 2) % 2 == 0 else bg)
         elif eff == "checker":
-            ci, ri = int(u * gc * sz * 2 + 1e-6), int(v * gr * sz * 2 + 1e-6)
+            # (squares of whole pixels: 1, 2 or 4 across for Fine, Medium, Big)
+            side = max(1, round(sz * 7))
+            ci, ri = int(min(gc - 1, u * gc + 1e-6)) // side, int(min(gr - 1, v * gr + 1e-6)) // side
             out.append(a if (ci + ri + int(t * 2)) % 2 == 0 else bg)
         elif eff == "chase":
             cur = int(t * len(pts)) % max(1, len(pts))

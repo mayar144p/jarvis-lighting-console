@@ -180,9 +180,9 @@ function connections(groups) {
       // (most desks have none of these: their lines come with them, or from
       // Something else… - extras.js)
       { k: "video", extra: true, lamp: "", title: "Video (NDI)", status: "video over the network, in and out", about: "" },
-      { k: "hue", extra: true, lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue", status: hue.error || (hue.paired ? `${hue.links} lamp${hue.links === 1 ? "" : "s"} follow the desk` : "not paired"), about: "" },
+      { k: "hue", extra: true, lamp: hue.paired ? (hue.error ? "live" : "go") : "", title: "Philips Hue", status: hue.error || (hue.paired ? `${hue.links} ${hue.links === 1 ? "lamp follows" : "lamps follow"} the desk` : "not paired"), about: "" },
       { k: "timecode", extra: true, lamp: timecodeOn() ? "go" : "", title: "Timecode", status: timecodeLine(), about: "The timeline follows the show's own clock: MIDI timecode (MTC) or audio timecode (LTC)." },
-      { k: "standby", lamp: sb.following ? (sb.error ? "live" : "go") : "", title: "Spare desk", status: sb.error || (sb.following ? `this one is the backup of ${sb.host}` : "takes over if this one stops"), about: "" }].filter((x) => !x.extra || hasExtra(x.k))],
+      { k: "standby", lamp: sb.took_over ? (sb.main_back ? "live" : "go") : sb.following ? (sb.error ? "live" : "go") : "", title: "Spare desk", status: sb.took_over ? (sb.main_back ? "the main desk is sending too" : "this one has taken over") : sb.error || (sb.following ? `this one stands by for ${sb.host}` : "takes over if this one stops"), about: "" }].filter((x) => !x.extra || hasExtra(x.k))],
   ];
 }
 

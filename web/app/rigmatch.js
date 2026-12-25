@@ -48,8 +48,8 @@ export function connectionChips(s, controllers = []) {
   const hue = s.hue || {};
   if (hue.paired) chips.push({ k: hue.error ? "bad" : "ok", text: `Hue ${hue.links}`, tip: hue.error || `${hue.links} lamp${hue.links === 1 ? " follows" : "s follow"} the desk`, tab: "hue" });
   const sb = s.standby || {};
-  if (sb.following) chips.push({ k: sb.error ? "bad" : "ok", text: "Backup desk", tip: sb.error || `following ${sb.host}, output off`, tab: "standby" });
-  else if (sb.took_over) chips.push({ k: "bad", text: "Took over", tip: "this backup desk drives the lights now", tab: "standby" });
+  if (sb.following) chips.push({ k: sb.error ? "bad" : "ok", text: "Spare desk", tip: sb.error || `following ${sb.host}, output off`, tab: "standby" });
+  else if (sb.took_over) chips.push({ k: "bad", text: "Took over", tip: "this spare desk drives the lights now", tab: "standby" });
   const sg = s.songs || {};
   if (sg.follow) chips.push({ k: "ok", text: "Songs follow decks", tip: "songs start with their tracks on the master deck", tab: "songs" });
   return chips;

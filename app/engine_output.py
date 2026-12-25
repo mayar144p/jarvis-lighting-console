@@ -342,6 +342,10 @@ class OutputMixin:
 
     def shutdown(self) -> None:
         """Process exit: stop the threads, optionally send blackout."""
+        back = bool(self.__dict__.get("coming_back"))      # (it starts again at once, on the same cue)
+        if back:
+            self._running_at = 0.0
+            self._running_save()
         if self.live:
             self._night_end()                  # the night is kept even if the app just closes
         self.live = False
@@ -368,12 +372,15 @@ class OutputMixin:
         except Exception:
             pass
         self._stop_output()
-        self._running_drop()               # closed on purpose: nothing to carry on with
+        if back:
+            self._running_on = False           # (kept as it is, for the desk that starts now)
+        else:
+            self._running_drop()           # closed on purpose: nothing to carry on with
         self._stop_follow_thread()
         self.tl["playing"] = False
         self._tl_stop.set()
         self._stop_writer()               # flush any queued autosave
-        if config.DMX_BLACKOUT_ON_EXIT and not self.dry_run:
+        if config.DMX_BLACKOUT_ON_EXIT and not self.dry_run and not back:
             try:
                 sender = self._get_sender()
                 black = {u: bytearray(SLOTS) for u in self._universes()}

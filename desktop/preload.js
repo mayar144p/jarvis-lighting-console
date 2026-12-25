@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld("hazeDesk", {
   onDo: (fn) => ipcRenderer.on("desk:do", (_e, what) => fn(String(what))),
   // a Save as box, then the bytes written there: the path, or null (cancelled)
   saveAs: (name, bytes) => ipcRenderer.invoke("desk:saveAs", name, bytes),
+  // the system's own box to pick a folder: its path, or null (cancelled)
+  pickFolder: (title) => ipcRenderer.invoke("desk:pickFolder", String(title || "")),
   // no system title bar: the page draws minimise / maximise / close and the
   // HAZE menu itself (wincontrols.js)
   // NDI video over the network (desktop/ndi.js): sources to show, and the

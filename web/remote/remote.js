@@ -610,8 +610,8 @@ const pageKey = (p) => { const l = quick().layout || {}; return JSON.stringify([
 /** A page as an element of its own (the one a swipe brings in is drawn beside the one that goes). */
 function drawPage(p) {
   const w = room(), high = tall(), { lay, bs } = pageItems(p), el = h("div.rm-page", { dataset: { p } });
-  // (upright its cells would be tall strips: then as many across as makes good tiles)
-  const strips = innerHeight > innerWidth && high / lay.rows > 1.5 * w / lay.cols;
+  // (where its cells would be tall strips - a tablet, upright or beside the cues: as many across as makes good tiles)
+  const strips = high / lay.rows > 1.5 * w / lay.cols;
   const fits = !arranging && !pageLayout(p) && !strips && lay.cols * MIN_CELL + (lay.cols - 1) * 6 <= w && innerHeight >= 600;
   el.classList.toggle("asdesk", fits);
   el.style.setProperty("--tall", `${Math.max(200, high)}px`);
@@ -743,14 +743,29 @@ function place(el, size, cols) {
   else if (size === "t") { el.style.gridRow = "span 2"; el.classList.add("rm-tall"); }
 }
 
+/** A tablet's page of plain tiles: as many across as makes them largest with
+ *  every one on the screen (no scrolling), or null when they can't all be. */
+function fitTiles(items, w) {
+  if (!items.length || items.some((x) => x.head || CONTROL.has(x.b.kind) || sizeOf(x) !== SIZES[0])) return null;
+  const high = tall();
+  let best = null;
+  for (let cols = 3; cols <= 8; cols++) {
+    const cw = (w + 10) / cols - 10, rows = Math.ceil(items.length / cols), row = Math.floor(Math.min(cw * 0.8, (high - (rows - 1) * 10) / rows));
+    if (cw < 124) break;
+    if (row >= 84 && (!best || cw * row > best.area)) best = { cols, row, area: cw * row };
+  }
+  return best;
+}
 // phone: one grid, each heading a title across it, the tiles under it big
 // (three across upright, more on its side)
 function flowGrid(p, bs, w, gridCols) {
   const big = Math.min(innerWidth, innerHeight) >= 600;          // (a tablet)
-  const cols = Math.max(3, Math.min(6, Math.floor((w + 8) / (big ? 164 : 112))));
   const plan = phonePlan(defaultPlan(bs, gridCols), pageLayout(p));
+  const fit = big && !arranging ? fitTiles(plan.filter((x) => !x.hidden), w) : null;
+  const cols = fit ? fit.cols : Math.max(3, Math.min(6, Math.floor((w + 8) / (big ? 164 : 112))));
   const box = h("div.rm-flow" + (big ? ".big" : "") + (arranging ? ".arranging" : ""));
   box.style.setProperty("--cols", cols);
+  if (fit) box.style.setProperty("--row", `${fit.row}px`);
   for (const item of plan) {
     if (item.hidden && !arranging) continue;
     let el;

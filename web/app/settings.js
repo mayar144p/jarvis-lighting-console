@@ -425,10 +425,14 @@ function safeStartRow() {
 // a folder by its own name (the whole path is in the box under it)
 const inFolder = (path) => { const name = String(path || "").split(/[\\/]+/).filter(Boolean).pop() || path; return name.length > 34 ? `${name.slice(0, 33)}…` : name; };
 function backupPanel() {
+  const browse = window.hazeDesk && window.hazeDesk.pickFolder;
   const folder = h("input", { type: "text", placeholder: "e.g. C:\\Users\\you\\OneDrive or E:\\", spellcheck: "false" });
   const path = h("div"), places = h("div.ow-tools"), note = h("p.ow-word");
   const own = h("details.out-more", h("summary.small", "Another folder"),
-    h("div.ow-set.bk-own", h("label.field", h("span", "Where it is"), folder), h("button.btn", { type: "button", onclick: () => set(folder.value.trim()) }, "Use this folder")));
+    h("div.ow-set.bk-own", h("label.field", h("span", "Where it is"), folder),
+      // (the desktop app has the system's own folder box: no path to type)
+      browse && h("button.btn", { type: "button", onclick: async () => { const p = await browse("Where the copies go"); if (p) { folder.value = p; set(p); } } }, icon("folder"), "Browse…"),
+      h("button.btn" + (browse ? ".ghost" : ""), { type: "button", onclick: () => set(folder.value.trim()) }, "Use this folder")));
   const now = h("button.btn", { type: "button", onclick: async () => { const r = await run("backup_now", {}, { toast: true }); if (r.ok) load(); } }, "Back up all shows now");
   const off = h("button.btn.ghost", { type: "button", onclick: () => set("") }, "Turn off");
   const paint = (r) => {
@@ -437,7 +441,7 @@ function backupPanel() {
     path.replaceChildren(wire(["computer", "This computer", count(n, "saved show")], [r.on ? "every save" : "", "", bad ? "bad" : r.on ? "on" : "bad"],
       [r.on ? "folder" : "none", r.on ? "Haze shows" : "No copy yet", r.on ? `in ${inFolder(r.folder)}` : "a dead laptop takes them with it"]));
     note.className = "ow-word" + (bad ? " bad" : "");
-    note.replaceChildren(...(bad ? [icon("warn")] : []), bad ? `The last copy failed: ${r.last_error}` : r.on ? `Last copy ${r.age}. Earlier versions of a show are kept too.` : list.length ? "Choose where the copies go. From then on, every time you save a show it is copied there, with its earlier versions."
+    note.replaceChildren(...(bad ? [icon("warn")] : []), bad ? `The last copy failed: ${r.last_error}` : r.on ? `${r.last ? `Last copy ${r.age}.` : "The first copy is on its way."} Earlier versions of a show are kept too.` : list.length ? "Choose where the copies go. From then on, every time you save a show it is copied there, with its earlier versions."
       : "No OneDrive, Dropbox or USB stick found here. Plug a stick in and open this page again, or give any other folder.");
     places.hidden = !list.length;
     places.replaceChildren(...list.map((p) => h("button.ow-tool" + (r.on && r.folder === p.path ? ".on" : ""), { type: "button", title: p.path, onclick: () => set(p.path) },
@@ -445,8 +449,11 @@ function backupPanel() {
     if (!list.length) own.open = true;
     off.hidden = !r.on;
     now.disabled = !r.on;
+    // locked for tonight: the copies can be made, where they go stays as it is
+    const shut = ((state.snap && state.snap.lock) || "design") !== "design";
+    where.hidden = back.hidden = shut;
+    if (shut) { off.hidden = true; if (!bad) note.append(" The show is locked: the folder stays as it is, and no show can be brought back until you unlock it."); }
   };
-  // locked for tonight: only that is said, with nothing to press that can't work
   const load = async () => {
     const r = await run("backup", {}, { silentError: true });
     if (r.ok) { paint(r); return; }
@@ -455,11 +462,11 @@ function backupPanel() {
     for (const s of box.children) s.hidden = !s.contains(note);
   };
   const set = async (value) => { const r = await run("backup", { folder: value }, { toast: true }); if (r.ok) paint(r); };
+  const where = h("section", h("h3", "Where the copies go"), places, own);
+  const back = h("button.btn", { type: "button", onclick: () => import("./dialogs.js").then((m) => m.openBackupRestore()) }, "Restore from backup…");
   const box = h("div.out-box.backup-box",
-    h("section", path, note),
-    h("section", h("h3", "Where the copies go"), places, own),
-    h("section", h("h3", "Now"), h("div.row-btns", now,
-      h("button.btn", { type: "button", onclick: () => import("./dialogs.js").then((m) => m.openBackupRestore()) }, "Restore from backup…"), h("span.grow"), off)));
+    h("section", path, note), where,
+    h("section", h("h3", "Now"), h("div.row-btns", now, back, h("span.grow"), off)));
   load();
   return box;
 }

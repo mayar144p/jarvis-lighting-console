@@ -241,7 +241,7 @@ export function huePane() {
     for (const [hd, lp] of Object.entries(st.map || {})) byLamp[lp] = hd;
     el.replaceChildren(
       h("div", wire(["computer", "This desk", ""], ["network", "", st.paired ? (st.error ? "bad" : "on") : ""], ["node", "The Hue bridge", st.paired ? st.host : "not paired"],
-        ["Zigbee", "", st.paired && !st.error ? "on" : ""], ["bulb", st.links ? `${st.links} lamp${st.links === 1 ? "" : "s"}` : "The room's lamps", st.links ? "follow the desk" : "none follow yet"]),
+        ["Zigbee", "", st.paired && !st.error ? "on" : ""], ["bulb", st.links ? `${st.links} lamp${st.links === 1 ? "" : "s"}` : "The room's lamps", st.links ? `follow${st.links === 1 ? "s" : ""} the desk` : "none follow yet"]),
       st.error ? wordLine(st.error, true) : wordLine("Each lamp copies the colour and brightness of a light on the desk. Good for looks and slow fades; the bridge is too slow for chases and strobes.")),
       st.paired ? h("section", h("h3", "The lamps"), ...(lamps ? lamps.map((lp) => lampRow(lp, byLamp)) : [wordLine("Asking the bridge…")]),
         h("div.row-btns", h("button.btn", { type: "button", onclick: look }, "Ask again"), h("button.btn.ghost", { type: "button", onclick: async () => {
@@ -271,13 +271,15 @@ export function standbyPane() {
   } }, "Take over now");
   const paint = () => {
     const mine = !!st.took_over, ok = st.following && !st.error;
-    path.replaceChildren(wire(["computer", "The main desk", st.host || "no address yet"], [mine ? "stopped" : "copies the show", mine ? "" : "twice a second", mine || st.error ? "bad" : ok ? "on" : ""],
-      ["computer", "This desk", mine ? "plays the lights" : st.following ? "ready, sends nothing" : "not following"], ["takes over", `after ${st.after || 3} s`, mine ? "on" : ""], ["bulb", "The lights", ""]),
-    st.took_over ? wordLine(`This desk took over the lights (${st.took_over.why}).${st.main_back ? " The main desk is back: only one of them should send, so stop the other one's output." : ""}`, true)
+    path.replaceChildren(wire(["computer", "The main desk", st.host || "no address yet"], [mine ? st.main_back ? "sends too" : "stopped" : "copies the show", mine ? "" : "twice a second", mine || st.error ? "bad" : ok ? "on" : ""],
+      ["computer", "This desk", mine ? "plays the lights" : st.following ? "ready, sends nothing" : "not following"], [mine ? "sending" : "takes over", mine ? "" : `after ${st.after || 3} s`, mine ? "on" : ""], ["bulb", "The lights", ""]),
+    st.took_over ? wordLine(`This desk took over the lights (${st.took_over.why}).${st.main_back ? " The main desk is sending too: stop its output, only one of them may send." : ""}`, true)
       : st.error ? wordLine(st.error, true)
         : st.following ? wordLine(`Following${st.show_file ? ` “${st.show_file}”` : ""}, heard ${st.seen_s ?? "?"} s ago.`)
           : wordLine("If the main desk stops, a second computer carries on from the same cue, with the same levels."));
-    take.hidden = stop.hidden = !st.following && !st.took_over;
+    take.hidden = !st.following;
+    stop.hidden = !st.following && !mine;
+    stop.textContent = mine ? "This is the main desk now" : "Stop following";      // (the marks and the listening go)
   };
   const act = async (name, params) => { const r = await run(name, params, { toast: true }); if (r.ok && r.standby) { st = r.standby; paint(); } return r; };
   const el = h("div.out-box", path,

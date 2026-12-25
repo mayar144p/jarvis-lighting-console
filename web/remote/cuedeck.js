@@ -126,10 +126,12 @@ export function cueDeck({ h, act, press, rig, get }) {
       go.classList.toggle("picked", !!pick);
       pic.replaceChildren(...(nxt ? [rigThumb({ cue: nxt.n, playback: p.n })] : []));
       showThumbs(pic);
-      say(goSays, nxt ? `${pick ? "Your pick" : cur ? "Next" : "Starts with"}${nxt.fade_s ? ` · ${secs(nxt.fade_s)}` : ""}` : "");
       say(goName, nxt ? `${nxt.n}  ${label(nxt)}` : "That was the last cue");
       go.setAttribute("aria-label", nxt ? `GO: ${label(nxt)}` : "GO: that was the last cue");
     }
+    // (a cue that goes on by itself says in how long, once its fade is done)
+    const by = p.active && p.follow && p.follow.in > 0 && !pick && nxt ? ` in ${secs(Math.ceil(p.follow.in))}` : "";
+    say(goSays, nxt ? `${pick ? "Your pick" : cur ? "Next" : "Starts with"}${by || (nxt.fade_s ? ` · ${secs(nxt.fade_s)}` : "")}` : "");
     bar.style.transform = `scaleX(${f && f[1] ? Math.min(1, f[0] / f[1]).toFixed(3) : 0})`;
     go.classList.toggle("fading", !!f);
     rel.classList.toggle("quiet", !p.active);

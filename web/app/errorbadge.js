@@ -43,12 +43,12 @@ async function showNotice(n) {
   let way = null;
   if (spare) {
     // the drawing of Connect -> Spare desk: the main desk out, this one to the lights
-    const { wire } = await import("./connectpanes.js"), gone = n.at ? `quiet since ${hm(n.at * 1000)}` : "not heard";
-    way = wire(["computer", "The main desk", gone], ["", "", "bad"], ["computer", "This desk", "same cue, same levels"], ["sending", "", "on"], ["bulb", "The lights", "carry on"]);
+    const { wire } = await import("./connectpanes.js"), gone = n.by_hand ? "stop its output" : n.at ? `quiet since ${hm(n.at * 1000)}` : "not heard";
+    way = wire(["computer", "The main desk", gone], ["", "", "bad"], ["computer", "This desk", "same cue, same levels"], n.sends === false ? ["output off", "", "bad"] : ["sending", "", "on"], ["bulb", "The lights", n.sends === false ? "" : "carry on"]);
   }
   const close = modal({
     title: n.title || "Good to know", pic: spare ? null : empty ? "warn" : "bulb",
-    body: h("div.small-win", way, h("p", n.text || ""), spare ? h("p.ow-word.bad", icon("warn"), "If the main desk comes back, stop its output: only one of them may send.") : null),
+    body: h("div.small-win", way, h("p", n.text || ""), spare ? h("p.ow-word.bad", icon("warn"), n.by_hand ? "If the main desk is still sending, stop its output now: only one of them may send." : "If the main desk comes back, stop its output: only one of them may send.") : null),
     foot: empty ? [h("button.btn", { onclick: () => close() }, "Start empty"), h("span.grow"),
       h("button.btn.primary", { onclick: () => { close(); import("./dialogs.js").then((m) => m.openShowFiles()); } }, "Open a saved show…")]
       : [h("button.btn.primary", { onclick: () => close() }, "OK")],

@@ -376,6 +376,9 @@ class RigMixin:
         # stop can be put on the lights again (stopping the output can't)
         if name == "set_output" and not self.live and (params or {}).get("state") in (True, 1, "1", "true", "on", "start"):
             return
+        # how the backups stand is looked at, not changed (another folder is)
+        if name == "backup" and (params or {}).get("folder") is None:
+            return
         if name in self.LOCK_PATCH and state == "locked":
             raise ValueError(
                 "Locked: the patch can't be changed. "

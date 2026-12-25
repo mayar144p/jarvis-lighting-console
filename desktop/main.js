@@ -409,11 +409,13 @@ async function startEngine() {
 }
 
 const engineGone = () => !engine || engine.pid === undefined || engine.exitCode !== null || engine.signalCode !== null;
-function stopEngine() {
+/** `back`: it starts again at once, and carries on with what plays. */
+function stopEngine(back = false) {
   if (engineGone()) return Promise.resolve();
   return new Promise((resolve) => {
     const hard = setTimeout(() => { try { engine.kill(); } catch { /* gone */ } resolve(); }, 8000);
     engine.once("exit", () => { clearTimeout(hard); resolve(); });
+    if (back) engine.stdin.write("r");
     engine.stdin.end();                       // the clean way: it saves and stops
   });
 }
@@ -517,6 +519,11 @@ ipcMain.handle("desk:saveAs", async (e, name, bytes) => {
   if (r.canceled || !r.filePath) return null;
   await fs.promises.writeFile(r.filePath, Buffer.from(bytes));
   return r.filePath;
+});
+ipcMain.handle("desk:pickFolder", async (e, title) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+    title: String(title || "Pick a folder").slice(0, 80), properties: ["openDirectory", "createDirectory"] });
+  return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
 ipcMain.on("desk:answer", (_e, id, index) => {
   const done = asks.get(id);
@@ -987,7 +994,7 @@ function quietDownloads() {
 // the engine started again with new settings; the windows follow it
 async function restartEngine(box = null, carryOn = "") {
   restarting = true;
-  await stopEngine();
+  await stopEngine(carryOn === "asked");
   again = carryOn;
   let up = false;
   try { up = await startAsking(box); } finally { restarting = false; again = ""; }
@@ -1026,7 +1033,7 @@ ipcMain.handle("others:do", async (e, what) => {
   else if (what === "off") Object.assign(d, { remotes: false, code: "" });
   else return false;
   saveState();
-  await restartEngine();
+  await restartEngine(null, "asked");         // (in the middle of a show: the same cue plays on)
   await showInDesk(win, "others");
   return true;
 });

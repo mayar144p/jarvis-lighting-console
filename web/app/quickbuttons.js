@@ -1728,12 +1728,12 @@ function editButton(slot, btn, does = "") {
       }
       kids.push(row("Default", slider(s.fdefault ?? faderHome(c), 0, 100, 1, (v) => { s.fdefault = v; }),
         h("span.qe-note", "Where its ↺ puts it back (or move the fader there and press its ◉).")));
-      if (c.what === "playback") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Cue list")));
+      if (c.what === "playback") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], c.n, (v) => { c.n = v; draw(); }, "Cue list")));
       if (c.what === "group") kids.push(row("Group", groups().length ? pickList([[null, groups().map((g) => [g.n, g.name])]], c.n, (v) => { c.n = v; draw(); }, "Group")
         : h("div.qe-note", "No groups yet - make one from a selection (Group).")));
     }
     if (d === "several") kids.push(row("One after the other", stepEditor(s.steps, { self: btn ? btn.id : "" })));
-    if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).slice(0, 10).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
+    if (d === "cuelist") kids.push(row("Cue list", pickList([[null, ((state.snap && state.snap.playbacks) || []).map((pb) => [pb.n, `${pb.n}  ${pb.name || "Cue list " + pb.n}`])]], s.playback, (v) => { s.playback = v; draw(); }, "Cue list")));
     if (BASE_KINDS.has(d)) {
       kids.push(row("Going off", seg([[false, "Only itself"], [true, "Its colour buttons too",
         "A base look (the show's default): turning it off also turns off the colour buttons on its lights"]], s.base,

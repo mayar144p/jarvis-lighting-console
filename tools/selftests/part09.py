@@ -179,6 +179,18 @@ def test_carry_on() -> None:
             check("stopped twice: only the lock comes back, the operator does the rest", c.running_start("2") is False and c.lock_state == "operate" and not c.live, "")
             c.shutdown()
             check("closed on purpose: nothing is left to carry on with", not run.is_file(), "")
+            # started again on purpose (others let in, a new code): the same cue, no fuss about it
+            run.write_text(kept, encoding="utf-8")
+            f = make(restore=True)
+            f.running_start("1")
+            f.coming_back = True
+            f.shutdown()
+            check("about to start again: what plays is kept", run.is_file() and json.loads(run.read_text(encoding="utf-8"))["live"]["output"] is True, "")
+            g = make(restore=True)
+            g.running_start("asked")
+            check("...and plays on, the output on, with nothing to tell", g.live and g._playback(1)["index"] == 1 and g._playback(1)["active"]
+                  and not (g.snapshot().get("notice") or {}).get("id"), str(g.snapshot().get("notice")))
+            g.shutdown()
             run.write_text("{cut sho", encoding="utf-8")
             d = make(restore=True)
             check("a file cut short is no trouble", d.running_start("1") is False and not d.live, "")
@@ -4928,6 +4940,24 @@ def test_mvr() -> None:
             check("a plot whose GDTF files are missing: the lights the desk already has come in from its own fixtures, and it says so",
                   r["ok"] and len(e.patch) > n and any("your own file for it is used" in x for x in r["notes"])
                   and any("Nobody Nothing" in p and "no library has it" in p for p in r["problems"]), str(r.get("notes"))[:200])
+            # lights with no file anywhere go out and come in again whole
+            plain = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s4")
+            back2 = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s5")
+            try:
+                plain.act("add_heads", query="LED PAR 4ch", qty=3, universe=1, address=1)
+                plain.act("add_heads", query="Moving Head Spot 16ch", qty=2, universe=2, address=101)
+                plain.act("add_heads", own_type={"manufacturer": "Home", "model": "Made 5ch", "mode": "mine", "map": ["dimmer", "raw", "amber", "uv", "strobe"]})
+                keys = ("name", "manufacturer", "model", "mode", "channels", "universe", "address", "map", "mapped", "unverified")
+                was = [{k: h.get(k) for k in keys} for h in plain.patch]
+                r = mvr.import_into(back2, mvr.export_from(plain, [tmp / "none"], "p"), tmp / "gdtf4", replace=True)
+                now = [{k: h.get(k) for k in keys} for h in back2.patch]
+                check("plain lights with no file go out in a plot and come in again: every one, its channels and address",
+                      len(was) == 6 and now == was and not r["problems"] and not r["skipped"], f"{r} {now}"[:300])
+                bad = plain.act("add_heads", own_type={"model": "x", "map": ["dimmer", "<b>"]})
+                check("a light told whole with channels that can't be read is refused", not bad["ok"], str(bad)[:120])
+            finally:
+                plain.shutdown()
+                back2.shutdown()
         finally:
             e.shutdown()
 
@@ -6118,7 +6148,7 @@ def test_report_relay() -> None:
                 bugreport.relay_send(big, None, "x", [])
                 capped = False
             except ValueError as exc:
-                capped = "Attach the whole show" in str(exc)
+                capped = "The whole show" in str(exc)
             check("a report over the relay's size: says to untick the show", capped)
         finally:
             e.shutdown()
@@ -6977,6 +7007,11 @@ def test_show_backup() -> None:
         try:
             check("the backup folder is remembered (not in a show)", e2.act("backup").get("folder") == str(stick))
             listed = e2.act("backup_shows")
+            e2.act("set_lock", state="locked")
+            check("locked: how the backups stand can be looked at and a copy made, the folder can't change",
+                  e2.act("backup").get("on") and e2.act("backup_now").get("ok") and not e2.act("backup", folder="").get("ok")
+                  and not e2.act("backup_restore", name="gig").get("ok"))
+            e2.act("set_lock", state="design")
             check("the backed-up shows are listed", [s["name"] for s in listed.get("shows", [])] == ["gig"], str(listed))
             r = e2.act("backup_restore", name="gig")
             check("restore brings the show back and opens it", r.get("ok") and len(e2.patch) == 3, str(r.get("summary")))
@@ -7539,7 +7574,7 @@ def test_backup_desk() -> None:
         tmp = Path(td)
         db = tmp / "f.db"
         fixtures.seed_generics(db)
-        env = dict(os.environ, PORT=str(port), HOST="0.0.0.0", CONSOLE_TOKEN=code, CONSOLE_DRY_RUN="true",
+        env = dict(os.environ, PORT=str(port), HOST="0.0.0.0", CONSOLE_TOKEN=code, CONSOLE_DRY_RUN="true", DMX_HOST="127.0.0.1",
                    FIXTURE_DB=str(db), CONSOLE_DATA_DIR=str(tmp / "main"), CONSOLE_SHOW_DIR=str(tmp / "main" / "shows"),
                    CONSOLE_AUTOSAVE="false", MIDI_ENABLED="false", GDTF_SHARE_USER="", GDTF_SHARE_PASSWORD="")
         proc = subprocess.Popen([sys.executable, os.path.join("app", "main.py")], env=env, cwd=str(ROOT),
@@ -7611,6 +7646,24 @@ def test_backup_desk() -> None:
             main("set_intensity", level=77)
             check("the main desk's programmer too (it is live on the lights)",
                   wait(lambda: any(v == 196 or v == 77 for v in (b.programmer.get(5) or {}).values())), b.programmer.get(5))
+            # taken over by hand while the main desk still sends: out of blind, and both sending is said
+            main("set_dry_run", state=False, confirm=True)
+            main("set_output", state=True, confirm=True)
+            c = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "third" / "shows")
+            try:
+                c.dmx_target = {**c.dmx_target, "host": "127.0.0.1"}
+                c.act("standby", host=f"127.0.0.1:{port}", code=code, auto=False)
+                c.act("standby_take")
+                check("taken over by hand: out of blind and sending, or nobody would drive the lights", c.live and not c.dry_run, (c.live, c.dry_run))
+                check("... and it says that the main desk sends too", wait(lambda: c.standby_public()["main_back"], 8.0), c.standby_public())
+                main("set_output", state=False)
+                check("... until that one's output is off", wait(lambda: not c.standby_public()["main_back"], 8.0), c.standby_public())
+                c.act("standby_stop")
+                check("this is the main desk now: the mark goes, the lights stay on", not c.standby_public()["took_over"] and c.live, c.standby_public())
+            finally:
+                c.shutdown()
+            main("set_output", state=True, confirm=True)
+            check("the backup knows that the main desk is sending", wait(lambda: (b._standby().get("live") or {}).get("output") and b._standby().get("real")), "")
             check("the pairing code is never on the backup's screens",
                   code not in json.dumps(b.snapshot(), default=str), "")
             check("... nor in its saved show", code not in b._autosave_payload(), "")
@@ -7620,7 +7673,8 @@ def test_backup_desk() -> None:
             check("the main desk dies: the backup takes over by itself",
                   wait(lambda: bool(b.standby_public()["took_over"]), 8.0), b.standby_public())
             check("... after about the 1.5 s it was given", 1.0 <= time.monotonic() - t0 <= 4.0, round(time.monotonic() - t0, 2))
-            check("... its output is on now", b.live, "")
+            check("... its output is on now, for real as the main desk's was", b.live and not b.dry_run, (b.live, b.dry_run))
+            check("... with no fade up from black", b.__dict__.get("_ramp_t0") is None, "")
             check("... carrying on from the main desk's last state: cue 2, master 60%",
                   b.playbacks[0]["active"] and b.playbacks[0]["index"] == 1 and b.master == 60, "")
             check("... and every screen is told", (b.snapshot().get("notice") or {}).get("id") == "standby_took_over", "")
@@ -7769,7 +7823,7 @@ def test_modes_and_checkin() -> None:
               out.get("kinds") == ["par", "par", "spot", "bar", "beam", "spot"], out.get("kinds"))
         check("check-in pairs each missing light with one of its kind found here, each found light once",
               out.get("pairs") == [[5, "b"], [6, "a"]], out.get("pairs"))
-        check("the status bar lists what is connected", out.get("chips") == ["CDJs ×2 · master 1", "Akai APC mini", "OSC in · 3", "Hue 4", "Backup desk"],
+        check("the status bar lists what is connected", out.get("chips") == ["CDJs ×2 · master 1", "Akai APC mini", "OSC in · 3", "Hue 4", "Spare desk"],
               out.get("chips"))
         check("... listening with no player heard is a warning; nothing connected, nothing shown",
               out.get("quiet") == ["warn:CDJs: none heard"] and out.get("none") == 0, out)

@@ -1867,8 +1867,11 @@ def main() -> None:
         # the outputs stopped - instead of being killed mid-write
         def _parent_gone() -> None:
             try:
-                while sys.stdin.buffer.read(1):
-                    pass
+                while said := sys.stdin.buffer.read(1):
+                    # "r": it starts again at once (letting others in, a new
+                    # code): what plays is kept, and the lights hold it
+                    if said == b"r":
+                        engine_mod.ENGINE.coming_back = True
             except (OSError, ValueError):
                 pass
             server.shutdown()

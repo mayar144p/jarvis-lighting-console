@@ -185,7 +185,7 @@ def read(data: bytes | Path) -> dict:
         item["size"] = model_size(gdtf.get(item["gdtf"].rsplit("/", 1)[-1]) or gdtf.get(item["gdtf"] + ".gdtf")) \
             if item["gdtf"] else None
     return {"version": ver, "lights": lights, "trusses": trusses, "objects": objects, "others": others, "gdtf": gdtf,
-            "curves": ours["curves"]}
+            "curves": ours["curves"], "types": ours["types"]}
 
 
 # -- which way up a light is -----------------------------------------------------
@@ -241,9 +241,10 @@ PROVIDER = "Haze"
 
 
 def _our_data(root) -> dict:
-    """The curved trusses the desk wrote into the file: {curves, skip}."""
+    """What the desk itself wrote into the file: {curves, skip, types} -
+    its curved trusses, and the lights that have no GDTF file."""
     import json
-    out = {"curves": [], "skip": set()}
+    out = {"curves": [], "skip": set(), "types": {}}
     for ud in root:
         if _tag(ud) != "UserData":
             continue
@@ -257,6 +258,9 @@ def _our_data(root) -> dict:
                     if isinstance(c, dict) and isinstance(c.get("a"), list) and isinstance(c.get("b"), list):
                         out["curves"].append(c)
                 out["skip"] |= {str(u).upper() for u in got.get("trusses") or []}
+                for t in got.get("lights") or []:
+                    if isinstance(t, dict) and isinstance(t.get("map"), list) and t.get("spec"):
+                        out["types"][(str(t["spec"]), str(t.get("mode") or ""))] = t
     return out
 
 
@@ -470,12 +474,16 @@ def write(patch: list[dict], rigging: list[dict], gdtf_files: dict[str, Path], s
         ET.SubElement(so, "Matrix").text = _matrix(float(o.get("x") or 0), float(o.get("y") or 0), float(o.get("z") or 0),
                                                    yaw=-float(o.get("rot") or 0))
     packed: dict[str, str] = {}
+    told: dict[tuple, dict] = {}                 # the lights with no file: what their channels do, for the desk reading it back
     for h in patch:
         key = (str(h.get("manufacturer") or ""), str(h.get("model") or ""))
         src = gdtf_files.get(key)
-        spec = src.name if src else safe_name(f"{key[0]}@{key[1]}.gdtf") or "fixture.gdtf"
+        spec = src.name if src else safe_name(f"{key[0]}@{key[1]}.gdtf") or f"light-{_uuid('@'.join(key))[:8]}.gdtf"
         if src:
             packed[spec] = str(src)
+        elif h.get("map"):
+            mode = str(h.get("mode") or "")
+            told[(spec, mode)] = {"spec": spec, "manufacturer": key[0], "model": key[1], "mode": mode, "map": list(h["map"])}
         f = ET.SubElement(kids, "Fixture", name=str(h.get("name") or h.get("model") or f"Light {h['head_no']}"),
                           uuid=_uuid(f"{show}:head:{h['head_no']}"))
         # which way up it is and which way it faces (its hang type)
@@ -487,8 +495,9 @@ def write(patch: list[dict], rigging: list[dict], gdtf_files: dict[str, Path], s
         ET.SubElement(f, "UnitNumber").text = str(h["head_no"])
         addrs = ET.SubElement(f, "Addresses")
         ET.SubElement(addrs, "Address", **{"break": "0"}).text = f"{int(h.get('universe') or 1)}.{int(h.get('address') or 1)}"
-    if curves:
-        ET.SubElement(userdata, "Data", provider=PROVIDER, ver="1").text = json.dumps({"curves": curves, "trusses": bits})
+    if curves or told:
+        ET.SubElement(userdata, "Data", provider=PROVIDER, ver="1").text = json.dumps(
+            {"curves": curves, "trusses": bits, "lights": list(told.values())})
     else:
         root.remove(userdata)
     buf = io.BytesIO()
@@ -520,6 +529,7 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
     gdtf_dir.mkdir(parents=True, exist_ok=True)
     # 1. each light type, from its GDTF inside the file
     types: dict[str, int] = {}
+    own: dict[tuple, dict] = {}                 # (spec, mode) -> a light the desk that wrote the plot told whole
     problems: list[str] = []
     matched: list[str] = []
     for spec in sorted({lt["gdtf"] for lt in plot["lights"] if lt["gdtf"]}):
@@ -529,7 +539,16 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
             # not in the file: the same light from the desk's own fixtures or
             # the libraries, by the maker and model in its name ("Maker@Model")
             fid, how = _from_library(eng, spec)
-            if fid:
+            told = {m: t for (s, m), t in plot["types"].items() if s == spec}
+            if told:
+                # (a real file here for the same light and mode knows more than its channels)
+                fx = fixtures.get(eng.db_path, fid) if fid else None
+                have = {(str(m["name"]).strip().lower(), len(m.get("channels") or [])) for m in (fx or {}).get("modes") or []}
+                if fid and all((m.strip().lower(), len(t["map"])) in have for m, t in told.items()):
+                    types[spec] = fid
+                else:
+                    own.update({(spec, m): t for m, t in told.items()})
+            elif fid:
                 types[spec] = fid
                 matched.append(f"{_said(spec)}: the plot has no file for it, so {how}. Check its mode.")
             else:
@@ -569,7 +588,7 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
     #     hung on one goes on it (the turn of the truss turns the light)
     on_rig: dict = {}
     trusses = 0
-    placed_lights = [lt for lt in placed["lights"] if lt["gdtf"] in types]
+    placed_lights = [lt for lt in placed["lights"] if lt["gdtf"] in types or (lt["gdtf"], lt["mode"]) in own]
     for i, t in enumerate(placed.get("trusses") or []):
         size = t.get("size")
         length = (size[0] if size else None) or length_in_name(t["name"]) or 2.0
@@ -639,12 +658,12 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
     heads: list[int] = []
     moved: list[str] = []
     for lt in placed["lights"]:
-        fid = types.get(lt["gdtf"])
-        if fid is None:
+        fid, whole = types.get(lt["gdtf"]), own.get((lt["gdtf"], lt["mode"]))
+        if fid is None and whole is None:
             continue
-        params = {"fixture_id": fid, "qty": 1, "name": (lt["name"] or "")[:40] or None,
+        params = {**({"own_type": whole} if whole else {"fixture_id": fid}), "qty": 1, "name": (lt["name"] or "")[:40] or None,
                   "x": lt["x"], "y": lt["y"], "z": lt["z"]}
-        if lt["mode"]:
+        if lt["mode"] and not whole:
             params["mode"] = lt["mode"]
         if lt["address"]:
             params["universe"], params["address"] = lt["address"]
@@ -679,7 +698,7 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
     skipped = len(plot["lights"]) - len(heads)
     summary = f"{len(heads)} light(s)" + (f", {trusses} truss(es)" if trusses else "") \
         + (f", {objects} object(s)" if objects else "") + " from the plot" + (f"; {skipped} light(s) not imported" if skipped else "")
-    return {"ok": bool(heads), "heads": heads, "trusses": trusses, "objects": objects, "types": len(types), "skipped": skipped,
+    return {"ok": bool(heads), "heads": heads, "trusses": trusses, "objects": objects, "types": len(types) + len({s for s, _m in own}), "skipped": skipped,
             "problems": problems[:40], "notes": (matched + moved)[:40], "version": plot["version"], "summary": summary,
             **({} if heads else {"error": "no light could be imported: " + "; ".join(problems[:3])})}
 
