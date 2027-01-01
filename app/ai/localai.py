@@ -637,8 +637,8 @@ def _fetch(item: dict) -> None:
         if _dl.get("paused"):
             _dl.update(running=False)
             return
-        _dl.update(running=False, finished=True)
         (folder() / WANTED).unlink(missing_ok=True)       # the installer's tick: done
+        _dl.update(running=False, finished=True)
     except (OSError, ValueError, urllib.error.URLError) as exc:
         _dl.update(running=False, error=str(exc))
 

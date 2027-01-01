@@ -147,7 +147,7 @@ class LockMixin:
     })
 
     LOCK_LIBRARY = frozenset({
-        "group_create", "groups_make", "group_edit", "group_delete", "cues_from_looks", "record_cue", "insert_cue",
+        "group_create", "groups_make", "group_edit", "group_faders", "group_delete", "cues_from_looks", "record_cue", "insert_cue",
         "delete_cue", "move_cue", "rename_cue", "edit_cue", "cues_edit", "copy_cue", "include_cue", "light_like", "swap_colour", "record_palette",
         "include_palette", "record_preset", "include_preset", "delete_preset", "rename_preset",
         "set_output", "set_dmx_target", "save_show", "load_show", "restore_version",

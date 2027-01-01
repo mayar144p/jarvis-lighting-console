@@ -24,7 +24,7 @@ from app.room import venue as venue_mod
 # More of the desk the AI may simply do: undoable, previewed in 3D first.
 MORE = (
     "aim_spot", "autopilot", "autopilot_next", "clear_heads", "cue_info", "cue_set", "desk_strobe", "edit_cue",
-    "floor_safe", "fx_available", "get_limits", "group_edit", "group_flash", "group_master", "insert_cue",
+    "floor_safe", "fx_available", "get_limits", "group_edit", "group_faders", "group_flash", "group_master", "insert_cue",
     "move_cue", "move_play", "move_range", "move_rename", "move_save",
     "nudge", "flip", "mirror_pan", "pad_info", "paperwork", "park", "patch_move_free", "place_many", "playback_mode",
     "quick_colour_row", "quick_group_controls", "quick_edit", "quick_fader", "quick_from_programmer", "quick_update", "quick_layout", "quick_move", "quick_place", "quick_page", "quick_press", "quick_profile", "quick_profile_use", "quick_style",

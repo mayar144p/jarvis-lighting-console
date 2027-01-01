@@ -215,7 +215,9 @@ are in `web/js/stage/`.
   timeline, play). `lights/setupscreen.js` is Lights (the patch, each universe, the
   lights picked; the pictures are `lights/lightpics.js`: each light's 3D photographed
   once by `web/js/stage/portrait.js` and kept in the browser); `program/selbar.js` is the bar of what is selected on Program;
-  `play/cuestrip.js` the slim row of cues under the programmer;
+  `play/cuestrip.js` the slim row of cues under the programmer; `play/groupfaders.js`
+  the group faders and their menu: one strip, moved to where this screen wants it
+  (Play, every page, the side), its order and hidden groups from the show;
   `shell/setuppages.js` is the Checklist, Room and Connect, fed
   their steps by `shell/modehub.js`. `shell/settings.js` holds every settings page:
   Settings shows the ones about this desk, Connect the ones about what it

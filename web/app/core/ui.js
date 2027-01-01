@@ -287,13 +287,16 @@ export function menu(anchor, items, { panel = "" } = {}) {
     box.style.top = (r.bottom + ht + 8 > innerHeight ? Math.max(8, r.top - ht - 4) : r.bottom + 4) + "px";
   }
   place();
+  // (what it holds can grow while it is open: it stays on the screen)
+  const grown = new ResizeObserver(() => { if (!(anchor instanceof Node) || anchor.isConnected) place(); });
+  grown.observe(box);
   const key = anchor instanceof HTMLElement ? anchor : null;
   const away = (e) => { if (!box.contains(e.target) && !(key && key.contains(e.target))) close(); };
   const esc = (e) => {
     if (e.key === "Escape") { if (e.target instanceof HTMLInputElement && box.contains(e.target)) e.target.dispatchEvent(new CustomEvent("letgo")); e.stopPropagation(); close(); return; }      // (Esc closes the menu, not what it is on)
     // the arrows walk its lines and keys, as in any menu
     const at = document.activeElement, step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (panel || (!step && e.key !== "Home" && e.key !== "End") || (box.contains(at) && at instanceof HTMLInputElement)) return;
+    if (panel || (at && at.dataset.arrows !== undefined && /Up|Down/.test(e.key)) || (!step && e.key !== "Home" && e.key !== "End") || (box.contains(at) && at instanceof HTMLInputElement)) return;
     const all = [...box.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent);
     if (!all.length) return;
     e.preventDefault(); e.stopPropagation();
@@ -308,6 +311,7 @@ export function menu(anchor, items, { panel = "" } = {}) {
   function close() {
     // (a name or a number still being typed counts)
     if (box.contains(document.activeElement)) document.activeElement.blur();
+    grown.disconnect();
     box.remove();
     document.removeEventListener("mousedown", away, true);
     document.removeEventListener("keydown", esc, true);

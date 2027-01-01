@@ -60,6 +60,7 @@ Programs of their own in `tests/checks/`, all on scratch data (`data/` is never 
 | `uicheck.mjs OUT [--only X] [--big]` | every screen and window at 1280 / 1440 / 1920: spills, tiny or off-screen controls, page errors, and a picture of each; `--big` with the 20-light rig (key screens in CI, all of them every night) | ~20 min a width |
 | `safetycheck.mjs` | what could go wrong at a show: a stray Enter, a tap that stops the output, a key that lifts a blackout (CI) | ~1 min |
 | `touchcheck.mjs`, `surfacecheck.mjs` | fingers on the desk, and on the full-screen buttons: many at once, as fast as they go, and arranging them (CI) | ~2 min each |
+| `groupfaderscheck.mjs` | the group faders: every page, the side, their order by mouse, finger and keys, colours, the phone (CI) | ~1 min |
 | `remotecheck.mjs` | the phone and tablet remote at the sizes of ten years of phones (CI) | ~6 min |
 | `synccheck.mjs` | the desk, its screen and a phone always show the same thing (CI) | ~2 min |
 | `stagecheck.mjs [--only name]` | what the 3D DRAWS, read back pixel by pixel from small scenes: pools, haze, gobos, colours, the light map, skies, films, VR on an emulated headset; saves a look book (`stagecheck/`) to judge by eye (CI) | ~12 min |

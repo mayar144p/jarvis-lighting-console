@@ -8,3 +8,8 @@ export const GROUP_TINTS = ["#38bdf8", "#22c55e", "#f59e0b", "#ef4444", "#a78bfa
 
 /** The colour of the group at index `i` of the show's groups. */
 export const groupColour = (g, i) => (g && g.colour) || GROUP_TINTS[((i % GROUP_TINTS.length) + GROUP_TINTS.length) % GROUP_TINTS.length];
+
+/** The groups whose faders are shown, in the operator's order (Group faders…):
+ *  [group, its index in the show's list - which its own colour goes by]. */
+export const faderGroups = (groups, all = false) => (groups || []).map((g, i) => [g, i]).filter(([g]) => all || !g.off)
+  .sort((a, b) => (a[0].at ?? 1e6) - (b[0].at ?? 1e6) || a[1] - b[1]);

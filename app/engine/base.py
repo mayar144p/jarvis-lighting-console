@@ -674,7 +674,7 @@ ACTIONS = (
     "record_preset", "include_preset", "delete_preset", "rename_preset",
     "insert_cue", "delete_cue", "move_cue", "rename_cue", "edit_cue", "cues_edit", "copy_cue", "include_cue", "light_like", "swap_colour",
     "cue_info", "set_attr_range", "remap_heads",
-    "follow_set", "group_create", "groups_make", "cues_from_looks", "group_edit", "group_delete", "import_scan",
+    "follow_set", "group_create", "groups_make", "cues_from_looks", "group_edit", "group_faders", "group_delete", "import_scan",
     "include_palette", "palette_defaults", "palette_edit", "locate", "load_show", "master",
     "patch_clear", "patch_from_csv", "patch_list", "lights_plan",
     "playback_activate", "playback_level", "playback_release", "playback_release_all", "playback_bind",

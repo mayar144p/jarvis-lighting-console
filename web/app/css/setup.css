@@ -79,9 +79,12 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 
 /* a universe: how full, and a block per light along its 512 channels */
 .su-unis { display: grid; gap: 14px; flex: none; max-height: 40%; overflow-y: auto; padding: 12px var(--pad) 10px; border-top: 1px solid var(--line); }
-.su-uni { display: grid; gap: 6px; }
+.su-uni { display: grid; gap: 6px; container: uni / inline-size; }
 .su-uni-head { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: var(--t-s); }
 .su-uni-head b { color: var(--text); font-size: var(--t); }
+.su-uni-head > * { white-space: nowrap; }
+/* (a narrow page: what the colours mean goes first, each light still says it) */
+@container uni (max-width: 480px) { .su-uni-head > .su-key { display: none; } }
 .su-key { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: var(--t-xs); }
 .su-key i { width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); border-radius: 2px; }
 .su-key i.sel { background: var(--lit); }

@@ -1,7 +1,7 @@
 // The phone's Faders and Timeline.
 
 import { icon } from "../app/core/icons.js";
-import { groupColour } from "../app/play/groupcolour.js";
+import { faderGroups, groupColour } from "../app/play/groupcolour.js";
 import { connected, h, pressNow } from "./base.js";
 import { fader } from "./fader.js";
 import { act, lite, snap, snapOr } from "./link.js";
@@ -27,12 +27,12 @@ function strip({ key, name, value, send, colour, heads }) {
 }
 
 export function renderFaders(play) {
-  const key = JSON.stringify(groupsThere().map((g) => [g.n, g.name, g.colour, g.heads]));
+  const key = JSON.stringify(groupsThere().map((g) => [g.n, g.name, g.colour, g.heads, g.at, g.off]));
   if (play.dataset.faders === key && play.querySelector(".rm-strips")) return;
   play.dataset.faders = key;
   play.replaceChildren(h("div.rm-strips",
     strip({ key: "master", name: "Grand master", value: Math.round(snapOr("master", 100)), colour: ink("--lit", "#f1ede2"), send: (x) => act("master", { level: x }).catch(() => {}) }),
-    ...groupsThere().map((g, i) => strip({ key: `g${g.n}`, name: g.name || `Group ${g.n}`, value: Math.round(groupLevel(g)), colour: groupColour(g, i), heads: g.heads,
+    ...faderGroups(groupsThere()).map(([g, i]) => strip({ key: `g${g.n}`, name: g.name || `Group ${g.n}`, value: Math.round(groupLevel(g)), colour: groupColour(g, i), heads: g.heads,
       send: (x) => act("group_master", { group: g.n, level: x }).catch(() => {}) }))),
   h("p.rm-hint", "Tap twice for 100%. Slide off sideways to move finer."));
 }

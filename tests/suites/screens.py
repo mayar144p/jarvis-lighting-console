@@ -294,14 +294,19 @@ def test_dock_and_desk_fit() -> None:
     ui = (web / "core" / "ui.js").read_text(encoding="utf-8")
     css = desk_css()
     pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
+    gf = (web / "play" / "groupfaders.js").read_text(encoding="utf-8")
     pj = app_src("programmer.js")
     dv = (web / "program" / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
     check("group faders: a name, a colour and a level over the same fader as on the buttons, no picture; in rows, none hidden at the side",
-          "slide(wrap, {" in pb and 'h("span.qfader-top", dot, name, num)' in pb and "div.m-pic" not in pb and ".grp .m-pic" not in css and "liveLights" not in pb
-          and "repeat(auto-fit, minmax(calc(184px * var(--ctl)), 1fr))" in css and '"#grp-masters", "#pb-strip"' not in pb
+          "slide(el, {" in gf and 'h("span.qfader-top", dot, name, num)' in gf and "m-pic" not in gf and ".grp .m-pic" not in css and "liveLights" not in gf
+          and "repeat(auto-fit, minmax(min(100%, var(--col)), 1fr))" in css and '"#grp-masters", "#pb-strip"' not in pb
           and "function scrollHints()" in pb, "")
+    check("Group faders…: on Play, every page or hidden; bottom or side; horizontal or vertical; from the strip, Play's and full screen's menus",
+          all(f'["{k}", ' in gf for k in ("play", "all", "off", "bottom", "side", "lying", "upright")) and 'id="grp-set"' in html
+          and all("groupFadersMenu(anchor)" in (web / "buttons" / f).read_text(encoding="utf-8") for f in ("qbpages.js", "surface.js"))
+          and "groupfaderscheck.mjs" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"), "")
     check("only the playbacks in use show, and one + after them; a card never taller than the dock",
           "const shown = new Set(page.filter((pb) => (pb.stack || []).length || pb.n === plus)" in pb
           and "grid-template-rows: minmax(0, 1fr)" in css, "")

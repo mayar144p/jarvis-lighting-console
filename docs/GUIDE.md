@@ -121,7 +121,9 @@ own GO; click one to make it the large one. (It never changes by itself, so GO
 stays where your finger is.) Under them is the buttons page, big enough to hit
 in the dark, and the group faders: each group's name, colour and level
 over its fader. Take hold anywhere on one and slide; twice quickly is full again.
-(Many groups stand in two or more rows, so all stay in reach.) While something plays, a slim strip says
+(Many groups stand in two or more rows, so all stay in reach.) The key at their end
+puts them on every page, at the side or upright: see **Group faders…** below.
+While something plays, a slim strip says
 what: the song (or the track on the master deck), the part it is in with a bar
 running to the next part, and the autopilot (a new look every so many bars,
 *the next now*, stop). **By itself**, under Play in the navigation, has everything
@@ -700,11 +702,23 @@ for each truss. With no groups in the list, **Make them for me** makes those.
    until you let go). Right-click a group: type a new name over the old one, pick
    its colour, **Add** the selected lights, **Take out** those that are in it, or make
    it **Only these**; **Delete group…** is there too. Buttons and faders that use the group follow the change.
-4. Each group gets a **fader**, along the bottom in Play: its lights at
-   that share of whatever they are doing. Each fader has its own colour. Click
-   the **dot under its name** (or right-click the name) to pick another: twelve
-   to choose from, **Any colour…**, or **Its own colour again**. The phone
-   remote's **Faders** tab shows the same colours.
+4. Each group gets a **fader**: its lights at that share of whatever they
+   are doing. Everything about them is in one menu, **Group faders…**: the key
+   at the end of the faders, **⋯** on Play, **View** in full screen, or type
+   *group faders* in the command box.
+   - **On Play** (and its full screen), **Every page**, or **Hidden**.
+   - **Bottom** or **Side**: along the bottom, or a column beside the grand
+     master. (On a window too narrow for the column they stand at the bottom.)
+   - **Horizontal** or **Vertical** sliders.
+   - The groups in a list: drag one to its place (or the up and down arrows on
+     its handle), the **eye** hides one or shows it again, and its colour square
+     opens twelve colours, **Any colour…** and **Its own colour again**. (On the
+     desk you can also click the colour on the fader itself.)
+
+   Where they stand belongs to this screen: a touch screen can have them
+   at the side and the laptop not at all. The order, the hidden ones and the
+   colours go with the show, and the phone remote's **Faders** tab follows them.
+   A hidden fader keeps its level; the list says it when it isn't 100%.
 
 ### Saved looks, colours, positions and beams
 
@@ -1548,7 +1562,7 @@ it beside the programmer. These belong to this computer (each operator's own),
 not to the show.
 
 **Small screens (1280 x 720):** the dock's height follows the window, the
-group faders fold away (drag their top edge down, or double-click it), the list of lights
+group faders fold away when they stand along the bottom (drag their top edge down, or double-click it), the list of lights
 keeps at least 5 rows, and panels never squeeze below what they can show.
 In
 full screen the buttons keep the whole output column beside them, Blackout included.
@@ -1605,8 +1619,8 @@ made larger. Along the foot, where your hand is: **Buttons**, **Cues** and
 **Timeline**, a key for every page (a green lamp says something on that page is
 on), the tempo to tap, **Edit**, **View** and **Leave**. The output column stays
 beside it. With many pages the keys take two rows, then slide sideways.
-**View** chooses what else is on it: the cue lists above the buttons, the group
-faders under them, a picture of the lights. The buttons can show a solid colour
+**View** chooses what else is on it: the cue lists above the buttons,
+a picture of the lights, and **Group faders…** (where they stand, which ones, their order). The buttons can show a solid colour
 instead of the lights.
 
 **Edit** turns the same page into one to arrange. Nothing plays until **Done**.

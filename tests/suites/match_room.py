@@ -347,7 +347,7 @@ def test_room_by_pointing() -> None:
     css = desk_css()
     check("Live's group faders: a grip sizes the strip (nearly shut folds it), the master rail goes left or right, no fold button",
           'class="grp-grip" id="grp-fold-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and '"haze.grpH"' in pb and '"haze.mastersSide"' in pb and "body.rail-left .workspace" in css, "")
+          and '"haze.grpH"' in (ROOT / "web" / "app" / "play" / "groupfaders.js").read_text(encoding="utf-8") and '"haze.mastersSide"' in pb and "body.rail-left .workspace" in css, "")
 
     from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:

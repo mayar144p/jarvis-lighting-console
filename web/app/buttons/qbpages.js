@@ -1,6 +1,7 @@
 // The button pages: their names and order, one picture of each, pages from another
 // profile, and how many buttons a page holds.
 
+import { groupFadersMenu } from "../play/groupfaders.js";
 import { run } from "../core/actions.js";
 import { icon as sign } from "../core/icons.js";
 import { cards, choice, sw, top } from "../core/menuparts.js";
@@ -101,6 +102,8 @@ export function moreItems(anchor, onPage = true) {
     ...(onPage && setup && !document.documentElement.dataset.window ? [] : [choice("The buttons show", SHOWS.map(([k, name, hint]) => [k, name, facePic(k), hint]), showFace(), (k) => setFace(k))]),
     !playing && choice("On the beat", beats, now, (v) => run("quick_quant", { beats: v }, { toast: true }), { cols: 4 }),
     "-",
+    // (full screen has it among what is on the screen)
+    onPage && playing ? { icon: "sliders", label: "Group faders…", hint: "where, which ones, their order", run: () => groupFadersMenu(anchor) } : null,
     { icon: "pages", label: `Button set: ${q.profile || "Default"}…`, hint: "another set of pages, for another kind of night", run: () => profileMenu(anchor) },
     // (on the page the lock is beside this menu)
     onPage ? null : sw("Lock the layout on this device", "the buttons play, nothing moves", locked, () => $("#qb-lock").click(), { icon: "lock" }),

@@ -120,6 +120,36 @@ class SelectMixin:
         return {"n": g["n"], "name": label, "heads": members, "added": added, "removed": taken,
                 "summary": f"group {label}: " + (", ".join(bits) or "no change") + f" ({len(members)} lights)"}
 
+    def _a_group_faders(self, order=None, hide=None, show=None, **_):
+        """How the groups' faders stand on the desk and the phone remote:
+        `order` (group numbers, the first one first; those left out come
+        after, as they stood), `hide` / `show` a group's fader.  The groups
+        themselves, their numbers and what they do stay as they are."""
+        def listed(v) -> list[int]:
+            return [self._group(x)["n"] for x in (v if isinstance(v, (list, tuple)) else [v])]
+        first = list(dict.fromkeys(listed(order))) if order is not None else None
+        off, on = listed(hide) if hide is not None else [], listed(show) if show is not None else []
+        if first is None and not off and not on:
+            raise ValueError("say which order, or which group to hide or show")
+        if first is not None:
+            stood = [g["n"] for g in self._faders_in_order()]
+            for i, n in enumerate(first + [n for n in stood if n not in first]):
+                self._group(n)["at"] = i
+        for n in off:
+            self._group(n)["off"] = True
+        for n in on:
+            self._group(n).pop("off", None)
+        names = lambda ns: ", ".join(self._group(n)["name"] for n in ns)
+        said = (["the group faders in their new order"] if first is not None else []) + ([f"{names(off)}: fader hidden"] if off else []) + ([f"{names(on)}: fader shown"] if on else [])
+        return {"order": [g["n"] for g in self._faders_in_order()], "hidden": [g["n"] for g in self.groups if g.get("off")], "summary": ", ".join(said)}
+
+    def _faders_in_order(self) -> list[dict]:
+        return sorted(self.groups, key=lambda g: g["at"] if isinstance(g.get("at"), int) else 10 ** 6)
+
+    def _groups_public(self) -> list[dict]:
+        return [{"n": g["n"], "name": g["name"], "heads": list(g["heads"]), **{k: g[k] for k in ("colour", "at", "off") if k in g}}
+                for g in self.groups]
+
     def _a_group_delete(self, n=None, group=None, auto=False, **_):
         if _truthy(auto):
             # tidy the copies the show builder used to make ("Auto · ...")

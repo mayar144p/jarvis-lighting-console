@@ -19,7 +19,7 @@ own port variable, so they can run side by side, two or three at a time):
 | You changed | Run |
 |---|---|
 | a screen, a window, a menu | `node tests/checks/uicheck.mjs OUTDIR --widths 1440`, `node tests/checks/behave.mjs` |
-| buttons, faders, the show surface | `node tests/checks/touchcheck.mjs`, `node tests/checks/surfacecheck.mjs` |
+| buttons, faders, the show surface | `node tests/checks/touchcheck.mjs`, `node tests/checks/surfacecheck.mjs`, `node tests/checks/groupfaderscheck.mjs` |
 | keys, blackout, locks, strobe, lasers | `node tests/checks/safetycheck.mjs` |
 | the phone | `node tests/checks/remotecheck.mjs` |
 | the state the screens get | `node tests/checks/synccheck.mjs` |

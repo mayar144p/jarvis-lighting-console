@@ -13,13 +13,14 @@ import { on } from "../core/store.js";
 import { icon } from "../core/icons.js";
 import { choice, keys, sw, top } from "../core/menuparts.js";
 import { fixNow } from "../play/fixlater.js";
+import { groupFadersMenu } from "../play/groupfaders.js";
 import { desk } from "./quickbuttons.js";
 import { openAdd, openNewPage } from "./qbadd.js";
 import { tap as tapTempo, tempo } from "../music/tempo.js";
 
 const WIN = document.documentElement.dataset.window || "";
 const KEY = "haze.surface";
-let opt = { cues: true, groups: true, rig: false };
+let opt = { cues: true, rig: false };
 try { opt = { ...opt, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* private window */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch { /* private window */ } };
 
@@ -40,12 +41,12 @@ async function openSurface({ full = true } = {}) {
 function closeSurface() {
   if (!onSurface()) return;
   if (desk.editing()) desk.setup(false);
-  document.body.classList.remove("surface", "sf-cues", "sf-groups", "sf-rig");
+  document.body.classList.remove("surface", "sf-cues", "sf-rig");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   window.dispatchEvent(new Event("resize"));
 }
 function shows() {
-  for (const k of ["cues", "groups", "rig"]) document.body.classList.toggle(`sf-${k}`, !!opt[k]);
+  for (const k of ["cues", "rig"]) document.body.classList.toggle(`sf-${k}`, !!opt[k]);
 }
 const flip = (k) => () => { opt[k] = !opt[k]; keep(); shows(); window.dispatchEvent(new Event("resize")); };
 
@@ -118,7 +119,8 @@ function editKey() {
 }
 function showMenu(anchor) {
   const also = (k, label, hint, ic) => sw(label, hint, opt[k], flip(k), { icon: ic });
-  menu(anchor, [{ head: "Also on this screen" }, also("cues", "Cue lists", "above the buttons", "cues"), also("groups", "Group faders", "under the buttons", "sliders"), also("rig", "Picture of the lights", "what they do now", "bulb"),
+  menu(anchor, [{ head: "Also on this screen" }, also("cues", "Cue lists", "above the buttons", "cues"), also("rig", "Picture of the lights", "what they do now", "bulb"),
+    { icon: "sliders", label: "Group faders…", hint: "where, which ones, their order", run: () => groupFadersMenu(anchor) },
     "-", ...desk.menuItems(anchor)]);
 }
 function editFoot(pages) {

@@ -13,11 +13,9 @@ import { icon } from "../core/icons.js";
 import { choice, num, top } from "../core/menuparts.js";
 import { rigThumb } from "../rig/rigthumb.js";
 import { drawCueStrip } from "./cuestrip.js";
-import { slide } from "../buttons/qbslide.js";
+import { initGroupFaders, placeGroupFaders, renderGroupFaders } from "./groupfaders.js";
 import { openCueList, openCueDialog, cueEditor, listName } from "./cuedialogs.js";
 import { setTimelineVisible } from "../music/timeline.js";
-import { groupColour } from "./groupcolour.js";
-import { groupColourMenu } from "./groupcolourmenu.js";
 import { shortcutsOn } from "../core/shortcuts.js";
 
 const cards = new Map();
@@ -325,7 +323,7 @@ function render() {
     c.flash.textContent = swop ? "Swop" : "Flash";
     c.flash.title = swop ? "Swop: this one alone, at full, while held" : "Flash: full while held";
   }
-  renderGroupMasters();
+  renderGroupFaders();
   renderCues();
   renderMini(pbs);
   renderRail(pbs);
@@ -513,62 +511,6 @@ function renderCues() {
   if (on) on.scrollIntoView({ block: "nearest" });
 }
 
-// A fader per group: its lights at that share of whatever they are doing,
-// like the grand master for one group.  The dock's Group faders tab in
-// Program; in Live, a strip under the dock whatever its tab.  The same fader
-// as on a page of buttons (qbslide.js): the whole card takes hold of it, twice
-// quickly is full again.  Its group's colour is the square and the fader's
-// fill.  They share the width, in as many rows as it takes: none is hidden.
-let grpKey = "";
-const grpFaders = new Map();
-function renderGroupMasters() {
-  const groups = (state.snap && state.snap.groups) || [];
-  const box = $("#grp-masters");
-  const dock = $("#grp-dock");
-  if (dock) dock.classList.toggle("none", !groups.length);
-  const key = JSON.stringify(groups.map((g) => [g.n, g.name, g.colour, (g.heads || []).length]));
-  if (key !== grpKey) {
-    grpKey = key;
-    grpFaders.clear();
-    box.dataset.many = groups.length > 24 ? "2" : groups.length > 12 ? "1" : "0";
-    box.style.setProperty("--n", groups.length);
-    box.replaceChildren(...groups.map((g, i) => {
-      const count = (g.heads || []).length, num = h("output.qval", `${g.master ?? 100}%`);
-      const wrap = h("div.master.grp.qfader", { title: `${g.name}: a master for this group, ${count} light${count === 1 ? "" : "s"} - twice quickly: full again` });
-      const send = throttle((v) => run("group_master", { group: g.n, level: v }, { silentError: true }), 60);
-      const it = { num, until: 0 };
-      const go = (v) => {
-        num.textContent = `${v}%`;
-        it.until = performance.now() + 400;
-        // kept here too: the fader stays where it was put until the next snapshot says otherwise
-        const sg = ((state.snap && state.snap.groups) || []).find((x) => x.n === g.n);
-        if (sg) { if (v >= 100) delete sg.master; else sg.master = v; }
-        if (state.lite && state.lite.group_masters) state.lite.group_masters[g.n] = v;
-        send(v);
-      };
-      it.f = slide(wrap, { label: `${g.name} master`, value: g.master ?? 100, onInput: go, onHome: () => { it.f.set(100); go(100); } });
-      grpFaders.set(g.n, it);
-      // (the square is its colour: click it, or right-click the name, to change
-      // it - not on the full-screen buttons, where a finger only plays)
-      const playing = () => document.body.classList.contains("surface");
-      const dot = h("button.m-colour", { type: "button", title: `${g.name}'s colour (on the desk and the phone remote) - click to change`,
-        "aria-label": `${g.name} colour`, onclick: (e) => groupColourMenu(e.currentTarget, g, i) });
-      const name = h("b.qfader-name", g.name);
-      name.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!playing()) groupColourMenu(dot, g, i); });
-      wrap.append(h("span.qfader-top", dot, name, num), it.f.el);
-      wrap.style.setProperty("--c", groupColour(g, i));
-      return wrap;
-    }));
-    if (!groups.length) box.replaceChildren(h("p.dock-empty.muted", "No groups yet. Select some lights and press Group: each group gets a fader here."));
-  }
-  const live = (state.lite && state.lite.group_masters) || {};
-  for (const g of groups) {
-    const it = grpFaders.get(g.n);
-    const v = live[g.n] ?? g.master ?? 100;            // the live feed first: it is always current
-    if (it && !it.f.busy() && performance.now() > it.until) { it.f.set(v); it.num.textContent = `${v}%`; }
-  }
-}
-
 // More than fit side by side (cue lists, button pages): the row
 // scrolls (wheel, finger) and fades at the side where more are waiting
 const SIDEWAYS = ["#pb-strip", "#pb-mini .pbm-rest", "#qb-pages"];
@@ -647,6 +589,7 @@ function wireModes() {
     document.body.dataset.bottom = mode;
     try { localStorage.setItem("haze.bottom", mode); } catch (e) { /* ignore */ }
     dockHeight(mode);
+    placeGroupFaders();
     renderCues();
     window.dispatchEvent(new Event("resize"));
   };
@@ -758,45 +701,7 @@ export function initPlaybacks() {
   const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   setSide = (left) => { document.body.classList.toggle("rail-left", left); keep("haze.mastersSide", left ? "left" : ""); window.dispatchEvent(new Event("resize")); };
   setSide(read("haze.mastersSide") === "left");
-  // Live: the group faders' strip under the dock - drag its top edge to make
-  // it taller or shorter (nearly shut folds it away), double-click folds /
-  // shows it.  Kept on this computer.
-  const gdock = $("#grp-dock"), fold = $("#grp-fold-btn");
-  const setFold = (folded) => {
-    gdock.classList.toggle("folded", folded);
-    fold.setAttribute("aria-expanded", String(!folded));
-    keep("haze.grpFold", folded ? "1" : "");
-    window.dispatchEvent(new Event("resize"));
-  };
-  const setHeight = (px) => {
-    if (px) gdock.style.setProperty("--strip-h", `${Math.round(px)}px`); else gdock.style.removeProperty("--strip-h");
-    keep("haze.grpH", px ? String(Math.round(px)) : "");
-  };
-  setFold(read("haze.grpFold") === "1");
-  if (+read("haze.grpH")) gdock.style.setProperty("--strip-h", `${+read("haze.grpH")}px`);
-  let drag = null;
-  fold.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    fold.setPointerCapture(e.pointerId);
-    drag = { y: e.clientY, h: gdock.classList.contains("folded") ? 0 : gdock.getBoundingClientRect().height, moved: false };
-    fold.classList.add("on");
-  });
-  fold.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const dy = drag.y - e.clientY;
-    if (Math.abs(dy) > 4) drag.moved = true;
-    if (!drag.moved) return;
-    const tall = Math.max(0, Math.min(window.innerHeight * 0.5, drag.h + dy));
-    if (tall < 56) { if (!gdock.classList.contains("folded")) setFold(true); return; }
-    if (gdock.classList.contains("folded")) setFold(false);
-    setHeight(Math.max(104, tall));
-  });
-  const endDrag = () => { if (!drag) return; drag = null; fold.classList.remove("on"); window.dispatchEvent(new Event("resize")); };
-  fold.addEventListener("pointerup", endDrag);
-  fold.addEventListener("pointercancel", endDrag);
-  fold.addEventListener("dblclick", () => { if (gdock.classList.contains("folded")) setFold(false); else { setHeight(0); setFold(true); } });
-  fold.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFold(!gdock.classList.contains("folded")); } });
+  initGroupFaders();
   window.addEventListener("resize", scrollHints);
   on("page", () => requestAnimationFrame(scrollHints));
   // the page of buttons picked is in sight among its tabs

@@ -94,9 +94,19 @@ tools/               helpers run by hand or by GitHub: updating, the light
 docs/                the guide, how it is built, the plan
 ```
 
-A file goes where the operator would look for what it does. No two files in
-`web/app` share a name, and no two in `app` outside `engine/` do. A file that
-grows past about a thousand lines is two things: split it by what they do.
+**Keep thinking about this structure while you work, in every session, not only
+when asked to tidy:**
+
+- A file goes where the operator would look for what it does. Before making a
+  new one, look at what its folder already has.
+- No two files in `web/app` share a name, and no two in `app` outside
+  `engine/` do.
+- A file that does two things, or grows past about a thousand lines, is two
+  files: split it by what they do, in the same work.
+- What nothing uses any more goes, with its styles, its tests and its texts.
+- No scratch files, reports or pictures in the project.
+- A folder that is added, moved or removed changes the map above and
+  `docs/ARCHITECTURE.md` in the same commit.
 
 ## Before you say it is done
 
@@ -105,4 +115,5 @@ grows past about a thousand lines is two things: split it by what they do.
 3. You have looked at pictures of every screen you changed (skill
    `take-pictures`).
 4. The guide says what the desk does now.
-5. `docs/STATUS.md` says where the work stands.
+5. Every file you added or grew is in its right place (the structure, above).
+6. `docs/STATUS.md` says where the work stands.

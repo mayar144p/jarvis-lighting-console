@@ -16,7 +16,6 @@ html body.surface .work > .modehub { display: none; }
 body.surface:not([data-bottom="timeline"]) .dock-bar { display: none; }
 html body.surface:not(.sf-rig) #rig { display: none; }
 html body.surface:not(.sf-cues) .pb-mini { display: none; }
-html body.surface:not(.sf-groups) .grp-dock:not(body[data-bottom="groups"]:not([data-mode="live"]) *) { display: none; }
 /* (a window's dimming keeps clear of the whole output column: no title bar here) */
 body.surface :is(.modal-scrim, .cmdbar-scrim) { --bar: 0px; --status: 0px; }
 /* (a gap no fingertip can bridge; and nothing scrolls away under a held finger
@@ -26,6 +25,7 @@ body.surface .qb-grid.scrolls { touch-action: pan-y; }
 body.surface .qbtn { border-radius: calc(var(--r) + 2px); }
 /* arranging: the page and its keys, nothing to play by accident */
 body.surface.qb-setup :is(.pb-mini, .grp-dock, #rig) { display: none; }
+html body.surface.qb-setup.gf-side .work { padding: 0; }
 body.surface .qb-inspector { width: clamp(330px, 30vw, 520px); }
 
 /* -------------------------------------------------------------- the foot */

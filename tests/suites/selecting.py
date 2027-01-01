@@ -1405,6 +1405,18 @@ def test_b2_groups() -> None:
             check("...it says how many old auto copies there are", out["built"]["auto_groups"] == 1, str(out["built"]))
             check("...the timeline's own tracks stay recognisable",
                   any(t["name"].startswith(autoshow.AUTO_PREFIX) for t in e.timeline["tracks"]), "")
+            a, b = e.act("group_create", name="A", heads=[1])["n"], e.act("group_create", name="B", heads=[2])["n"]
+            r = e.act("group_faders", order=[b, a], hide=a)
+            pub = {g["n"]: g for g in e.snapshot()["groups"]}
+            check("Group faders: their order and which are hidden go with the show; the groups stay as they were",
+                  r["order"][:2] == [b, a] and r["hidden"] == [a] and pub[b]["at"] == 0 and pub[a].get("off") is True
+                  and [g["n"] for g in e.groups][-2:] == [a, b], str(r))
+            e.act("undo")
+            check("...one step back", e.act("group_faders", show=a)["hidden"] == [] and e.snapshot()["groups"][-1].get("at") is None, str(e.groups))
+            check("...a group that isn't there, or nothing asked: it says so",
+                  not e.act("group_faders", hide=999).get("ok", True) and not e.act("group_faders").get("ok", True), "")
+            for g in (a, b):
+                e.act("group_delete", n=g)
             r = e.act("group_delete", auto=True)
             check("tidy the old copies in one go; the operator's groups stay",
                   [g2["name"] for g2 in e.groups] == ["Front PARs"], str(r))
@@ -1540,7 +1552,7 @@ def test_desk_tools() -> None:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     fj = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "play" / "groupfaders.js").read_text(encoding="utf-8")
     check("Highlight button (H), park in the fixtures menu, group master faders",
           'id="hl-btn"' in html and '"park"' in fj and '"unpark"' in fj and '"group_master"' in pj
           and 'id="grp-masters"' in html, "")

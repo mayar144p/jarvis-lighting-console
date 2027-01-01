@@ -23,7 +23,7 @@ WINDOWS: dict[str, str] = {
     "keep_out": "Keep beams off a place", "truss": "Add truss", "rig_report": "Rigging report", "match_room": "Match the real room",
     # the show
     "record_cue": "Record cue", "starter_looks": "Starter looks", "photo_colours": "Colours from a photo", "songs": "Songs",
-    "check_show": "Check the show", "rider": "Tonight's rider", "recap": "The night's recap",
+    "check_show": "Check the show", "rider": "Tonight's rider", "group_faders": "Group faders", "recap": "The night's recap",
     "sound": "Sound: listen to the room", "practise": "Practise with a recorded set", "autopilot": "Autopilot", "clock": "Run by the clock", "hand_over": "Hand over to a guest",
     # connecting and settings
     "output": "Output", "decks": "Tempo and DJ decks", "requests": "Requests from the DJ", "midi": "MIDI controllers", "midi_monitor": "MIDI monitor", "osc": "Stream Deck and OSC",

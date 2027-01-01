@@ -23,13 +23,14 @@ const lazy = (mod, fn, ...args) => import(mod).then((m) => m[fn](...args));
 const toPage = (p) => import("./workspaces.js").then((m) => m.usePage(p));
 
 // (a bare "go" / "back" is syntax; "go live", "back to blind" are actions)
-const SYNTAX_START = /^\s*(\d|all\b|none\b|\*|group\b|cue\b|(?:go|back)\s*$|record\b|store\b|master\b|blackout\b|clear\b|palette\b|preset\b|align\b|distribute\b|mirror\b|home\b|select\b|fan\b|help\b|\?)/i;
+const SYNTAX_START = /^\s*(\d|all\b|none\b|\*|group\s*(?:\d|$)|cue\b|(?:go|back)\s*$|record\b|store\b|master\b|blackout\b|clear\b|palette\b|preset\b|align\b|distribute\b|mirror\b|home\b|select\b|fan\b|help\b|\?)/i;
 
 const ACTIONS = [
   { t: "Go live… (send to the lights)", k: "go live output send lights on dmx start", run: () => import("./topbar.js").then((m) => m.goLive()) },
   { t: "Back to blind (stop sending)", k: "blind stop output sending back offline", run: () => run("set_output", { state: 0 }, { toast: true }).then((r) => r.recap && lazy("../play/recap.js", "offerRecap", r.recap)) },
   { t: "Hand over to a guest…", w: "hand_over", k: "hand over guest operator house show lock handover sheet print", run: () => lazy("./topbar.js", "handOver") },
   { t: "Tempo and speed of every effect…", k: "tempo bpm tap half double phrase downbeat speed of every effect faster slower speed master", run: () => $("#tempo-more").click() },
+  { t: "Group faders: where, which, in what order…", w: "group_faders", k: "group faders sliders masters show hide always every page side bottom vertical horizontal order colour", run: () => lazy("../play/groupfaders.js", "groupFadersMenu", $(".tb-pair")) },
   { t: "Sound: listen to the room…", w: "sound", k: "sound music microphone line in listen room beat drop audio reactive", run: () => lazy("../music/sounddialog.js", "openSoundDialog") },
   { t: "Practise with a recorded set…", w: "practise", k: "practice practise home rehearse recorded set mix mp3 track listen", run: () => lazy("../music/sounddialog.js", "openSoundDialog") },
   { t: "Tonight's rider…", w: "rider", k: "rider dj artist requirements no strobes haze tech rider paste", run: () => lazy("../lights/riderdialog.js", "openRider") },

@@ -82,6 +82,8 @@ jobs:
         run: node tests/checks/touchcheck.mjs
       - name: The show surface (the buttons on a touch screen, played and arranged by finger)
         run: node tests/checks/surfacecheck.mjs
+      - name: The group faders (every page, their order, colours and the phone)
+        run: node tests/checks/groupfaderscheck.mjs
       - name: Show safety check (no stray GO, blackout or stop; Live keeps GO on screen)
         run: node tests/checks/safetycheck.mjs
       - name: What the screens do (clicked through - line up, the Copilot, problems, learning, settings)

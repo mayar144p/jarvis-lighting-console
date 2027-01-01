@@ -71,7 +71,7 @@ export function clean(raw) {
  *                comes closed: the programmer gets the room)
  *    bottom      what the dock shows
  *    edit        the button page is being set up, not played
- *    strip       Play: the group faders under every view
+ *    strip       Play: the group faders under every view (groupfaders.js: or on every page)
  *    rail        the output column: on every page, always */
 export function frameFor(saved, mode, page) {
   const s = clean(saved);
