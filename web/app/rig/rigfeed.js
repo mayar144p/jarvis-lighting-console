@@ -98,31 +98,3 @@ on("looks", () => { if (!state.peek) wake(); });
 on("peek", wake);
 on("mark", wake);
 document.addEventListener("visibilitychange", wake);
-
-/** A live picture of some lights alone (a group's), as a canvas. */
-export function liveLights(heads, cls = "") {
-  const el = h("canvas.rig-live" + cls, { "aria-hidden": "true" }), mine = new Set(heads);
-  let mark = "", scene = null, back = null, was = false;
-  addView({
-    seen: () => !document.hidden && el.isConnected && el.offsetParent !== null && el.clientHeight > 8,
-    gone: () => { if (el.isConnected) was = true; return was && !el.isConnected; },
-    draw() {
-      const w = el.clientWidth, hh = el.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1), ctx = el.getContext("2d");
-      const k = `${w}x${hh}x${dpr}|${state.snap && state.snap.patch_rev}|${JSON.stringify(state.snap && state.snap.venue && state.snap.venue.room)}`;
-      if (k !== mark) {
-        mark = k;
-        el.width = Math.round(w * dpr); el.height = Math.round(hh * dpr);
-        scene = rigScene(patch().filter((x) => mine.has(x.head_no)), state.snap && state.snap.venue, w, hh, w < 124 ? { mini: true } : { near: true });
-        back = document.createElement("canvas"); back.width = el.width; back.height = el.height;
-        const b = back.getContext("2d");
-        b.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawRoom(b, scene);
-      }
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(back, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawLights(ctx, scene, now);
-    },
-  });
-  if (window.ResizeObserver) new ResizeObserver(wake).observe(el);
-  return el;
-}

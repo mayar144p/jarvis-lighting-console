@@ -239,10 +239,10 @@ body.gig .qrate { left: 4px; right: auto; top: 4px; bottom: auto; display: inlin
 /* a fader (qbslide.js): the whole tile is the fader - its name and level, and
    a desk's fader under them: a slot with its scale, lit up to where it
    stands, and a cap.  It lies down; a tile taller than wide stands it up */
-.qctl.qfader { gap: calc(5px * var(--ctl)); padding: 6px 8px 7px; cursor: grab; }
+:is(.qctl, .grp).qfader { gap: calc(5px * var(--ctl)); padding: 6px 8px 7px; cursor: grab; }
 .qfader.held { cursor: grabbing; background: var(--hover); }
 .qfader-top { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
-.qbtn .qfader-name { flex: 1 1 auto; min-width: 0; text-align: left; font-size: max(11px, min(var(--t), 26cqh, 15cqi)); -webkit-line-clamp: 1; }
+.qfader .qfader-name { flex: 1 1 auto; min-width: 0; text-align: left; font-size: max(11px, min(var(--t), 26cqh, 15cqi)); -webkit-line-clamp: 1; }
 .qfader-top .qval { flex: none; font-size: max(12px, min(var(--t-l), 26cqh, 17cqi)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qminis { display: flex; flex: none; gap: 2px; }
 .qmini { min-width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); padding: 0 4px; border: 0; border-radius: var(--r); background: none; color: var(--text-3); }

@@ -119,8 +119,9 @@ what comes next, and **GO**, **Flash** and back one cue. The names can be read
 from across the booth. Your other cue lists are small beside it, each with its
 own GO; click one to make it the large one. (It never changes by itself, so GO
 stays where your finger is.) Under them is the buttons page, big enough to hit
-in the dark, and the group faders, each with its group's own lights, live, beside
-it. (With many groups the faders grow narrower and all stay in reach.) While something plays, a slim strip says
+in the dark, and the group faders: each group's name, colour and level
+over its fader. Take hold anywhere on one and slide; twice quickly is full again.
+(Many groups stand in two or more rows, so all stay in reach.) While something plays, a slim strip says
 what: the song (or the track on the master deck), the part it is in with a bar
 running to the next part, and the autopilot (a new look every so many bars,
 *the next now*, stop). **By itself**, under Play in the navigation, has everything
@@ -1547,7 +1548,7 @@ it beside the programmer. These belong to this computer (each operator's own),
 not to the show.
 
 **Small screens (1280 x 720):** the dock's height follows the window, the
-group faders fold away (the ‹ beside them) and scroll, the list of lights
+group faders fold away (drag their top edge down, or double-click it), the list of lights
 keeps at least 5 rows, and panels never squeeze below what they can show.
 In
 full screen the buttons keep the whole output column beside them, Blackout included.

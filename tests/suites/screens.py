@@ -134,7 +134,7 @@ def test_b6_layouts() -> None:
     check("Play: the buttons on the whole work area - no separate full-screen page; its key fills the monitor",
           'id="qb-faders"' not in html and "qb-fullscreen" not in css and 'id="qb-full"' in html
           and "requestFullscreen" in (web / "buttons" / "surface.js").read_text(encoding="utf-8") and "initSurface();" in qbj, "")
-    check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, the side panel's minimum",
+    check("small screens: the dock follows the window, group faders fold, 5 fixture rows, the side panel's minimum",
           "--dock-def: clamp(" in css and 'id="grp-fold-btn"' in html and ".grp-dock.folded" in css
           and ".fx-table-wrap { position: relative; flex: 1; min-height: 150px;" in css and "--side-w: clamp(calc(264px * var(--ctl))" in css, "")
     check("one BLACKOUT on screen, in the output column on every page", html.count('id="bo-btn"') == 1 and 'id="qb-bo"' not in html
@@ -298,9 +298,10 @@ def test_dock_and_desk_fit() -> None:
     dv = (web / "program" / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
-    check("group faders: room for the name beside a fader as tall as the strip, a strip that scrolls and fades where more wait",
-          ".master.grp { flex: 1 1 0; min-width: calc(116px * var(--ctl));" in css and "@container grp" in css and 'h("span.m-name"' in pb
-          and "function scrollHints()" in pb and ".grp-masters.more-r" in css, "")
+    check("group faders: a name, a colour and a level over the same fader as on the buttons, no picture; in rows, none hidden at the side",
+          "slide(wrap, {" in pb and 'h("span.qfader-top", dot, name, num)' in pb and "div.m-pic" not in pb and ".grp .m-pic" not in css and "liveLights" not in pb
+          and "repeat(auto-fit, minmax(calc(184px * var(--ctl)), 1fr))" in css and '"#grp-masters", "#pb-strip"' not in pb
+          and "function scrollHints()" in pb, "")
     check("only the playbacks in use show, and one + after them; a card never taller than the dock",
           "const shown = new Set(page.filter((pb) => (pb.stack || []).length || pb.n === plus)" in pb
           and "grid-template-rows: minmax(0, 1fr)" in css, "")

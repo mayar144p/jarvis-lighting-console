@@ -85,7 +85,7 @@ function roomOf(venue, patch) {
  * sideways and up-and-down each on its own, as a stage drawing is.  Lights
  * that would lie on top of each other are moved apart.
  */
-export function rigScene(patch, venue, w, h, { mini = false, near = false } = {}) {
+export function rigScene(patch, venue, w, h, { mini = false } = {}) {
   const lights = (patch || []).filter((x) => x && x.map);
   const room = roomOf(venue, lights);
   const xs = lights.map((l) => +l.x || 0), zs = lights.map((l) => +l.z || 0), ys = lights.map((l) => +l.y || 0);
@@ -104,16 +104,13 @@ export function rigScene(patch, venue, w, h, { mini = false, near = false } = {}
   const rows = new Map();
   lights.forEach((l) => { const k = Math.round((+l.y || 0) * 2) + ":" + Math.round((+l.z || 0) / 1.5); rows.set(k, (rows.get(k) || 0) + 1); });
   const most = Math.max(1, ...rows.values());
-  const size = mini ? Math.max(3, Math.min(h * 0.15, (w / most) * 0.6)) : near ? Math.max(11, Math.min(h * 0.3, 34, (w / most) * 0.6)) : Math.max(13, Math.min(h * 0.15, 32, (w / most) * 0.62));
-  const mx = size * (mini ? 1.3 : 1.1) + (mini ? 2 : near ? 4 : 14), mt = size * (mini ? 0.9 : 0.75) + (mini ? 0 : 6), mb = mini ? size * 0.7 : size * 0.8 + (near ? 2 : 12);
+  const size = mini ? Math.max(3, Math.min(h * 0.15, (w / most) * 0.6)) : Math.max(13, Math.min(h * 0.15, 32, (w / most) * 0.62));
+  const mx = size * (mini ? 1.3 : 1.1) + (mini ? 2 : 14), mt = size * (mini ? 0.9 : 0.75) + (mini ? 0 : 6), mb = mini ? size * 0.7 : size * 0.8 + 12;
   let sx = Math.max(w * 0.4, w - 2 * mx) / Math.max(0.5, hi[0] - lo[0]);   // (a sliver of a picture still has a width)
   const sy = (h - mt - mb) / Math.max(0.5, hi[1] - lo[1]);
-  sx = Math.min(sx, sy * (near ? 9 : 4.5));
-  const ox = w / 2 - ((lo[0] + hi[0]) / 2) * sx, oy = mt + hi[1] * sy, up = near && lights.length && lights.every((l) => hangOf(l) !== "standing");
-  let lift = 0;
-  const at = (p) => { const q = raw(p); return [ox + q[0] * sx, oy - q[1] * sy - lift, q[2]]; };
-  // (a group that hangs: right under the top, its beams get the room)
-  if (up) lift = Math.min(...lights.map((l) => at([+l.x || 0, +l.y || 0, +l.z || 0])[1])) - size * 0.35;
+  sx = Math.min(sx, sy * 4.5);
+  const ox = w / 2 - ((lo[0] + hi[0]) / 2) * sx, oy = mt + hi[1] * sy;
+  const at = (p) => { const q = raw(p); return [ox + q[0] * sx, oy - q[1] * sy, q[2]]; };
   const heads = lights.map((l) => {
     const hung = hangOf(l) !== "standing", [x, y, k] = at([+l.x || 0, +l.y || 0, +l.z || 0]);
     const photo = l.photo || {}, bm = (l.body || {}).beam || {};
@@ -123,7 +120,7 @@ export function rigScene(patch, venue, w, h, { mini = false, near = false } = {}
   });
   for (const o of heads) o.w = o.fam === "bar" ? 1.9 : o.fam === "panel" ? 1.25 : 1;
   spread(heads, w, mini ? 1 : 1.22, mini);
-  return { w, h, mini, near, room, far: z1, heads, at, sx, sy, ez, rig, venue: venue || {}, size, by: new Map(heads.map((o) => [o.n, o])) };
+  return { w, h, mini, room, far: z1, heads, at, sx, sy, ez, rig, venue: venue || {}, size, by: new Map(heads.map((o) => [o.n, o])) };
 }
 
 /** Lights on top of each other moved apart sideways, a little each time. */
@@ -199,12 +196,6 @@ export function drawRoom(ctx, scene) {
     ctx.fillStyle = fill[1]; ctx.beginPath(); ctx.moveTo(p[3][0], p[3][1]); ctx.lineTo(p[2][0], p[2][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.lineTo(q[0][0], q[0][1]); ctx.closePath(); ctx.fill();
     if (line) { ctx.strokeStyle = line; ctx.beginPath(); ctx.moveTo(p[3][0], p[3][1]); ctx.lineTo(p[2][0], p[2][1]); ctx.stroke(); }
   };
-  if (scene.near) {
-    // a group's own picture: just what its lights hang from
-    const rows = new Set(scene.heads.filter((o) => o.hung).map((o) => Math.round((o.y - o.s * 0.08) / 8) * 8));
-    for (const y of rows) truss(ctx, [0, y], [w, y], Math.max(4, scene.size * 0.24));
-    return;
-  }
   const things = [];
   const st = venue.stage;
   if (st && st.width) things.push([st.z, () => box(st.x || 0, 0, st.z + st.depth / 2, st.width, Math.max(0.12, st.height || 0.3), st.depth, ["#212326", "#191a1c"], "rgba(255,255,255,.14)")]);

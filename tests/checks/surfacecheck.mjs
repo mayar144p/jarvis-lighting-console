@@ -257,7 +257,34 @@ await down(1, ...fm); await move(1, fm[0] + 20, fm[1] + 20); await sleep(80);
 const bin = await mid(L(".sf-drop")); await glide(fm[0] + 20, fm[1] + 20, bin[0], bin[1]); await up(1); await sleep(600);
 check("carried onto Remove: gone", (await quick()).buttons.length === nb - 1);
 };
+// the group sliders under the buttons: plain, one finger each, held anywhere
+const sliding = async () => {
+  for (const [i, name] of ["Front", "Back", "Sides"].entries()) await act("group_create", { name, heads: [i * 2 + 1, i * 2 + 2] });
+  await sleep(700);
+  const groups = async () => (await p.evaluate(() => [...document.querySelectorAll("#grp-masters .qval")].map((e) => parseInt(e.textContent, 10))));
+  const desk = async () => p.evaluate(async () => { const { state } = await import("/app/core/store.js"); return [1, 2, 3].map((n) => state.lite.group_masters[n]); });
+  const g = (i) => p.locator("#grp-masters .master.grp").nth(i);
+  check("three groups, three sliders, no picture in them", await p.locator("#grp-masters .master.grp").count() === 3 && await p.locator("#grp-masters canvas, #grp-masters svg").count() === 0);
+  await shot("6-groups");
+  const a = (await mid(g(0)))[2], b = (await mid(g(2)))[2];
+  // (one by its name, one by its slot)
+  await down(1, a.x + a.width * 0.7, a.y + 12); await down(2, b.x + b.width * 0.8, b.y + b.height * 0.7); await sleep(80);
+  check("two fingers down: neither jumps", JSON.stringify(await groups()) === "[100,100,100]", await groups());
+  for (let i = 1; i <= 8; i++) { await move(1, a.x + a.width * (0.7 - i * 0.05), a.y + 12); await move(2, b.x + b.width * (0.8 - i * 0.03), b.y + b.height * 0.7); await sleep(16); }
+  await up(1); await up(2); await sleep(700);
+  const [x, y, z] = await groups();
+  check("...each follows its own finger, the one between stays", x > 30 && x < 65 && y === 100 && z > 55 && z < 85 && z > x, [x, y, z]);
+  check("...and the lights follow: the desk has the same levels", JSON.stringify(await desk()) === JSON.stringify([x, y, z]), [await desk(), [x, y, z]]);
+  await tap(g(0), 60); await tap(g(0), 700);
+  check("two quick taps: full again", (await groups())[0] === 100 && (await desk())[0] === 100, await groups());
+  const c = (await mid(g(1).locator(".m-colour")));
+  await tap(g(1).locator(".m-colour"), 400);
+  check("a finger on its colour opens nothing while you play", await p.locator(".menu").count() === 0 && c[2].width > 0);
+  for (const n of [1, 2, 3]) await act("group_delete", { n: 1 });
+  await sleep(400);
+};
 if (PART !== "arrange") await playing();
+if (PART !== "arrange") await sliding();
 if (PART !== "play") await arranging();
 check("no errors on the page", !errs.length, errs);
 await browser.close();

@@ -13,7 +13,7 @@ import { icon } from "../core/icons.js";
 import { choice, num, top } from "../core/menuparts.js";
 import { rigThumb } from "../rig/rigthumb.js";
 import { drawCueStrip } from "./cuestrip.js";
-import { liveLights } from "../rig/rigfeed.js";
+import { slide } from "../buttons/qbslide.js";
 import { openCueList, openCueDialog, cueEditor, listName } from "./cuedialogs.js";
 import { setTimelineVisible } from "../music/timeline.js";
 import { groupColour } from "./groupcolour.js";
@@ -515,8 +515,10 @@ function renderCues() {
 
 // A fader per group: its lights at that share of whatever they are doing,
 // like the grand master for one group.  The dock's Group faders tab in
-// Program; in Live, a strip under the dock whatever its tab.  Each wears
-// its group's colour - the name's strip and the fader's fill.
+// Program; in Live, a strip under the dock whatever its tab.  The same fader
+// as on a page of buttons (qbslide.js): the whole card takes hold of it, twice
+// quickly is full again.  Its group's colour is the square and the fader's
+// fill.  They share the width, in as many rows as it takes: none is hidden.
 let grpKey = "";
 const grpFaders = new Map();
 function renderGroupMasters() {
@@ -528,47 +530,48 @@ function renderGroupMasters() {
   if (key !== grpKey) {
     grpKey = key;
     grpFaders.clear();
+    box.dataset.many = groups.length > 24 ? "2" : groups.length > 12 ? "1" : "0";
+    box.style.setProperty("--n", groups.length);
     box.replaceChildren(...groups.map((g, i) => {
-      const el = h("div.vfader", { "aria-label": `${g.name} master` });
-      const num = h("output", String(g.master ?? 100));
-      const f = vfader(el, { min: 0, max: 100, onInput: throttle((v) => {
-        num.textContent = v;
+      const count = (g.heads || []).length, num = h("output.qval", `${g.master ?? 100}%`);
+      const wrap = h("div.master.grp.qfader", { title: `${g.name}: a master for this group, ${count} light${count === 1 ? "" : "s"} - twice quickly: full again` });
+      const send = throttle((v) => run("group_master", { group: g.n, level: v }, { silentError: true }), 60);
+      const it = { num, until: 0 };
+      const go = (v) => {
+        num.textContent = `${v}%`;
+        it.until = performance.now() + 400;
         // kept here too: the fader stays where it was put until the next snapshot says otherwise
         const sg = ((state.snap && state.snap.groups) || []).find((x) => x.n === g.n);
         if (sg) { if (v >= 100) delete sg.master; else sg.master = v; }
         if (state.lite && state.lite.group_masters) state.lite.group_masters[g.n] = v;
-        run("group_master", { group: g.n, level: v }, { silentError: true });
-      }, 60) });
-      grpFaders.set(g.n, { f, num });
-      // a fader on its scale; beside it the group's own lights, live, and
-      // under them its name and its level, to be read across a dark room
-      // (the square is its colour: click it, or right-click / hold a finger
-      // on the name, to change it)
-      const colour = groupColour(g, i);
+        send(v);
+      };
+      it.f = slide(wrap, { label: `${g.name} master`, value: g.master ?? 100, onInput: go, onHome: () => { it.f.set(100); go(100); } });
+      grpFaders.set(g.n, it);
+      // (the square is its colour: click it, or right-click the name, to change
+      // it - not on the full-screen buttons, where a finger only plays)
+      const playing = () => document.body.classList.contains("surface");
       const dot = h("button.m-colour", { type: "button", title: `${g.name}'s colour (on the desk and the phone remote) - click to change`,
         "aria-label": `${g.name} colour`, onclick: (e) => groupColourMenu(e.currentTarget, g, i) });
-      const count = (g.heads || []).length, name = h("span.m-name", { title: g.name }, g.name);
-      name.addEventListener("contextmenu", (e) => { e.preventDefault(); groupColourMenu(dot.offsetParent ? dot : name, g, i); });
-      const wrap = h("div.master.grp", { title: `${g.name}: a master for this group, ${count} light${count === 1 ? "" : "s"}` },
-        h("div.m-card", el, h("div.m-pic", liveLights(g.heads || [])),
-          h("div.m-foot", dot, name, h("span.m-num", num, h("i", "%")))));
-      wrap.style.setProperty("--c", colour);
+      const name = h("b.qfader-name", g.name);
+      name.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!playing()) groupColourMenu(dot, g, i); });
+      wrap.append(h("span.qfader-top", dot, name, num), it.f.el);
+      wrap.style.setProperty("--c", groupColour(g, i));
       return wrap;
     }));
     if (!groups.length) box.replaceChildren(h("p.dock-empty.muted", "No groups yet. Select some lights and press Group: each group gets a fader here."));
-    scrollHints();
   }
   const live = (state.lite && state.lite.group_masters) || {};
   for (const g of groups) {
     const it = grpFaders.get(g.n);
     const v = live[g.n] ?? g.master ?? 100;            // the live feed first: it is always current
-    if (it) { it.f.set(v); it.num.textContent = v; }
+    if (it && !it.f.busy() && performance.now() > it.until) { it.f.set(v); it.num.textContent = `${v}%`; }
   }
 }
 
-// More than fit side by side (group faders, cue lists, button pages): the row
+// More than fit side by side (cue lists, button pages): the row
 // scrolls (wheel, finger) and fades at the side where more are waiting
-const SIDEWAYS = ["#grp-masters", "#pb-strip", "#pb-mini .pbm-rest", "#qb-pages"];
+const SIDEWAYS = ["#pb-strip", "#pb-mini .pbm-rest", "#qb-pages"];
 function scrollHints() {
   for (const box of SIDEWAYS.map((s) => $(s)).filter(Boolean)) {
     const l = box.scrollLeft > 2, r = box.scrollLeft + box.clientWidth < box.scrollWidth - 2;
