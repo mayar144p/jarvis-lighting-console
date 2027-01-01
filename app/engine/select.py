@@ -62,10 +62,17 @@ class SelectMixin:
         return {"groups": made, "summary": f"{len(made)} group{'' if len(made) == 1 else 's'} made" + (": " + ", ".join(made) if made else "")}
 
     def _group(self, n=None, group=None) -> dict:
-        num = int(n if n is not None else group)
-        g = next((g for g in self.groups if int(g["n"]) == num), None)
+        which = n if n is not None else group
+        if isinstance(which, float) and which.is_integer():
+            which = int(which)
+        said = str(which if which is not None else "").strip()
+        if not said:
+            raise ValueError("say which group")
+        # (its number; or its name, as the Copilot and the phone may say it)
+        g = next((g for g in self.groups if str(g["n"]) == said), None) \
+            or next((g for g in self.groups if g["name"].casefold() == said.casefold()), None)
         if g is None:
-            raise ValueError(f"no group {num}")
+            raise ValueError(f"no group {said}")
         return g
 
     def _a_group_edit(self, n=None, group=None, name=None, add=None, remove=None,

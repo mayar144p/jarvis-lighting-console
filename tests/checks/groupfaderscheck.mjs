@@ -47,7 +47,7 @@ const names = () => p.$$eval(".gf-row .gf-name", (l) => l.map((x) => x.textConte
 const pt = async (i) => { const q = await (await p.$$(".gf-row"))[i].boundingBox(); return [q.x + 15, q.y + q.height / 2]; };
 let [x, y] = await pt(3), [, y0] = await pt(0);
 await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, (y + y0) / 2, { steps: 6 }); await shot("carry");
-await p.mouse.move(x, y0 - 4, { steps: 6 }); await p.mouse.up(); await sleep(400);
+await p.mouse.move(x - 260, y0 - 4, { steps: 6 }); await p.mouse.up();      // (a hand slides off the list: the row comes along) await sleep(400);
 check(await names() === "Delta,Alpha,Bravo,Charlie", "dragged to the top", await names());
 check((await see()).names === "Delta,Alpha,Bravo,Charlie", "the faders follow");
 const cdp = await ctx.newCDPSession(p);
@@ -87,6 +87,30 @@ check(at.each.length === 3 && at.each.every(Boolean), "upright at the side: ever
 check(at.qb.right <= at.side.left + 1, "...and the page makes room for them", `${at.qb.right} ${at.side.left}`);
 await shot("side");
 
+// full screen: View opens the same menu; a finger there only plays
+await p.click("#qb-full"); await sleep(900);
+check(await p.evaluate(() => document.body.classList.contains("surface")), "full screen");
+check(!(await p.isVisible("#grp-set")), "...no key for the menu beside the faders, where a finger plays");
+await p.click('#sf button:has-text("View")'); await sleep(300);
+await p.click('.menu button:has-text("Group faders")'); await sleep(300);
+check(await p.isVisible(".gf-list"), "...View has it");
+await p.click('.mk button:has-text("Bottom")'); await p.click('.mk button:has-text("Horizontal")'); await sleep(300); await p.keyboard.press("Escape"); await sleep(300);
+
+// many groups: all in reach in rows, each with its name, its level, no picture
+for (let i = 0; i < 20; i++) await act("group_create", { name: `Extra ${i + 1}`, heads: [rig.heads[i % 6]] });
+await act("group_master", { group: 2, level: 40 });
+await sleep(900);
+const many = await p.evaluate(() => { const box = document.querySelector("#grp-masters"), o = box.getBoundingClientRect();
+  return [...box.querySelectorAll(".master")].map((m) => { const a = m.getBoundingClientRect(), s = m.querySelector(".qslide").getBoundingClientRect();
+    return { name: m.querySelector(".qfader-name").textContent, level: m.querySelector(".qval").textContent, pictures: m.querySelectorAll("canvas, img, svg").length,
+      fits: a.left >= o.left - 1 && a.right <= o.right + 1 && m.querySelector(".qfader-name").getBoundingClientRect().height > 8, lying: s.width > s.height, top: Math.round(a.top) }; }); });
+check(many.length === 23, "twenty more groups: a fader each", many.length);
+check(new Set(many.map((m) => m.top)).size > 1 && many.every((m) => m.fits && m.lying), "...in rows, none off the side, every name there", JSON.stringify(many.filter((m) => !m.fits || !m.lying)));
+check(many.every((m) => !m.pictures), "...no picture of lights in any");
+check(many.find((m) => m.name === "Bravo").level === "40%", "...and the level the desk has", JSON.stringify(many[0]));
+await shot("many");
+await p.keyboard.press("Escape");
+
 // the phone remote: the same groups, in the same order
 const q = await ctx.newPage();
 q.on("pageerror", (e) => errs.push("phone: " + e.message));
@@ -94,7 +118,7 @@ await q.setViewportSize({ width: 390, height: 800 });
 await q.goto(BASE + "remote.html"); await sleep(1800);
 await q.click('button:has-text("Faders")', { timeout: 5000 }); await sleep(600);
 const ph = await q.$$eval(".rm-strips .rm-fader > b", (l) => l.map((z) => z.textContent).join());
-check(ph === "Grand master,Bravo,Delta,Charlie", "the phone remote: the same groups, in the same order", ph);
+check(ph.startsWith("Grand master,Bravo,Delta,Charlie,Extra 1,"), "the phone remote: the same groups, in the same order", ph);
 if (SHOTS) await q.screenshot({ path: join(SHOTS, "phone.png") });
 check(!errs.length, "no errors on the page", errs.join(" | "));
 await browser.close();

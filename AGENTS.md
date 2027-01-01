@@ -15,7 +15,7 @@ Read this file first, then only what the task needs:
 | what a function does for the operator | `docs/GUIDE.md` (search it, it is long) |
 | what is planned | `docs/BACKLOG.md` |
 | the rules for one part of the code | `.claude/rules/` |
-| step by step: checks, pictures, a new function | `.claude/skills/` |
+| step by step: proving the work, checks, pictures, a new function | `.claude/skills/` |
 
 ## Who it is for
 
@@ -43,6 +43,14 @@ The owner is a lighting operator, not a developer.
 - Never skip or switch off a test to get past it. If the app changed on
   purpose, change the test to say what is right now.
 - Never `pkill` or `pgrep -f` a pattern: stop what you started by its number.
+
+## How to work
+
+- **Verify against the real artifact:** Never mark work done based on code reading or a clean compile alone. Run the app/tests and include output or logs as proof.
+- **Test behavior, not implementation:** Assert user-visible outcomes so tests break when behavior breaks and survive refactors.
+- **Fix root causes:** Trace issues to where the system first went wrong instead of adding superficial guards.
+- **Do not block on the human:** On reversible work, execute, verify, and report results instead of asking permission.
+- **Encode lessons in code:** When a mistake repeats, propose a lint rule, type check, or CI test rather than adding more prose rules.
 
 ## Where things are
 
@@ -109,6 +117,9 @@ when asked to tidy:**
   `docs/ARCHITECTURE.md` in the same commit.
 
 ## Before you say it is done
+
+Follow `.claude/skills/verify-work/SKILL.md`, every time, for every feature and
+fix: its six steps, and the proof in your report. For Haze that includes:
 
 1. `python3 tests/run.py` is green (about a minute).
 2. The checks for what you touched have run (skill `run-checks`).

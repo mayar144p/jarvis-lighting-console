@@ -1415,6 +1415,10 @@ def test_b2_groups() -> None:
             check("...one step back", e.act("group_faders", show=a)["hidden"] == [] and e.snapshot()["groups"][-1].get("at") is None, str(e.groups))
             check("...a group that isn't there, or nothing asked: it says so",
                   not e.act("group_faders", hide=999).get("ok", True) and not e.act("group_faders").get("ok", True), "")
+            wrong = [e.act("group_faders", **k) for k in ({"order": "nobody"}, {"order": [a, None]}, {"order": [b, a], "hide": 999})]
+            check("...and in plain words, with nothing half done", [w.get("error") for w in wrong] == ["no group nobody", "say which group", "no group 999"]
+                  and all(g.get("at") is None for g in e.groups), str(wrong))
+            check("a group goes by its name too", e.act("group_faders", order=["b", "A"])["order"][:2] == [b, a], "")
             for g in (a, b):
                 e.act("group_delete", n=g)
             r = e.act("group_delete", auto=True)
