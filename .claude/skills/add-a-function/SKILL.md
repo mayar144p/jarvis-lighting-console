@@ -20,9 +20,9 @@ description: Everything a new function in Haze must be connected to (engine acti
    the command box (`web/app/shell/cmdbar.js`) if it is a thing to search for.
    Few steps: count the clicks.
 4. **The guide** (`docs/GUIDE.md`): what it is for, where it is, one example.
-   Button names in **bold**, exactly as on screen. `tools/howtofuzz.py` checks
+   Button names in **bold**, exactly as on screen. `tests/checks/howtofuzz.py` checks
    that the how-to answers find it.
-5. **A test** in `tools/selftests/`: what the lights get, Undo, a locked desk,
+5. **A test** in `tests/`: what the lights get, Undo, a locked desk,
    nothing selected, lights that can't do it.
 6. Skills `take-pictures` and `run-checks`.
 

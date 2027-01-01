@@ -15,7 +15,7 @@ on:
   schedule:
     - cron: "41 2 * * *"
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml", "tools/desktopcheck.mjs"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "tests/checks/desktopcheck.mjs"]
 
 permissions:
   contents: read
@@ -79,7 +79,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright
           $env:DESKTOP_EXE = (Resolve-Path desktop/dist/win-unpacked/Haze.exe).Path
-          node tools/desktopcheck.mjs
+          node tests/checks/desktopcheck.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Haze-Windows-installer
@@ -143,7 +143,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: |
           npm install --no-save --no-audit --no-fund playwright
-          DESKTOP_EXE="$(ls -d desktop/dist/mac*/Haze.app)/Contents/MacOS/Haze" node tools/desktopcheck.mjs
+          DESKTOP_EXE="$(ls -d desktop/dist/mac*/Haze.app)/Contents/MacOS/Haze" node tests/checks/desktopcheck.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Haze-Mac-installer

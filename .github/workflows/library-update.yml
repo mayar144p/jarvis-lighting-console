@@ -45,10 +45,10 @@ jobs:
         if: steps.what.outputs.changed == 'true'
         id: rules
         continue-on-error: true
-        run: python tools/rulecheck.py --jobs 2 | tee rules.log
+        run: python tests/checks/rulecheck.py --jobs 2 | tee rules.log
       - name: Self-test
         if: steps.what.outputs.changed == 'true'
-        run: python tools/selftest.py > selftest.log 2>&1 || { grep FAIL selftest.log; exit 1; }
+        run: python tests/run.py > selftest.log 2>&1 || { grep FAIL selftest.log; exit 1; }
       - name: Open the pull request
         if: steps.what.outputs.changed == 'true'
         env:

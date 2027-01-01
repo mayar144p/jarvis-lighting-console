@@ -1832,7 +1832,7 @@ computer. An offline model that sees pictures comes with a second small file
 To offer a new model: add it to `app/ai_models.json`, change `updated` to
 today's date, and push it to `main`.
 
-`python tools/aicheck.py` asks your AI (`--mode local` or `--mode online`)
+`python tests/checks/aicheck.py` asks your AI (`--mode local` or `--mode online`)
 about 50 real sentences on a scratch rig and checks the desk after each one.
 
 ### What the AI has learned
@@ -2027,13 +2027,8 @@ venue. Open **Connect → Output**:
    (it is set to this same computer): **Choose where it goes…** opens Connect →
    Output.
 
-Verify before touching hardware:
-
-```
-python tools/artnet_loopback.py   # local receiver: bytes, sequence, 40 Hz
-```
-
-then an Art-Net viewer or Wireshark, then one cheap fixture, then the rig.
+Try it before touching the rig: turn on the **Virtual node** (Connect) and see
+every channel arrive with no hardware, then one cheap fixture, then the rig.
 
 **Matching the lights.** While the desk matches the lights to the real room, the
 phone shows a **Match** page with the arrows: see *Matching the real room*.
@@ -2464,8 +2459,7 @@ chart or give it the PDF), **Build it yourself…** (type in the channels) and
 **Request it…**.
 
 You can also drop `.gdtf`, QLC+ `.qxf` or Open Fixture Library `.json` files
-into `fixtures_inbox/` and press **Import** in Lights → ⋯ → *Fixture library…*, or run
-`python tools/import_gdtf.py`.
+into `fixtures_inbox/` and press **Import** in Lights → ⋯ → *Fixture library…*.
 
 **New lights arrive by themselves.** Once a week a job on GitHub fetches
 the newest Open Fixture Library and QLC+ fixtures, checks every light

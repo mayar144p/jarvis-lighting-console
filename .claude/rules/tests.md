@@ -4,8 +4,8 @@ paths:
 ---
 # Tests and checks (`tools/`)
 
-- Suites live in `tools/selftests/part*.py`. A new one goes in the newest
-  part and is registered in `tools/selftest.py` twice: the import and the
+- Suites live in `tests/part*.py`. A new one goes in the newest
+  part and is registered in `tests/run.py` twice: the import and the
   list of names.
 - Each suite makes its own Engine on a temporary folder (`dry_run=True`) and
   closes it. Never `data/`.

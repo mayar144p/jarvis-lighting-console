@@ -12,7 +12,7 @@ What comes out: haze-tuned-<model>-Q4_K_M.gguf - load it in the desk with
 Settings -> AI -> AI pack (the same place a downloaded model goes).  The
 original model is untouched: switch back any time.
 
-Then run the practice exam (python tools/aiexam.py) with the new model and
+Then run the practice exam (python tests/checks/aiexam.py) with the new model and
 compare the score with the last report: keep the new one only if it's better.
 """
 from __future__ import annotations

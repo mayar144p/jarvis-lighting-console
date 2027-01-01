@@ -124,8 +124,8 @@ node_modules/
 # the desktop shortcut run-desktop.bat makes (points at this computer's copy)
 Haze.lnk
 
-# the screen check's report and screenshots (node tools/uicheck.mjs screencheck)
+# the screen check's report and screenshots (node tests/checks/uicheck.mjs screencheck)
 screencheck/
 uicheck-out/
-# the 3D check's pictures (node tools/stagecheck.mjs)
+# the 3D check's pictures (node tests/checks/stagecheck.mjs)
 stagecheck/

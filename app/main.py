@@ -34,7 +34,6 @@ from app.lights import fixlib, manual, fixture_kind, fixtures, gdtf_geom, gdtfsh
 from app.room import roomshape  # noqa: E402
 from app.engine import core as engine_mod  # noqa: E402
 from app.engine.support import channel_role  # noqa: E402
-from tools import import_gdtf  # noqa: E402
 
 # GDTF archives arrive as base64 in a JSON body; a big profile is a few MB.
 MAX_BODY = 30 * 1024 * 1024
@@ -751,7 +750,7 @@ class Handler(BaseHTTPRequestHandler):
                 fixtures.invalidate_cache()
                 return self._json(made)
             if route == "/api/fixtures/import":
-                summary = import_gdtf.run(config.DB_PATH, config.INBOX)
+                summary = fixtures.import_directory(config.DB_PATH, config.INBOX)
                 return self._json(summary)
             if route == "/api/gdtf/login":
                 # Credentials stay in memory only; a wrong password is a normal answer.

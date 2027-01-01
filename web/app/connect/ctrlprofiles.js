@@ -1,7 +1,7 @@
 // Ready layouts for hardware controllers (backlog A10 item 1): which pad,
 // fader and button is which, and the bytes that light a pad, blink a
 // button or move a motor fader.  Pure data and functions - no screen, no
-// MIDI port - so the selftest checks every byte (tools/selftests).
+// MIDI port - so the selftest checks every byte (tests/suites).
 //
 // Every layout speaks the same small language to the desk:
 //   decode(bytes) -> { pad: i, down } | { fader: i, value 0..1 } | { master: value }

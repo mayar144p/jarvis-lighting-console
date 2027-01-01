@@ -87,7 +87,7 @@ A file goes where the operator would look for what it does. No two files in
 
 ## Before you say it is done
 
-1. `python3 tools/selftest.py` is green (about 2 minutes).
+1. `python3 tests/run.py` is green (about 2 minutes).
 2. The checks for what you touched have run (skill `run-checks`).
 3. You have looked at pictures of every screen you changed (skill
    `take-pictures`).

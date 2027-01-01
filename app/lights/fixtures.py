@@ -2,7 +2,7 @@
 
 The GDTF library (https://gdtf-share.com) is the open, manufacturer-fed
 fixture database - drop .gdtf files into haze/fixtures_inbox/ and run
-`python tools/import_gdtf.py`. Everything is parsed locally with the
+Lights -> Fixture library -> Import. Everything is parsed locally with the
 standard library only.
 
 GDTF files are ZIP archives containing one XML document named "GDTF".
@@ -1659,7 +1659,7 @@ def remove_model(db_path: Path, manufacturer: str, model: str,
 def import_directory(db_path: Path, folder: Path) -> dict:
     """Import every .gdtf/.zip/.qxf/OFL .json in a folder.
 
-    Returns {imported, errors, scanned} - always all three keys.  Errors
+    Returns {imported, errors, scanned, total_fixtures}, always all of them.  Errors
     are a FIRST-class part of the result rather than a pseudo-entry
     appended to the import list, because a corrupt GDTF that only shows
     up as "0 imported" reads like a quiet no-op, and the operator then
@@ -1676,4 +1676,4 @@ def import_directory(db_path: Path, folder: Path) -> dict:
             out.append(import_file(db_path, path))
         except Exception as exc:          # noqa: BLE001 - report and go on
             errors.append({"file": path.name, "error": str(exc)})
-    return {"imported": out, "errors": errors, "scanned": scanned}
+    return {"imported": out, "errors": errors, "scanned": scanned, "total_fixtures": count(db_path)}

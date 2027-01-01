@@ -7,9 +7,9 @@ description: Which of Haze's tests and checks to run for a change, and how to ru
 Always, for any change:
 
 ```
-python3 tools/selftest.py
+python3 tests/run.py
 ruff check --select F app tools
-python3 tools/typecheck.py
+python3 tests/checks/typecheck.py
 ```
 
 Then what fits the change (each on scratch data; each browser check has its
@@ -17,17 +17,17 @@ own port variable, so they can run side by side, two or three at a time):
 
 | You changed | Run |
 |---|---|
-| a screen, a window, a menu | `node tools/uicheck.mjs OUTDIR --widths 1440`, `node tools/behave.mjs` |
-| buttons, faders, the show surface | `node tools/touchcheck.mjs`, `node tools/surfacecheck.mjs` |
-| keys, blackout, locks, strobe, lasers | `node tools/safetycheck.mjs` |
-| the phone | `node tools/remotecheck.mjs` |
-| the state the screens get | `node tools/synccheck.mjs` |
-| the engine's actions | `python3 tools/oddcheck.py`, `python3 tools/gigcheck.py` |
-| how a light is read or driven | `python3 tools/rulecheck.py`, `python3 tools/lookcheck.py` |
-| the 3D | `node tools/stagecheck.mjs`, `node tools/vischeck.mjs` |
-| the output's timing | `python3 tools/frametiming.py` |
-| the guide, or any button's name | `python3 tools/howtofuzz.py` |
-| `desktop/` | `node tools/desktopcheck.mjs` |
+| a screen, a window, a menu | `node tests/checks/uicheck.mjs OUTDIR --widths 1440`, `node tests/checks/behave.mjs` |
+| buttons, faders, the show surface | `node tests/checks/touchcheck.mjs`, `node tests/checks/surfacecheck.mjs` |
+| keys, blackout, locks, strobe, lasers | `node tests/checks/safetycheck.mjs` |
+| the phone | `node tests/checks/remotecheck.mjs` |
+| the state the screens get | `node tests/checks/synccheck.mjs` |
+| the engine's actions | `python3 tests/checks/oddcheck.py`, `python3 tests/checks/gigcheck.py` |
+| how a light is read or driven | `python3 tests/checks/rulecheck.py`, `python3 tests/checks/lookcheck.py` |
+| the 3D | `node tests/checks/stagecheck.mjs`, `node tests/checks/vischeck.mjs` |
+| the output's timing | `python3 tests/checks/frametiming.py` |
+| the guide, or any button's name | `python3 tests/checks/howtofuzz.py` |
+| `desktop/` | `node tests/checks/desktopcheck.mjs` |
 
 - Long checks: run them on a copy of the project, so editing meanwhile
   doesn't disturb them.

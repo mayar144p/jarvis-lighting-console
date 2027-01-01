@@ -21,7 +21,7 @@ CCs map to parameters with $value / $pct / $on token substitution:
                       "params": {"attribute": "pan", "value": "$value"}}},
      "steps"  form allows select -> set chains for fixture parameters}
 
-Tests inject a fake source (tools/selftests/fakes.py: a queue with the same shapes winmm
+Tests inject a fake source (tests/fakes.py: a queue with the same shapes winmm
 produces), so no physical MIDI hardware is ever needed.
 """
 from __future__ import annotations

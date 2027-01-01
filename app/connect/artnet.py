@@ -18,8 +18,7 @@ Universe (4).  Haze patches universes 1-based while Art-Net is 0-based:
 patch universe 1 -> Port-Address 0 -> SubUni 0.  DMX_NET shifts the whole
 patch up by Net; universes beyond 256 carry into the next Net.
 
-The packet bytes are verified against this table in tools/selftest.py and
-decoded again end-to-end by tools/artnet_loopback.py.
+The packet bytes are verified against this table in tests/suites/output.py.
 """
 from __future__ import annotations
 

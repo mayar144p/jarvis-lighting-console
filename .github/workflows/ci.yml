@@ -29,11 +29,11 @@ jobs:
         with:
           node-version: 22
       - name: Self-test (engine, HTTP, web modules, picker maths, 3DS parser)
-        run: python tools/selftest.py
+        run: python tests/run.py
       - name: A whole gig, rehearsed (build, run, save, reload, compare)
-        run: python tools/gigcheck.py
+        run: python tests/checks/gigcheck.py
       - name: Odd inputs (empty rig, junk, 520 lights, corrupt shows, restart, undo)
-        run: python tools/oddcheck.py
+        run: python tests/checks/oddcheck.py
 
   frame-timing:
     # DMX on a steady beat with a big rig and three screens watching
@@ -44,11 +44,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Frame timing (286 lights, effects, 3 screens)
-        run: python tools/frametiming.py
+        run: python tests/checks/frametiming.py
 
   library-rules:
     # every light in the fixture libraries against the desk's promises
-    # (tools/rulecheck.py): a bug in one light is a rule for all of them
+    # (tests/checks/rulecheck.py): a bug in one light is a rule for all of them
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,11 +56,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Library rules (about 2,400 lights; fails only on a NEW failure)
-        run: python tools/rulecheck.py
+        run: python tests/checks/rulecheck.py
 
   screen-check:
     # the real page in a real browser, the key screens clicked through
-    # (tools/uicheck.mjs); the full 63 steps at three widths run nightly
+    # (tests/checks/uicheck.mjs); the full 63 steps at three widths run nightly
     runs-on: ubuntu-24.04   # (Playwright 1.56 can't install its browser on Ubuntu 26.04, ubuntu-latest since Nov 2026)
     steps:
       - uses: actions/checkout@v4
@@ -76,26 +76,26 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Screen check (key screens, 1440 wide)
         run: >
-          node tools/uicheck.mjs screencheck --widths 1440
+          node tests/checks/uicheck.mjs screencheck --widths 1440
           --only "^(02-select-all|03-level|04-colour|06-fx|10-move|17-buttons|19-timeline|21-show-menu|23-views-menu|33-settings|35-cmdbar|41-cue-dialog|47-light-test)$"
       - name: Touch check (two fingers, a held finger, swipes and pinches)
-        run: node tools/touchcheck.mjs
+        run: node tests/checks/touchcheck.mjs
       - name: The show surface (the buttons on a touch screen, played and arranged by finger)
-        run: node tools/surfacecheck.mjs
+        run: node tests/checks/surfacecheck.mjs
       - name: Show safety check (no stray GO, blackout or stop; Live keeps GO on screen)
-        run: node tools/safetycheck.mjs
+        run: node tests/checks/safetycheck.mjs
       - name: What the screens do (clicked through - line up, the Copilot, problems, learning, settings)
-        run: node tools/behave.mjs
+        run: node tests/checks/behave.mjs
       - name: The phone and tablet remote (fits phones from the last ten years, plays the desk)
-        run: node tools/remotecheck.mjs
+        run: node tests/checks/remotecheck.mjs
       - name: The desk and the phone show the same (a long run of presses from both)
-        run: node tools/synccheck.mjs
+        run: node tests/checks/synccheck.mjs
       - name: What the 3D draws (pools, beams in haze, gobos, colours, both eyes in VR - read back pixel by pixel)
-        run: node tools/stagecheck.mjs
+        run: node tests/checks/stagecheck.mjs
       - name: NDI video in and out (a stand-in NDI runtime, built here, and a stand-in desktop link)
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/koffi" koffi@3.3.2
-          NODE_PATH="$RUNNER_TEMP/koffi/node_modules" node tools/ndicheck.mjs
+          NODE_PATH="$RUNNER_TEMP/koffi/node_modules" node tests/checks/ndicheck.mjs
       - name: Keep the screenshots when it fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -114,9 +114,9 @@ jobs:
           python-version: "3.13"
       - run: pip install ruff mypy
       - name: ruff (pyflakes rules)
-        run: ruff check --select F app tools
+        run: ruff check --select F app tests tools
       - name: type check (the fully typed modules)
-        run: python tools/typecheck.py
+        run: python tests/checks/typecheck.py
       - name: No secrets committed
         run: |
           if git ls-files | grep -E '(^|/)\.env$'; then

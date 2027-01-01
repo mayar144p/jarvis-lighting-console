@@ -292,8 +292,8 @@ type and brand the engine reports, so it appears the moment it is added.
 
 ## Tests
 
-`tools/selftest.py` runs isolated suites; the suites live in
-`tools/selftests/` (`common.py` holds `check()` and shared helpers, the
+`tests/run.py` runs isolated suites; the suites live in
+`tests/` (`common.py` holds `check()` and shared helpers, the
 `partNN.py` files the suites) and are listed in `_suites()` /
 `_standalone_suites()`, so a new suite is one function plus one line.
 They exercise the engine

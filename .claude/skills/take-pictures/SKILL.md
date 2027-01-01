@@ -7,7 +7,7 @@ description: Start Haze on scratch data and photograph its screens, to look at a
 Every screen and window at once, one picture a step:
 
 ```
-node tools/uicheck.mjs OUTDIR --widths 1440 --only "^(01|42)"
+node tests/checks/uicheck.mjs OUTDIR --widths 1440 --only "^(01|42)"
 ```
 
 One thing in particular: start the desk on scratch data, then drive it with

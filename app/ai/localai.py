@@ -216,7 +216,7 @@ transport = None                     # tests: fn(url, headers) -> (status, heade
 
 
 def folder() -> Path:
-    # CONSOLE_AI_DIR: the model folder of another data folder (tools/aicheck.py
+    # CONSOLE_AI_DIR: the model folder of another data folder (tests/checks/aicheck.py
     # runs on scratch data but uses the offline AI already downloaded)
     p = Path(os.environ["CONSOLE_AI_DIR"]) if os.environ.get("CONSOLE_AI_DIR") else config.DATA / "ai"
     p.mkdir(parents=True, exist_ok=True)

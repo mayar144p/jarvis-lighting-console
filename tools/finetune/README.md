@@ -17,10 +17,10 @@ quick looks, questions, the room, buttons.
 
 ## 2. Measure first: the practice exam
 
-    python tools/aiexam.py
+    python tests/checks/aiexam.py
 
 Forty real requests, each scored by what a good answer must and must not do
-(`tools/aiexam/cases.json` - add your own).  It runs on scratch desks, never
+(`tests/data/aiexam.json` - add your own).  It runs on scratch desks, never
 your shows, and writes `data/aiexam/report-<date>.json`.  Run it before and
 after any change, and keep only what scores better.
 

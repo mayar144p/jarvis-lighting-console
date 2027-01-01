@@ -5,7 +5,7 @@ Tests, the project layout and the visual checks. Getting it running is in the [R
 ## Tests
 
 ```
-python tools/selftest.py
+python tests/run.py
 ```
 
 About 3,300 checks: GDTF parsing and geometry, the fixture database, the
@@ -52,7 +52,7 @@ touched):
 | `vischeck.mjs --brands \| --brand X \| --product "words"` | the same rigs through the screen, one brand at a time, plus the effects: disarmed nothing fires; armed, fire / fog / laser show in the 3D; Kill FX stops them | ~3 min a brand |
 | `oddcheck_ui.mjs` | two browsers on one desk; the server dropping out and coming back | ~1 min |
 | `frametiming.py` | DMX on a steady 40 Hz with a big rig and three screens (CI) | 5 s |
-| `stagecheck.mjs [--only name]` | what the 3D DRAWS, read back pixel by pixel from small fixed scenes: a pool where a light points and none when it's dark, the beam in haze and not without, every gobo pattern breaking the pool up, red / green / blue lighting the floor in that colour, one quality (an older desk's saved Low / Medium changes nothing); the light map's lux against the photometry, skies, projectors, a film drawn frame by frame and played back, VR on an emulated headset (Meta's IWER, tools/vendor/iwer - the checks only) with each eye's picture read back; saves a look book of a club scene (stagecheck/) to judge a change by eye (CI) | ~12 min |
+| `stagecheck.mjs [--only name]` | what the 3D DRAWS, read back pixel by pixel from small fixed scenes: a pool where a light points and none when it's dark, the beam in haze and not without, every gobo pattern breaking the pool up, red / green / blue lighting the floor in that colour, one quality (an older desk's saved Low / Medium changes nothing); the light map's lux against the photometry, skies, projectors, a film drawn frame by frame and played back, VR on an emulated headset (Meta's IWER, tests/checks/vendor/iwer - the checks only) with each eye's picture read back; saves a look book of a club scene (stagecheck/) to judge a change by eye (CI) | ~12 min |
 | `webgpucheck.mjs` | the 3D on real WebGPU inside the desktop app: it starts, draws with no errors, and draws the same picture as its WebGL 2 fallback - the rig, the light map, a sky with a projector, a best-quality film from each (`cd desktop && npm install` first) | ~3 min |
 | `fpscheck.mjs` | how smooth the 3D runs with the 20-light test rig (`BIG_RIG=1` for 124) all lit and moving, at its one quality (`CHECKS_GPU=1` for your graphics card) | ~2 min |
 | `desktopcheck.mjs` | the desktop app: engine hidden on a private port and key, HAZE -> Screens puts each part on its monitor, Ctrl+R / F5 don't reload, closing stops the engine (`cd desktop && npm install` first) | ~1 min |
@@ -126,10 +126,10 @@ graphics card - you can watch it work):
 
 ```
 $env:CHECKS_GPU = "1"
-node tools/uicheck.mjs uicheck-out --big          # every screen, 20-light rig
-node tools/vischeck.mjs vischeck-out              # 20 lights: DMX, 3D, drawing
-node tools/vischeck.mjs --brand Chauvet out-chauvet
-node tools/pixcheck.mjs ofl chauvet-dj/colorband-pix.json 36-channel
+node tests/checks/uicheck.mjs uicheck-out --big          # every screen, 20-light rig
+node tests/checks/vischeck.mjs vischeck-out              # 20 lights: DMX, 3D, drawing
+node tests/checks/vischeck.mjs --brand Chauvet out-chauvet
+node tests/checks/pixcheck.mjs ofl chauvet-dj/colorband-pix.json 36-channel
 ```
 
 Each writes a `report.md` (and screenshots) in its folder: paste the report

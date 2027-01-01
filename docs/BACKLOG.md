@@ -379,7 +379,7 @@ strobes ran at the wrong speed (30 pictures a second, sampled); one haze
 number for the room.  Kept: the fixtures, motors, gobos from the files,
 the room, crowd, effects, screens, NDI - the lighting part is rebuilt.
 
-1. **(DONE) A measuring stick:** tools/stagecheck.mjs (CI) - small fixed
+1. **(DONE) A measuring stick:** tests/checks/stagecheck.mjs (CI) - small fixed
    scenes handed to the real 3D code and read back pixel by pixel; a look
    book of a club scene saved to judge changes by eye.  It found a bug at
    once: the drawn "rings" gobo (and the petals' fade) never showed - a
@@ -535,7 +535,7 @@ the room, crowd, effects, screens, NDI - the lighting part is rebuilt.
      true-colour curve as a custom tone mapping).  Found on the way:
      three.js takes the animation loop set when the session starts - set
      after, the head pose never came (eyes at the floor).  stagecheck, with
-     Meta's IWER emulating a Quest 3 (tools/vendor/iwer, the checks only):
+     Meta's IWER emulating a Quest 3 (tests/checks/vendor/iwer, the checks only):
      drawn on the headset's clock, the eye at 1.6 m on the dance floor,
      walking, turning, facing a stage off to one side, the 3D back after.
 8. **(DONE) Fixture looks:** the stand-in bodies were already built for
@@ -601,7 +601,7 @@ In this order.  Steps 1 and 2 are the plan; step 3 is optional / future.
 ### Step 1 - the desk as a desktop app (Electron)
 
 **Status (2026-10-07): first part DONE** - `desktop/`, `run-desktop.bat` /
-`.sh`, checked by `tools/desktopcheck.mjs`: engine hidden on a free
+`.sh`, checked by `tests/checks/desktopcheck.mjs`: engine hidden on a free
 loopback port with a private key, clean stop on close, Show mode (3D /
 programmer + fixtures / playbacks, each remembering its monitor), safe
 keys, close asks, screens stay awake, the desk runs without 3D on a
@@ -660,7 +660,7 @@ haze, lenses mirrored in shiny floors (per floor type), 8 shadow-casting
 beams on High, quality named High / Medium / Low (Low leaves the new detail
 out and is exactly as fast as before), a light whose file names gobo slots
 but has no pictures shows a drawn gobo instead of an open beam, and
-`tools/fpscheck.mjs` (the 20-light test rig, `BIG_RIG=1` for 124 at each quality).
+`tests/checks/fpscheck.mjs` (the 20-light test rig, `BIG_RIG=1` for 124 at each quality).
 **Then (operator's call, 2026-10-07): the WebGPU renderer, DONE** - the 3D
 runs on three.js's WebGPURenderer; every custom shader (beam-lit surfaces
 with gobos, prisms, focus, reflections and shadows; the crowd; beams with
@@ -707,7 +707,7 @@ it draws the same picture as WebGL 2.
    for the 3D only, when it has a 3D model; the light's own profile,
    channels and programming stay as they are.  Needs a (free) GDTF Share
    sign-in on the desk.  Selftest `test_real_bodies`.
-4. **A per-model check - DONE.**  `tools/lookcheck.py` steps every channel
+4. **A per-model check - DONE.**  `tests/checks/lookcheck.py` steps every channel
    of the test rig's lights through every range its file lists; no range
    may be MISSED (selftest `test_lookcheck`).  It found a Sharpy's
    misspelled "Stobe" and "Pulsation" ranges not taken as strobes (fixed;
@@ -873,7 +873,7 @@ GDTF / MVR, paperwork, show versions, remote desk, an AI copilot).
    step: on that fetch, add the light to a "fixed" list so the library
    rule stops counting it.
 6. **Library rules baselines:** 16 lights in `lit_shows_colour`, 4
-   multi-head lights not coloured per head (tools/rules_known.json).
+   multi-head lights not coloured per head (tests/checks/rules_known.json).
 7. **The report relay** (A11): built (tools/report-relay/) and, since
    2026-11-04, built into every installer from the repo's REPORT_RELAY
    variable.  Waiting on the operator: a free Cloudflare account and an
@@ -884,7 +884,7 @@ GDTF / MVR, paperwork, show versions, remote desk, an AI copilot).
 
 ## A8. Leftovers from the library sweeps (open, 2026-10-02)
 
-Found by `tools/libsweep.py` (default modes) and `--all-modes` (all 8,093
+Found by `tests/checks/libsweep.py` (default modes) and `--all-modes` (all 8,093
 modes).  None is a crash; each is one light type behaving oddly.  The
 counts are modes, not lights.
 
@@ -971,7 +971,7 @@ counts are modes, not lights.
     (so the laser part needs ARM), and the 3D draws a laser projector.  A
     combined model - a bar with its lenses and a laser fan - and Full /
     colour reaching its LED part would match the product.  Found by the
-    fit check (`tools/vischeck.mjs --brands`).
+    fit check (`tests/checks/vischeck.mjs --brands`).
 
 ## A1. Engineering (bugs, steady DMX, tablets, code health)
 
@@ -987,7 +987,7 @@ counts are modes, not lights.
    the frame goes out and shared by every screen (p99 gap 25.1 ms with 3
    screens); a screen gets only the snapshot parts an edit changed
    (`snapdiff`); ArtSync (unicast Art-Net) and E1.31 sync
-   (`SACN_SYNC_UNIVERSE`); `tools/frametiming.py` in CI; a timing dot in
+   (`SACN_SYNC_UNIVERSE`); `tests/checks/frametiming.py` in CI; a timing dot in
    the status bar ("smooth" / "a few late frames" / "stuttering").
    Left: DMX and the 3D look from one resolve - no longer on the DMX
    path, so only CPU; do it with the engine split (item 4).
@@ -1002,7 +1002,7 @@ counts are modes, not lights.
    (1.3k) plus twelve mixins, one per area, and engine/base.py for the
    shared constants and helpers (re-exported, so `from app.engine.core import
    X` still works).  selftest.py (11.8k) is a 320-line runner plus
-   tools/selftests/ (common.py and eight parts).  app.css: the 22
+   tests/ (common.py and eight parts).  app.css: the 22
    selectors defined twice are merged; the computed style of every element
    at four widths, gig mode on and off, every programmer tab, is unchanged.
 5. **(DONE)** A built-in virtual Art-Net / RDM node (Settings -> Output
@@ -1029,7 +1029,7 @@ picture added to the library upstream (OFL / QLC+).
 
 ## A8b. Prevention, not one light at a time (2026-10-08)
 
-- **(DONE) Library rules** (tools/rulecheck.py, CI job library-rules): the
+- **(DONE) Library rules** (tests/checks/rulecheck.py, CI job library-rules): the
   desk's promises checked on all ~2,400 library lights; each bug found on one
   product becomes a rule.  First run found a real one no report had: on 10
   multi-head lights with 16-bit pan / tilt (Event Bar Pro, Robin Spikie...)
