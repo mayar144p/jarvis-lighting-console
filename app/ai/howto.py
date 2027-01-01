@@ -181,8 +181,8 @@ PHRASES: dict[str, str] = {
 
 @lru_cache(maxsize=1)
 def _vocab() -> tuple[str, ...]:
-    """Every word the guide and the synonyms know (to put a typo right)."""
-    v = set(SYNONYMS)
+    """Every word the guide, the synonyms and the phrases know (to put a typo right)."""
+    v = set(SYNONYMS) | {w for p in PHRASES for w in p.split() if len(w) >= 4}
     for s in sections():
         v.update(w for w in s["words"] if len(w) >= 4)
     return tuple(sorted(v))
