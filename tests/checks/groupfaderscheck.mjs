@@ -3,7 +3,10 @@
 // finger and with the arrows; one hidden, one given a colour; still so after
 // a reload, and the same on the phone remote.  Scratch data.
 //
-//   node tests/checks/groupfaderscheck.mjs      SHOTS=folder keeps pictures
+// And that nothing on any page is covered by them, wherever they stand.
+//
+//   node tests/checks/groupfaderscheck.mjs     all of it, its parts side by side;
+//        ... menu | pages small | pages large  one part; SHOTS=folder keeps pictures
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +17,16 @@ try { ({ chromium } = await import("playwright")); } catch {
   ({ chromium } = await import(process.env.PLAYWRIGHT || "/opt/node22/lib/node_modules/playwright/index.mjs"));
 }
 const PORT = +(process.env.GROUPFADERSCHECK_PORT || 8869), BASE = `http://127.0.0.1:${PORT}/`, SHOTS = process.env.SHOTS || "";
+const PART = process.argv[2] || "";
+if (!PART) {
+  const some = (part, port, size = "") => new Promise((r) => { let out = "";
+    const c = spawn(process.execPath, [process.argv[1], part, size], { env: { ...process.env, GROUPFADERSCHECK_PORT: String(port) } });
+    for (const s of [c.stdout, c.stderr]) s.on("data", (d) => { out += d; });
+    c.on("close", (code) => { console.log(`${part} ${size}\n${out.trimEnd()}`); r(code); }); });
+  const bad = (await Promise.all([some("menu", PORT), some("pages", PORT + 1, "small"), some("pages", PORT + 1001, "large")])).some(Boolean);
+  console.log(bad ? "Something is wrong with the group faders." : "The group faders are ok.");
+  process.exit(bad ? 1 : 0);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (ok, name, extra = "") => { console.log((ok ? "  ok   " : "  FAIL ") + name + (ok ? "" : "  " + extra)); if (!ok) fails++; };
@@ -29,8 +42,77 @@ const rig = await act("add_heads", { query: "LED PAR", qty: 6 });
 for (const [i, n] of ["Alpha", "Bravo", "Charlie", "Delta"].entries()) await act("group_create", { name: n, heads: [rig.heads[i]] });
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const errs = [];
+
+// all of the page can still be used with them there: each button, field and
+// fader that answers without them answers with them, on every page
+const reach = () => {
+  const mine = document.querySelector("#grp-dock"), got = {};
+  for (const e of document.querySelectorAll("button, input, select, textarea, a[href], [role=button], [role=slider]")) {
+    if (mine.contains(e) || e.closest("#pb-mode, #toasts") || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.getBoundingClientRect().width < 4) continue;
+    const hit = () => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !t ? "off the screen" : t === e || e.contains(t) || t.contains(e) || (t.closest("label") && t.closest("label").contains(e)) ? "" : "under " + (t.id || t.className || t.tagName); };
+    let under = hit();
+    if (under) {
+      e.scrollIntoView({ block: "center", inline: "center" });
+      // (what a hand can't scroll goes back: a key out of sight there is out of reach)
+      for (let a = e.parentElement; a; a = a.parentElement) { const s = getComputedStyle(a); if (!/auto|scroll/.test(s.overflowY) || a === document.body) a.scrollTop = 0; if (!/auto|scroll/.test(s.overflowX) || a === document.body) a.scrollLeft = 0; }
+      under = hit();
+    }
+    const key = e.id || (e.getAttribute("aria-label") || e.title || e.textContent || "").trim().slice(0, 40);
+    got[key] = key in got ? got[key] || under : under;
+  }
+  return got;
+};
+async function covers(what, width, height) {
+  const ways = [["hidden", { where: "off" }], ["bottom", {}], ["bottom, vertical", { way: "upright" }], ["side", { side: "side" }], ["side, vertical", { side: "side", way: "upright" }]];
+  // (the small one is a touch screen: its keys are larger, so less fits)
+  // without them first, each page once it stands still; then each way against that
+  const off = {}, bad = {}, left = (m, now) => Object.keys(off[m]).filter((k) => !off[m][k] && now[k] !== "").map((k) => `${m}: ${k} ${now[k] ?? "is gone"}`);
+  const look = async ([name, w]) => {
+    const c = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1900 }), t = await c.newPage();
+    bad[name] = [];
+    t.on("pageerror", (e) => errs.push(e.message));
+    await t.addInitScript((v) => { sessionStorage.setItem("haze.venuepick", "1"); localStorage.setItem("haze.noLockAsk", "1"); localStorage.setItem("haze.groupFaders", v); }, JSON.stringify({ where: "all", ...w }));
+    await t.goto(BASE); await t.waitForSelector("#grp-masters .master", { state: "attached", timeout: 20000 }); await sleep(1500); await t.keyboard.press("Escape");
+    for (const m of ["check", "lights", "room", "connect", "program", "cues", "buttons", "timeline", "play"]) {
+      await t.evaluate(async (k) => { (await import("/app/shell/workspaces.js")).usePage(k); }, m);
+      let now, was, wrong = [];
+      for (let i = 0; i < 16; i++) {
+        await sleep(350);
+        now = await t.evaluate(reach);
+        const same = JSON.stringify(now) === was;
+        was = JSON.stringify(now);
+        if (w.where !== "off") wrong = left(m, now);
+        if (same && (w.where === "off" ? i > 3 : !wrong.length)) break;
+      }
+      if (w.where === "off") off[m] = now; else bad[name].push(...wrong);
+      if (SHOTS) await t.screenshot({ path: join(SHOTS, `${what}-${width}-${w.where || (w.side || "bottom") + (w.way || "")}-${m}.png`.replaceAll(" ", "")) });
+    }
+    await c.close();
+  };
+  await look(ways[0]);
+  await Promise.all(ways.slice(1).map(look));
+  const count = Object.values(off).reduce((n, o) => n + Object.values(o).filter((v) => !v).length, 0);
+  check(count > 300, `${what}, ${width}x${height}: ${count} buttons, fields and faders on the nine pages to look for`);
+  for (const [name] of ways.slice(1)) check(!bad[name].length, `...none covered by the group faders: ${name}`, `${bad[name].length}: ${bad[name].slice(0, 6).join("; ")}`);
+}
+if (PART === "pages") {
+  process.on("uncaughtException", (e) => { console.log("  FAIL it stopped: " + String(e).split("\n").slice(0, 4).join(" ")); done(1); });
+  for (const n of ["Echo", "Bar area with a long name"]) await act("group_create", { name: n, heads: [rig.heads[4]] });
+  await act("select_heads", { heads: rig.heads });
+  await act("set_intensity", { level: 100 });
+  const size = process.argv[3] === "large" ? [1920, 1080] : [1280, 800];
+  await covers("a few groups", ...size);
+  for (let i = 0; i < 24; i++) await act("group_create", { name: `Extra ${i + 1}`, heads: [rig.heads[i % 6]] });
+  await covers("many groups", ...size);
+  check(!errs.length, "no errors on the pages", errs.join(" | "));
+  await browser.close();
+  done(fails ? 1 : 0);
+}
+
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true });
-const p = await ctx.newPage(), errs = [];
+const p = await ctx.newPage();
 p.setDefaultTimeout(8000);
 p.on("pageerror", (e) => errs.push(e.message));
 const shot = async (name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, name + ".png") }); };
@@ -47,7 +129,7 @@ const names = () => p.$$eval(".gf-row .gf-name", (l) => l.map((x) => x.textConte
 const pt = async (i) => { const q = await (await p.$$(".gf-row"))[i].boundingBox(); return [q.x + 15, q.y + q.height / 2]; };
 let [x, y] = await pt(3), [, y0] = await pt(0);
 await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, (y + y0) / 2, { steps: 6 }); await shot("carry");
-await p.mouse.move(x - 260, y0 - 4, { steps: 6 }); await p.mouse.up();      // (a hand slides off the list: the row comes along) await sleep(400);
+await p.mouse.move(x - 260, y0 - 4, { steps: 6 }); await p.mouse.up(); await sleep(400);      // (a hand slides off the list: the row comes along)
 check(await names() === "Delta,Alpha,Bravo,Charlie", "dragged to the top", await names());
 check((await see()).names === "Delta,Alpha,Bravo,Charlie", "the faders follow");
 const cdp = await ctx.newCDPSession(p);
@@ -66,17 +148,30 @@ await p.click(".gf-row:nth-child(1) .gf-dot"); await sleep(300); await shot("col
 await p.click(".gf-list .gc-sw > *:nth-child(5)"); await sleep(400);
 const gs = await p.evaluate(async () => (await import("/app/core/store.js")).state.snap.groups);
 check(gs.some((q) => q.name === "Bravo" && q.colour), "a colour picked there is kept", JSON.stringify(gs).slice(0, 160));
+const dot = (el) => getComputedStyle(document.querySelector(el)).getPropertyValue("--c").trim();
+check(!(await p.$(".gf-list .gc-sw")) && await p.evaluate(dot, ".gf-row:nth-child(1) .gf-dot") === await p.evaluate(dot, "#grp-masters .master"), "...the menu shows it too, and puts its colours away");
+await act("group_faders", { hide: 3 }); await sleep(500);
+check(await p.$eval('.gf-row[data-n="3"]', (r) => r.classList.contains("off")), "...and still follows what is changed elsewhere");
+await act("group_faders", { show: 3 }); await sleep(400);
 await p.click('.mk button:has-text("Every page")'); await sleep(300); await p.keyboard.press("Escape");
 for (const m of ["check", "lights", "room", "connect", "cues", "buttons", "timeline", "play", "program"]) { await page(m); const s = await see(); check(s.w > 0 && s.names === "Bravo,Delta,Charlie" && !s.tab, `on ${m}`, `${s.w}x${s.h}`); }
 await p.reload(); await sleep(2500); await p.keyboard.press("Escape"); await page("lights"); check((await see()).w > 0, "still there after a reload");
 await p.keyboard.press("Control+k"); await p.keyboard.type("group faders"); await sleep(400); await shot("cmd"); await p.keyboard.press("Enter"); await sleep(500);
 check(await p.$(".gf-list"), "the command box opens it");
 await p.click(`.mk button:has-text("Hidden")`, { timeout: 3000 }); await sleep(200); check((await see()).w === 0, "hidden");
+await p.click('.mk button:has-text("Side")'); await sleep(200);
+check((await p.evaluate(() => localStorage.getItem("haze.groupFaders"))).includes('"side":"side"'), "a place chosen while hidden is kept for when they are back");
+await p.click('.mk button:has-text("Bottom")');
 await p.keyboard.press("Escape"); await page("play"); check((await see()).w === 0, "hidden on Play too");
 await p.click("#qb-more"); await sleep(300); check(await p.$('.menu button:has-text("Group faders")'), "Play's menu has the way back");
 await p.click('.menu button:has-text("Group faders")'); await sleep(300); await p.click('.mk button:has-text("On Play")'); await sleep(200); await p.keyboard.press("Escape");
 check((await see()).w > 0, "back on Play");
 await page("program"); check((await see()).tab, "Program has its tab again");
+
+// what is kept on this screen is nonsense: as they come
+await p.evaluate(() => localStorage.setItem("haze.groupFaders", '{"where":"zzz","side":7,"way":{}}'));
+await p.reload(); await sleep(2500); await p.keyboard.press("Escape"); await page("play");
+check((await see()).w > 0, "a setting that can't be read: on Play, as they come");
 
 // at the side, standing up: each its own fader, none on top of another
 await page("play"); await p.click("#grp-set"); await sleep(300);
@@ -122,5 +217,4 @@ check(ph.startsWith("Grand master,Bravo,Delta,Charlie,Extra 1,"), "the phone rem
 if (SHOTS) await q.screenshot({ path: join(SHOTS, "phone.png") });
 check(!errs.length, "no errors on the page", errs.join(" | "));
 await browser.close();
-console.log(fails ? `${fails} things are wrong.` : "The group faders are ok.");
 done(fails ? 1 : 0);

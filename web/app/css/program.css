@@ -5,7 +5,9 @@
  * foot (drag one sideways); the programmer's actions under them.
  */
 
-.programmer { min-height: 0; }
+/* (never less than its tabs, the level's fader with Full and Out, and Clear /
+   Save: what stands over and under it gives way first) */
+body[data-page="program"] .programmer { min-height: min-content; }
 
 /* ------------------------------------------------------------- the head */
 .prog-head { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; padding: 0 var(--pad) 0 4px; border-bottom: 1px solid var(--line); }
@@ -71,7 +73,7 @@
 .prog-held-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: var(--t-s); }
 .prog-held-row span { flex: 1; }
 /* ------------------------------------------------- the level, and the tab */
-.prog-main { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.prog-main { flex: 1 1 auto; display: flex; min-width: 0; min-height: calc(172px * var(--ctl)); contain: size; contain-intrinsic-height: calc(172px * var(--ctl)); }
 /* (the level stands beside all of the tab - its parts and its values too - so
    Full and Out are in the same place on every tab) */
 .prog-work { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -104,9 +106,9 @@
 /* (the tabs lay themselves out for the room they have: the area beside the level strip) */
 .prog-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--pad); container-type: inline-size; }
 .prog-body.disabled .tab-pane { opacity: .45; pointer-events: none; }
-/* Saved and Position fill the height: their own parts scroll */
+/* Saved and Position fill the height, and scroll in it */
 .prog-body:has(> .tab-pane[data-pane="desk"]:not([hidden])) { display: flex; flex-direction: column; overflow: hidden; }
-.prog-body > .tab-pane[data-pane="desk"]:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; height: auto; }
+.prog-body > .tab-pane[data-pane="desk"]:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; height: auto; overflow-y: auto; }
 .prog-body:has(> .tab-pane[data-pane="position"]:not([hidden])) { display: flex; flex-direction: column; }
 /* ---------------------------------------------------------- the values */
 /* the open tab's values for the selection: drag one sideways, or scroll */

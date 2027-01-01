@@ -208,7 +208,7 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 .cn-row small { overflow: hidden; color: var(--text-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
 .cn-row .lamp { width: calc(9px * var(--ctl)); height: calc(9px * var(--ctl)); }
 .cn-row .lamp:not(.go, .blind, .live) { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
-.cn-pane { min-height: 0; overflow-y: auto; padding: 14px calc(24px * var(--ctl)) 24px; }
+.cn-pane { container: pane / inline-size; min-height: 0; overflow-y: auto; padding: 14px calc(24px * var(--ctl)) 24px; }
 .cn-pane > * { max-width: calc(760px * var(--ctl)); }
 .cn-pane .set-title { margin-bottom: 14px; font-size: var(--t-xl); }
 .cn-pane .set-title:has(+ .cn-about) { margin-bottom: 4px; }
@@ -258,6 +258,12 @@ body.hub-page .mode-hub-body { overflow-y: auto; padding: 0; }
 
 /* a narrower page (the Copilot open beside it): the side under the rest,
    the whole of it scrolling */
+@container hub (max-width: 980px) {
+  .su-grid { grid-template-columns: minmax(0, 1fr) calc(272px * var(--ctl)); }
+  .su-head { flex-wrap: wrap; }
+  .su-kindlist { grid-template-columns: minmax(0, 1fr); }
+  .cn { grid-template-columns: calc(252px * var(--ctl)) minmax(0, 1fr); }
+}
 @container hub (max-width: 760px) {
   .su-grid, .rm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; }
   .su-patch, .rm-plan { border-right: 0; }

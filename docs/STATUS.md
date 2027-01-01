@@ -12,6 +12,8 @@ testing it there. It is not to go to `main` until they say so.
 Latest: the group faders are plain sliders, and **Group faders…** chooses where they
 stand (Play, every page, hidden; bottom or side; horizontal or vertical), their order,
 which ones show and their colours. The order and the hidden ones go with the show.
+They cover nothing on any page, on a small touch screen with 30 groups too: Program
+keeps room for the level, Full / Out and Clear / Save, and Saved scrolls.
 
 **Next:** nothing is left on the agreed list. What could come later is in
 [BACKLOG.md](BACKLOG.md).

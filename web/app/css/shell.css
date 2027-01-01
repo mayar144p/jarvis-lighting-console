@@ -286,6 +286,7 @@ body.stage-full .workspace > :not(.stage-wrap) { display: none; }
 .work > .programmer { flex: 1 1 auto; }
 .work > .modehub { display: none; flex-direction: column; min-height: 0; }
 .work > .dock { flex: none; height: var(--dock-h, var(--dock-def)); }
+body[data-page="program"]:not(.dock-fold, .dock-max) .work > .dock { flex-shrink: 1; min-height: calc(130px * var(--ctl)); }
 /* the dock's height under the programmer, per tab (drag its top edge to change it) */
 .work { --dock-def: clamp(calc(220px * var(--ctl)), 32vh, calc(400px * var(--ctl))); }
 body[data-bottom="buttons"] .work { --dock-def: clamp(calc(260px * var(--ctl)), 40vh, calc(480px * var(--ctl))); }
@@ -411,6 +412,7 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 .grp-dock.tab { display: flex; flex: 1; }
 .grp-dock.strip { display: flex; flex: none; height: var(--strip-h, auto); max-height: 46vh; border-top: 1px solid var(--line); }
 .work > .grp-dock.strip:not(.side) { max-height: 34vh; }
+body[data-page="program"] .work > .grp-dock.strip:not(.side, .folded) { flex-shrink: 1; min-height: calc(94px * var(--ctl)); }
 .grp-dock.folded.strip:not(.side) { height: calc(12px * var(--ctl)); }
 body[data-bottom="groups"]:not([data-mode="live"]) .dock-body { display: none; }
 /* (the page makes room for the column beside it) */
@@ -433,7 +435,7 @@ body.rail-left .grp-dock.side.strip { inset: 0 auto 0 0; border: 0; border-right
 .grp-dock.folded .grp-grip::after { top: calc(50% - 1.5px); opacity: 1; }
 .grp-grip:hover::after, .grp-grip.on::after, .grp-grip:focus-visible::after { opacity: 1; background: var(--lit); }
 /* (as many side by side as leave each a fader worth moving, then another row) */
-.grp-masters { --row: calc(78px * var(--ctl)); --col: calc(168px * var(--ctl)); --most: 460px; flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col)), 1fr)); grid-auto-rows: var(--row); gap: 8px;
+.grp-masters { --row: calc(78px * var(--ctl)); --col: calc(138px * var(--ctl)); --most: 460px; flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col)), 1fr)); grid-auto-rows: var(--row); gap: 8px;
   min-width: 0; min-height: 0; max-width: calc(var(--n, 1) * var(--most) + 2 * var(--pad)); padding: 8px 0 8px var(--pad); overflow: hidden auto; scrollbar-width: thin; }
 .grp-masters[data-many="1"] { --row: calc(62px * var(--ctl)); --col: calc(150px * var(--ctl)); }
 .grp-masters[data-many="2"] { --row: calc(56px * var(--ctl)); --col: calc(150px * var(--ctl)); gap: 6px; }
@@ -463,7 +465,7 @@ body.surface .master.grp .m-colour { pointer-events: none; }
 @container grp (max-aspect-ratio: 1/1) and (min-height: 112px) { .master.grp .m-colour { order: -1; width: calc(28px * var(--ctl)); height: 4px; margin: 1px 0 4px; border-radius: 2px; } .master.grp .qval { margin-top: auto; }
   /* (two lines for its name, and the fader starts under them) */
   .master.grp .qfader-name { flex: none; font-size: max(11px, min(var(--t-s), 17cqi)); line-height: 1.15; }
-  .master.grp .qslide { top: calc(6px + 9px + 2.3 * max(11px, min(var(--t-s), 17cqi)) + 6px); } }
+  .master.grp .qslide { top: calc(6px + 9px + 2.3 * max(11px, min(var(--t-s), 17cqi)) + 11px); } }
 
 /* ----------------------------------------------------------- master rail */
 /* what reaches the lights and how to stop it, the same on every page:

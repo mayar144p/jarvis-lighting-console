@@ -708,12 +708,13 @@ for each truss. With no groups in the list, **Make them for me** makes those.
    *group faders* in the command box.
    - **On Play** (and its full screen), **Every page**, or **Hidden**.
    - **Bottom** or **Side**: along the bottom, or a column beside the grand
-     master. (On a window too narrow for the column they stand at the bottom.)
+     master. (Where a page is too narrow for
+     the column they stand at the bottom, and the menu says so.)
    - **Horizontal** or **Vertical** sliders.
    - The groups in a list: drag one to its place (or the up and down arrows on
      its handle), the **eye** hides one or shows it again, and its colour square
-     opens twelve colours, **Any colour…** and **Its own colour again**. (On the
-     desk you can also click the colour on the fader itself.)
+     opens twelve colours and **Any colour…**. (The square on the fader itself
+     opens them too, with **Its own colour again**.)
 
    Where they stand belongs to this screen: a touch screen can have them
    at the side and the laptop not at all. The order, the hidden ones and the

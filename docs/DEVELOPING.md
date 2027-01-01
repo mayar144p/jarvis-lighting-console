@@ -58,9 +58,10 @@ Programs of their own in `tests/checks/`, all on scratch data (`data/` is never 
 | `howtofuzz.py` | the how-to answers: each button and window the guide names is found | ~1 min |
 | `behave.mjs` | what the screens DO: clicks what an operator clicks, and looks at what the desk did (CI) | ~10 min |
 | `uicheck.mjs OUT [--only X] [--big]` | every screen and window at 1280 / 1440 / 1920: spills, tiny or off-screen controls, page errors, and a picture of each; `--big` with the 20-light rig (key screens in CI, all of them every night) | ~20 min a width |
+| `bigrig.mjs` | not a check: the big test rig that `vischeck` and `uicheck --big` build | - |
 | `safetycheck.mjs` | what could go wrong at a show: a stray Enter, a tap that stops the output, a key that lifts a blackout (CI) | ~1 min |
 | `touchcheck.mjs`, `surfacecheck.mjs` | fingers on the desk, and on the full-screen buttons: many at once, as fast as they go, and arranging them (CI) | ~2 min each |
-| `groupfaderscheck.mjs` | the group faders: every page, the side, their order by mouse, finger and keys, colours, the phone (CI) | ~1 min |
+| `groupfaderscheck.mjs` | the group faders: every page, the side, their order by mouse, finger and keys, colours, the phone; and that they cover no button, field or fader on any page, on a touch screen too (`menu`, `pages small`, `pages large`: one part) (CI) | ~1 min |
 | `remotecheck.mjs` | the phone and tablet remote at the sizes of ten years of phones (CI) | ~6 min |
 | `synccheck.mjs` | the desk, its screen and a phone always show the same thing (CI) | ~2 min |
 | `stagecheck.mjs [--only name]` | what the 3D DRAWS, read back pixel by pixel from small scenes: pools, haze, gobos, colours, the light map, skies, films, VR on an emulated headset; saves a look book (`stagecheck/`) to judge by eye (CI) | ~12 min |

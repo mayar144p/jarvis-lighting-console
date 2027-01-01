@@ -587,6 +587,15 @@
 .ow-path small { color: var(--text-2); font-size: var(--t-s); }
 .ow-path .ow-line { flex: 1; gap: 5px; margin: 0 16px; }
 .ow-line i { width: 100%; height: 2px; background: var(--line-strong); }
+/* no room for it across: down the page, each step on a line */
+@container pane (max-width: 540px) {
+  .ow-path { flex-direction: column; align-items: stretch; gap: 6px; }
+  .ow-path li { grid-template-columns: 28px auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: 12px; text-align: left; }
+  .ow-path li > .ic { margin: 0; }
+  .ow-path .ow-line { flex: none; grid-template-columns: 28px auto minmax(0, 1fr); gap: 8px; column-gap: 12px; margin: 0; }
+  .ow-path .ow-line i { order: -1; justify-self: center; width: 2px; height: 26px; }
+  .ow-path .ow-line.bad i { background: repeating-linear-gradient(var(--blind) 0 6px, transparent 6px 12px); }
+}
 .ow-line.on i { background: var(--go); }
 .ow-line.bad i { background: repeating-linear-gradient(90deg, var(--blind) 0 6px, transparent 6px 12px); }
 .ow-word { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-2); }

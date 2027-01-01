@@ -17,8 +17,19 @@ import { groupColourMenu, groupSwatches } from "./groupcolourmenu.js";
 const WIN = document.documentElement.dataset.window || "", KEY = "haze.groupFaders" + (WIN && "." + WIN);
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const keep = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private window */ } };
+// what can be chosen: [what is kept, its name, its picture, what it means]
+const SAYS = {
+  where: [["play", "On Play", "M8 5.5v13l10.500-6.500z", "On Play and its full screen"], ["all", "Every page", "M3.500 5.500h17v13h-17zM3.500 15h17M8 15v3.500M12 15v3.500M16 15v3.500", "On every page, always in the same place"],
+    ["off", "Hidden", "M4 12c2.500-4 5-5.500 8-5.500s5.500 1.500 8 5.500c-2.500 4-5 5.500-8 5.500s-5.500-1.500-8-5.500M5 19.500L19 4.500", "Nowhere on this screen"]],
+  side: [["bottom", "Bottom", "M3.500 5.500h17v13h-17zM3.500 14.500h17"], ["side", "Side", "M3.500 5.500h17v13h-17zM14.500 5.500v13"]],
+  way: [["lying", "Horizontal", "M3.500 12h17M14 8v8"], ["upright", "Vertical", "M12 3.500v17M8 9.500h8"]],
+};
 const set = { where: "play", side: "bottom", way: "lying" };
-try { Object.assign(set, JSON.parse(read(KEY) || "{}")); } catch { /* as they come */ }
+try {
+  // (only what is a choice: anything else would leave them nowhere)
+  const kept = JSON.parse(read(KEY) || "{}") || {};
+  for (const k in SAYS) if (SAYS[k].some(([v]) => v === kept[k])) set[k] = kept[k];
+} catch { /* as they come */ }
 
 const all = () => (state.snap && state.snap.groups) || [];
 const shown = () => faderGroups(all());
@@ -27,7 +38,7 @@ const playing = () => document.body.classList.contains("surface");
 
 // ------------------------------------------------------------ where they are
 const SIDE_ROOM = 760;                         // (a column beside less than this leaves the page too little)
-let put = "";
+let put = "", narrow = false, why = null;     // (why: the menu's line that says so)
 /** Puts them where they belong on the page that is open. */
 export function placeGroupFaders() {
   const el = dock(), work = $("#work"), b = document.body, d = b.dataset;
@@ -48,6 +59,8 @@ export function placeGroupFaders() {
   el.classList.toggle("side", side);
   el.classList.toggle("upright", set.way === "upright");
   b.classList.toggle("gf-side", side);
+  narrow = strip && set.side === "side" && !side;
+  if (why) why.hidden = !narrow;
   const now = [strip, inTab, side, set.way, home.id].join();
   if (now !== put) { put = now; requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))); }
   overflow();
@@ -111,18 +124,15 @@ export function renderGroupFaders() {
 }
 
 // ------------------------------------------------------------ Group faders…
-const SAYS = {
-  where: [["play", "On Play", "M8 5.5v13l10.500-6.500z", "On Play and its full screen"], ["all", "Every page", "M3.500 5.500h17v13h-17zM3.500 15h17M8 15v3.500M12 15v3.500M16 15v3.500", "On every page, always in the same place"],
-    ["off", "Hidden", "M4 12c2.500-4 5-5.500 8-5.500s5.500 1.500 8 5.500c-2.500 4-5 5.500-8 5.500s-5.500-1.500-8-5.500M5 19.500L19 4.500", "Nowhere on this screen"]],
-  side: [["bottom", "Bottom", "M3.500 5.500h17v13h-17zM3.500 14.500h17"], ["side", "Side", "M3.500 5.500h17v13h-17zM14.500 5.500v13"]],
-  way: [["lying", "Horizontal", "M3.500 12h17M14 8v8"], ["upright", "Vertical", "M12 3.500v17M8 9.500h8"]],
-};
-const pick = (k, label) => choice(label, SAYS[k].map(([v, name, d, title]) => [v, name, line(d), title]), set[k], (v) => { set[k] = v; if (k !== "where" && set.where === "off") return; keep(KEY, JSON.stringify(set)); placeGroupFaders(); });
+const pick = (k, label) => choice(label, SAYS[k].map(([v, name, d, title]) => [v, name, line(d), title]), set[k], (v) => { set[k] = v; keep(KEY, JSON.stringify(set)); placeGroupFaders(); });
 
 let list = null, carrying = false, open = 0;     // the menu's list; a row in the hand; the group whose colours are out
 function drawList() {
   if (!list || !list.isConnected || carrying) return;
-  const at = document.activeElement && list.contains(document.activeElement) ? [document.activeElement.closest(".gf-row").dataset.n, document.activeElement.className] : null;
+  // what has the keyboard keeps it: a row's key, or a colour under the row (back to the row's square when they close)
+  const has = document.activeElement, sw = list.contains(has) && has.closest(".gc-sw");
+  const at = !list.contains(has) ? null : sw ? { n: sw.previousElementSibling.dataset.n, key: "gf-dot", i: [...sw.querySelectorAll("button, input")].indexOf(has) }
+    : { n: has.closest(".gf-row").dataset.n, key: has.classList[0], i: -1 };
   const live = (state.lite && state.lite.group_masters) || {};
   list.replaceChildren(...faderGroups(all(), true).flatMap(([g, i]) => {
     const level = live[g.n] ?? g.master ?? 100;
@@ -135,7 +145,11 @@ function drawList() {
     row.addEventListener("pointerdown", (e) => carry(e, row));
     return open === g.n ? [row, groupSwatches(g, i, () => { open = 0; })] : [row];
   }));
-  if (at) { const el = list.querySelector(`[data-n="${at[0]}"] .${at[1].split(" ")[0]}`); if (el) el.focus({ preventScroll: true }); }
+  if (at) {
+    const row = list.querySelector(`[data-n="${at.n}"]`), out = list.querySelector(".gc-sw");
+    const el = (at.i >= 0 && out && out.querySelectorAll("button, input")[at.i]) || (row && row.querySelector(`.${at.key}`));
+    if (el) el.focus({ preventScroll: true });
+  }
 }
 const order = () => [...list.querySelectorAll(".gf-row")].map((r) => +r.dataset.n);
 function step(e, n) {
@@ -184,7 +198,8 @@ function carry(e, row) {
 export function groupFadersMenu(anchor) {
   open = 0;
   list = h("div.gf-list", { role: "list", "aria-label": "The groups" });
-  menu(anchor, [pick("where", "Group faders"), { el: h("div.gf-two", pick("side", "Place").el(), pick("way", "Sliders").el()) }, "-",
+  why = h("p.muted.small.gf-why", { hidden: !narrow }, "Too narrow for a column here: on this page they stand along the bottom.");
+  menu(anchor, [pick("where", "Group faders"), { el: h("div.gf-two", pick("side", "Place").el(), pick("way", "Sliders").el(), why) }, "-",
     ...(all().length ? [{ head: "Drag for the order, the eye hides one" }, { el: list }] : [{ el: h("p.muted.small", "No groups yet. Select some lights and press Group: each group gets a fader.") }])]);
   drawList();
 }
