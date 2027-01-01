@@ -15,14 +15,12 @@ The operator is testing it there. It is not to go to `main` until they say so.
 - The Copilot, the phone remote and the full-screen show surface rebuilt.
 - Changes to a whole show at once, notes on cues, Fix later, a show from
   nothing in a few clicks.
+- The live rig picture leaves a slow laptop time to answer, also with 200
+  lights.
 - The code in folders, and these notes for whoever works on it.
 
-**Left of the agreed list**
-
-- A weak laptop and a 200-light rig: the live rig picture leaves the page time
-  to answer. The 3D view with 200 lights has been measured, not yet made
-  faster.
-- A short list of things to try at the club, with real lights.
+**Next:** tidying the project itself, as the operator asks for it. Nothing else is
+left on the agreed list.
 
 **Not part of this work:** the app in other languages. The plan is in
 `docs/BACKLOG.md` (A14); there is no code for it.
