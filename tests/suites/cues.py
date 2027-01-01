@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, _desk, _rig, _show, _stack, app_src, check, suite
+from tests.common import _desk, _rig, _show, _stack, app_src, check, look_pics, ROOT, suite
 
 
 @suite("cue-list editing")
@@ -755,24 +755,24 @@ def test_peek() -> None:
 
             # the small pictures: only what changed is sent again
             want = {"a": {"cue": 1, "playback": 1}, "b": {"look": look}, "c": {"button": ids["Words"]}}
-            got = e.look_pics(want, {})
+            got = look_pics(e, want, {})
             have = {k: v["v"] for k, v in got["pics"].items() if v}
             check("pictures: a cue and a look have one, a heading has none", set(have) == {"a", "b"}, str(got["pics"])[:200])
             check("a picture row is short: number, level, colour...", got["pics"]["a"]["heads"][0][:3] == [1, 1, "#ff0000"], str(got["pics"]["a"]["heads"][0]))
             check("how far the moving lights turn comes with them", set(map(int, got["spans"])) == set(movers), str(got["spans"]))
-            check("nothing changed: nothing sent", e.look_pics(want, have)["pics"] == {}, "")
-            go = e.look_pics({"g": {"button": ids["GO"]}}, {})["pics"]["g"]
+            check("nothing changed: nothing sent", look_pics(e, want, have)["pics"] == {}, "")
+            go = look_pics(e, {"g": {"button": ids["GO"]}}, {})["pics"]["g"]
             check("a GO button's picture is the cue it would play", go["heads"] == got["pics"]["a"]["heads"], str(go)[:200])
             # one being set up has its picture too, before it is saved
             draft = {"kind": "colour", "colour": "#00ffff", "target": {"heads": [1, 2]}}
-            d = e.look_pics({"d": {"draft": draft}}, {})["pics"]["d"]
+            d = look_pics(e, {"d": {"draft": draft}}, {})["pics"]["d"]
             check("a button not saved yet has a picture, and none is made", d and [r[2] for r in d["heads"] if r[1] > 0] == ["#00ffff"] * 2 and desk() == was, str(d)[:200])
-            check("...settings that make no button have none", e.look_pics({"d": {"draft": {"kind": "nonsense"}}}, {})["pics"]["d"] is None, "")
+            check("...settings that make no button have none", look_pics(e, {"d": {"draft": {"kind": "nonsense"}}}, {})["pics"]["d"] is None, "")
             e.act("select_heads", heads=[1, 2, 3, 4])
             e.act("set_intensity", level=100)
             e.act("set_colour", hex="#ffff00")
             e.act("record_cue", playback=1, cue=1, mode="replace")
-            again = e.look_pics(want, have)["pics"]
+            again = look_pics(e, want, have)["pics"]
             check("a cue recorded over: that picture alone comes again", list(again) == ["a"] and again["a"]["heads"][0][2] == "#ffff00", str(again)[:200])
 
             # the timeline in colours: what every light does along the song, on a copy
@@ -808,7 +808,7 @@ def test_peek() -> None:
             # one speed for all the lights: the picture shows the colours it goes through
             e.act("quick_set", page=1, slot=4, button={"kind": "fx", "label": "Rainbow", "fx": "rainbow", "target": {"all": True}})
             rid = next(b["id"] for b in e.quick if b["label"] == "Rainbow")
-            pic = e.look_pics({"r": {"button": rid}}, {})["pics"]["r"]["heads"]
+            pic = look_pics(e, {"r": {"button": rid}}, {})["pics"]["r"]["heads"]
             check("a rainbow's picture has more than one colour", len({r[2] for r in pic if r[1] > 0.02}) > 2, str(pic)[:200])
         finally:
             e.shutdown()

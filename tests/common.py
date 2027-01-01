@@ -406,5 +406,15 @@ def _show(e) -> None:
     e.act("clear_programmer")
 
 
+def look_pics(e, want: dict, have: dict | None = None) -> dict:
+    """The small pictures, asked for as the screen does: again while there are more
+    (a busy desk hands them over in portions)."""
+    got = e.look_pics(want, have)
+    while got["more"]:
+        rest = e.look_pics({k: v for k, v in want.items() if k not in got["pics"]}, have)
+        got = {**rest, "pics": {**got["pics"], **rest["pics"]}, "spans": got["spans"] or rest["spans"]}
+    return got
+
+
 def _stack(e, n: int = 1) -> list[dict]:
     return next(p for p in e.playbacks if p["n"] == n)["stack"]

@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, app_js, app_src, check, desk_css, server_source, suite
+from tests.common import app_js, app_src, check, desk_css, look_pics, ROOT, server_source, suite
 from tests.fakes import make_light
 
 
@@ -336,7 +336,7 @@ def test_starter_looks() -> None:
         before = repr((e.programmer, e.fx, e.selected, e.presets, e.quick))
         keys = [x["key"] for x in e.act("starter_looks")["looks"]]
         check("with moving lights: all twelve", keys == [x[0] for x in starters.LOOKS] and len(keys) == 12, str(keys))
-        pics = e.look_pics({k: {"starter": k} for k in keys})["pics"]
+        pics = look_pics(e, {k: {"starter": k} for k in keys})["pics"]
         check("each has a picture, and they all differ", all(pics[k] for k in keys) and len({repr(pics[k]["heads"]) for k in keys}) == 12, "")
         check("looking at them changes nothing", repr((e.programmer, e.fx, e.selected, e.presets, e.quick)) == before, "")
         r = e.act("starter_keep", keys=["duo", "sweep", "full"])
@@ -371,7 +371,7 @@ def test_starter_looks() -> None:
         e.patch_rev += 1
         e.act("select_heads", heads=[lone["head_no"]])
         check("a colour wheel nobody named: alone it says what to do", "Name them" in str(e.act("set_colour", hex="#ff0000").get("error")), str(e._wheel_slots(lone))[:200])
-        pics = e.look_pics({k: {"starter": k} for k in keys})["pics"]
+        pics = look_pics(e, {k: {"starter": k} for k in keys})["pics"]
         check("...and every starter look still has its picture and can be kept",
               all(pics[k] for k in keys) and e.act("starter_keep")["ok"], str([k for k in keys if not pics[k]]))
         lone.clear()

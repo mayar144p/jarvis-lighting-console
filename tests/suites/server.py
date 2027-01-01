@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from app.lights import fixtures
 from tests import fakes
-from tests.common import ROOT, _which, app_src, check, server_source, stage_js, suite
+from tests.common import _which, app_src, check, look_pics, ROOT, server_source, stage_js, suite
 
 
 @suite("console api")
@@ -243,7 +243,7 @@ def test_hardening(tmp: Path) -> None:
     check("...and a colour it could not use is named", "I left out blue" in r["reply"], r["reply"])
     # the picture of a plan: the lights as they would be, the desk untouched
     held = json.dumps([e.programmer, e.fx, e.selected], default=str)
-    pics = e.look_pics({"a": {"ask": "washes blue"}, "b": {"steps": [{"target": "all", "action": "set_colour", "attributes": {"hex": "#ff0000"}},
+    pics = look_pics(e, {"a": {"ask": "washes blue"}, "b": {"steps": [{"target": "all", "action": "set_colour", "attributes": {"hex": "#ff0000"}},
                                                                        {"target": "all", "action": "set_intensity", "attributes": {"level": 50}}]},
                         "c": {"ask": "go"}, "d": {"steps": [{"target": "auto", "action": "cue_go", "attributes": {"playback": 1}}]}})["pics"]
     check("a plan has a picture of the rig with it on", {h[0] for h in pics["a"]["heads"] if len(h) > 1} == set(washes)
