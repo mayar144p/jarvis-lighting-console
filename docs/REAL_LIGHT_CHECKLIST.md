@@ -12,7 +12,7 @@ a fix.
 them), DMX cables, a terminator.
 
 **Safety first:** lasers and fog only with the room clear of people's eyes
-and smoke alarms covered or isolated.  BLACKOUT (bottom right)
+and the smoke alarms isolated by whoever runs the venue.  BLACKOUT (bottom right)
 stops every light; **Kill FX** (on the right) stops every laser and
 effect at once.
 

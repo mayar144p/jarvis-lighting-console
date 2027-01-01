@@ -10,11 +10,11 @@ description: Everything a new function in Haze must be connected to (engine acti
 2. **List it** (a test fails for each place that is forgotten):
    - `ACTIONS` in `app/engine/base.py`;
    - `UNDO_EXCLUDED` there too, if it is played or asked rather than edited;
-     otherwise its words for the Undo button in `app/engine/core.py`;
+     otherwise its words for the Undo button in `app/engine/undo.py`;
    - one of `MORE`, `CONFIRM` or `NEVER` in `app/ai/aitools.py`: may the AI do
      it, must it ask, or never;
    - `DENY_ACTIONS` in `app/ai/console_ai.py` if it can be unsafe;
-   - the lock lists in `app/engine/rig.py` if it is set-up work;
+   - the lock lists in `app/engine/locks.py` if it is set-up work;
    - `app/system/editors.py`, which says who changed what.
 3. **A way in on the screen**, where the operator would look for it, and in
    the command box (`web/app/shell/cmdbar.js`) if it is a thing to search for.
@@ -22,7 +22,7 @@ description: Everything a new function in Haze must be connected to (engine acti
 4. **The guide** (`docs/GUIDE.md`): what it is for, where it is, one example.
    Button names in **bold**, exactly as on screen. `tests/checks/howtofuzz.py` checks
    that the how-to answers find it.
-5. **A test** in `tests/`: what the lights get, Undo, a locked desk,
+5. **A test** in the file of its subject in `tests/suites/`: what the lights get, Undo, a locked desk,
    nothing selected, lights that can't do it.
 6. Skills `take-pictures` and `run-checks`.
 

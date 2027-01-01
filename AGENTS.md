@@ -13,7 +13,7 @@ Read this file first, then only what the task needs:
 | how the engine and the screens fit together | `docs/ARCHITECTURE.md` |
 | the tests and checks, one by one | `docs/DEVELOPING.md` |
 | what a function does for the operator | `docs/GUIDE.md` (search it, it is long) |
-| what is planned | `docs/BACKLOG.md` (finished work: `docs/archive/`) |
+| what is planned | `docs/BACKLOG.md` |
 | the rules for one part of the code | `.claude/rules/` |
 | step by step: checks, pictures, a new function | `.claude/skills/` |
 
@@ -48,10 +48,11 @@ The owner is a lighting operator, not a developer.
 
 ```
 app/                 the engine (Python)
-  main.py            the server: routes, sign-in, the live stream
+  main.py            starts everything, and stops it again
   config.py          settings from .env
   ai_models.json     the offline AI's models. Stays here: desks already
                      installed fetch it from this address
+  server/            the web server: addresses, sign-in, the live stream, uploads
   engine/            the desk itself: one class (core.py), a file per part
   effects/           movement, colour and pixel effects; the beat, sound, autopilot
   connect/           DMX out and in, RDM, MIDI, OSC, Hue, Link, the network
@@ -60,8 +61,8 @@ app/                 the engine (Python)
   shows/             templates, starter looks, backups, songs, checks before doors
   ai/                the Copilot, the AI operator, their tools, the offline AI
   system/            updates, bug reports, web safety, the phone remote's way in
-web/
-  index.html         the desk's page;  remote.html + remote/  the phone
+web/                 the screens (JavaScript)
+  index.html         the desk's page
   app/main.js        starts the desk
   app/core/          requests, the state, actions, buttons and menus every page uses
   app/shell/         title bar, pages, command box, help, Settings, Checklist
@@ -77,17 +78,29 @@ web/
   app/copilot/       the AI's page, voice, how-to answers
   app/css/           one stylesheet per part; colours and sizes in tokens.css
   js/stage/          the 3D itself (three.js)
+  remote/            the phone and tablet remote
+  requests/          the page guests ask the DJ for songs on
+  plot/              the paperwork: light plot, patch sheet, rigging
+  lost/              "this address isn't here"
+  streamdeck/        the Stream Deck plugin
 desktop/             the desktop app round it all (Electron)
-tools/               tests and checks; selftests/ holds the suites
+tests/
+  run.py             the self-test
+  suites/            what it tests, a file per subject
+  checks/            bigger checks, each a program: real browsers, every light
+  data/              old shows, a light's file, the AI's exam
+tools/               helpers run by hand or by GitHub: updating, the light
+                     libraries, room pictures, Stream Deck icons, the report relay
 docs/                the guide, how it is built, the plan
 ```
 
 A file goes where the operator would look for what it does. No two files in
-`web/app` share a name, and no two in `app` outside `engine/` do.
+`web/app` share a name, and no two in `app` outside `engine/` do. A file that
+grows past about a thousand lines is two things: split it by what they do.
 
 ## Before you say it is done
 
-1. `python3 tests/run.py` is green (about 2 minutes).
+1. `python3 tests/run.py` is green (about a minute).
 2. The checks for what you touched have run (skill `run-checks`).
 3. You have looked at pictures of every screen you changed (skill
    `take-pictures`).

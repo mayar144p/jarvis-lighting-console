@@ -386,7 +386,7 @@ Add a fixture and its model appears on the stage immediately, before a cue
 exists and even while the output is dry. Each light is built for what it
 physically is and who made it:
 
-* **Type** comes from the fixture's channels and name (`app/lights/fixture_kind.py`):
+* **Type** comes from the fixture's channels and name:
   moving spot, moving wash, beam, profile, PAR, batten/bar, pixel bar, blinder,
   strobe, fresnel, followspot, laser, hazer, and more, each with its own
   procedural body: yoke and head, can, panel, batten, cells.
@@ -1285,8 +1285,8 @@ group (lights added to the group later follow it). Rename it on the Buttons page
 a ×: it stops the effects you started and leaves the lights' colour, level
 and position (and the effects of cues, buttons and the timeline) alone.
 The Effects tab's Also running list says where each effect comes from; **Stop mine**
-and **Stop all** are there too. **Clear** no longer stops the effects
-of cues and buttons.
+and **Stop all** are there too. **Clear** leaves the effects
+of cues and buttons running.
 
 ### Only what a light can do
 
@@ -1816,9 +1816,9 @@ retired. If the list can't be read (no internet), nothing changes.
 
 **New offline models without a new desk.** The offline models Settings → AI
 offers (the best one for this computer first, the others under **Other AIs to
-download**) come from a list, `app/ai_models.json`. Once a day, the desk reads
-the newest copy of that file from the Haze repository (its `main` branch), and
-**Check for new models** reads it at once. New models show up marked
+download**) come from a list. Once a day the desk fetches
+the newest one from Haze's page on GitHub, and
+**Check for new models** does it at once. New models show up marked
 **new**. Every entry is checked: a model only ever comes from Hugging Face,
 never from an address in the list, and its file is checked when it
 downloads. If the list is older than the desk's own, isn't sound, or can't be
@@ -1828,12 +1828,6 @@ update checks (Settings → Screen & 3D) turns off this daily check too.
 The recommended model is the biggest text model that runs well on this
 computer. An offline model that sees pictures comes with a second small file
 (its picture part), downloaded with it and removed with it.
-
-To offer a new model: add it to `app/ai_models.json`, change `updated` to
-today's date, and push it to `main`.
-
-`python tests/checks/aicheck.py` asks your AI (`--mode local` or `--mode online`)
-about 50 real sentences on a scratch rig and checks the desk after each one.
 
 ### What the AI has learned
 
@@ -2461,12 +2455,9 @@ chart or give it the PDF), **Build it yourself…** (type in the channels) and
 You can also drop `.gdtf`, QLC+ `.qxf` or Open Fixture Library `.json` files
 into `fixtures_inbox/` and press **Import** in Lights → ⋯ → *Fixture library…*.
 
-**New lights arrive by themselves.** Once a week a job on GitHub fetches
-the newest Open Fixture Library and QLC+ fixtures, checks every light
-against the desk's rules and runs the self-test, then opens a pull request
-listing what's new (only when something changed). Once it's merged, every
-desk gets the new lights the next time it starts, and they're still
-searchable offline.
+**New lights arrive by themselves.** Every week the newest Open Fixture
+Library and QLC+ lights are fetched and checked against the desk's rules. A
+desk gets them with its next update, and they're still searchable offline.
 
 **Request a fixture.** A light none of the libraries has? In **Add
 lights**, press **Can't find it?** → **Request it…**. Fill in the brand, model, mode and a link to the manual.
@@ -2479,7 +2470,7 @@ tilt travel, the shutter's open value (so a light whose shutter reads 0 as
 closed still lights on **Full**), and the colour and gobo wheel slots with
 their names and colours. Community libraries are sometimes wrong, so check
 an unfamiliar light's mode against its manual. Downloaded files stay on your
-machine and are never committed (`data/` and `*.gdtf` are git-ignored).
+computer.
 
 **Test this light.** A fixture file can be wrong in ways Haze can't see: a
 shutter whose open value it never states, or a channel order that doesn't match
@@ -2527,10 +2518,6 @@ tilt) at top speed and you tap when it stops. The time is saved for that
 fixture model. Strobes show on screen only when the light really strobes: a
 strobe button, or the strobe channel inside a range its fixture file marks as
 strobe, never an "open" value.
-
-To refresh the bundled libraries from upstream, run
-`python tools/build_fixture_libraries.py`. `app/lights/fixlib/NOTICE.md` has the
-licences and the exact upstream commits.
 
 ## Lasers and special effects
 

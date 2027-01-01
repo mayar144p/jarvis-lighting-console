@@ -136,9 +136,9 @@ the output takes a deliberate hold.
 ```
  Haze window (web/)                        Haze engine (app/)
  ┌───────────────────────────┐   action  ┌──────────────────────────────┐
- │ fixtures · 3D view ·      │ ────────► │ one action at a time         │
- │ programmer · playbacks ·  │           │  undo · lock · blind         │
- │ command line · copilot    │ ◄──────── │ mixing (HTP/LTP, fades, FX)  │
+ │ lights · room · 3D view · │ ────────► │ one action at a time         │
+ │ program · cues · buttons ·│           │  undo · lock · blind         │
+ │ timeline · copilot        │ ◄──────── │ mixing (HTP/LTP, fades, FX)  │
  └───────────────────────────┘   live    └──────────────┬───────────────┘
                                  updates                │ 40 times a second
                                                         ▼
@@ -153,11 +153,11 @@ so undo, the patch lock and blind work the same whichever you used.
 | Guide | What's in it |
 |---|---|
 | [docs/GUIDE.md](docs/GUIDE.md) | **The user guide**: the desk, the venue, the 3D view, buttons, the timeline, shows, keys, songs, the copilot, connecting a rig, safety, OSC, controllers and the Stream Deck, Philips Hue, a backup desk, MVR, the fixture library, lasers |
-| [docs/DEVELOPING.md](docs/DEVELOPING.md) | tests, the project layout, the visual checks |
+| [docs/DEVELOPING.md](docs/DEVELOPING.md) | the tests and checks, the stylesheets, the libraries, releases |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the engine and the screens fit together |
 | [docs/REAL_LIGHT_CHECKLIST.md](docs/REAL_LIGHT_CHECKLIST.md) | checking the desk against real lights |
-| [docs/BACKLOG.md](docs/BACKLOG.md) | what's planned |
-| [AGENTS.md](AGENTS.md) | for an AI (or a person) about to change the code: start here |
+| [docs/STATUS.md](docs/STATUS.md) / [docs/BACKLOG.md](docs/BACKLOG.md) | where the work stands / what's planned |
+| [AGENTS.md](AGENTS.md) | for an AI (or a person) about to change the code: start here, with the map of the folders |
 
 ## Settings file (`.env`)
 
@@ -166,7 +166,7 @@ hold your AI key.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `APP_NAME` / `APP_SUBTITLE` | HAZE / Lighting Assistant | the name in the title and top bar |
+| `APP_NAME` | HAZE | the name in the title and top bar |
 | `HOST` / `PORT` | 127.0.0.1 / 8787 | where the engine listens |
 | `AUTO_UPDATE` | true | update on every start |
 | `CONSOLE_TOKEN` | *(empty)* | needed when `HOST` isn't this computer; sent as `X-Haze-Token` |

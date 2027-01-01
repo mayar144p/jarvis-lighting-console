@@ -7,8 +7,9 @@ description: Which of Haze's tests and checks to run for a change, and how to ru
 Always, for any change:
 
 ```
-python3 tests/run.py
-ruff check --select F app tools
+python3 tests/run.py                     # everything, about a minute
+python3 tests/run.py cues zones          # only the files or suites with these words
+ruff check --select F app tests tools
 python3 tests/checks/typecheck.py
 ```
 

@@ -5,25 +5,26 @@ Last changed 2027-01-01.
 
 ## Now
 
-The whole app is being redesigned on the branch `claude/serene-gates-72o24y`.
-The operator is testing it there. It is not to go to `main` until they say so.
+Haze is redesigned from the ground up on the branch
+`claude/serene-gates-72o24y`, and the project round it is tidied. The operator is
+testing it there. It is not to go to `main` until they say so.
 
-**Done on the branch**
+**Next:** nothing is left on the agreed list. What could come later is in
+[BACKLOG.md](BACKLOG.md).
 
-- Every page, window and menu redrawn; one way to each thing.
-- The 3D view: rooms, furniture, people, lights, matching the real room.
-- The Copilot, the phone remote and the full-screen show surface rebuilt.
-- Changes to a whole show at once, notes on cues, Fix later, a show from
-  nothing in a few clicks.
-- The live rig picture leaves a slow laptop time to answer, also with 200
-  lights.
-- The code in folders, and these notes for whoever works on it.
+## Kept on purpose
 
-**Next:** tidying the project itself, as the operator asks for it. Nothing else is
-left on the agreed list.
+These carry the desk's old name, Jarvis, or an old shape, because shows and desks out
+there still need them. Don't tidy them away:
 
-**Not part of this work:** the app in other languages. The plan is in
-`docs/BACKLOG.md` (A14); there is no code for it.
+- opening `.jarvis` show files, and lights in them stored as `jarvis:...`;
+- the desktop app moving the old app's folder, and the backup folder's old name;
+- a settings file (`.env`) that still says `APP_NAME=JARVIS`;
+- the repository's own name and the addresses on `main` that installed desks fetch
+  (`app/ai_models.json`, the releases).
+
+`tests/data/oldshows/` holds a show from October 2026: a test opens it and checks that it
+still plays the same.
 
 ## What can only be tried outside the cloud
 
