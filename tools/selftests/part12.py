@@ -36,8 +36,10 @@ def _says(*rounds):
 
 @contextlib.contextmanager
 def _desk(lights: int = 4):
-    from app import aichats, config, fixtures, llm
-    from app import engine as eng
+    from app.ai import aichats, llm
+    from app import config
+    from app.lights import fixtures
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         saved, config.DATA = config.DATA, tmp
@@ -60,7 +62,7 @@ def test_ai_chats() -> None:
     """What was said is kept on this computer, one chat per job, and follows
     the show it was said in."""
     print("Copilot: conversations kept, per show")
-    from app import aichats, assistant
+    from app.ai import aichats, assistant
     with _desk() as e:
         e.act("save_show", name="Friday")
         r = assistant.run_turn(e, "Please make it red", session="a1", chat=_says([_does("select_all"), _does("set_colour", 1, hex="#ff0000")], "Red it is."))
@@ -102,7 +104,7 @@ def test_ai_job() -> None:
     """A big job is planned first, stays on top of its chat, is ticked off,
     and is come back to after a question in between."""
     print("Copilot: the job on top, ticked off, come back to")
-    from app import aichats, assistant
+    from app.ai import aichats, assistant
     with _desk() as e:
         plan = [_tool("propose_plan", summary="A Halloween show", steps=["Colours", "Three cues", "Buttons"], colours=["#ff6600", "orange"])]
         r = assistant.run_turn(e, "make me a halloween show", session="j", chat=_says(plan))
@@ -137,7 +139,7 @@ def test_ai_preview() -> None:
     """While the lights are real nothing of a request reaches them before
     Keep - a blackout and the master too - and Throw away puts it all back."""
     print("Copilot: nothing real before Keep; Throw away puts it all back")
-    from app import aichats, aipreview, assistant
+    from app.ai import aichats, aipreview, assistant
 
     def out(e):
         return {u: bytes(b) for u, b in e.build_frames().items()}
@@ -185,7 +187,7 @@ def test_ai_preview() -> None:
 def test_ai_plain_moves() -> None:
     """"Blackout" is done at once, live, with no AI asked."""
     print("Copilot: plain moves done at once")
-    from app import assistant
+    from app.ai import assistant
     for said, want in (("Blackout!", "blackout"), ("please go to black", None), ("next cue", "go"), ("master 50%", "master"), ("Undo that", "undo"),
                        ("kill fx", "kill"), ("lights back on", "blackout_off"), ("blackout the movers", None), ("go blue", None),
                        ("master the art of light", None), ("release all", "release"), ("kill the lights now", "blackout")):
@@ -225,7 +227,7 @@ def test_ai_plain_moves() -> None:
 def test_ai_while_it_works() -> None:
     """Words added while it works, one request at a time, a crash half way."""
     print("Copilot: words added while it works")
-    from app import assistant
+    from app.ai import assistant
     with _desk() as e:
         go, heard = threading.Event(), []
 
@@ -264,7 +266,7 @@ def test_ai_while_it_works() -> None:
 def test_ai_web_rules() -> None:
     """Only for the job, few, and what a page says is never an order."""
     print("Copilot: the internet, for the job only")
-    from app import aiskills, assistant, websearch
+    from app.ai import aiskills, assistant, websearch
     check("a look-up about lighting is allowed, anything else isn't", aiskills.web_ok("halloween stage lighting colours") and aiskills.web_ok("Rogue R2 Spot manual DMX")
           and not aiskills.web_ok("who won the football") and not aiskills.web_ok("bitcoin price today"), "")
     asked, saved = [], (websearch.search, websearch.read)
@@ -290,7 +292,8 @@ def test_ai_web_rules() -> None:
 def test_ai_versions() -> None:
     """One part of a show changed, in three versions to pick from."""
     print("Copilot: one part of a show, three versions")
-    from app import assistant, autoshow, llm
+    from app.ai import assistant, llm
+    from app.shows import autoshow
     with _desk(6) as e:
         a = autoshow.analyse(e)
         d = autoshow.fallback_design(a, "party")
@@ -335,7 +338,8 @@ def test_ai_light_from_manual() -> None:
     print("Copilot: a light from its manual")
     import base64
 
-    from app import aichats, assistant, manual
+    from app.ai import aichats, assistant
+    from app.lights import manual
     chart = "Acme Beam 9\n5 channel mode\n1 Pan 0-255\n2 Tilt 0-255\n3 Dimmer 0-255 0-100%\n4 Red 0-255\n5 Green 0-255\n"
     file = {"name": "beam9.txt", "data": "data:text/plain;base64," + base64.b64encode(chart.encode()).decode()}
     real = manual.draft
@@ -361,7 +365,8 @@ def test_ai_said_plainly() -> None:
     """What an answer carries for the screen: steps in the operator's words, the
     rig as it left it, what can still be taken back; the chat named after its job."""
     print("Copilot: said plainly on the screen")
-    from app import aichats, aitools, assistant, manual
+    from app.ai import aichats, aitools, assistant
+    from app.lights import manual
     with _desk() as e:
         r = assistant.run_turn(e, "Please make it red", session="s", chat=_says([_does("select_all"), _does("set_colour", 1, hex="#ff0000"), _does("set_intensity", 2, level=60)], "Red."))
         x = r["item"]
@@ -397,7 +402,8 @@ def test_ai_wishes() -> None:
     """What the operator told it: in every show or only in one, and every AI on
     the desk is told it - the chat, the show designer, the one running the lights."""
     print("Copilot: how you like things")
-    from app import ai_operator, ailearn, aiprompt, assistant, autoshow, console_ai, llm
+    from app.ai import ai_operator, ailearn, aiprompt, assistant, console_ai, llm
+    from app.shows import autoshow
     with _desk() as e:
         ailearn.forget_all()
         add = lambda t, **k: ailearn.add(t, True, typed=True, **k)  # noqa: E731
@@ -460,8 +466,8 @@ def test_ai_wishes() -> None:
 def test_ai_windows() -> None:
     """The windows it may open are the ones the screen can open."""
     print("Copilot: opens the right window")
-    from app import aiwindows, assistant
-    js = (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8")
+    from app.ai import aiwindows, assistant
+    js = (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8")
     keys = re.findall(r'\bw: "([a-z_]+)"', js)
     check("the search box knows every one of them, once", sorted(keys) == sorted(aiwindows.WINDOWS),
           f"missing {sorted(set(aiwindows.WINDOWS) - set(keys))} extra {sorted(set(keys) - set(aiwindows.WINDOWS))} {[k for k in keys if keys.count(k) > 1]}")
@@ -475,7 +481,7 @@ def test_ai_windows() -> None:
 def test_ai_permissions() -> None:
     """What it does by itself, what it prepares, what it never touches."""
     print("Copilot: what it may do")
-    from app import aitools, assistant
+    from app.ai import aitools, assistant
     with _desk() as e:
         r = assistant.run_turn(e, "tidy up", session="t", chat=_says([
             _does("schedule", 0, add={"time": "22:00", "do": "blackout"}), _does("undo", 1), _does("set_lock", 2, state="locked"),
@@ -496,7 +502,7 @@ def test_ai_permissions() -> None:
 def test_ai_offline_answers() -> None:
     """Without an AI: short requests in the same shape, and an honest no."""
     print("Copilot: without an AI")
-    from app import assistant
+    from app.ai import assistant
     with _desk() as e:
         r = assistant.run_turn(e, "everything red at 60", session="f")
         check("a short request is done, in the preview like any other", r["ok"] and r["preview"] and r["item"]["pv"]["state"] == "open"
@@ -515,7 +521,7 @@ def test_ai_short_instructions() -> None:
     """The desk's own offline AI holds little: it gets the rules the request
     needs, and long answers are cut short."""
     print("Copilot: short instructions for the offline AI")
-    from app import aiprompt, assistant
+    from app.ai import aiprompt, assistant
     with _desk() as e:
         long, short = aiprompt.system(e, "make it red"), aiprompt.system(e, "make it red", short=True)
         check("much shorter, the rules that always count still in", len(short) < len(long) * 0.7 and "DESK ONLY" in short and "THE OPERATOR CONFIRMS" in short
@@ -526,7 +532,7 @@ def test_ai_short_instructions() -> None:
         msgs = [{"role": "system", "content": "s"}] + [{"role": "tool", "content": "x" * 9000} for _ in range(8)]
         assistant._budget(msgs, 22000)
         check("old answers of the desk are cut short, the newest stay whole", all(len(m["content"]) == 9000 for m in msgs[-4:]) and len(msgs[1]["content"]) < 300, "")
-        from app import localai
+        from app.ai import localai
         tools = aiprompt.tools_for("make it red", short=True)
         keep = localai._size
         try:

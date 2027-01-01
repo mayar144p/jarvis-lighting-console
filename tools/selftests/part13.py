@@ -1,4 +1,4 @@
-"""Self-test suites, part 13: changes that reach the whole show (engine_whole.py), notes on cues and Fix later."""
+"""Self-test suites, part 13: changes that reach the whole show (engine/whole.py), notes on cues and Fix later."""
 from __future__ import annotations
 
 import json
@@ -178,7 +178,7 @@ def test_button_names() -> None:
         n = len(e.fx)
         e.act("record_cue", playback=4, keep=True)
         check("a cue recorded with the lights kept: its effect runs on too", n == 1 and len(e.fx) == 1 and _stack(e, 4)[0].get("fx"), str(e.fx))
-        prog = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+        prog = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
         check("a button and the next cue: the cue keeps the lights for the button (it was made empty)", 'name: name.value.trim(), keep: true' in prog, "")
 
 
@@ -220,7 +220,7 @@ def test_cue_notes() -> None:
         check("recorded over: the note stays", _stack(e)[1].get("note") == "wait for the singer", "")
         e.act("cue_set", playback=1, cue=2, note="")
         check("emptied: gone", "note" not in _stack(e)[1], "")
-        pb, deck = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8"), (ROOT / "web" / "remote" / "cuedeck.js").read_text(encoding="utf-8")
+        pb, deck = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8"), (ROOT / "web" / "remote" / "cuedeck.js").read_text(encoding="utf-8")
         check("Play and the phone show it", "cue-note" in pb and "nxt.note" in deck, "")
 
 
@@ -253,3 +253,77 @@ def test_fix_later() -> None:
         check("another show has a list of its own", e.fix_later_public() == [], str(e.fix_later_public()))
         e.act("fix_later")
         check("with nothing on it is kept all the same", len(e.fix_later_public()) == 1 and e.fix_later_public()[0]["cue"] is None, "")
+
+
+def test_files_in_place() -> None:
+    """The code stands in folders.  A file moved or renamed must take every
+    mention along: an import inside a function, or a window opened only when
+    it is asked for, would otherwise fail first at the gig."""
+    print("Every file where the others look for it")
+    import ast
+    import importlib
+    import re
+    from collections import Counter
+
+    lost = []
+    for f in sorted((ROOT / "app").rglob("*.py")) + sorted((ROOT / "tools").rglob("*.py")):
+        if "__pycache__" in f.parts:
+            continue
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.ImportFrom) or node.level or not (node.module or "").startswith("app"):
+                continue
+            where = f"{f.relative_to(ROOT).as_posix()}:{node.lineno}"
+            try:
+                mod = importlib.import_module(node.module)
+            except ImportError:
+                lost.append(f"{where} {node.module}")
+                continue
+            for a in node.names:
+                if a.name == "*" or hasattr(mod, a.name):
+                    continue
+                try:
+                    importlib.import_module(f"{node.module}.{a.name}")
+                except ImportError:
+                    lost.append(f"{where} {node.module}.{a.name}")
+    check("every part of the engine is found, also the ones fetched only when needed", not lost, "; ".join(lost[:5]))
+
+    web, src, gone, unnamed = ROOT / "web", {}, [], []
+    pages = [p for p in web.rglob("*") if p.suffix in (".js", ".html") and "vendor" not in p.parts]
+    for p in pages:
+        src[p.resolve()] = p.read_text(encoding="utf-8")
+    path = r"((?:\.{1,2}/|/(?:app|js|plot|remote|vendor)/)[\w./-]+\.(?:js|mjs|css|json|webmanifest))"
+    def file_of(p, s):
+        return (web / s.lstrip("/") if s.startswith("/") else p.parent / s).resolve()
+
+    def has(p, n) -> bool:
+        there = src.get(p, "")
+        return bool(re.search(rf"export\s+(?:async\s+)?(?:function\*?|const|let|class|var)\s+{re.escape(n)}(?![\w$])"
+                              rf"|export\s*\{{[^}}]*(?<![\w$]){re.escape(n)}(?![\w$])|export\s+(?:const|let)\s[^;]*(?<![\w$]){re.escape(n)}(?![\w$])", there)
+                    or any(has(file_of(p, s), n) for s in re.findall(rf"(?m)^export \* from [\"']{path}[\"']", there)))
+    for p, text in src.items():
+        here = p.relative_to(web).as_posix()
+        gone += [f"{here}: {s}" for s in re.findall(rf"[\"'`]{path}[\"'`]", text) if not file_of(p, s).is_file()]
+        for names, s in re.findall(rf"(?m)^(?:import|export)\s*\{{([^}}]*)\}}\s*from\s*[\"']{path}[\"']", text):
+            for n in (x.split(" as ")[0].strip() for x in names.split(",")):
+                if n and file_of(p, s) in src and not has(file_of(p, s), n):
+                    unnamed.append(f"{here}: {n} from {s}")
+    check("every script and stylesheet a screen asks for is there", len(src) > 150 and not gone, "; ".join(gone[:5]))
+    check("...and has what is asked of it", not unnamed, "; ".join(unnamed[:5]))
+
+    twice = [n for n, k in Counter(p.name for p in (web / "app").rglob("*.js")).items() if k > 1]
+    twice += [n for n, k in Counter(p.name for p in (ROOT / "app").rglob("*.py")
+                                    if p.name != "__init__.py" and p.parent.name != "engine").items() if k > 1]
+    check("no two files share a name, so a file is found by it", not twice, str(twice))
+
+    notes = [ROOT / "AGENTS.md", *(ROOT / ".claude").rglob("*.md"), ROOT / "docs" / "ARCHITECTURE.md", ROOT / "docs" / "DEVELOPING.md", ROOT / "docs" / "STATUS.md"]
+    wrong = []
+    for n in notes:
+        for s in set(re.findall(r"(?<![\w/.-])((?:app|web|tools|docs|desktop|\.claude)/[\w./-]*\w\.(?:py|js|mjs|md|json|css|html))\b", n.read_text(encoding="utf-8"))):
+            if not (ROOT / s).is_file() and not (web / s).is_file():
+                wrong.append(f"{n.name}: {s}")
+    check("the notes for whoever works on the code name files that exist", not wrong, "; ".join(wrong[:5]))
+    check("...and the tools that read CLAUDE.md get the same notes", (ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip() == "@AGENTS.md", "")
+    installed = "https://raw.githubusercontent.com/mayar144p/jarvis-lighting-console/main/app/ai_models.json"
+    from app.ai import localai
+    check("the list of offline AIs stays at the address installed desks fetch it from",
+          localai.CATALOG_URL == installed and localai.CATALOG_FILE == ROOT / "app" / "ai_models.json" and localai.CATALOG_FILE.is_file(), "")

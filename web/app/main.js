@@ -1,36 +1,36 @@
 // Haze: boot the desk.
-import { get, openStream } from "./api.js";
-import { state, emit, setSnapshot, applySnapDiff, setLite, setLooks } from "./store.js";
-import { toast } from "./ui.js";
-import { initTopbar } from "./topbar.js";
-import { initFixtures } from "./fixtures.js";
-import { HAS_3D, showNo3d, stagePanel, wire3d } from "./view3d.js";
-import { initProgrammer } from "./programmer.js";
-import { initRigView } from "./rigview.js";
-import { initPeek } from "./peek.js";
-import { initPlaybacks } from "./playbacks.js";
-import { initOutMeter } from "./outmeter.js";
-import { initQuickButtons } from "./quickbuttons.js";
-import { initWebMidi } from "./webmidi.js";
-import { initControllers } from "./controllers.js";
-import { initTempo } from "./tempo.js";
-import { initRunsBy } from "./runsby.js";
-import { initStepFx } from "./stepfx.js";
-import { initFxPanel } from "./fxpanel.js";
-import { initMovePanel } from "./movepanel.js";
-import { initTimeline } from "./timeline.js";
-import { initCmdbar } from "./cmdbar.js";
-import { initCopilot } from "./copilot.js";
-import { initWorkspaces } from "./workspaces.js";
-import { initErrorBadge } from "./errorbadge.js";
-import { initKeys } from "./keys.js";
-import { initWelcome } from "./welcome.js";
-import { initConnections } from "./connections.js";
-import { initTheme, applyTheme } from "./theme.js";
-import { initHelp } from "./help.js";
-import { initDeskBridge } from "./deskbridge.js";
-import { initWinControls } from "./wincontrols.js";
-import { upgradeGlyphs } from "./icons.js";
+import { get, openStream } from "./core/api.js";
+import { state, emit, setSnapshot, applySnapDiff, setLite, setLooks } from "./core/store.js";
+import { toast } from "./core/ui.js";
+import { initTopbar } from "./shell/topbar.js";
+import { initFixtures } from "./lights/fixtures.js";
+import { HAS_3D, showNo3d, stagePanel, wire3d } from "./view3d/view3d.js";
+import { initProgrammer } from "./program/programmer.js";
+import { initRigView } from "./rig/rigview.js";
+import { initPeek } from "./rig/peek.js";
+import { initPlaybacks } from "./play/playbacks.js";
+import { initOutMeter } from "./shell/outmeter.js";
+import { initQuickButtons } from "./buttons/quickbuttons.js";
+import { initWebMidi } from "./connect/webmidi.js";
+import { initControllers } from "./connect/controllers.js";
+import { initTempo } from "./music/tempo.js";
+import { initRunsBy } from "./play/runsby.js";
+import { initStepFx } from "./program/stepfx.js";
+import { initFxPanel } from "./program/fxpanel.js";
+import { initMovePanel } from "./program/movepanel.js";
+import { initTimeline } from "./music/timeline.js";
+import { initCmdbar } from "./shell/cmdbar.js";
+import { initCopilot } from "./copilot/copilot.js";
+import { initWorkspaces } from "./shell/workspaces.js";
+import { initErrorBadge } from "./shell/errorbadge.js";
+import { initKeys } from "./core/keys.js";
+import { initWelcome } from "./shell/welcome.js";
+import { initConnections } from "./shell/connections.js";
+import { initTheme, applyTheme } from "./core/theme.js";
+import { initHelp } from "./shell/help.js";
+import { initDeskBridge } from "./core/deskbridge.js";
+import { initWinControls } from "./shell/wincontrols.js";
+import { upgradeGlyphs } from "./core/icons.js";
 
 function wireGig() {
   // gig mode (big buttons and text for a laptop at a gig): saved per computer
@@ -42,7 +42,7 @@ function wireGig() {
   else if (gig === null && matchMedia("(pointer: coarse) and (hover: none)").matches) {
     document.body.classList.add("gig");
     try { localStorage.setItem("haze.gig", "1"); } catch (e) { /* ignore */ }
-    setTimeout(() => toast("Big buttons are on for this touch screen", "", 6000, { label: "Change…", run: () => import("./settings.js").then((m) => m.openSettings("screen")) }), 2500);
+    setTimeout(() => toast("Big buttons are on for this touch screen", "", 6000, { label: "Change…", run: () => import("./shell/settings.js").then((m) => m.openSettings("screen")) }), 2500);
   }
 }
 
@@ -110,7 +110,7 @@ async function boot() {
   initCmdbar();
   initCopilot();
   // DJ / host requests show on the desk's own screen
-  if (!WINDOW || WINDOW === "desk") import("./djreq.js").then((m) => m.initDjRequests());
+  if (!WINDOW || WINDOW === "desk") import("./connect/djreq.js").then((m) => m.initDjRequests());
   initKeys();
   initWorkspaces();
   initConnections();
@@ -118,7 +118,7 @@ async function boot() {
   wireGig();
   initWelcome();
   initHelp();
-  if (!WINDOW || WINDOW === "desk") import("./helpmode.js").then((m) => m.initHints());
+  if (!WINDOW || WINDOW === "desk") import("./shell/helpmode.js").then((m) => m.initHints());
   openStream({
     snapshot: (snap) => { setSnapshot(snap); const o = document.getElementById("opening"); if (o) o.remove(); },
     snapdiff: applySnapDiff,

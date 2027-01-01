@@ -1,5 +1,5 @@
 // The room the rig lives in, built from the engine's venue document
-// (app/venue.py): floor, walls, ceiling, stage, rigging, objects, zones,
+// (app/room/venue.py): floor, walls, ceiling, stage, rigging, objects, zones,
 // the crowd and a traced floor plan.
 //
 // Everything a beam can land on uses the beam-lit surface material, so a
@@ -14,7 +14,7 @@ import { CASTER_LAYER } from "./shadows.js";
 import { furnish } from "./furniture.js";
 import { WALL_FINISH } from "./surfaces.js";
 import { personGeo, chairGeo, DANCING, STANDING, SEATED, AT_DECKS } from "./people.js";
-import { DUTY_HEX, zoneOf, zoneOutline } from "../../app/zoneshape.js";
+import { DUTY_HEX, zoneOf, zoneOutline } from "../../app/room/zoneshape.js";
 import { ndiFeed } from "../ndi.js";
 
 // things that stand in a beam's way cast a shadow (shadows.js)
@@ -98,7 +98,7 @@ export function outlineOf(v) {
 }
 
 /** The ceiling's height over (x, z): a ceiling area's own, else the room's
- *  (app/venue.py ceiling_at). */
+ *  (app/room/venue.py ceiling_at). */
 export function ceilingAt(v, x, z, roomH) {
   const areas = (v && v.room && v.room.areas) || [];
   for (let i = areas.length - 1; i >= 0; i--) if (inPolygon(x, z, areas[i].points)) return areas[i].height;
@@ -208,7 +208,7 @@ function trussGeo(a, b, size, triangle = false) {
 // ---------------------------------------------------------------------------
 /** The point `t` (0..1) along a rig piece.  A curved one (`bend` degrees)
  *  is an arc in plan through both ends, its height going evenly from end
- *  to end - the same sum as the desk's (app/venue.py curve_point), so a
+ *  to end - the same sum as the desk's (app/room/venue.py curve_point), so a
  *  light sits on the truss the 3D draws. */
 export function curvePoint(r, t, out = new THREE.Vector3()) {
   const [ax, ay, az] = r.a, [bx, by, bz] = r.b;
@@ -225,7 +225,7 @@ export function curvePoint(r, t, out = new THREE.Vector3()) {
 }
 
 /** The point of a piece nearest `p` (along its curve when it is curved):
- *  {t, point} - the same search as the desk's (app/venue.py curve_nearest). */
+ *  {t, point} - the same search as the desk's (app/room/venue.py curve_nearest). */
 export function curveNearest(r, p) {
   if (!r.bend) {
     const a = new THREE.Vector3(...r.a), ab = new THREE.Vector3(...r.b).sub(a);

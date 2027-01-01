@@ -4,7 +4,8 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
-from app import config, fixtures
+from app import config
+from app.lights import fixtures
 from tools.selftests.common import ROOT, check, engine_source
 
 
@@ -31,7 +32,7 @@ def test_physical_ranges(tmp: Path) -> None:
     0-255 in one slot, 0-65535 across a `role`/`role_fine` pair.
     """
     print("physical ranges (GDTF travel -> degrees, and the channel domain)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "ranges.db"
     fixtures.seed_generics(db)
@@ -295,7 +296,7 @@ def test_arrange(tmp: Path) -> None:
     a rig numbered by fixture type is where it shows.
     """
     print("arrange (align, distribute, mirror) and degree aim")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "arr.db"
     fixtures.seed_generics(db)
@@ -652,7 +653,7 @@ def test_network_address(tmp: Path) -> None:
           config.directed_broadcast("192.168.1.20") == "192.168.1.255"
           and config.directed_broadcast("2.0.0.9") == "2.255.255.255"
           and config.directed_broadcast("") == "255.255.255.255", "")
-    from app import sacn as _sacn
+    from app.connect import sacn as _sacn
     check("sACN multicast goes to each universe's own E1.31 group",
           _sacn.multicast_group(1) == "239.255.0.1"
           and _sacn.multicast_group(256) == "239.255.1.0"
@@ -734,7 +735,7 @@ def test_limits_and_lock(tmp: Path) -> None:
     a universe mid-set is not.
     """
     print("per-fixture limits, pan/tilt orientation, and the design lock")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "lim.db"
     fixtures.seed_generics(db)
@@ -955,7 +956,7 @@ def test_dry_run_button(tmp: Path) -> None:
     that was already open, and the key read as broken.
     """
     print("dry run as a button, and the help key from a text field")
-    from app import engine as eng
+    from app.engine import core as eng
 
     e = eng.Engine(db_path=tmp / "dry.db", dry_run=True,
                    show_dir=tmp / "dry")
@@ -1088,7 +1089,7 @@ def test_command_line(tmp: Path) -> None:
       from the button path.
     """
     print("command line (grammar, undo granularity, atomicity)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "cmd.db"
     fixtures.seed_generics(db)
@@ -1402,7 +1403,7 @@ def test_fixture_editor(tmp: Path) -> None:
     until a restart, which reads as the fix having done nothing.
     """
     print("fixture editor (channel roles, and profiles with no GDTF)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "fxedit.db"
     fixtures.seed_generics(db)

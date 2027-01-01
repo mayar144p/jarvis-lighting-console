@@ -1,4 +1,4 @@
-"""Rebuild the bundled fixture libraries in app/fixlib/.
+"""Rebuild the bundled fixture libraries in app/lights/fixlib/.
 
     python tools/build_fixture_libraries.py              # fetch both, rebuild
     python tools/build_fixture_libraries.py --ofl DIR --qlc DIR   # from clones
@@ -9,7 +9,7 @@ resources/gobos) go in gobos.zip - only the ones a bundled fixture uses.
 
 Fetches the Open Fixture Library and the QLC+ fixture definitions with a
 shallow, sparse git clone (only their fixture folders), checks that every
-fixture parses with app/fixlib.py, and writes one compressed zip per
+fixture parses with app/lights/fixlib.py, and writes one compressed zip per
 library holding the original files, a search index and where they came
 from.  Fixtures that do not parse are left out and listed.
 
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import fixlib  # noqa: E402
+from app.lights import fixlib  # noqa: E402
 
 REPOS = {
     "ofl": ("https://github.com/OpenLightingProject/open-fixture-library", "fixtures"),

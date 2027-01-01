@@ -14,8 +14,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from app import config, fixtures
-from tools.selftests.common import ROOT, check, desk_css, dialogs_js, stage_js
+from app import config
+from app.lights import fixtures
+from tools.selftests.common import ROOT, app_js, check, desk_css, dialogs_js, stage_js
 
 
 def _free_port() -> int:
@@ -29,8 +30,8 @@ def test_virtual_node() -> None:
     answers RDM like a real one (and can be readdressed without touching
     the patch), and turning it off puts the output back."""
     print("virtual node")
-    from app import engine as eng
-    from app import rdm
+    from app.engine import core as eng
+    from app.connect import rdm
 
     saved_port = config.DMX_PORT
     config.DMX_PORT = _free_port()
@@ -89,7 +90,7 @@ def test_virtual_node() -> None:
                 e.shutdown()
     finally:
         config.DMX_PORT = saved_port
-    mj = (ROOT / "web" / "app" / "monitors.js").read_text(encoding="utf-8")
+    mj = (ROOT / "web" / "app" / "connect" / "monitors.js").read_text(encoding="utf-8")
     dj = dialogs_js()
     check("Settings opens the node monitor, which draws the 512 channels",
           "openNodeMonitor" in dj and "/api/console/vnode" in mj and "512" in mj, "")
@@ -99,8 +100,8 @@ def test_midi_monitor() -> None:
     """Every MIDI message is remembered with what it did, for the monitor;
     the browser's MIDI shows every message too, not only notes."""
     print("MIDI monitor")
-    from app import engine as eng
-    from app import midi
+    from app.engine import core as eng
+    from app.connect import midi
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -122,7 +123,7 @@ def test_midi_monitor() -> None:
                 midi.MANAGER = None
         finally:
             e.shutdown()
-    wj = (ROOT / "web" / "app" / "webmidi.js").read_text(encoding="utf-8")
+    wj = (ROOT / "web" / "app" / "connect" / "webmidi.js").read_text(encoding="utf-8")
     check("browser MIDI hands every message to the monitor", "onAnyMidi" in wj, "")
 
 
@@ -131,7 +132,7 @@ def test_carry_on() -> None:
     plays on - the cue without its fade, the faders, the lock, the output -
     and nothing that fires.  Closed on purpose, there is nothing to carry on."""
     print("Haze starts again by itself and carries on where it was")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -208,7 +209,7 @@ def test_colours_fit_every_light() -> None:
     make colours with cyan / magenta / yellow or a wheel - by hand, in a
     look, and when a light becomes another type."""
     print("Saved colours on lights that mix another way")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -254,9 +255,9 @@ def test_room_making() -> None:
     starter layout that fits the shape; and drawing walls like a plan
     (right angles, typed lengths)."""
     print("making a room")
-    from app import engine as eng
-    from app import roomshape as rs
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.room import roomshape as rs
+    from app.room import venue as venue_mod
 
     def area(pts):
         return abs(sum(pts[i][0] * pts[i - 1][1] - pts[i - 1][0] * pts[i][1] for i in range(len(pts)))) / 2
@@ -353,10 +354,10 @@ def test_room_making() -> None:
             check("copies of a truss, numbered on", r.get("ok") and len(names) == rigs + 3 and len(set(names)) == len(names), str(names))
         finally:
             e.shutdown()
-    # the drawing board's sums (web/app/roomgeo.js), run by node
+    # the drawing board's sums (web/app/room/roomgeo.js), run by node
     node = shutil.which("node")
     if node:
-        js = (f"const G=await import('{(ROOT / 'web' / 'app' / 'roomgeo.js').as_uri()}');"
+        js = (f"const G=await import('{(ROOT / 'web' / 'app' / 'room' / 'roomgeo.js').as_uri()}');"
               "const r=[[0,0],[10,0],[10,6],[0,6]],near=(a,b)=>Math.abs(a-b)<0.01;"
               "const ring=Array.from({length:24},(_,i)=>[8*Math.cos(i*Math.PI/12),8*Math.sin(i*Math.PI/12)]);"
               "const L=G.setLength(r,0,8),P=G.pushWall(r,1,1),R=G.roundCorner(r,2,2);"
@@ -370,9 +371,9 @@ def test_room_making() -> None:
                           ("round", "a corner made round"), ("cross", "walls that cross are found"),
                           ("tidy", "a corner in the middle of a straight wall is dropped")):
             check(f"the drawing board: {what}", said.get(key) is True, got.stderr[:300] or str(said))
-    rd = (ROOT / "web" / "app" / "roomdialog.js").read_text(encoding="utf-8")
+    rd = (ROOT / "web" / "app" / "room" / "roomdialog.js").read_text(encoding="utf-8")
     ed = (ROOT / "web" / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("the room dialog: a ready-made one, a drawing board, words - what stands in it drawn from the engine's preview",
           all(k in rd for k in ('"venue_preview"', '"/api/console/room"', '"venue_room"', '"venue_build"', '"venue_template"', "roomBoard(", "fileToImage")), "")
     check("walls are drawn like a plan: right angles, typed lengths",
@@ -385,8 +386,8 @@ def test_beat_clock() -> None:
     and keep their place in the bar when the tempo changes."""
     print("beat clock")
     import time as _time
-    from app import engine as eng
-    from app import tempo
+    from app.engine import core as eng
+    from app.effects import tempo
 
     c = tempo.Clock(120, now=100.0)
     for t in (100.0, 100.5, 101.0, 101.5):
@@ -472,17 +473,17 @@ def test_beat_clock() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web"
-    tj = (web / "app" / "tempo.js").read_text(encoding="utf-8")
-    kj = (web / "app" / "keys.js").read_text(encoding="utf-8")
-    wm = (web / "app" / "webmidi.js").read_text(encoding="utf-8")
-    pj = (web / "app" / "programmer.js").read_text(encoding="utf-8")
+    tj = (web / "app" / "music" / "tempo.js").read_text(encoding="utf-8")
+    kj = (web / "app" / "core" / "keys.js").read_text(encoding="utf-8")
+    wm = (web / "app" / "connect" / "webmidi.js").read_text(encoding="utf-8")
+    (web / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     html = (web / "index.html").read_text(encoding="utf-8")
     check("the top bar has the tempo, a beat light, tap (T) and the 1 (Shift+T)",
           'id="tempo"' in html and 'id="tempo-dot"' in html and '"tempo_tap"' in tj and "downbeat" in kj, "")
     check("browser MIDI clock feeds the desk's tempo about once a second", '"tempo_set"' in wm and "0xf8" in wm, "")
-    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("running effects can be locked to the beat", '"fx_beats"' in ej and "speedRow(" in ej, "")
-    mj = (ROOT / "app" / "midi.py").read_text(encoding="utf-8")
+    mj = (ROOT / "app" / "connect" / "midi.py").read_text(encoding="utf-8")
     check("the desk's MIDI input hands clock bytes to the beat clock", "tempo_midi" in mj and "0xF8" in mj, "")
 
 
@@ -492,8 +493,8 @@ def test_sound_reactive() -> None:
     set the tempo - and with nothing listening nothing is dimmed."""
     print("sound-reactive")
     import time as _time
-    from app import engine as eng
-    from app import sound
+    from app.engine import core as eng
+    from app.effects import sound
 
     link = sound.clean_link({"source": "bass", "target": {"type": "master"}, "depth": 60}, "s1")
     check("a link at 60% depth: full bass keeps it all, silence keeps 40%",
@@ -572,13 +573,13 @@ def test_sound_reactive() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web" / "app"
-    si = (web / "soundin.js").read_text(encoding="utf-8") + (web / "soundanalysis.js").read_text(encoding="utf-8")
-    sd = (web / "sounddialog.js").read_text(encoding="utf-8")
-    tj = (web / "tempo.js").read_text(encoding="utf-8")
+    si = (web / "music" / "soundin.js").read_text(encoding="utf-8") + (web / "music" / "soundanalysis.js").read_text(encoding="utf-8")
+    sd = (web / "music" / "sounddialog.js").read_text(encoding="utf-8")
+    tj = (web / "music" / "tempo.js").read_text(encoding="utf-8")
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the browser listens: bands with their own gain, beats, the tempo, drops",
           "getUserMedia" in si and "estimateBpm" in si and "breakdown" in si and '"/api/console/sound"' in si, "")
-    cp = (web / "connectpanes.js").read_text(encoding="utf-8")
+    cp = (web / "connect" / "connectpanes.js").read_text(encoding="utf-8")
     check("the Sound window: the music drawn, links, triggers; from Connect, Tempo and DJ decks, where the tempo's panel leads",
           '"sound_link"' in sd and '"sound_trigger"' in sd and "openSoundDialog" in cp and 'openSettingsAt("decks")' in tj, "")
     check("the feed is a route of its own, not an action", 'route == "/api/console/sound"' in mj, "")
@@ -620,7 +621,7 @@ def test_sound_analysis() -> None:
         print("  skip  node not found")
         check("node is needed for the sound analysis check", True, "")
         return
-    mod = (ROOT / "web" / "app" / "soundanalysis.js").as_uri()
+    mod = (ROOT / "web" / "app" / "music" / "soundanalysis.js").as_uri()
     proc = _sp.run([node, "--input-type=module", "-e", _SOUND_SIM.replace("MODULE", mod)], capture_output=True, text=True, timeout=60)
     try:
         got = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -642,8 +643,8 @@ def test_autopilot() -> None:
     calmer or bigger with the room, the biggest on a drop."""
     print("autopilot")
     import random as _random
-    from app import autopilot as ap
-    from app import engine as eng
+    from app.effects import autopilot as ap
+    from app.engine import core as eng
 
     calm = {"name": "calm", "values": {"1": {"dimmer": 30}}}
     mid = {"name": "mid", "values": {"1": {"dimmer": 70}}}
@@ -700,10 +701,10 @@ def test_autopilot() -> None:
             e.act("autopilot", state=False)
         finally:
             e.shutdown()
-    tj = (ROOT / "web" / "app" / "tempo.js").read_text(encoding="utf-8")
-    aj = (ROOT / "web" / "app" / "autopilot.js").read_text(encoding="utf-8")
+    tj = (ROOT / "web" / "app" / "music" / "tempo.js").read_text(encoding="utf-8")
+    aj = (ROOT / "web" / "app" / "play" / "autopilot.js").read_text(encoding="utf-8")
     check("the autopilot is under By itself, not in the tempo's panel too; the pill shows when it's flying",
-          "openAuto" not in tj and '"autopilot"' in aj and '"autopilot_next"' in (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8") and "auto" in tj, "")
+          "openAuto" not in tj and '"autopilot"' in aj and '"autopilot_next"' in (ROOT / "web" / "app" / "play" / "runsby.js").read_text(encoding="utf-8") and "auto" in tj, "")
 
 
 def test_spatial_fx() -> None:
@@ -711,7 +712,7 @@ def test_spatial_fx() -> None:
     right follows the lights' x, not their numbers; centre-out gives two
     lights the same distance the same phase."""
     print("spatial effects")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -743,10 +744,10 @@ def test_spatial_fx() -> None:
             check("it still runs", len(vals) == 4, str(vals))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("running effects and movements can pick which way they run through the room",
-          '"fx_space"' in pj and '"fx_space"' in (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-          and "export function spreadRow(" in (ROOT / "web" / "app" / "fxrows.js").read_text(encoding="utf-8"), "")
+          '"fx_space"' in pj and '"fx_space"' in (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
+          and "export function spreadRow(" in (ROOT / "web" / "app" / "program" / "fxrows.js").read_text(encoding="utf-8"), "")
 
 
 def test_spread() -> None:
@@ -755,7 +756,9 @@ def test_spread() -> None:
     effects' pictures; a dimmer chase that runs from light to light."""
     print("Spread, saved effects, where is this used?")
     import tempfile
-    from app import engine as eng, engine_spread as sp, fixtures, fxlib
+    from app.engine import core as eng, spread as sp
+    from app.lights import fixtures
+    from app.effects import fxlib
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         db = Path(td) / "f.db"
         fixtures.seed_generics(db)
@@ -807,8 +810,8 @@ def test_step_fx() -> None:
     palettes, a time and a crossfade each, a curve, a spread; saved with
     the show; a palette step follows the palette."""
     print("step effects")
-    from app import engine as eng
-    from app import stepfx
+    from app.engine import core as eng
+    from app.effects import stepfx
 
     fx = stepfx.clean({"name": "Warm cold", "curve": "linear", "steps": [
         {"values": {"1": {"dimmer": 100, "red": 255, "blue": 0}}, "time": 2, "fade": 0.5},
@@ -870,17 +873,17 @@ def test_step_fx() -> None:
             e.act("undo")
         finally:
             e.shutdown()
-    sj = (ROOT / "web" / "app" / "stepfx.js").read_text(encoding="utf-8")
+    sj = (ROOT / "web" / "app" / "program" / "stepfx.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("Saved lists step effects; the editor takes looks and palettes as steps",
-          'id="stepfx-new"' in html and '"step_fx_run"' in (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8") and '"step_capture"' in sj and '"step_fx_save"' in sj and "palette" in sj, "")
+          'id="stepfx-new"' in html and '"step_fx_run"' in (ROOT / "web" / "app" / "program" / "savedfx.js").read_text(encoding="utf-8") and '"step_capture"' in sj and '"step_fx_save"' in sj and "palette" in sj, "")
 
 
 def test_desk_tools() -> None:
     """Highlight / solo find the lights you work on; park holds a light
     dark or as it is whatever runs; a group master scales its group."""
     print("desk tools")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -939,8 +942,8 @@ def test_desk_tools() -> None:
         finally:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    fj = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    fj = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("Highlight button (H), park in the fixtures menu, group master faders",
           'id="hl-btn"' in html and '"park"' in fj and '"unpark"' in fj and '"group_master"' in pj
           and 'id="grp-masters"' in html, "")
@@ -952,7 +955,7 @@ def test_several() -> None:
     step, a second press stops it; a cue does the same steps; the macros of
     older shows come in as such buttons."""
     print("several things in a row")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1051,13 +1054,13 @@ def test_several() -> None:
             check("a picture of how it ends up, the lights themselves untouched", len(lit) == 4 and json.dumps(e.programmer, default=str) == was, str(pk)[:300])
         finally:
             e.shutdown()
-    cj = (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8")
-    sl = (ROOT / "web" / "app" / "steplist.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8")
+    sl = (ROOT / "web" / "app" / "play" / "steplist.js").read_text(encoding="utf-8")
     offered = set(re.findall(r'^  \["(\w+)", "', sl, re.M))
-    from app.engine_several import STEPS
+    from app.engine.several import STEPS
     check("the editor offers every step the desk can do, for a button and for a cue", offered == set(STEPS)
-          and "stepEditor" in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
-          and "stepEditor" in (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8"), str(offered ^ set(STEPS)))
+          and "stepEditor" in (ROOT / "web" / "app" / "play" / "cuedialogs.js").read_text(encoding="utf-8")
+          and "stepEditor" in (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8"), str(offered ^ set(STEPS)))
     check("the command box makes one", '"newButton", "several"' in cj and "openMacros" not in cj, "")
 
 
@@ -1065,8 +1068,8 @@ def test_osc() -> None:
     """OSC in: TouchOSC / Companion play the show - GO, masters, buttons,
     macros, command lines, tempo - and every message is answered."""
     print("OSC")
-    from app import engine as eng
-    from app import osc
+    from app.engine import core as eng
+    from app.connect import osc
 
     m = osc.build("/haze/cue", 1, 3)
     check("a message round-trips", osc.parse(m) == [("/haze/cue", [1, 3])], str(osc.parse(m)))
@@ -1113,8 +1116,8 @@ def test_timecode() -> None:
     """MIDI timecode: the timeline jumps to it, plays along, re-seeks when
     it drifts and pauses when the timecode stops."""
     print("MIDI timecode")
-    from app import engine as eng
-    from app import tempo
+    from app.engine import core as eng
+    from app.effects import tempo
 
     tc = tempo.Timecode()
     got = [tc.quarter_frame(b, 0.0) for b in fakes.build_mtc(3723.4)]
@@ -1155,7 +1158,7 @@ def test_timecode() -> None:
 def test_cue_modes() -> None:
     """Tracking / cue only / block, move in black, cue actions, blind."""
     print("Cue modes")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1249,8 +1252,9 @@ def test_rigging_library() -> None:
     """Rigging library: shapes from real pieces, lights round a shape, a
     shape moves and trims as one, the report's loads and parts."""
     print("Rigging library")
-    from app import engine as eng
-    from app import fixlib, riglib
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.room import riglib
 
     check("a straight 7 m run is 4 + 3", riglib.sections(7) == [4.0, 3.0], str(riglib.sections(7)))
     check("6.2 m rounds up to 6.5 (4 + 2.5)", riglib.sections(6.2) == [4.0, 2.5], str(riglib.sections(6.2)))
@@ -1324,7 +1328,7 @@ def test_mixed_selection_targets() -> None:
     """One kind of light in a mixed selection: set_attribute and
     set_attr_range take `heads` and touch only those."""
     print("Mixed selection: per-kind controls")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1342,7 +1346,7 @@ def test_mixed_selection_targets() -> None:
             check("the selection is left as it was", sorted(e.selected) == sorted(mv + par), str(e.selected))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the Beam tab: a section per kind of light; plain words",
           "attr-kind" in js and "reaches all" not in js and "Own channels" in js, "")
 
@@ -1351,7 +1355,7 @@ def test_colour_match() -> None:
     """Colour matching: a model's gain per emitter scales what goes out on
     the wire (not the 3D look), for every light of the model; reset."""
     print("Colour matching across brands")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1387,7 +1391,7 @@ def test_teach_wheel() -> None:
     slots with ranges for every light of the model; forget; a spin
     channel's named ranges become slots for ↺ ■ ↻."""
     print("Teach the wheel; spin channels")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1410,7 +1414,7 @@ def test_teach_wheel() -> None:
             check("forget: back to the file", not gobo(1).get("slots"), "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the programmer: teach links, white presets, spin rows, an Advanced fold",
           "openTeachWheel" in js and "White presets" in js and "rotateRow" in js and "attr-adv" in js, "")
 
@@ -1420,7 +1424,7 @@ def test_control_tiles() -> None:
     group), an XY pad on the tile's lights, tempo taps, a cue list's GO,
     the E-stop - and a fader is moved, not pressed."""
     print("Buttons page: control tiles")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1471,8 +1475,8 @@ def test_roam() -> None:
     print("Roam inside zones; AI that programs")
     import math
 
-    from app import console_ai
-    from app import engine as eng
+    from app.ai import console_ai
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1551,8 +1555,8 @@ def test_multihead_aim() -> None:
     print("Multi-head lights follow per head")
     import time as _time
 
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1596,9 +1600,10 @@ def test_review_fixes_oct() -> None:
     OSC never stops the listener; trim is the underside everywhere; a held
     raw channel is not colour-matched."""
     print("Review fixes (Oct)")
-    from app import engine as eng
-    from app import fixlib, osc
-    from app.engine_base import UNDO_LIMIT
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.connect import osc
+    from app.engine.base import UNDO_LIMIT
 
     for junk in (b"/haze/go", b"/haze/go\x00\x00\x00\x00,i\x00\x00", b"/a\x00\x00,s\x00\x00abc"):
         check(f"a malformed OSC packet is nothing ({junk[:12]!r})", osc.parse(junk) == [], "")
@@ -1645,8 +1650,8 @@ def test_plan_preview() -> None:
     effect started in it back from the rig, the 3D look shows them; Keep
     hands all of it to the rig, Throw away (undo + blind off) drops it."""
     print("Copilot plan preview in 3D")
-    from app import console_ai
-    from app import engine as eng
+    from app.ai import console_ai
+    from app.engine import core as eng
 
     saved_key = config.LLM_API_KEY
     config.LLM_API_KEY = ""
@@ -1669,7 +1674,7 @@ def test_plan_preview() -> None:
                 e.act("blind", state=True)
                 return console_ai.run(console_ai.resolve(p["steps"], e), e)
 
-            from app import fxlib
+            from app.effects import fxlib
             hues = {tuple(sorted(fxlib.apply("rainbow", {}, ["red", "green", "blue"], {"spread": 180},
                                              elapsed=0.3, index=i, count=6).items())) for i in range(6)}
             check("a rainbow ACROSS the rig: the heads get different colours", len(hues) >= 4, str(hues))
@@ -1726,9 +1731,9 @@ def test_ai_programs() -> None:
     beat during the drop" (a rig by what people call it, a two-colour step
     chase, a clip over the drop), "build me 8 buttons", "a 32-bar build-up"."""
     print("AI that programs: chases, buttons, build-ups")
-    from app import console_ai
-    from app import engine as eng
-    from app import timeline as tl_mod
+    from app.ai import console_ai
+    from app.engine import core as eng
+    from app.shows import timeline as tl_mod
 
     saved_key = config.LLM_API_KEY
     config.LLM_API_KEY = ""
@@ -1831,9 +1836,9 @@ def test_on_the_beat() -> None:
     effects' size from the sound, and Ableton Link (a fake peer on
     localhost: the tempo and the place in the bar come across)."""
     print("On the beat: quantised buttons, size from the sound, Ableton Link")
-    from app import engine as eng
-    from app import link as link_mod
-    from app import sound as sound_mod
+    from app.engine import core as eng
+    from app.connect import link as link_mod
+    from app.effects import sound as sound_mod
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1920,7 +1925,7 @@ def test_on_the_beat() -> None:
             e._sound_size = 1.0
         finally:
             e.shutdown()
-        aj = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
+        aj = (ROOT / "web" / "app" / "program" / "aimfollow.js").read_text(encoding="utf-8")
         check("follow-me sends its glide to the desk (straight there: no speed row on screen)", "pending.glide = 0;" in aj)
 
         # Ableton Link: the pure part
@@ -1991,9 +1996,9 @@ def test_paint_and_shapes() -> None:
     print("Effects: gradients, pixels, pictures / video, step effects in cues + buttons, shapes")
     import base64 as _b64
 
-    from app import engine as eng
-    from app import motion
-    from app import pixels
+    from app.engine import core as eng
+    from app.effects import motion
+    from app.effects import pixels
 
     bar = {"head_no": 1, "map": ["zone_dimmer", "red", "green", "blue"] * 3, "x": 0, "y": 3, "z": 2}
     us = pixels.units([bar, {"head_no": 2, "map": ["dimmer", "pan"], "x": 1, "y": 3, "z": 2}])
@@ -2143,7 +2148,7 @@ def test_move_buttons_and_glide() -> None:
     shape, a movement) for the selected lights or their group; the follow
     speed glided by the engine at the DMX rate."""
     print("Position tab: instant buttons; follow speed in the engine")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -2263,8 +2268,8 @@ def test_only_what_it_can() -> None:
     can reach, one axis for a light that only tilts); lasers and effect
     machines are not counted as lights by the Colour / Level / Beam tabs."""
     print("Show only what a light can do")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -2306,9 +2311,9 @@ def test_only_what_it_can() -> None:
                   not e.act("set_colour", hex="#ff0000").get("ok"))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    mj = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    bh = (ROOT / "web" / "app" / "byhand.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    mj = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
+    bh = (ROOT / "web" / "app" / "program" / "byhand.js").read_text(encoding="utf-8")
     check("tabs count real lights; the pad stripes what they can't reach; movements need their axes",
           "lightRoles" in pj and 'reach("pan"), [t0, t1] = reach("tilt")' in bh and '"pad_info"' in bh and "canRun(name, ax)" in mj)
 
@@ -2318,8 +2323,9 @@ def test_ai_assistant() -> None:
     act, check the real lights, fix, ask, remember - in blind until kept,
     all of it one undo step.  A scripted model stands in for the AI."""
     print("AI assistant: tool loop, check, ask, remember, preview, one undo")
-    from app import assistant, config as cfg
-    from app import engine as eng
+    from app.ai import assistant
+    from app import config as cfg
+    from app.engine import core as eng
 
     def tool(name, **args):
         return {"id": f"c{name}{len(args)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
@@ -2378,7 +2384,7 @@ def test_ai_assistant() -> None:
             sug = [n for n in r.get("learned") or [] if n["note"] == "likes warm sunsets"]
             check("a preference it only noticed is suggested, not kept yet", sug and sug[0]["status"] == "pending"
                   and assistant.notes() == [], str(r.get("learned")))
-            from app import ailearn
+            from app.ai import ailearn
             ailearn.decide(sug[0]["id"], True)
             check("...and once OK'd, it remembers it", assistant.notes() == ["likes warm sunsets"])
             e.act("blind", state=False, keep=True)
@@ -2420,7 +2426,7 @@ def test_ai_assistant() -> None:
             check("...thrown away, nothing is left behind", t["ok"] and not e.blind_public()["on"] and len(e._undo) == depth
                   and not any((e.programmer.get(n) or {}).get("dimmer") for n in (3, 4)), str(t)[:200])
             check("the extra actions are all real", not [a for a in assistant.EXTRA if a not in eng.ACTIONS])
-            from app import llm as _llm
+            from app.ai import llm as _llm
             body = ('{"error": {"code": 429, "message": "Quota exceeded ... limit: 15 ... Please retry in 46.8s.", '
                     '"details": [{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "quotaValue": "15"}, '
                     '{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "46s"}]}}')
@@ -2434,7 +2440,7 @@ def test_ai_assistant() -> None:
             check("aim at a zone by its name (the AI tried a mark of that name first)",
                   r.get("ok") and "Dance floor" in assistant.check_lights(e, [1])["lights"][0].get("beam", ""), str(r.get("error")))
             check("and 'mark' falls back to a zone", e.act("aim_at", mark="dance floor").get("ok"))
-            from app import engine_base
+            from app.engine import base as engine_base
             check("a read-only query never becomes an undo step (\"Undo pad info\")",
                   not [a for a in engine_base._READ_ONLY if a not in engine_base.UNDO_EXCLUDED])
             depth = len(e._undo)
@@ -2460,14 +2466,14 @@ console.log(JSON.stringify({
 
 
 def test_drafting() -> None:
-    """Drawing doors, pillars and balconies on the plan (web/app/drafting.js,
+    """Drawing doors, pillars and balconies on the plan (web/app/room/drafting.js,
     run under node), and the editor / Add menu that use it."""
     print("drafting: doors, pillars, balconies")
     import subprocess as _sp
     from tools.selftests.common import _which
     web = ROOT / "web"
     ed = (web / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (web / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (web / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("the editor draws doors and balconies with two clicks, pillars one by one",
           "TWO_CLICK = { door: 1, balcony: 1," in ed and 'onDrawn("pillar"' in ed, "")
     check("Arrange -> Add has Draw a door / pillars / a balcony",
@@ -2476,7 +2482,7 @@ def test_drafting() -> None:
     if node is None:
         print("  skip  node not found")
         return
-    mod = (web / "app" / "drafting.js").as_uri()
+    mod = (web / "app" / "room" / "drafting.js").as_uri()
     proc = _sp.run([node, "--input-type=module", "-e", _DRAFT_SIM.replace("MODULE", mod)], capture_output=True, text=True, timeout=30)
     try:
         g = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -2508,7 +2514,7 @@ def test_align_rigging() -> None:
     """Arrange: line up and spread rigging and objects; a shape moves as
     one, lights on a rig go with it, one undo step."""
     print("align / distribute rigging")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -2559,8 +2565,8 @@ def test_ceiling_areas() -> None:
     floor; rigging under it comes down, snaps and trims to it, the report
     warns against it."""
     print("ceiling areas")
-    from app import engine as eng
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.room import venue as venue_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -2589,7 +2595,7 @@ def test_ceiling_areas() -> None:
             fr = venue_mod.rig(e.venue, far["id"])
             check("a truss on the edge of the area: the lowest ceiling over it counts",
                   fr["a"][1] <= 6 and venue_mod.ceiling_over(e.venue, [[-3, 0, 9.8], [3, 0, 10.2]]) == 3.5, str(fr["a"]))
-            from app import riglib
+            from app.room import riglib
             vv = venue_mod.normalise(e.venue)
             for x in vv["rigging"]:
                 if x["id"] == t:
@@ -2695,7 +2701,7 @@ def test_screen_media() -> None:
             srv.shutdown()
             srv.server_close()
             main_mod.config.DATA = old
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     check("the screen inspector offers a file from this computer",
           "A clip or picture from this computer" in vp and "/api/console/screen_media" in vp, "")
@@ -2711,7 +2717,8 @@ def test_gobo_pictures() -> None:
     import threading
     import urllib.error
     import urllib.request
-    from app import engine as eng, fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     from app import main as main_mod
     q = fixlib.gobo_slots("qlc:Chauvet/Chauvet-Intimidator-Spot-100-IRC.qxf", "6 Channel")
     check("a QLC+ file's gobo wheel names its pictures", len(q) == 7 and q[0] == [8, 15, "qlc:Chauvet/gobo00045.svg"], str(q[:2]))
@@ -2771,7 +2778,7 @@ def test_shadows() -> None:
     mj = (st / "materials.js").read_text(encoding="utf-8")
     vj = (st / "venue.js").read_text(encoding="utf-8")
     sj = stage_js()
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     # (what the shadows DO - 16 of them, not drawn again while nothing
     # moves, half a beam stopped by a balcony - is drawn and read
     # back by tools/stagecheck.mjs; these only check the pieces are there)
@@ -2797,8 +2804,9 @@ def test_ai_sees_3d() -> None:
     (see_3d), the turn pauses, the screen draws the preview and sends a
     picture, the turn carries on with it - still one undo step."""
     print("AI assistant: sees the 3D after its changes")
-    from app import assistant, config as cfg
-    from app import engine as eng
+    from app.ai import assistant
+    from app import config as cfg
+    from app.engine import core as eng
 
     def tool(name, i=0, **args):
         return {"id": f"c{name}{i}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
@@ -2865,7 +2873,7 @@ def test_ai_sees_3d() -> None:
         finally:
             e.shutdown()
             cfg.DATA = saved
-    cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
     check("the copilot sends a picture when the AI asks to see", "r.need_view" in cj and "resume: r.turn" in cj and "can_see:" in cj and "view: " in cj, "")
 
 
@@ -2874,8 +2882,9 @@ def test_venue_sky() -> None:
     sunset, overcast or daylight, or the operator's own 360-degree picture
     (kept on the desk, or a plain web link - nothing else), turned; the AI
     can set it; kept with the venue."""
-    from app import aitools, venue
-    from app import engine as eng_mod
+    from app.ai import aitools
+    from app.room import venue
+    from app.engine import core as eng_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -2909,7 +2918,7 @@ def test_venue_sky() -> None:
             e.shutdown()
     check("the AI can set the sky (venue_room takes it)", "sky" in aitools.params_of(eng_mod.Engine, "venue_room")
           and "sky_turn" in aitools.params_of(eng_mod.Engine, "venue_room"), "")
-    sj = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
+    sj = (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8")
     check("the Room page has the sky, a turn and your own picture",
           "skyRow(v)" in sj and "Your own 360° picture…" in sj and "sky_turn" in sj, "")
 
@@ -2920,8 +2929,8 @@ def test_projector_object() -> None:
     what real ones do; a device in the MVR like any other."""
     import io
     import zipfile
-    from app import mvr
-    from app import engine as eng_mod
+    from app.lights import mvr
+    from app.engine import core as eng_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -2947,7 +2956,7 @@ def test_projector_object() -> None:
             check("...and it goes into an MVR (a real device in the room)", "FOH projector" in xml, "")
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Arrange -> Add has it, with its lumens, throw, tilt, picture shape and what it shows",
           '["projector", "Projector (throws a video or picture)"]' in vp and "projectorFields(o, upd)" in vp
           and 'o.kind === "projector" ? screenContent(o, upd)' in vp, "")
@@ -2957,8 +2966,9 @@ def test_ai_measures_light() -> None:
     """The assistant can measure the light (measure_light): the turn pauses,
     the screen's 3D takes the readings (lux, the lights giving most of it),
     the turn carries on with them; a screen without a 3D isn't asked."""
-    from app import assistant, config as cfg
-    from app import engine as eng
+    from app.ai import assistant
+    from app import config as cfg
+    from app.engine import core as eng
 
     def tool(name, i=0, **args):
         return {"id": f"c{name}{i}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
@@ -3020,9 +3030,9 @@ def test_ai_measures_light() -> None:
         finally:
             e.shutdown()
             cfg.DATA = saved
-    cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
     check("the copilot measures in the 3D when the AI asks", "r.need_light" in cj and 'ask3d("lux", spots' in cj and "light }" in cj
-          and "st.luxReport(" in (ROOT / "web" / "app" / "view3d.js").read_text(encoding="utf-8"), "")
+          and "st.luxReport(" in (ROOT / "web" / "app" / "view3d" / "view3d.js").read_text(encoding="utf-8"), "")
 
 
 def test_ai_operator() -> None:
@@ -3030,8 +3040,9 @@ def test_ai_operator() -> None:
     phrase and on a drop (one undo step each); touching the desk stops it
     and drops a change it was still thinking about."""
     print("AI operator")
-    from app import ai_operator, config as cfg
-    from app import engine as eng
+    from app.ai import ai_operator
+    from app import config as cfg
+    from app.engine import core as eng
 
     def tool(name, i=0, **args):
         return {"id": f"c{name}{i}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
@@ -3092,7 +3103,7 @@ def test_ai_operator() -> None:
         finally:
             e.shutdown()
             cfg.DATA = saved
-    tb = (ROOT / "web" / "app" / "runsby.js").read_text(encoding="utf-8")
+    tb = (ROOT / "web" / "app" / "play" / "runsby.js").read_text(encoding="utf-8")
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the pill says the AI has the lights, with I've got the lights", "op-pill" in tb and "The AI has the lights" in tb and "I've got the lights" in tb, "")
     check("any action from a screen goes past take_over first", "ai_operator.take_over(eng, action)" in mj, "")
@@ -3112,7 +3123,7 @@ def test_hold_button() -> None:
     goes round its own captured aim (never frozen), the programmer can't
     change what it holds until it is off, then can again."""
     print("hold button: make a button from the programmer")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3162,7 +3173,7 @@ def test_hold_button() -> None:
             check("on again: the same movement round the same aim", len(set(p)) > 1 and all(abs(x - 128) < 30 for x in p), str(p))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("one Save… on every tab (a button, the next cue, both), with the held strip",
           ">Save…</button>" in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and "prog-record" in pj
           and "function saveMenu(" in pj and "makeHoldButton" in pj
@@ -3174,7 +3185,7 @@ def test_aim_speed_everywhere() -> None:
     start from - it starts where the light really points), the spot
     buttons and the formations, light by light."""
     print("aim speed: spots, formations, first aim")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3220,8 +3231,8 @@ def test_aim_speed_everywhere() -> None:
             check("moved by hand: the glide lets go", not e._pt_glides and e.programmer[1]["pan"] == 10, str(e._pt_glides))
         finally:
             e.shutdown()
-    mj = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    aj = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
+    mj = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
+    aj = (ROOT / "web" / "app" / "program" / "aimfollow.js").read_text(encoding="utf-8")
     check("no Aim speed row: aims go straight there (the engine still glides when asked)",
           '"Aim speed"' not in aj and "pending.glide = 0;" in aj and "glide" not in mj, "")
 
@@ -3232,9 +3243,10 @@ def test_colour_fixes() -> None:
     no colour in the file land on red, the 3D shows the wheel's colour, a
     lone "fine" channel is the channel."""
     print("colour: modes, names, wheels, 3D")
-    from app import engine as eng, fixlib
-    from app.engine_base import default_mode
-    from app.colournames import colour_name, hex_from_name
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.engine.base import default_mode
+    from app.effects.colournames import colour_name, hex_from_name
 
     def modes(src, key):
         it = fixlib.load(src, key)[0]
@@ -3291,7 +3303,8 @@ def test_own_programs() -> None:
     the wire and the 3D knows: the look carries "prog" and "spin", and a
     dark light running a program is still in the look feed."""
     print("built-in programs in the 3D")
-    from app import engine as eng, fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3327,8 +3340,9 @@ def test_laser_fixes() -> None:
     (Blackout ... DMX mode) - armed only - and a standing laser shoots over
     the crowd in the 3D, a hung one down onto the floor."""
     print("lasers: modes, mode-switch output, 3D aim")
-    from app import engine as eng, fixlib
-    from app.engine_base import default_mode
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.engine.base import default_mode
 
     def pick(src, key):
         it = fixlib.apply_fx(fixlib.load(src, key)[0])
@@ -3372,7 +3386,8 @@ def test_beam_switch_lasers() -> None:
     programmer says, fires armed, and the 3D agrees; an Antari Fazer's
     "Volume control" is its fog output (it was filed as a mode)."""
     print("lasers switched by a colour / mode channel; fog 'volume control'")
-    from app import engine as eng, fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3467,7 +3482,8 @@ def test_product_fit() -> None:
     always-lit lamp; MagicFX Stadium blasters are confetti and a hazer
     called "Dragon" is not a flame machine."""
     print("product fit: 3D body from the library type, effects machines")
-    from app import engine as eng, fixlib, fixture_kind
+    from app.engine import core as eng
+    from app.lights import fixlib, fixture_kind
 
     def body(src, key):
         it = fixlib.apply_fx(fixlib.load(src, key)[0])
@@ -3504,7 +3520,7 @@ def test_product_fit() -> None:
             check("...nor in Blackout", e._looks()[0]["a"] == 0, "")
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the colour picker is for lights that mix any colour (all of RGB or CMY)",
           '["red", "green", "blue"].every((r) => lightRoles.has(r))' in pj, "")
     check("a light that can't mix gets its own colours as buttons", "const MAKES = [" in pj and "These lights make" in pj, "")
@@ -3519,7 +3535,8 @@ def test_ai_fixture_library() -> None:
     clear match, asks "which?" when several models fit, and never adds a near
     model when the one named isn't in the library."""
     print("AI: find and add fixtures from the whole library")
-    from app import assistant, engine as eng
+    from app.ai import assistant
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3569,7 +3586,7 @@ def test_locate_takes_over() -> None:
     takes the lights back from the effects you started on them; a cue's or
     a button's effect keeps playing and Locate says so."""
     print("locate: centred, over your own effects")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3598,7 +3615,7 @@ def test_fx_tweak_live() -> None:
     """A running effect's speed and size change as it runs (the Effects tab's
     tap buttons): no restart, and the shape carries on from where it is."""
     print("fx_tweak: speed / size live, no jump")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3639,8 +3656,8 @@ def test_hold_button_roam() -> None:
     keeps the roam (and a saved shape), so the light keeps moving - it
     was captured as a still position and held there."""
     print("hold button: keeps a roam / shape moving (Wave 360)")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "lib.db"
@@ -3695,7 +3712,7 @@ def test_hold_button_keeps_everything() -> None:
     on a fader gives the lights; it plays exactly that (a brighter cue
     underneath doesn't lift it) and holds it until it's off."""
     print("hold button: brightness, colour, rainbow, cue look - all kept")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3752,9 +3769,11 @@ def test_library_sweep_fixes() -> None:
     taken for effect machines, haze / fog outputs not found, a CMY light's
     Locate tinted, an "Indigo" blue channel."""
     print("library sweep: colour fx, undimmable lights, light vs machine, fog outputs")
-    from app import engine as eng, fixlib, fixture_kind, fxlib
-    from app.engine_base import default_mode
-    from app.engine_support import channel_role
+    from app.engine import core as eng
+    from app.lights import fixlib, fixture_kind
+    from app.effects import fxlib
+    from app.engine.base import default_mode
+    from app.engine.support import channel_role
     # colour effects on what the light can really make
     cmy = ["dimmer", "cyan", "magenta", "yellow"]
     check("a CMY light gets colour chase, and the chase moves its CMY flags",
@@ -3799,7 +3818,7 @@ def test_library_sweep_fixes() -> None:
 def test_show_keeps_tempo() -> None:
     """A show keeps its tempo: a timeline built at 128 BPM came back at 120."""
     print("show file: the tempo comes back")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -3827,9 +3846,9 @@ def test_shape_in_zone() -> None:
 
     import math
 
-    from app import engine as eng
-    from app import fixture_kind
-    from app.engine_roam import _inside
+    from app.engine import core as eng
+    from app.lights import fixture_kind
+    from app.engine.roam import _inside
 
     def floor_hit(e, h, v):
         """Where the beam meets the floor, worked FORWARD from the DMX the
@@ -3943,8 +3962,8 @@ def test_usb_dmx() -> None:
     import os
     import time as _time
 
-    from app import engine as eng
-    from app import usbdmx
+    from app.engine import core as eng
+    from app.connect import usbdmx
 
     f = usbdmx.build_frame(bytes([255, 128] + [0] * 510))
     check("a frame is 7E 06 len(513) 00 + 512 channels + E7",
@@ -4008,8 +4027,8 @@ def test_3d_detail() -> None:
     (the best, the detail always drawn); a light whose file names gobo slots
     but has no pictures gets a drawn gobo per slot."""
     print("3D detail: focus, frost, prism, gobo shafts, reflections")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     st = ROOT / "web" / "js" / "stage"
     mj = (st / "materials.js").read_text(encoding="utf-8")
@@ -4040,7 +4059,7 @@ def test_3d_detail() -> None:
           "new THREE.Sprite(m)" in (stage_dir / "sfx.js").read_text(encoding="utf-8"), "")
     check("no quality to choose: the 3D always draws at its best, an older desk's choice is dropped",
           "haze.quality" not in dj and "Medium:" not in dj
-          and "quality" not in (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+          and "quality" not in (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
           and "delete this.options.quality" in sj, "")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -4125,8 +4144,8 @@ def test_real_light_look() -> None:
     and random strobes), also on a light's extra (Aux) channels, and each
     head of a multi-head light its own pan, tilt and colour."""
     print("Real-light 3D: the file's words, every head on its own")
-    from app import beamlook, fixlib
-    from app import engine as eng
+    from app.lights import beamlook, fixlib
+    from app.engine import core as eng
 
     rot = [[0, 127, "Prism indexing 0° - 360°"], [128, 255, "Continuous prism CW rotation slow to fast"]]
     ins = [[0, 127, "Prism out"], [128, 255, "4-facet prism into the light beam"]]
@@ -4213,7 +4232,7 @@ def test_real_bodies() -> None:
     import json as _json
     import zipfile
 
-    from app import gdtfshare as gs
+    from app.lights import gdtfshare as gs
     from tools.selftests.common import _share_login_ok
 
     def gdtf(models: bool) -> bytes:
@@ -4263,7 +4282,7 @@ def test_real_bodies() -> None:
             refused = exc.code == "no_session"
         check("signed out: it asks for a sign-in, it doesn't half-work", refused, "")
     mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("the 3D model list uses a fetched body when the profile has none",
           'bodies.body_file(x.get("manufacturer") or "", x.get("model") or "")' in mj and '"/api/gdtf/bodies"' in mj, "")
     check("Show ▾ -> Standard models… / The makers' 3D and gobos… fetches them and reloads the models",
@@ -4278,7 +4297,7 @@ def test_lookcheck() -> None:
     import contextlib
     import io
 
-    from app import fixlib
+    from app.lights import fixlib
     from tools import lookcheck
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -4302,9 +4321,10 @@ def test_bug_report() -> None:
     import urllib.parse
     import zipfile
 
-    from app import bugreport, fixlib
+    from app.system import bugreport
+    from app.lights import fixlib
     from app import config as cfg
-    from app import engine as eng
+    from app.engine import core as eng
     key = "sk-selftest-" + "x" * 30
     saved = (cfg.DATA, cfg.LLM_API_KEY)
     with tempfile.TemporaryDirectory() as td:
@@ -4355,10 +4375,10 @@ def test_bug_report() -> None:
         finally:
             e.shutdown()
             cfg.DATA, cfg.LLM_API_KEY = saved
-    fj = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    fj = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     dj = dialogs_js()
-    bj = (ROOT / "web" / "app" / "bugreport.js").read_text(encoding="utf-8")
+    bj = (ROOT / "web" / "app" / "shell" / "bugreport.js").read_text(encoding="utf-8")
     check("right-click a light (list or 3D) -> Report a problem with this light; Help -> Report a bug",
           "Report a problem with this light" in fj and '"contextmenu"' in fj and "onMenu:" in sp
           and "Report a bug" in dj, "")
@@ -4378,7 +4398,8 @@ def test_ai_switch() -> None:
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    from app import bugreport, llm, localai
+    from app.system import bugreport
+    from app.ai import llm, localai
     from app import config as cfg
 
     class Online(BaseHTTPRequestHandler):
@@ -4514,8 +4535,8 @@ def test_ai_switch() -> None:
             else:
                 os.environ["LLAMA_SERVER"] = env
             llm._local_seen["t"] = 0.0
-    js = (ROOT / "web" / "app" / "aisettings.js").read_text(encoding="utf-8")
-    cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "copilot" / "aisettings.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
     wf = (ROOT / ".github" / "workflows" / "desktop.yml").read_text(encoding="utf-8")
     check("Settings -> AI: the switch, the key, download / pause / AI pack / remove",
           all(k in js for k in ('"/api/ai"', '"/api/ai/local"', "Pause", "AI pack", "Remove")), "")
@@ -4536,7 +4557,7 @@ def test_ai_engine_fetch() -> None:
     import zipfile
 
     from app import config as cfg
-    from app import localai
+    from app.ai import localai
     pat = localai.engine_pattern()
     if not pat:
         check("(no engine for this kind of computer: Ollama instead)", True, "")
@@ -4607,7 +4628,7 @@ def test_ai_runs_desk() -> None:
     print("The AI runs the whole desk: honest lights, placing in words, the operator confirms")
     import os
 
-    from app import aitools, assistant
+    from app.ai import aitools, assistant
     from app import config as cfg
     from tools import aicheck
 
@@ -4725,7 +4746,7 @@ def test_button_looks() -> None:
     All of it saved, undone and kept by the autosave; what a button DOES
     is never touched by its look."""
     print("Button looks: size, shape, fill, text, icons; a page's own grid")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -4818,7 +4839,7 @@ def test_button_looks() -> None:
                 check("a bad grid in a file is dropped, not trusted", not {"33", "1", "3"} & set(lay), str(lay))
             finally:
                 e2.shutdown()
-            from app import assistant
+            from app.ai import assistant
             check("the AI can style buttons and set a page's grid", {"quick_style", "quick_layout"} <= set(assistant.ALLOWED))
         finally:
             e.shutdown()
@@ -4858,8 +4879,8 @@ def test_mvr() -> None:
     import io
     import zipfile
 
-    from app import engine as eng
-    from app import mvr
+    from app.engine import core as eng
+    from app.lights import mvr
     from tools.selftests.common import SPEC_GDTF
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -4981,8 +5002,8 @@ def test_show_templates() -> None:
     print("Show templates, New show, the demo")
     import time as _time
 
-    from app import engine as eng
-    from app import showtemplates
+    from app.engine import core as eng
+    from app.shows import showtemplates
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -5034,11 +5055,12 @@ def test_show_templates() -> None:
             check("the demo is playing straight away (the timeline, its cues and effects)",
                   r.get("ok") and e.tl["playing"] and e.playbacks[0].get("active"), str(e.tl["playing"]))
             e.act("timeline_stop")
-            from app import aitools, engine_base
+            from app.ai import aitools
+            from app.engine import base as engine_base
             check("the AI may only prepare New show / a template (the show that's there would go)",
                   {"show_new", "show_template"} <= set(aitools.CONFIRM))
             check("listing the templates is never an undo step", "show_templates" in engine_base.UNDO_EXCLUDED)
-            from app.engine_select import _plural
+            from app.engine.select import _plural
             check("group names in the plural: Moving washes, Spots, PARs",
                   [_plural(x) for x in ("Moving wash", "Spot", "PARs")] == ["Moving washes", "Spots", "PARs"])
         finally:
@@ -5114,7 +5136,7 @@ out.apc40mk2 = [q2.hello(), q2.decode([0x90, 32, 127]), q2.decode([0x90, 7, 0]),
 out.apc40mk2Led = [q2.padLed(0, [0, 0, 255], false), q2.padLed(0, [0, 0, 255], true), q2.padLed(39, null, false)];
 console.log(JSON.stringify(out));
 """
-    url = (ROOT / "web" / "app" / "ctrlprofiles.js").as_uri()
+    url = (ROOT / "web" / "app" / "connect" / "ctrlprofiles.js").as_uri()
     r = subprocess.run([node, "--input-type=module", "-e", js, url], capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
     check("the layout file loads in node", r.returncode == 0, r.stderr[-300:])
@@ -5167,7 +5189,7 @@ def test_gdtf_pan_tilt_parts() -> None:
     ORDER of the parts.  The DMX channels name the part they drive; that
     is used first, the order only when a file names none."""
     print("3D: pan and tilt turn the parts the file's channels name")
-    from app import gdtf_geom as g
+    from app.lights import gdtf_geom as g
     xml = b'''<GDTF><FixtureType Name="X" Manufacturer="LTS"><Geometries><Geometry Name="Base" Model="Base">
 <Geometry Name="Handle" Model="Handle"/><Geometry Name="Display" Model="D"/>
 <Axis Name="Yoke" Model="Yoke"><Axis Name="Head" Model="Head"><Beam Name="Beam"/></Axis></Axis></Geometry></Geometries>
@@ -5194,9 +5216,9 @@ def test_output_routes_and_wheels() -> None:
     print("Output: a node per universe, sACN priority; the wheels")
     import socket as _socket
 
-    from app import engine as eng
-    from app.artnet import ArtNetSender
-    from app.sacn import SacnSender
+    from app.engine import core as eng
+    from app.connect.artnet import ArtNetSender
+    from app.connect.sacn import SacnSender
     a = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
     a.bind(("127.0.0.1", 0))
     port = a.getsockname()[1]
@@ -5261,7 +5283,7 @@ def test_ai_model_choice() -> None:
     Every model is listed with whether it fits; the recommendation counts
     the graphics card's memory, so a 10 GB card gets the 14B."""
     print("Offline AI: every model to pick from, the card's memory counted")
-    from app import localai
+    from app.ai import localai
     saved = (localai.memory_gb, localai.vram_gb, localai.shutil.disk_usage)
 
     class Disk:
@@ -5296,8 +5318,8 @@ def test_dj_master_and_phrase() -> None:
     tempos.  And the phrase: 8 bars from a "phrase starts here", buttons
     that fire on the next 2 / 4 bars or phrase."""
     print("DJ sync: the master deck, the phrase")
-    from app import engine as eng
-    from app import tempo as T
+    from app.engine import core as eng
+    from app.effects import tempo as T
     f = T.DeckFollower()
     check("no master known: the first deck leads", f.take(1, 0.0) and not f.take(2, 0.1) and f.take(1, 0.5))
     check("...until it goes quiet for 2 s, then the other one", f.take(2, 2.6) and not f.take(1, 2.7))
@@ -5351,7 +5373,7 @@ def test_workspaces() -> None:
     import subprocess
     web = ROOT / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    src = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
+    src = (web / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
     main = (web / "app" / "main.js").read_text(encoding="utf-8")
     check("the pages are down the left and start with the desk",
           'id="nav"' in html and all(f'data-page="{k}"' in html for k in ("check", "lights", "room", "connect", "program", "cues", "buttons", "timeline", "play", "auto")) and "initWorkspaces()" in main and 'id="ws-btn"' not in html)
@@ -5375,7 +5397,7 @@ console.log(JSON.stringify({ bottoms: W.BOTTOMS,
   liveGroups: f({ by: { live: { bottom: "groups" } } }, "live"),
   progGroups: f({ by: { program: { bottom: "groups" } } }, "program") }));
 """
-    url = (web / "app" / "wslayouts.js").as_uri()
+    url = (web / "app" / "shell" / "wslayouts.js").as_uri()
     r = subprocess.run([node, "--input-type=module", "-e", js, url], capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
     check("the modes load in node", r.returncode == 0, r.stderr[-300:])
@@ -5412,7 +5434,7 @@ def test_bug_report_never_waits_on_git() -> None:
     gives up after 25 s with what to do."""
     print("Bug report: never waits on git")
     import inspect
-    from app import bugreport
+    from app.system import bugreport
     check("no git program is run", "subprocess" not in inspect.getsource(bugreport))
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -5427,7 +5449,7 @@ def test_bug_report_never_waits_on_git() -> None:
         (g / "HEAD").write_text("abcdef0123456789\n", encoding="utf-8")
         check("a detached checkout: the commit", bugreport._read_version(root) == "abcdef0")
         check("no .git at all: unknown", bugreport._read_version(root / "nothing") == "unknown")
-    js = (ROOT / "web" / "app" / "bugreport.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "shell" / "bugreport.js").read_text(encoding="utf-8")
     check("the dialog gives up in time and says what to do", "AbortController" in js and "WAIT_MS" in js)
     check("Save (and Send) can't be pressed twice while it works",
           "saveBtn.disabled = true" in js or "saveBtn.disabled = sendBtn.disabled = true" in js)
@@ -5442,7 +5464,9 @@ def test_wave360_strobe_and_wheel_colours() -> None:
     macros, so it was offered no colour effect at all."""
     print("Intimidator Wave 360: the strobe the right way round, colour effects on its wheel")
     import time as _t
-    from app import assistant, engine as eng, fxlib
+    from app.ai import assistant
+    from app.engine import core as eng
+    from app.effects import fxlib
     key = "Chauvet/Chauvet-Intimidator-Wave-360-IRC.qxf"
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -5494,7 +5518,7 @@ def test_video_render() -> None:
     import shutil
     import subprocess
     web = ROOT / "web"
-    panel = (web / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    panel = (web / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     stage = stage_js()
     check("View -> Record a video", "Record a video" in panel and "openVideoDialog" in panel)
     check("the 3D holds its quality while it records (no auto-lowering)", "this.recording ||" in stage and "startRecording(" in stage)
@@ -5512,7 +5536,7 @@ console.log(JSON.stringify({
   odd: V.fileName('a<>:"/\\\\|?*b', 0, "webm").includes("<"), blank: V.fileName("", 0, "mp4").startsWith("haze-"),
   clock: V.clock(125) }));
 """
-    r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "videoplan.js").as_uri()],
+    r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "view3d" / "videoplan.js").as_uri()],
                        capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
     check("the video choices load in node", r.returncode == 0, r.stderr[-300:])
@@ -5534,7 +5558,7 @@ def test_multihead_16bit_heads() -> None:
     HEAD 1's pan, so heads 2-4 got a 16-bit value cut to 255 - stuck at
     the end of their travel whatever the desk asked."""
     print("Multi-head lights with 16-bit pan / tilt: every head goes where it's sent")
-    from app import merge
+    from app.connect import merge
     roles = ["pan", "pan_fine", "tilt", "tilt_fine"] * 4 + ["dimmer"]
     fine_of, _base = merge.pair_map(roles)
     check("each head's fine channel pairs with its own pan / tilt",
@@ -5558,7 +5582,8 @@ def test_light_check_mode_and_strobe() -> None:
     the light shows, in one go.  It checks the strobe too, each head of a
     multi-head light, and is offered when a new model is patched."""
     print("Light check: the light's own mode, every head, the strobe")
-    from app import assistant, engine as eng
+    from app.ai import assistant
+    from app.engine import core as eng
     js = dialogs_js()
     check("the mode is the first question, with a one-press switch", "async function modeStep" in js and '"change_type"' in js)
     check("offered when a new, untested model is patched", "offerLightTest((r.heads || [])[0])" in js)
@@ -5591,22 +5616,22 @@ def test_light_check_mode_and_strobe() -> None:
 
 def test_nothing_waits_forever() -> None:
     """Nothing the desk does may wait for ever.  Another program is only
-    run through app/procs.py, which stops it AND whatever it started when
+    run through app/system/procs.py, which stops it AND whatever it started when
     time is up and never waits for output a helper still holds (Windows'
     subprocess.run(timeout=) waits for exactly that - it froze "Report a
     problem").  And every request from the screen gives up in time."""
     print("Nothing waits for ever: other programs, the screen's requests")
     import re
     import sys as _sys
-    from app import procs
+    from app.system import procs
     bad = []
-    for f in sorted((ROOT / "app").glob("*.py")):
+    for f in sorted((ROOT / "app").rglob("*.py")):
         if f.name == "procs.py":
             continue
         src = f.read_text(encoding="utf-8")
         for m in re.finditer(r"subprocess\.(run|call|check_output|check_call)\(|\.communicate\(", src):
             bad.append(f"{f.name}:{src.count(chr(10), 0, m.start()) + 1}")
-    check("no other program is run outside app/procs.py", not bad, ", ".join(bad))
+    check("no other program is run outside app/system/procs.py", not bad, ", ".join(bad))
     t = time.monotonic()
     r = procs.run([_sys.executable, "-c",
                    "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c','import time; time.sleep(20)']);"
@@ -5615,7 +5640,7 @@ def test_nothing_waits_forever() -> None:
     check("a program whose helper keeps its output open is stopped on time", r.timed_out and took < 5, f"{took:.1f} s")
     check("...and what it printed is kept", "started" in r.stdout, r.stdout)
     check("a program that isn't there: an answer, not a crash", procs.run(["no-such-program-haze"], 1).returncode == 127)
-    api = (ROOT / "web" / "app" / "api.js").read_text(encoding="utf-8")
+    api = (ROOT / "web" / "app" / "core" / "api.js").read_text(encoding="utf-8")
     check("every request from the screen has a time limit", "DEFAULT_WAIT_MS" in api and "AbortController" in api)
 
 
@@ -5625,15 +5650,16 @@ def test_problems_badge() -> None:
     top bar's warning badge shows page errors, desk errors and requests
     that got no answer - Report it attaches them."""
     print("The problems badge: a bug shows when it happens")
-    from app import bugreport, engine as eng
+    from app.system import bugreport
+    from app.engine import core as eng
     web = ROOT / "web" / "app"
-    badge = (web / "errorbadge.js").read_text(encoding="utf-8")
+    badge = (web / "shell" / "errorbadge.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("the badge is in the top bar, hidden until something goes wrong", 'id="err-btn" hidden' in html)
     check("page errors and unanswered requests reach it", 'addEventListener("error"' in badge and "noteError" in
-          (web / "api.js").read_text(encoding="utf-8"))
-    check("an action's crash is flagged to it", "res.internal" in (web / "actions.js").read_text(encoding="utf-8"))
-    check("Report it attaches what it saw", "recentErrors()" in (web / "bugreport.js").read_text(encoding="utf-8"))
+          (web / "core" / "api.js").read_text(encoding="utf-8"))
+    check("an action's crash is flagged to it", "res.internal" in (web / "core" / "actions.js").read_text(encoding="utf-8"))
+    check("Report it attaches what it saw", "recentErrors()" in (web / "shell" / "bugreport.js").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -5667,7 +5693,8 @@ def test_sweep_fixes() -> None:
     renamed, copied or deleted."""
     print("Sweep fixes: Vari-Lite colours, flashes on lights where 255 is open, show files")
     import time as _t
-    from app import engine as eng, fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -5735,7 +5762,9 @@ def test_truss_turn_aim() -> None:
     3D turns each body with its truss - so the desk and the real lights agree."""
     print("Truss turn: lights turn with their truss and still hit the aim spot")
     import math
-    from app import engine as eng, fixture_kind, venue as V
+    from app.engine import core as eng
+    from app.lights import fixture_kind
+    from app.room import venue as V
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -5793,7 +5822,7 @@ def test_truss_turn_aim() -> None:
             if snap:
                 row = next((x for x in snap.get("patch", []) if x.get("head_no") == heads[0]), {})
                 check("the snapshot gives the 3D each light's turn (yaw)", "yaw" in row, str(sorted(row)[:8]))
-            js = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+            js = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
             check("the 3D view is handed each light's yaw", "yaw: +h.yaw" in js)
             st = stage_js()
             check("the 3D turns each light's body by its yaw", "f.yaw" in st)
@@ -5813,7 +5842,8 @@ def test_fixture_requests() -> None:
     import re
     import sys as _sys
     import urllib.parse as up
-    from app import bugreport, fixlib
+    from app.system import bugreport
+    from app.lights import fixlib
     url = bugreport.request_url("Chauvet", "Intimidator Wave 360 IRC", "14-channel",
                                 "https://example.com/manual.pdf", "for the club")
     q = {k: v[0] for k, v in up.parse_qs(up.urlparse(url).query).items()}
@@ -5837,7 +5867,7 @@ def test_fixture_requests() -> None:
           str({s: libs[s].get("built") for s in libs}))
     _sys.path.insert(0, str(ROOT / "tools"))
     import build_fixture_libraries as bfl
-    before = bfl._snapshot(ROOT / "app" / "fixlib" / "ofl.zip")
+    before = bfl._snapshot(ROOT / "app" / "lights" / "fixlib" / "ofl.zip")
     check("a library's fixtures can be listed for comparing", len(before) > 100, str(len(before)))
     after = dict(before)
     gone = next(iter(after))
@@ -5861,8 +5891,9 @@ def test_light_file_quirks() -> None:
     lamp is lit and white at rest; and an autosave that couldn't be read
     is said on screen once, not only in the log."""
     print("Light-file quirks: lime emitters, partial mixes, CMY lamps, a broken autosave")
-    from app import engine as eng, fixlib
-    from app.engine_support import channel_role
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.engine.support import channel_role
     check("Lime and Mint are the lime emitter", channel_role("Lime") == "lime" and channel_role("Mint") == "lime")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -5913,7 +5944,7 @@ def test_light_file_quirks() -> None:
             check("...once: OK clears it", not b.snapshot().get("notice"))
         finally:
             b.shutdown()
-    js = (ROOT / "web" / "app" / "errorbadge.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "shell" / "errorbadge.js").read_text(encoding="utf-8")
     check("the screen shows the start-up notice", "snap.notice" in js and "notice_seen" in js)
 
 
@@ -5927,7 +5958,8 @@ def test_ai_installer_tick() -> None:
     import hashlib
     import json as _json
     import os
-    from app import config as cfg, localai
+    from app import config as cfg
+    from app.ai import localai
     blob = b"GGUF" + bytes(range(256)) * 20
     listing = _json.dumps([{"path": "Qwen3-8B-Q4_K_M.gguf", "size": len(blob),
                             "lfs": {"oid": hashlib.sha256(blob).hexdigest(), "size": len(blob)}}]).encode()
@@ -6001,9 +6033,9 @@ def test_mvr_trusses_objects() -> None:
     import math
     import zipfile
 
-    from app import engine as eng
-    from app import mvr
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.lights import mvr
+    from app.room import venue as venue_mod
     from tools.selftests.common import SPEC_GDTF
 
     def zipped(files):
@@ -6088,8 +6120,9 @@ def test_report_relay() -> None:
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    from app import bugreport, config as cfg
-    from app import engine as eng
+    from app.system import bugreport
+    from app import config as cfg
+    from app.engine import core as eng
     seen: dict = {}
 
     class Relay(BaseHTTPRequestHandler):
@@ -6154,7 +6187,7 @@ def test_report_relay() -> None:
             e.shutdown()
             srv.shutdown()
             cfg.REPORT_RELAY, cfg.REPORT_RELAY_KEY, cfg.LLM_API_KEY, cfg.DATA = saved
-    js = (ROOT / "web" / "app" / "bugreport.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "shell" / "bugreport.js").read_text(encoding="utf-8")
     check("the report window: Send report when the desk has a relay", "Send report" in js and "send: viaRelay" in js)
     # the relay itself, with a fake GitHub and a fake bucket
     node = shutil.which("node")
@@ -6212,7 +6245,8 @@ def test_sweep3_fixes() -> None:
     keeps the lights on its new rigging, the 3D never lowers its quality on
     a slow computer, the Output choices aren't cut off, the groups fold."""
     print("Sweep 3: the untested actions; loopback, rebuilt rooms, slow 3D")
-    from app import engine as eng, netif
+    from app.engine import core as eng
+    from app.connect import netif
     lan = [{"name": "eth", "ip": "192.0.2.2", "mask": "255.255.255.0"}]
     check("127.0.0.1 is this computer: reachable, no 'plug into the network' warning",
           netif.check("127.0.0.1", lan)["ok"] and netif.check("127.0.0.5", lan)["ok"])
@@ -6249,7 +6283,7 @@ def test_sweep3_fixes() -> None:
                   "already has buttons" in (e.act("quick_fx_defaults", page=4).get("error") or ""))
             check("quick_fx_defaults: no effects patched, says so",
                   "no lasers or special effects" in (e.act("quick_fx_defaults", page=4, replace=True).get("error") or ""))
-            from app import fixlib
+            from app.lights import fixlib
             fog = fixlib.search("Antari Z-1000")
             if fog:
                 got = fixtures.store_parsed(db, fixlib.load(fog[0]["src"], fog[0]["key"]), f"{fog[0]['src']}:{fog[0]['key']}")
@@ -6280,15 +6314,15 @@ def test_sweep3_fixes() -> None:
     check("...and a computer slow over every picture leaves the page time between them (the desk's buttons answer)",
           "this._slow = took > 250 ? this._slow + 1 : 0;" in st and "if (t < this._restUntil) return;" in st
           and "this._slow >= 3 ? performance.now() + Math.min(took, 2000) : 0" in st)
-    dl = dialogs_js()
+    dialogs_js()
     css = desk_css()
-    check("Output's choices have room (not cut off)", "ow-ways" in (ROOT / "web" / "app" / "connectpanes.js").read_text(encoding="utf-8") and ".ow-ways" in css)
+    check("Output's choices have room (not cut off)", "ow-ways" in (ROOT / "web" / "app" / "connect" / "connectpanes.js").read_text(encoding="utf-8") and ".ow-ways" in css)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
     check("no Groups strip above the fixture list (groups are its folders)", 'id="group-chips"' not in html and "#group-chips" not in fx)
-    dv = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
-    gi = (ROOT / "web" / "app" / "goboicon.js").read_text(encoding="utf-8")
-    pg = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    dv = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
+    gi = (ROOT / "web" / "app" / "program" / "goboicon.js").read_text(encoding="utf-8")
+    pg = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("each gobo button shows its gobo (its picture, as the light throws it)", "/api/console/gobo?ref=" in gi
           and "export function goboIcon" in gi and ": goboRef(a.role, s)), goboName(s)" in pg and ".map((s) => beamTile(goboIcon(" in pg
           and "goboIcon(ref)" in dv, "")
@@ -6310,7 +6344,11 @@ def test_sweep3_adds() -> None:
     import subprocess
     import zipfile
 
-    from app import config as cfg, engine as eng, fixlib, localai, mvr, osc
+    from app import config as cfg
+    from app.engine import core as eng
+    from app.lights import fixlib, mvr
+    from app.ai import localai
+    from app.connect import osc
     # -- an AI pack, streamed in
     saved = cfg.DATA
     with tempfile.TemporaryDirectory() as td:
@@ -6332,7 +6370,7 @@ def test_sweep3_adds() -> None:
         finally:
             cfg.DATA = saved
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    ai = (ROOT / "web" / "app" / "aisettings.js").read_text(encoding="utf-8")
+    ai = (ROOT / "web" / "app" / "copilot" / "aisettings.js").read_text(encoding="utf-8")
     check("Settings -> AI: Choose an AI pack… streams it to the desk", '"/api/ai/pack"' in main and "Choose an AI pack" in ai and "x.send(f)" in ai)
     # -- MVR, a light whose GDTF isn't inside
     check("an MVR's GDTF name gives the maker and the model",
@@ -6415,16 +6453,16 @@ const V = await import(process.argv[1]);
 console.log(JSON.stringify({ av: V.pickFormat((m) => true, true), plain: V.pickFormat((m) => true),
   noav: V.pickFormat((m) => !m.includes(","), true) }));
 """
-        r = subprocess.run([node, "--input-type=module", "-e", js, (ROOT / "web" / "app" / "videoplan.js").as_uri()],
+        r = subprocess.run([node, "--input-type=module", "-e", js, (ROOT / "web" / "app" / "view3d" / "videoplan.js").as_uri()],
                            capture_output=True, text=True, timeout=30)
         got = _json.loads(r.stdout or "{}") if r.returncode == 0 else {}
         check("the video picks a format with sound when the timeline has music (and picture-only when the browser can't)",
               (got.get("av") or {}).get("audio") and not (got.get("plain") or {}).get("audio")
               and not (got.get("noav") or {}).get("audio"), str(got))
-    vr = (ROOT / "web" / "app" / "videorec.js").read_text(encoding="utf-8")
+    vr = (ROOT / "web" / "app" / "view3d" / "videorec.js").read_text(encoding="utf-8")
     check("...the timeline's music is added to the recording", "timelineAudioStream" in vr and "addTrack" in vr)
     # the best quality: noted while it plays, drawn frame by frame (stagecheck plays a film back)
-    mr = (ROOT / "web" / "app" / "movierender.js").read_text(encoding="utf-8")
+    mr = (ROOT / "web" / "app" / "view3d" / "movierender.js").read_text(encoding="utf-8")
     check("...or the best: noted while it plays, then drawn frame by frame and encoded with the music",
           '["best", "camera", "Best"' in vr and "new ShowNotes(stage)" in vr and "renderFilm(stage, notes" in vr and "timelineMusic()" in vr
           and "stage.beginFilm(W, H)" in mr and "stage.filmFrame(base + t)" in mr and "new VideoEncoder(" in mr
@@ -6433,7 +6471,7 @@ console.log(JSON.stringify({ av: V.pickFormat((m) => true, true), plain: V.pickF
     check("...its muxers kept with their licences", all((vend / f).exists() for f in
           ("mp4-muxer.mjs", "webm-muxer.mjs", "LICENSE-mp4-muxer.txt", "LICENSE-webm-muxer.txt", "README.txt")), "")
     # VR (stagecheck walks it with an emulated headset)
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     vr = (ROOT / "web" / "js" / "stage" / "vr.js").read_text(encoding="utf-8")
     check("The 3D's >> menu walks round in VR when there's a headset (and says what it needs when not)",
           '"Walk round in VR"' in sp and "vrSupported()" in sp and "stage.enterVR(" in sp and "haze.renderer" in sp
@@ -6445,7 +6483,7 @@ console.log(JSON.stringify({ av: V.pickFormat((m) => true, true), plain: V.pickF
           'lensMaterial("cell")' in mo and 'lensMaterial("fresnel")' in mo and "emissiveMap: look.emissiveMap" in mo
           and 'kind === "cell"' in lg and 'kind === "fresnel"' in lg, "")
     check("...and the makers' own bodies ask for the GDTF Share sign-in right there",
-          'import("./gdtfsignin.js")' in sp and "realBodies(true)" in sp, "")
+          'import("../lights/gdtfsignin.js")' in sp and "realBodies(true)" in sp, "")
     iw = ROOT / "tools" / "vendor" / "iwer"
     check("...the headset the checks emulate is kept with its licence, for the checks only (not in the desk's web folder)",
           all((iw / f).exists() for f in ("iwer.module.min.js", "LICENSE.txt", "README.txt"))
@@ -6461,7 +6499,8 @@ def test_sweep3_adds_c() -> None:
     import shutil
     import subprocess
 
-    from app import engine as eng, fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     node = shutil.which("node")
     if node:
         js = r"""
@@ -6479,7 +6518,7 @@ q.feed(Float32Array.from({ length: 48000 }, (_, i) => Math.sin(i / 7) * 0.4));
 out.music = quiet.length;
 console.log(JSON.stringify(out));
 """
-        r = subprocess.run([node, "--input-type=module", "-e", js, (ROOT / "web" / "app" / "ltc.js").as_uri()],
+        r = subprocess.run([node, "--input-type=module", "-e", js, (ROOT / "web" / "app" / "music" / "ltc.js").as_uri()],
                            capture_output=True, text=True, timeout=60)
         got = _json.loads(r.stdout or "{}") if r.returncode == 0 else {}
         check("LTC decodes at 24, 25 and 30 fps, through noise, and knows the rate",
@@ -6525,8 +6564,8 @@ console.log(JSON.stringify(out));
         finally:
             e.shutdown()
     css = desk_css()
-    ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
-    pbj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    ws = (ROOT / "web" / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
+    pbj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("the master rail goes on the left or the right of the screen (kept on this computer)",
           "body.rail-left .workspace" in css and '"haze.mastersSide"' in pbj)
     check("the side panel (and, with the 3D, the work area) sizes by its inner edge",
@@ -6540,7 +6579,7 @@ def test_arrange_turn_and_move() -> None:
     the middle of a drag put the piece back, and a piece of a circle moved
     alone (its ends, rounded to the cm, differed by a few mm)."""
     print("Arrange: turning and moving trusses and objects")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         e = eng.Engine(db_path=tmp / "f.db", dry_run=True, show_dir=tmp / "shows")
@@ -6582,7 +6621,7 @@ def test_arrange_turn_and_move() -> None:
           '"YXZ").y' in ed and "rotation.y - s.startRot.y" not in ed and "-this.proxy.rotation.y" not in ed)
     check("a turned truss is slid inside the room in the preview, as the engine does", "_turnRig(" in ed and "shift" in ed)
     check("a piece of a shape: the preview moves and turns the whole shape", "s.mates" in ed and "_turnShape(" in ed)
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("no rebuild in the middle of a drag", "stage.editor.busy" in sp)
     check("a truss slid sideways goes exactly where it's dragged: no ceiling snap, no joining ends",
           "const vertical = (ax !== \"XYZ\" && /Y/.test(ax))" in ed and "this._showJoint(null)" in ed)
@@ -6598,14 +6637,14 @@ def test_batch_e() -> None:
     GDTF (imported, or fetched from GDTF Share for its 3D body)."""
     print("Batch E: colour-channel on / off, combo bars, floating panels, flares, real gobos")
     import json as _json
-    import shutil
     import struct
-    import subprocess
     import zipfile
     import zlib
 
-    from app import config, engine as eng, fixlib, fixture_kind
-    from app.gdtfshare import GdtfShare
+    from app import config
+    from app.engine import core as eng
+    from app.lights import fixlib, fixture_kind
+    from app.lights.gdtfshare import GdtfShare
 
     def png(c):
         raw = b"".join(b"\x00" + bytes([c, c, c]) * 4 for _ in range(4))
@@ -6727,7 +6766,7 @@ def test_batch_e() -> None:
 
     # every part has its place in the frame: nothing floats over the 3D
     check("no floating panels: every part has its place in the frame", '[data-side="float"]' not in desk_css()
-          and "floatAt" not in (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8"))
+          and "floatAt" not in (ROOT / "web" / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8"))
     sj = stage_js()
     check("lens flare: a streak through a lens that faces the camera", "streakMap" in sj and "b.streak" in sj)
     rc = (ROOT / "tools" / "rulecheck.py").read_text(encoding="utf-8")
@@ -6758,7 +6797,7 @@ def test_remote_desk() -> None:
     rule for the port (this network and Tailscale only)."""
     print("Another computer: the whole desk, and Windows Firewall")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
-    rp = (ROOT / "web" / "app" / "remotepanel.js").read_text(encoding="utf-8")
+    rp = (ROOT / "web" / "app" / "connect" / "remotepanel.js").read_text(encoding="utf-8")
     check("the window offers to let the port through Windows Firewall (an admin prompt)",
           "Let Haze through…" in rp and "-Verb RunAs" in mj and "advfirewall firewall add rule" in mj)
     check("...from this network and Tailscale only, never the open internet", "remoteip=LocalSubnet,100.64.0.0/10" in mj)
@@ -6781,7 +6820,7 @@ def test_desk_popups() -> None:
     grey = [f.name for f in web
             if _re.search(r"(?<![\w.])(window\.)?(prompt|alert|confirm)\(\s*[\"'`]", f.read_text(encoding="utf-8"))]
     check("no page code opens the browser's grey prompt/alert/confirm box", not grey, str(grey))
-    api = (ROOT / "web" / "app" / "api.js").read_text(encoding="utf-8")
+    api = (ROOT / "web" / "app" / "core" / "api.js").read_text(encoding="utf-8")
     check("the pairing code is asked in the desk's own box, once for every waiting request",
           "promptBox(" in api and "await askToken()" in api and "if (asking) return asking" in api)
     css = desk_css()
@@ -6793,15 +6832,15 @@ def test_desk_popups() -> None:
     check("the desktop app asks through the page (preload bridge, shipped in the build)",
           'preload: path.join(__dirname, "preload.js")' in mj and "exposeInMainWorld(\"hazeDesk\"" in pre and '"preload.js"' in pkg)
     check("...the window stays isolated and sandboxed", "contextIsolation: true, sandbox: true" in mj)
-    rp = (ROOT / "web" / "app" / "remotepanel.js").read_text(encoding="utf-8")
+    rp = (ROOT / "web" / "app" / "connect" / "remotepanel.js").read_text(encoding="utf-8")
     check("...Phones and other computers is a window of the page: let in, stop, new code, firewall",
           'send("desk:do", what)' in mj and 'showInDesk(win, "others")' in mj and "others:do" in pre and all(f'"{w}"' in rp and f'"{w}"' in mj for w in ("on", "off", "code", "firewall")))
     check("Close Haze? uses the desk's box; the system box is only the fallback",
           "showMessageBoxSync" not in mj and mj.count("dialog.showMessageBox(") == 1)
     check("...a question waits for a reloaded page instead of going to the old one",
           "pageUp.delete(w.webContents)" in mj and '"did-start-loading"' in mj)
-    ui = (ROOT / "web" / "app" / "ui.js").read_text(encoding="utf-8")
-    br = (ROOT / "web" / "app" / "deskbridge.js").read_text(encoding="utf-8")
+    ui = (ROOT / "web" / "app" / "core" / "ui.js").read_text(encoding="utf-8")
+    br = (ROOT / "web" / "app" / "core" / "deskbridge.js").read_text(encoding="utf-8")
     check("the page answers with the pressed button (closing it = the safe choice)",
           "export function choiceBox" in ui and "resolve(cancel)" in ui and "desk.answer(q.id, i)" in br)
 
@@ -6813,7 +6852,8 @@ def test_gdtf_own_3d_and_placeholders() -> None:
     preview), and differs from model to model."""
     print("A GDTF's own 3D, and placeholders that say so")
     import tempfile as _tf
-    from app import config, gdtf_geom
+    from app import config
+    from app.lights import gdtf_geom
     from app import main as main_mod
     inbox, cache = Path(_tf.mkdtemp()), Path(_tf.mkdtemp())
     (inbox / "sub").mkdir()
@@ -6833,9 +6873,9 @@ def test_gdtf_own_3d_and_placeholders() -> None:
         gdtf_geom.clear_manifest_cache()
     src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     check("the Add preview and the stage both look the file up this way", src.count("gdtf_at_hand(src)") == 2)
-    r3 = (ROOT / "web" / "app" / "real3d.js").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
-    fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
+    r3 = (ROOT / "web" / "app" / "lights" / "real3d.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
     dj = dialogs_js()
     sj = stage_js()
     check("one answer for which lights are drawn, shared by the 3D and the list", "state.drawn3d" in r3 and "modelDefs(" in sp and "isDrawn(" in fx)
@@ -6870,7 +6910,7 @@ def test_desktop_launch_quiet() -> None:
     st = (ROOT / "desktop" / "stage.mjs").read_text(encoding="utf-8")
     check("the installer packs no tests: from tools/ only what the engine imports",
           '["__init__.py", "import_gdtf.py"]' in st and 'endsWith(".py")' not in st)
-    app_src = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "app").glob("*.py"))
+    app_src = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "app").rglob("*.py"))
     check("test doubles live with the tests, not in the app",
           not any(n in app_src for n in ("def build_mtc", "class FakeMidiSource", "def build_prodj_beat", "def build_alive")))
     import re as _re
@@ -6892,8 +6932,9 @@ def test_open_dmx() -> None:
     import os
     import tempfile
     import time as _time
-    from app import engine as eng
-    from app import fixtures, usbdmx
+    from app.engine import core as eng
+    from app.lights import fixtures
+    from app.connect import usbdmx
     calls = []
 
     class Box:
@@ -6960,7 +7001,7 @@ def test_open_dmx() -> None:
                       and got[0] == 0 and max(got[1:513]) == 255, f"{len(got)} bytes")
         finally:
             e.shutdown()
-    st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
+    st = (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8")
     check("Settings offers the two kinds of box, with the Windows VCP hint",
           'value: "opendmx"' in st and "Load VCP" in st)
 
@@ -6972,8 +7013,8 @@ def test_show_backup() -> None:
     print("Shows backed up off the computer")
     import tempfile
     import time as _time
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -6999,7 +7040,7 @@ def test_show_backup() -> None:
             _time.sleep(0.3)
             check("...with its earlier versions", len(list((stick / "Haze shows" / "versions" / "gig").glob("*.json"))) >= 1)
             check("backing up never holds up the save (a thread of its own)", "copy_later" in
-                  (ROOT / "app" / "engine_shows.py").read_text(encoding="utf-8"))
+                  (ROOT / "app" / "engine" / "shows.py").read_text(encoding="utf-8"))
         finally:
             e.shutdown()
         (shows / "gig.json").unlink()                            # the laptop "died"
@@ -7020,9 +7061,9 @@ def test_show_backup() -> None:
             check("turn it off", e2.act("backup", folder="").get("on") is False)
         finally:
             e2.shutdown()
-    from app import aitools
+    from app.ai import aitools
     check("where the backups go is never the AI's; bringing a show back waits for a tap", "backup" in aitools.NEVER and "backup_restore" in aitools.CONFIRM and not {"backup", "backup_restore"} & set(aitools.MORE))
-    st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
+    st = (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8")
     dj = dialogs_js()
     check("Settings -> Show backups, and the show's name -> Backup -> Restore from backup…", '"backup", "Show backups"' in st and "Restore from backup…" in dj)
 
@@ -7069,8 +7110,8 @@ def test_streamdeck_plugin() -> None:
     import shutil
     import subprocess
     import zipfile
-    from app import engine as eng
-    from app import streamdeck
+    from app.engine import core as eng
+    from app.connect import streamdeck
 
     z = zipfile.ZipFile(io.BytesIO(streamdeck.plugin_zip()))
     names = set(z.namelist())
@@ -7095,7 +7136,7 @@ def test_streamdeck_plugin() -> None:
         print("   (no Node.js here: the plugin itself is not run)")
         return
     plugin = Path(streamdeck.FOLDER) / "bin" / "plugin.js"
-    from app import osc
+    from app.connect import osc
     probe = (f"const p=require({json.dumps(str(plugin))});"
              "const m=(a,e,s,st)=>p.messagesFor(a,e,s,st).map(b=>b.toString('hex'));"
              "console.log(JSON.stringify({go:m('com.haze.desk.go','keyDown',{playback:'2'}),"
@@ -7277,8 +7318,8 @@ def test_hue() -> None:
     linking a desk light to a lamp, its colour and brightness sent (only
     changes, never faster than the bridge takes), the key kept off shows."""
     print("Philips Hue lamps follow the desk")
-    from app import engine as eng
-    from app import hue
+    from app.engine import core as eng
+    from app.connect import hue
 
     x, y = hue.rgb_to_xy(255, 0, 0)
     check("red is red on a Hue lamp (xy about 0.70, 0.30)", abs(x - 0.7006) < 0.002 and abs(y - 0.2993) < 0.002, (x, y))
@@ -7382,13 +7423,13 @@ def test_songs() -> None:
     print("A light show per song")
     import shutil
     import subprocess
-    from app import autoshow
-    from app import engine as eng
-    from app import tempo as T
+    from app.shows import autoshow
+    from app.engine import core as eng
+    from app.effects import tempo as T
 
     node = shutil.which("node")
     if node:
-        js = (f"import({json.dumps((ROOT / 'web' / 'app' / 'songparts.js').as_uri())}).then(m=>{{"
+        js = (f"import({json.dumps((ROOT / 'web' / 'app' / 'music' / 'songparts.js').as_uri())}).then(m=>{{"
               "const bpm=128,bar=240/bpm,rate=20,env=[];"
               "const plan=[[16,.3],[8,.6],[16,1],[16,.35],[8,.65],[16,1],[16,.25]];let k=0;"
               "for(const [b,l] of plan)for(let i=0;i<b*bar*rate;i++)env.push(l*(0.9+0.2*((k++*7919)%13)/13));"
@@ -7563,7 +7604,7 @@ def test_backup_desk() -> None:
     import sys
     import urllib.error
     import urllib.request
-    from app import engine as eng
+    from app.engine import core as eng
 
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -7736,7 +7777,7 @@ def test_gobo_twin_repeated() -> None:
     (each gobo still, then shaking); never when the count is simply off
     (which slot is which can't be told, and a wrong gobo is worse)."""
     print("Gobo pictures from the other library: a wheel listed twice")
-    from app import fixlib
+    from app.lights import fixlib
     fixlib._TWINS.clear()
     auro = fixlib.twin_gobos("Cameo", "Auro Spot 300", 6)
     check("Cameo Auro Spot 300: its 6 real gobos (the other library lists 12: each still, then shaking)",
@@ -7754,10 +7795,10 @@ def test_look_and_reach() -> None:
     - not only by the AI or a command line."""
     print("The screen fits the operator; every action has a way in")
     import re
-    from app import engine_base
-    th = (ROOT / "web" / "app" / "theme.js").read_text(encoding="utf-8")
+    from app.engine import base as engine_base
+    th = (ROOT / "web" / "app" / "core" / "theme.js").read_text(encoding="utf-8")
     css = desk_css()
-    st = (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8")
+    st = (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8")
     check("Look: density, reduced motion and your own accent colour, kept per computer",
           all(k in th for k in ("DENSITIES", "motion", "resetTheme", "HEX.test"))
           and ':root[data-density="compact"]' in css and ':root[data-motion="reduced"]' in css
@@ -7793,11 +7834,11 @@ def test_modes_and_checkin() -> None:
     print("Modes, the Live view, connections and the venue check-in")
     import shutil
     import subprocess
-    from app import engine as eng
-    from app import tempo as T
+    from app.engine import core as eng
+    from app.effects import tempo as T
 
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    ws = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
+    ws = (ROOT / "web" / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
     check("the pages by job - Set up, Build, Play; Set up's pages sit where the programmer is",
           all(f">{m}<" in html for m in ("Set up", "Build", "Play"))
           and 'id="mode-hub"' in html and "b.dataset.mode = f.mode" in ws and "export function useMode" in ws, "")
@@ -7805,7 +7846,7 @@ def test_modes_and_checkin() -> None:
     node = shutil.which("node")
     if node:
         app = (ROOT / "web" / "app").as_uri()
-        js = (f"const W=await import('{app}/wslayouts.js');const R=await import('{app}/rigmatch.js');"
+        js = (f"const W=await import('{app}/shell/wslayouts.js');const R=await import('{app}/room/rigmatch.js');"
               "console.log(JSON.stringify({modes:W.MODES,"
               "setup:W.frameFor({},'setup'),prog:W.frameFor({},'program'),"
               "old:W.clean({id:'u1',name:'Mine'}).mode,"
@@ -7865,7 +7906,7 @@ def _anlz(path: str, bpm: float, first: float, beats: int, mood: int, phrases: l
     the path, the beat grid, the phrases (scrambled like rekordbox 6 when
     masked), with a tag the reader must skip."""
     import struct as S
-    from app import rekordbox
+    from app.shows import rekordbox
 
     def tag(kind: str, head: bytes, body: bytes) -> bytes:
         return kind.encode() + S.pack(">II", 12 + len(head), 12 + len(head) + len(body)) + head + body
@@ -7897,9 +7938,10 @@ def test_ai_shows_listen_import_change() -> None:
     import base64
     import shutil
     import subprocess
-    from app import autoshow, llm, rekordbox
-    from app import engine as eng
-    from app import timeline as tl_mod
+    from app.shows import autoshow, rekordbox
+    from app.ai import llm
+    from app.engine import core as eng
+    from app.shows import timeline as tl_mod
 
     # --- rekordbox's analysis files
     high = [(1, 1), (33, 2), (65, 5), (129, 3), (161, 2), (193, 5), (257, 6)]
@@ -7941,7 +7983,7 @@ def test_ai_shows_listen_import_change() -> None:
             f = Path(td) / "ANLZ0000.DAT"
             f.write_bytes(dat)
             app = (ROOT / "web" / "app").as_uri()
-            js = (f"const R=await import('{app}/anlz.js');const fs=await import('node:fs');"
+            js = (f"const R=await import('{app}/music/anlz.js');const fs=await import('node:fs');"
                   f"const b=fs.readFileSync({json.dumps(str(f))});const ab=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);"
                   "const t=R.pickTags(ab);console.log(JSON.stringify({keys:Object.keys(t).sort(),"
                   "pqtz:Buffer.from(t.PQTZ).toString('base64'),path:R.pathOf(t.PPTH)}))")
@@ -7951,7 +7993,7 @@ def test_ai_shows_listen_import_change() -> None:
               out.get("keys") == ["PPTH", "PQTZ"] and out.get("pqtz") == base64.b64encode(tags["PQTZ"]).decode()
               and out.get("path") == "/Contents/Artist/Night Drive (Extended Mix).mp3", out)
         # --- what the music sounds like, part by part
-        js = (f"const M=await import('{app}/songparts.js');const fs=44100,sec=16,N=fs*sec*2,s=new Float32Array(N);"
+        js = (f"const M=await import('{app}/music/songparts.js');const fs=44100,sec=16,N=fs*sec*2,s=new Float32Array(N);"
               "for(let i=0;i<fs*sec;i++){const t=i/fs,ph=t%0.5;s[i]=(ph<0.12?Math.sin(2*Math.PI*55*t)*Math.exp(-ph*25):0)*0.9+0.05*Math.sin(2*Math.PI*8000*t);}"
               "for(let i=fs*sec;i<N;i++){const t=i/fs;s[i]=0.25*Math.sin(2*Math.PI*880*t);}"
               "console.log(JSON.stringify(M.musicTraits(s,fs,[{t:0},{t:sec}],120).map(x=>x.hear)))")
@@ -7960,8 +8002,8 @@ def test_ai_shows_listen_import_change() -> None:
         check("it hears a part with a kick and bass from one with only a mid-range tone",
               len(hear) == 2 and "steady kick" in hear[0] and "heavy bass" in hear[0]
               and "no kick" in hear[1] and "mid-range lead" in hear[1] and "little bass" in hear[1], hear)
-    tlj = (ROOT / "web" / "app" / "timeline.js").read_text(encoding="utf-8")
-    sj = (ROOT / "web" / "app" / "songs.js").read_text(encoding="utf-8")
+    tlj = (ROOT / "web" / "app" / "music" / "timeline.js").read_text(encoding="utf-8")
+    sj = (ROOT / "web" / "app" / "music" / "songs.js").read_text(encoding="utf-8")
     check("Find the song's parts and Make shows for songs both note what each part sounds like",
           "musicTraits(" in tlj and "musicTraits(" in sj, "")
     doc = tl_mod.normalise({"markers": [{"t": 0, "name": "Intro", "hear": "quiet; no kick"}], "notes": "x" * 300,
@@ -8087,7 +8129,7 @@ def test_ai_shows_listen_import_change() -> None:
         finally:
             llm.available, llm.structured = real_av, real_st
             e.close() if hasattr(e, "close") else None
-    cj = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
     check("the screen: change part of the show (Copilot, and each song), songs from a rekordbox USB",
           "Change one part, in three versions" in cj and "changeSong(" in sj and "askCopilot(`Three versions of a change to the song" in sj
           and "openRekordboxImport" in sj and "/api/console/rekordbox" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
@@ -8099,9 +8141,9 @@ def test_b1_real_lights() -> None:
     strobe channel doesn't strobe and a closed shutter dark in 3D (#105),
     one head of a multi-head light at a time, and a truss turned only in
     the app keeping the real lights where they were."""
-    from app import engine as eng
-    from app import fixlib
-    from app import venue as V
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.room import venue as V
     web = ROOT / "web" / "app"
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -8137,7 +8179,7 @@ def test_b1_real_lights() -> None:
             e.act("fx_fire", heads=[2], down=False, owner="prog-latch")
             check("...the programmer's On / off and Stop, with the effects still armed", on and not runs()
                   and e._sfx_public().get("armed", True), str(e._sfx_public()))
-            fx = (web / "fxpanel.js").read_text(encoding="utf-8")
+            fx = (web / "program" / "fxpanel.js").read_text(encoding="utf-8")
             check("...the programmer offers hold, on / off, Stop and Make a button", all(w in fx for w in (
                 "Hold to fire", "prog-latch", "STOP", "Make a button", 'make("latch"', 'make("hold"')), "")
             e.act("quick_fx_defaults")
@@ -8154,7 +8196,7 @@ def test_b1_real_lights() -> None:
             check("...the desk strobe strobes it (the level flashes, like Strobe all)", e._looks()[0].get("hz") == 8, str(e._looks()[0]))
             e.act("clear_programmer")
             check("...and Clear stops it", not e.__dict__.get("desk_strobe") and not e._looks()[0].get("hz"), str(e._looks()[0]))
-            pj = (web / "programmer.js").read_text(encoding="utf-8")
+            pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
             check("...the programmer has its strobe from Haze", '"desk_strobe"' in pj and '"From Haze"' in pj, "")
             # -- per head: head 1 red, head 2 blue, each keeps its own
             e.selected = [3]
@@ -8165,7 +8207,7 @@ def test_b1_real_lights() -> None:
             check("one head at a time on a Wave 360: head 1 red, head 2 blue", cells[:2] == ["#ff0000", "#0000ff"], str(cells))
             check("...a tap picks that head on its own (Ctrl / Shift adds), Odd / Even, a dot per head",
                   "return set([k]);" in pj and "ev.ctrlKey" in pj and '"Odd"' in pj and "look.cells" in pj, "")
-            lt = (web / "lightdialogs.js").read_text(encoding="utf-8")
+            lt = (web / "lights" / "lightdialogs.js").read_text(encoding="utf-8")
             check("#106 wrong colours: the test lights each colour channel on its own and says what was wrong",
                   "Check each colour channel" in lt and "colourChannels" in lt and "findings" in lt, "")
             # -- a truss turned only in the app
@@ -8194,7 +8236,7 @@ def test_b1_real_lights() -> None:
                                                        "b": [x + 0.5 if i == 0 else x for i, x in enumerate(V.rig(e.venue, rid)["b"])]})
                 check("...and stays so when the truss is slid afterwards", all(
                     abs(((e._head_yaw(e._head(n)) - yaw0[n] + 180) % 360) - 180) < 0.5 for n in heads), "")
-            vp = (web / "venuepanel.js").read_text(encoding="utf-8")
+            vp = (web / "room" / "venuepanel.js").read_text(encoding="utf-8")
             check("...the screen asks: did the real truss turn too?", "askTurned" in vp and '"keep_facing"' in vp
                   and "Did the real truss turn too?" in vp, "")
         finally:
@@ -8207,8 +8249,8 @@ def test_b2_groups() -> None:
     auto show uses the lights (and the operator's group names) without
     making "Auto · ..." copies - the old copies can be tidied away."""
     print("B2 groups: change a group; no more auto copies")
-    from app import autoshow
-    from app import engine as eng
+    from app.shows import autoshow
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "g.db"
@@ -8261,8 +8303,8 @@ def test_b2_groups() -> None:
                   [g2["name"] for g2 in e.groups] == ["Front PARs"], str(r))
         finally:
             e.shutdown()
-    fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    cj = (ROOT / "web" / "app" / "aicards.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    cj = (ROOT / "web" / "app" / "copilot" / "aicards.js").read_text(encoding="utf-8")
     check("drag lights onto a group in the Groups list; the selection's Group… adds them to one or takes them out",
           "function dragStart" in fx and "function dropTarget" in fx and '"group_edit", { group: t.to, add: d.heads }' in fx
           and "function selGroupMenu" in fx and '"group_edit", { group: g.n, remove: heads.filter(' in fx
@@ -8273,7 +8315,7 @@ def test_b2_groups() -> None:
 
 
 def aitools_more() -> tuple:
-    from app import aitools
+    from app.ai import aitools
     return aitools.MORE
 
 
@@ -8285,7 +8327,7 @@ def test_b3_buttons() -> None:
     on a pattern of lights, in an order, moved by degrees; a colour picked
     on dark lights brings them up."""
     print("B3 buttons: edit in the programmer, page tiles, colour only, patterns")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "b.db"
@@ -8353,8 +8395,8 @@ def test_b3_buttons() -> None:
                   and e._ordered([1, 2, 3, 4, 5], "ends_in")[:2] == [1, 5], "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the screen: Edit in Program / Update button, page tiles, patterns, order, offsets, what goes in",
           '"quick_edit"' in qb and qb.count('"Edit in Program"') == 2 and '"quick_update"' in pj and "Update button" in pj and "folderBack" in qb
           and "PATTERNS" in qb and "Pan offset" in qb and "What goes in" in pj and "keep: [...keep]" in pj, "")
@@ -8371,9 +8413,9 @@ def test_b4_movement() -> None:
     across the lights, each head of a multi-head light its own range, and
     the screens that say the degrees."""
     print("B4 movement: A -> B in degrees, waves, head by head")
-    from app import engine as eng
-    from app import fixlib
-    from app import motion
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.effects import motion
     span = (540.0, 270.0)
     lim = ((0.0, 1.0), (0.0, 1.0))
     p = {"pan_a": -100.0, "pan_b": 40.0, "tilt_a": 0.0, "tilt_b": 0.0, "mode": 0.0, "spread": 0.0, "phase": 0.0}
@@ -8415,7 +8457,7 @@ def test_b4_movement() -> None:
             e.act("add_heads", query="Wave 360", mode="33 ch.", qty=1)
             r = e.act("run_fx", name="range", heads=[1], params={"tilt_a": 40, "tilt_b": -40, "pan_a": 0, "pan_b": 0})
             check("an A -> B cut short says where it stops and why", bool(r.get("cut")) and "(the edge of the dance floor)" in r.get("summary", "") and "Circles and sweeps fit on the floor" in r.get("summary", "")
-                  and "Circles and sweeps fit on the floor" in (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8"),
+                  and "Circles and sweeps fit on the floor" in (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8"),
                   str(r.get("summary")))
             e.act("floor_safe", movement=False)
             r = e.act("run_fx", name="range", heads=[1], params={"tilt_a": 40, "tilt_b": -40, "pan_a": 0, "pan_b": 0})
@@ -8486,11 +8528,11 @@ def test_b4_movement() -> None:
             check("the screen knows each light's travel in degrees", (snap["patch"][0].get("span") or [0])[0] > 0, str(snap["patch"][0].get("span")))
         finally:
             e.shutdown()
-    mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("the Effects tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
-          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and "pan and tilt at speeds of their own keep their balance" in mv and "replace: true" in mv and "applying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const f = currentMove();" in mv and '(f.from || "programmer") === "programmer"' in ej and "they will play the new one too" in (ROOT / "web" / "app" / "whereused.js").read_text(encoding="utf-8") and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
+          '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and "pan and tilt at speeds of their own keep their balance" in mv and "replace: true" in mv and "applying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const f = currentMove();" in mv and '(f.from || "programmer") === "programmer"' in ej and "they will play the new one too" in (ROOT / "web" / "app" / "program" / "whereused.js").read_text(encoding="utf-8") and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
           and "degIn(knobs.arc" in mv and "spreadRow({ value: knobs.spread" in mv, "")
     check("the head strip: copy to all, a gradient, tilt per head as a bar and a wave",
           "Copy head 1's colour to all" in pj and "Spread a gradient" in pj and "function headBar" in pj, "")
@@ -8502,8 +8544,8 @@ def test_b5_room() -> None:
     be turned to the DJ's side and redraws when the room changes, and the
     3D has a view from the booth."""
     print("B5 the room: DJ booth, middle, front; the map from the DJ")
-    from app import engine as eng
-    from app import venue as V
+    from app.engine import core as eng
+    from app.room import venue as V
     o = V.orientation(V.template("club"))
     check("worked out from the room: the booth at the DJ booth, the middle on the dance floor, facing it",
           o["booth"][2] < o["centre"][1] and abs(o["front"]) < 1 and o["set"] == [], str(o))
@@ -8537,11 +8579,11 @@ def test_b5_room() -> None:
                   {"dj_booth", "middle", "dj_faces_deg"} <= set(V.describe(e.venue)), "")
         finally:
             e.shutdown()
-    af = (ROOT / "web" / "app" / "aimfollow.js").read_text(encoding="utf-8")
-    mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
+    af = (ROOT / "web" / "app" / "program" / "aimfollow.js").read_text(encoding="utf-8")
+    mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
-    ar = (ROOT / "web" / "app" / "aimroom.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
+    ar = (ROOT / "web" / "app" / "program" / "aimroom.js").read_text(encoding="utf-8")
     check("the room to point on: from the audience / the DJ / above and turned, the spot moved as the picture lies",
           '["dj", "DJ"' in af and "openWhereDj()" in af and 'h("div.aim-spotpad"' in af and "photo.pick(px, py)" in ar
           and "roomphoto.js" in ar and "export function nudgeRoom" in ar, "")
@@ -8557,33 +8599,33 @@ def test_b6_layouts() -> None:
     Record cue says why, Ready? fixes as buttons, a Mobile DJ template,
     a tour per mode."""
     print("B6 layouts: no 3D, small screens, cue list, ready check, tours")
-    from app import engine as eng
-    from app import showtemplates
+    from app.engine import core as eng
+    from app.shows import showtemplates
     web = ROOT / "web" / "app"
     css = desk_css()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    ws = (web / "workspaces.js").read_text(encoding="utf-8")
+    ws = (web / "shell" / "workspaces.js").read_text(encoding="utf-8")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    qbj = (web / "quickbuttons.js").read_text(encoding="utf-8")
+    qbj = (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("no 3D in the desk's window: no 3D column (the 3D opts in), and the 3D stops drawing", "ws-nostage" in ws
           and ".workspace > .stage-wrap { grid-area: stage; display: none; }" in css
           and ":root.has3d .workspace > .stage-wrap { display: block; }" in css and 'classList.contains("ws-nostage")' in st, "")
     check("Play: the buttons on the whole work area - no separate full-screen page; its key fills the monitor",
           'id="qb-faders"' not in html and "qb-fullscreen" not in css and 'id="qb-full"' in html
-          and "requestFullscreen" in (web / "surface.js").read_text(encoding="utf-8") and "initSurface();" in qbj, "")
+          and "requestFullscreen" in (web / "buttons" / "surface.js").read_text(encoding="utf-8") and "initSurface();" in qbj, "")
     check("small screens: the dock follows the window, group faders fold and scroll, 5 fixture rows, the side panel's minimum",
           "--dock-def: clamp(" in css and 'id="grp-fold-btn"' in html and ".grp-dock.folded" in css
           and ".fx-table-wrap { position: relative; flex: 1; min-height: 150px;" in css and "--side-w: clamp(calc(264px * var(--ctl))" in css, "")
     check("one BLACKOUT on screen, in the output column on every page", html.count('id="bo-btn"') == 1 and 'id="qb-bo"' not in html
           and ".live-bo" not in css and html.index('id="rail"') < html.index('id="bo-btn"')
           and "> .rail { display: none" not in css
-          and "if (s.blackout) item(out, \"bad\"" in (web / "topbar.js").read_text(encoding="utf-8"), "")
-    pb = (web / "playbacks.js").read_text(encoding="utf-8")
+          and "if (s.blackout) item(out, \"bad\"" in (web / "shell" / "topbar.js").read_text(encoding="utf-8"), "")
+    pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("Theatre: the cue list beside the faders, a tap is GO to that cue", 'id="pb-cues"' in html and "function renderCues" in pb
           and '"cue_go"' in pb, "")
-    pj = (web / "programmer.js").read_text(encoding="utf-8")
+    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
     check("Record cue says why it is off", 'id="prog-why"' in html and "Nothing to record yet" in pj, "")
-    wj = (web / "welcome.js").read_text(encoding="utf-8")
+    wj = (web / "shell" / "welcome.js").read_text(encoding="utf-8")
     check("a tour per mode (Set up, Program, Live), offered the first time in each",
           "SETUP_STEPS" in wj and "LIVE_STEPS" in wj and "offerModeTour" in wj and "offerModeTour" in ws, "")
     check("a Mobile DJ template with the operator's kind of rig",
@@ -8603,14 +8645,14 @@ def test_b6_layouts() -> None:
             check("...record a cue, save, go live, stay on the floor", {"record", "save", "go_live"} <= dos, str(dos))
         finally:
             e.shutdown()
-    sc = (web / "showcheck.js").read_text(encoding="utf-8")
-    from app import doctor as _doc
+    sc = (web / "shell" / "showcheck.js").read_text(encoding="utf-8")
+    from app.shows import doctor as _doc
     dos = set(re.findall(r'do="(\w+)"', Path(_doc.__file__).read_text(encoding="utf-8")
                          + (Path(_doc.__file__).parent / "showreview.py").read_text(encoding="utf-8")))
     check("...the Checklist turns each into a key", dos and all(re.search(rf"^  {d}: \[", sc, re.M) for d in dos), str(dos))
     check("...in one place: the page in the navigation, the box at the top and the Checklist all lead there",
-          all("openShowCheck" in (web / f).read_text(encoding="utf-8") for f in ("cmdbar.js", "showcheck.js"))
-          and "doctor" not in (web / "copilot.js").read_text(encoding="utf-8"), "")
+          all("openShowCheck" in app_js(f).read_text(encoding="utf-8") for f in ("cmdbar.js", "showcheck.js"))
+          and "doctor" not in (web / "copilot" / "copilot.js").read_text(encoding="utf-8"), "")
 
 
 
@@ -8619,7 +8661,7 @@ def test_page_flow() -> None:
     (its buttons off) and starts the show page's buttons, and the Pages
     list (rename, swap, empty) with every reference to a moved button kept."""
     print("Pages: preshow -> show, and the Pages list")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "p.db"
@@ -8654,7 +8696,7 @@ def test_page_flow() -> None:
             check("...one Ctrl+Z brings it back", any(b["page"] == 2 for b in e.quick), "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the screen: Pages... (name, open, move up / down, delete, add), On the way / And turn on",
           "function editPages" in qb and 'id="qb-pages-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "release_here" in qb and "turn_on" in qb, "")
@@ -8664,7 +8706,7 @@ def test_colour_row() -> None:
     """Make a colour row: one colour button per colour for some lights, in
     one radio group - pressing one turns the other colours off."""
     print("Buttons: a colour row in one go")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "c.db"
@@ -8744,12 +8786,12 @@ def test_colour_row() -> None:
             check("600 presses in any order: always one on while a finger is down, none left held", not bad and on() in ("", "R", "Y"), bad or on())
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    pjs = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    pjs = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("FX -> Running: a button's / cue's effect has Stop only, no knobs (no changing a playing button by accident)",
           "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "const list = all().filter(isMine);" in pjs, "")
     check("the screen: Colour row… on the Buttons page, and on a light's menu",
-          "export function makeColourRow" in qb and "makeColourRow" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
+          "export function makeColourRow" in qb and "makeColourRow" in (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8"), "")
 
 
 def test_led_sfx() -> None:
@@ -8757,8 +8799,8 @@ def test_led_sfx() -> None:
     level reach its LEDs - in the programmer and from colour buttons - and
     never its valve."""
     print("An LED CO2 jet: its LEDs take colour")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
     ofl = {"name": "LED CO2 Jet 20", "categories": ["Smoke"],
            "availableChannels": {
                "CO2 Valve": {"capability": {"type": "Effect", "effectName": "CO2 shot"}},
@@ -8767,7 +8809,7 @@ def test_led_sfx() -> None:
                "LED Blue": {"capability": {"type": "ColorIntensity", "color": "Blue"}},
                "LED Dimmer": {"capability": {"type": "Intensity"}}},
            "modes": [{"name": "5ch", "channels": ["CO2 Valve", "LED Red", "LED Green", "LED Blue", "LED Dimmer"]}]}
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("button presses go out at once, numbered (not each waiting for the last answer)",
           "seq: ++pressSeq" in qb and "inflight" not in qb, "")
     with tempfile.TemporaryDirectory() as td:
@@ -8820,20 +8862,20 @@ def test_led_sfx() -> None:
             e.act("quick_press", id=fire["id"], down=False, seq=2, client="b")
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the programmer shows Colour and Level for an effects machine with LEDs",
           'hd.body.class === "sfx" && (hd.map || []).some((r) => LED_ROLES.has(r))' in pj, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("Arm FX and Kill FX: always in the output column (no screen hides it any more)",
           'id="fx-arm"' in html and 'id="fx-kill"' in html and 'id="qb-arm"' not in html
-          and "export function toggleArm" in (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8"), "")
+          and "export function toggleArm" in (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8"), "")
 
 
 def test_lights_fader() -> None:
     """A fader tile for some lights: their brightness (up from dark) or a
     master (a share of what they do), on the buttons page and in full screen."""
     print("Buttons: a fader for any lights")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -8939,14 +8981,14 @@ def test_lights_fader() -> None:
                   mine["label"] == "Movers FX speed" and mine.get("default") == 70, str(mine))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the screen: Effect speed and Strobe speed faders; a group's menu puts its faders on the page",
           '"Effect speed"' in qb and '"Strobe speed"' in qb and "faderHome" in qb and "qmini" in qb
-          and "state.lite.master" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+          and "state.lite.master" in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
           and 'h("small", b.note ||' in qb and '"Second line"' in qb and 'id="grp-dock"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and "quick_group_controls" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8"), "")
+          and "quick_group_controls" in (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8"), "")
     css = desk_css()
-    sl = (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
+    sl = (ROOT / "web" / "app" / "buttons" / "qbslide.js").read_text(encoding="utf-8")
     check("a fader tile shows its name beside its value; the whole tile is the fader, standing up when it is taller than wide",
           'h("span.qfader-top", h("b.qfader-name"' in qb and "slide(el," in qb and "--tall" in sl and "onHome" in sl
           and ".qctl.qfader {" in css, "")
@@ -8962,9 +9004,9 @@ def test_programmer_pages() -> None:
     print("Programmer: one page per tab, one Save")
     import re
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "setuppages.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "shell" / "setuppages.js").read_text(encoding="utf-8")
     tabs = re.findall(r'role="tab" data-tab="([a-z]+)"', html)
     check("the tabs: Saved, Colour, Position, Beam, Effects, Laser, Special FX", tabs == ["desk", "colour", "position", "beam", "fx", "laser", "sfx"], str(tabs))
     check("no sub-tabs left", "data-in=" not in html and "SUBS" not in pj and "data-sub" not in desk_css(), "")
@@ -8974,8 +9016,8 @@ def test_programmer_pages() -> None:
           and all(f'id="{k}"' in pane("fx") for k in ("move-panel", "fx-grid", "stepfx-new", "pix-pane", "move-knobs", "fx-params", "fx-running")), "")
     check("Beam: every channel once - zoom, focus, iris, frost and prism as pictures, the rest under their own names", 'id="beam-quick"' in pane("beam") and 'id="attr-list"' in pane("beam")
           and "const SHAPE = [" in pj and "function strobeBlock(" in pj and "function placed(st)" in pj and "quickValues" not in pj
-          and all(f" {k}Pic" in (ROOT / "web" / "app" / "beampic.js").read_text(encoding="utf-8") for k in ("function zoom", "function focus", "const iris", "const frost", "const prism")), "")
-    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+          and all(f" {k}Pic" in (ROOT / "web" / "app" / "program" / "beampic.js").read_text(encoding="utf-8") for k in ("function zoom", "function focus", "const iris", "const frost", "const prism")), "")
+    ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("Effects: what they change in front of each row; the one picked over what is running",
           'const ROWS = [["colour", "Colour"], ["dimmer", "Level"], ["beam", "Beam"]];' in ej and pane("fx").index('id="fx-now"') < pane("fx").index('id="move-knobs"') < pane("fx").index('id="fx-running"'), "")
     check("a movement's speed and size are shown once (its knobs), not on its Running row too", "const others = list.filter((f) => f !== cur);" in ej, "")
@@ -8989,21 +9031,21 @@ def test_programmer_pages() -> None:
     check("one Save for all of it: button, cue, look, palettes, effects", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
           "A button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
           "As a saved beam…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
-    px = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
+    px = (ROOT / "web" / "app" / "program" / "pixpanel.js").read_text(encoding="utf-8")
     check("the panel tools only with a panel or a pixel bar in the rig", '!ps.length ? null : row("Panels", panelNote(), [' in px, "")
-    pd = (ROOT / "web" / "app" / "pixdraw.js").read_text(encoding="utf-8")
+    pd = (ROOT / "web" / "app" / "program" / "pixdraw.js").read_text(encoding="utf-8")
     check("patterns only on lights they suit: none on one light, no letters or rings on a row of them, a light with four heads is no panel",
           "p.pixgrid.cols * p.pixgrid.rows >= 6" in pd and "all.length < 3 ? []" in pd and "filter(([v]) => has(v))" in px and "!fit.media" in px, "")
     check("Paint the rig, pictures, roaming and a light's own moves are tiles whose settings open beside them, with one Start",
           'fxSettings("paint", paintBlock' in px and 'fxSettings("media", mediaBlock' in px and 'fxSettings("roam", roamBlock' in mv and 'fxSettings("own", ownBlock' in mv
           and ej.count("fx-start") == 1 and "Select some lights first" in ej, "")
-    fp = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    fp = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("Laser and Special FX: Arm FX in the line that says it is locked is the one in the output column; fog asks for no arming",
           "onclick: toggleArm }, st.armed ? \"Disarm\" : \"Arm FX\")" in fp and "fire.length ? [armedLine(st, \"fire\")] : []" in fp and '"Other channels"' in fp, "")
     check("...a laser the desk can't lock is never called locked; the tab sets only its own machines",
           'armedLine(st, none ? "keyless" : "laser")' in fp and "unlockedLine(open, !canFire, st)" in fp and "heads: tabHeads()" in fp, "")
     check("a colour on cyan, magenta and yellow flags shows in the box, the swatches and the foot of the programmer",
-          '["cyan", "magenta", "yellow"].map(progValue)' in pj and 'const cmy = ["cyan", "magenta", "yellow"];' in (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8"), "")
+          '["cyan", "magenta", "yellow"].map(progValue)' in pj and 'const cmy = ["cyan", "magenta", "yellow"];' in (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8"), "")
 
 
 def test_look_shares_the_frame() -> None:
@@ -9012,8 +9054,9 @@ def test_look_shares_the_frame() -> None:
     rows as a fresh build, a strobe shown un-gated, and nothing shared
     once anything changed or while in blind."""
     print("the 3D look shares the frame's merge")
-    from app import engine as eng
-    from app import fixlib, merge
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.connect import merge
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -9084,8 +9127,8 @@ def test_own_strobe() -> None:
     once the operator says so for a model, the light's own strobe channel -
     even flashes, as fast as the file says the light goes (up to 30 Hz)."""
     print("Strobe buttons on a light's own strobe")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     band = fixlib.load("ofl", "chauvet-dj/intimidator-spot-260.json")
     rows = [r for m in band[0]["modes"] for r in m["detail"] if r.get("role") == "strobe"]
@@ -9138,7 +9181,7 @@ def test_own_strobe() -> None:
                   old["quick"][0]["default"] == 31 and new["quick"][0]["default"] == 47, str((old["quick"], new["quick"])))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the programmer: Buttons use -> From Haze / Its own", '"own_strobe"' in pj and '"Buttons use"' in pj and '"From Haze"' in pj and '"Its own"' in pj, "")
 
 
@@ -9147,8 +9190,8 @@ def test_newest_button_wins() -> None:
     10 Hz over a group strobe at its fader's 1 Hz, a dimmer look over a
     bright one - and letting go brings back the one under it."""
     print("The newest button on a light wins; let go, the one under it is back")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9239,7 +9282,7 @@ def test_newest_button_wins() -> None:
             check("a name-only tile can sit beside its buttons (Spot 260 | Red | Blue | UV)",
                   r["button"].get("sits") == "side" and "sits" not in r2["button"]
                   and e.act("quick_press", id=r["id"], down=True).get("active") is False, str((r["button"], r2["button"])))
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the strobe button editor: Speed from - its own / the strobe-speed fader",
           '"Speed from"' in qb and "follow_fader" in qb, "")
     check("Edit: a button whose lights aren't its row's heading group gets a warning (a Spot colour in the Cobra row)",
@@ -9254,8 +9297,8 @@ def test_flash_base_speed() -> None:
     sets a light's speed (like the group sliders); empty cells show nothing
     while playing."""
     print("Flash full, base looks, the last speed fader wins")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9323,7 +9366,7 @@ def test_flash_base_speed() -> None:
                   r1 == 0.5 and r2 == 2.0, f"{r1} {r2}")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the editor: Going off - its lights' colour buttons too; empty cells blank while playing",
           '"Going off"' in qb and "b.base = true" in qb and '".blank"' in qb, "")
 
@@ -9333,8 +9376,8 @@ def test_buttons_between_pages() -> None:
     saves on the page picked; a page that is named but still empty stays in
     the page list."""
     print("Buttons between pages")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9362,8 +9405,8 @@ def test_buttons_between_pages() -> None:
             check("Make a button saves on the page picked", r.get("ok") and look.get("page") == 4, str((r.get("error"), look)))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the screen: Page in the button editor, drop on a page's tab, a named empty page stays, the spare tab is a +",
           'row("Page", pickList([[null, pageChoices()]]' in qb and 'to_slot: "free"' in qb and "function pagesThere" in qb
           and '"+"' in qb and "openNewPage()" in qb, "")
@@ -9374,8 +9417,8 @@ def test_blackout_buttons_lasers() -> None:
     """A BLACKOUT button (a group's, or Blackout all) darkens a fired laser
     while held, like its lights; let go, it shines again."""
     print("Blackout buttons darken the lasers")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9415,7 +9458,7 @@ def test_one_finger_per_button() -> None:
     it held (a BLACKOUT held with one finger stays on while the other taps a
     Flash) - it used to let go of every held button."""
     print("Touch: a finger lets go only of its own button")
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("held buttons remember their finger; a lifted finger releases only its own",
           "const held = new Map();" in qb and "press(b, true, e.pointerId)" in qb
           and "finger !== e.pointerId" in qb and 'addEventListener("pointercancel", liftFinger, true)' in qb, "")
@@ -9429,8 +9472,9 @@ def test_show_pack() -> None:
     print("Save everything to a file, open it on another computer")
     import zipfile
     from app import config
-    from app import engine as eng
-    from app import fixlib, showpack
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.shows import showpack
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9500,7 +9544,7 @@ def test_show_pack() -> None:
         finally:
             e2.shutdown()
             (audio / "packcheck0123456789.mp3").unlink(missing_ok=True)
-    dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
+    dj = (ROOT / "web" / "app" / "shell" / "dialogs.js").read_text(encoding="utf-8")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("the show's name -> Bring in, send out: Save everything to a file (asks where) / Open everything from a file",
           "Save everything to a file" in dj and "Open everything from a file" in dj and "hazeDesk.saveAs" in dj
@@ -9511,7 +9555,7 @@ def test_button_profiles() -> None:
     """Button profiles: a whole set of pages per kind of show ("Default",
     "Halloween"), one on the desk at a time, saved with the show."""
     print("Button profiles (Default, Halloween...)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9553,7 +9597,7 @@ def test_button_profiles() -> None:
                 check(f"refused: {bad}", not r.get("ok", True), str(r))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the buttons bar has the profile picker", "quick_profile_use" in qb and "Button set: " in qb, "")
 
 
@@ -9562,7 +9606,7 @@ def test_inverted_aim_matches() -> None:
     aim used to flip it too, so the real light got the plain value and went
     the other way), and the 3D draws it as programmed - the same spot."""
     print("Inverted lights: the real light and the 3D agree")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9606,7 +9650,7 @@ class _RealRig:
 
     def __init__(self, e, seed=5, off=0.3, tip=1.5):
         import random
-        from app import match
+        from app.room import match
         self.e, self.m, r = e, match, random.Random(seed)
         self.truth, rigs = {}, {}
         for h in e.patch:
@@ -9676,7 +9720,7 @@ def test_match_room() -> None:
     the 3D lands there for real: aims, cues made before, effects; the 3D shows
     where the real beams are."""
     print("Match the desk to the real room")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9801,12 +9845,12 @@ def test_match_room() -> None:
         finally:
             e.shutdown()
     app_dir = ROOT / "web" / "app"
-    fx = (app_dir / "fixtures.js").read_text(encoding="utf-8")
+    fx = (app_dir / "lights" / "fixtures.js").read_text(encoding="utf-8")
     check("each moving light's own menu: Match and Invert", "Match with the real light" in fx
           and 'flip("invert_pan")' in fx and '"set_orient", { heads, [k]: v }' in fx and "Invert tilt" in fx, "")
     check("Match is on the Room page, the command bar and each moving light's menu",
-          "matchroom.js" in (app_dir / "modehub.js").read_text(encoding="utf-8")
-          and "matchroom.js" in (app_dir / "cmdbar.js").read_text(encoding="utf-8") and "matchroom.js" in fx, "")
+          "matchroom.js" in (app_dir / "shell" / "modehub.js").read_text(encoding="utf-8")
+          and "matchroom.js" in (app_dir / "shell" / "cmdbar.js").read_text(encoding="utf-8") and "matchroom.js" in fx, "")
 
 
 def test_programmer_pro_tools() -> None:
@@ -9815,7 +9859,7 @@ def test_programmer_pro_tools() -> None:
     FLIP / MIRROR; one light at a time; a cue's delay and fan; saved moves
     on the timeline; four pages of ten playbacks."""
     print("Programmer: per-light palettes, flip, fan, moves on the timeline")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9902,9 +9946,9 @@ def test_programmer_pro_tools() -> None:
             check("a cue on playback 35 is saved", len(e.playbacks[34]["stack"]) == 1, "")
         finally:
             e.shutdown()
-    cd = (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-    tj = (ROOT / "web" / "app" / "timeline.js").read_text(encoding="utf-8")
+    cd = (ROOT / "web" / "app" / "play" / "cuedialogs.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
+    tj = (ROOT / "web" / "app" / "music" / "timeline.js").read_text(encoding="utf-8")
     check("on screen: delay / fan per cue, playback pages, your saved effects on the timeline",
           "Light by light" in cd and "renderPages" in pj and "Your saved effects" in tj, "")
 
@@ -9914,7 +9958,7 @@ def test_desk_view() -> None:
     usual palettes made for the rig (each light its own), palettes renamed
     and deleted, and the windows / command strip on screen."""
     print("Desk view: palette windows, the usual palettes, the command strip")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -9943,21 +9987,21 @@ def test_desk_view() -> None:
             check("and deleted", not any(p["name"] == "Blood" for p in e.palettes["colour"]), "")
         finally:
             e.shutdown()
-    dv = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
-    ws = (ROOT / "web" / "app" / "wslayouts.js").read_text(encoding="utf-8")
+    dv = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
+    ws = (ROOT / "web" / "app" / "shell" / "wslayouts.js").read_text(encoding="utf-8")
     ix = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("Palettes: the looks across the top, then the colours, positions and beams, each in its own place",
           all(k in ix for k in ('id="pools"', 'class="pool pool-looks"', 'id="preset-list"', 'id="pool-colour"', 'id="pool-position"', 'id="pool-beam"'))
           and all(k in dv for k in ('["colour", "Colours", "C"]', '["position", "Positions", "P"]', '["beam", "Beams", "B"]',
                                     '"include_palette"', '"record_palette"', '"palette_edit"')), "")
-    wsj = (ROOT / "web" / "app" / "workspaces.js").read_text(encoding="utf-8")
+    wsj = (ROOT / "web" / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
     check("the programmer's Palettes tab, and the desk keeps the tab you left", 'data-tab="desk"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "sel.dataset.tab" in wsj and "saved.tab" in wsj and "export const BOTTOMS" in ws, "")
-    pl = (ROOT / "web" / "app" / "plot.js").read_text(encoding="utf-8")
+    pl = (ROOT / "web" / "app" / "room" / "plot.js").read_text(encoding="utf-8")
     check("the plot: Plan / Front / Side, light numbers / names / DMX, click and box select, Design mode moves lights",
           all(k in pl for k in ('"plan", "Plan"', '"front", "Front"', '"side", "Side"', '"nos", "Light numbers"',
                                 '"dmx", "DMX addresses"', '"set_place"', "Design mode", "pl-rect", "trussPath"))
-          and "plotView" in pl and "plotView(" in (ROOT / "web" / "app" / "setuppages.js").read_text(encoding="utf-8"), "")
+          and "plotView" in pl and "plotView(" in (ROOT / "web" / "app" / "shell" / "setuppages.js").read_text(encoding="utf-8"), "")
 
 
 def _node_three(js: str) -> dict:
@@ -9990,9 +10034,9 @@ def test_vis_toolbar() -> None:
     own window; the card of the light picked."""
     print("3D toolbar: the views, line drawings, Select box, the menus, the output keys, the light card")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     st = stage_js()
-    pg = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pg = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     css = (ROOT / "web" / "app" / "css" / "stage.css").read_text(encoding="utf-8")
     bar = html[html.index('id="vis-bar"'):html.index('id="stage-look"')]
     check("the toolbar: 3D, Plan, Front, Side and one Select box",
@@ -10007,11 +10051,11 @@ def test_vis_toolbar() -> None:
           and re.search(r'id="vis-fps"[^>]*hidden', html) is not None, "")
     check("...BLACKOUT and Blind / Live in the 3D's own window, where a menu or a dialog can't cover them",
           'id="vis-bo"' in bar and 'id="vis-out"' in bar
-          and '"vis-bo"' in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8").replace("#vis-bo", "vis-bo")
-          and '#vis-out' in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
+          and '"vis-bo"' in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8").replace("#vis-bo", "vis-bo")
+          and '#vis-out' in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8"), "")
     check("...House, Haze and Exposure only with the shaded 3D (a plan has no use for them)",
           'id="stage-look"' in html and "dataset.cam" in sp and "#stage-look" in css, "")
-    lc = (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8")
+    lc = (ROOT / "web" / "app" / "view3d" / "lightcard.js").read_text(encoding="utf-8")
     check("the card of the light picked: its name, address and level, Full, Out, Locate",
           'id="light-card"' in html and all(k in lc for k in ('"Full"', '"Out"', '"Locate"')), "")
     check("the stage: flat cameras framing the room, line drawings, a box to select, a head of a light under the pointer",
@@ -10048,7 +10092,7 @@ def test_vis_source() -> None:
     """What the 3D draws (the toolbar's Output / Programmer only / Next
     GO): the 3D's feed follows it, the DMX never does."""
     print("3D source: output, programmer only, next GO - the DMX untouched")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -10106,7 +10150,7 @@ def test_vis_source() -> None:
         finally:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("the toolbar's source list: Output / Programmer only / Next GO",
           all(k in html for k in ('id="vis-source"', '"output">Output<', '"programmer">Programmer only<', '"next">Next GO<'))
           and 'run("vis_source"' in sp, "")
@@ -10141,9 +10185,9 @@ def test_curved_rigging() -> None:
     facing along it; the 3D draws the same curve the desk places them on."""
     print("Curved rigging: arc, spiral, S curve; lights along the curve")
     import math
-    from app import engine as eng
-    from app import riglib
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.room import riglib
+    from app.room import venue as venue_mod
 
     arc = riglib.build("arc", x=1, y=5, z=3, radius=5, start=20, end=160)
     mids = [venue_mod.curve_point(r, k / 4) for r in arc for k in range(5)]
@@ -10241,8 +10285,8 @@ def test_curved_rigging() -> None:
     mid = venue_mod.curve_point({"a": json.loads(pts)[3][0], "b": json.loads(pts)[3][1], "bend": json.loads(pts)[3][2]}, 0.5)
     check("...and its truss is drawn round that curve (the lattice round the middle of the piece)",
           all(b[0][i] - 0.3 <= mid[i] <= b[1][i] + 0.3 for i in range(3)), str(b))
-    rd = (ROOT / "web" / "app" / "rigdialog.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    rd = (ROOT / "web" / "app" / "room" / "rigdialog.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Arc / Spiral / S curve in the rigging library, and as tiles under Arrange, Add",
           all(k in rd for k in ('["arc", "Arc"', '["spiral", "Spiral"', '["scurve", "S curve"'))
           and all(k in vp for k in ('rigShapes("arc")', 'rigShapes("spiral")', 'rigShapes("scurve")', 'rigShapes("circle")')), "")
@@ -10254,7 +10298,7 @@ def test_room_look() -> None:
     grid (object "panels": tile size and gap, each showing its part of the
     picture)."""
     print("Room look: pleated drapes, grey deck, LED panels")
-    from app import venue as venue_mod
+    from app.room import venue as venue_mod
 
     v = venue_mod.normalise({"version": 2, "room": {"width": 20, "depth": 20, "height": 8},
                              "stage": {"width": 10, "depth": 6},
@@ -10299,7 +10343,7 @@ def test_room_look() -> None:
           got.get("cols") == 8 and got.get("rows") == 4 and got.get("umin", -1) >= -1e-6 and got.get("umax", 9) <= 1 + 1e-6, str(got))
     check("...and they show the rig's colours like a screen; the drape is drawn in the room",
           got.get("screens") == 1 and got.get("drape") is True, str(got))
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Arrange's Add has a drape and LED panels", '["drape", "Drape (pleated curtain)"]' in vp and '["panels", "LED panels (a grid)"]' in vp, "")
 
 
@@ -10309,9 +10353,9 @@ def test_hang_types() -> None:
     every one - each beam, drawn by the 3D's own model, lands on the spot -
     and a light on a boom points sideways at rest."""
     print("Hang types: the aim and the 3D agree, a boom light points sideways")
-    from app import engine as eng
-    from app import fixture_kind
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.lights import fixture_kind
+    from app.room import venue as venue_mod
 
     for name, m in venue_mod.HANG_BASE.items():
         det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
@@ -10402,8 +10446,8 @@ def test_hang_types() -> None:
           len(out) == len(cases) and all(v < 0.1 for v in worst.values()), str(worst) + str(got.get("_error", ""))[:300])
     rest = got.get("rest") or [0, 0, 0]
     check("a light on a boom (left) points sideways at rest, in the 3D too", rest[0] < -0.99, str(rest))
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
-    jf = (ROOT / "web" / "app" / "itemform.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    jf = (ROOT / "web" / "app" / "room" / "itemform.js").read_text(encoding="utf-8")
     check("Arrange: a light's Hang (Hung, Standing, Bottom / Top front and rear, Boom left / right)",
           all(f'  {k}: ["' in jf for k in venue_mod.HANGS) and "export function howItHangs(now, set)" in jf
           and "howItHangs(" in vp and "put({ hang, ...on })" in vp, "")
@@ -10425,7 +10469,7 @@ def test_next_go_focus() -> None:
     desk window tells the engine its focused playback, and the 3D (in any
     window) shows that playback's next cue - the DMX untouched."""
     print("Next GO follows the playback in focus")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -10461,7 +10505,7 @@ def test_next_go_focus() -> None:
             check("telling the focus is not an undo step", "vis_source" not in str(e._undo_public()), str(e._undo_public())[:200])
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("the desk window tells the engine whenever the focused playback changes (GO and Back too)",
           'act("vis_source", { focus: n })' in pj and "tellFocus(n);" in pj
           and '() => { setFocus(n); run("cue_go"' in pj, "")
@@ -10474,9 +10518,9 @@ def test_curve_snap_and_shape() -> None:
     refused in plain words) - the curve never breaks."""
     print("Curved truss: snap to the curve, the shape changes as one")
     import math
-    from app import engine as eng
-    from app import riglib
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.room import riglib
+    from app.room import venue as venue_mod
 
     arc = riglib.build("arc", x=0, y=5, z=4, radius=5, start=200, end=340, segments=4)
     r = arc[1]
@@ -10549,10 +10593,10 @@ def test_curve_snap_and_shape() -> None:
         check("Arrange's snap finds the same point as the desk", abs(got.get("t", 9) - t) < 1e-3, str(got))
     del r_
     ed = (ROOT / "web" / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Arrange: snaps on the curve, no end handles on a curve's piece, the inspector says the shape changes as one",
           "curveNearest(r, p)" in ed and "if (!it.bend)" in ed and "A piece of a curve: its length, height and turn change the whole shape." in vp, "")
-    sp = (ROOT / "web" / "app" / "stagepanel.js").read_text(encoding="utf-8")
+    sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("Arrange works in every view: a flat view keeps Arrange on, and Arrange opens on the plan",
           "(Arrange works in every view)" in sp and 'if (stage.proj !== "top") stage.setProjection("top")' in vp, "")
 
@@ -10567,9 +10611,9 @@ def test_mvr_curves_hangs() -> None:
     import io
     import zipfile
 
-    from app import engine as eng
-    from app import mvr
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.lights import mvr
+    from app.room import venue as venue_mod
     from tools.selftests.common import SPEC_GDTF
 
     bad = [(hg, y) for hg in venue_mod.HANGS for y in (0.0, 30.0, -75.0)
@@ -10663,19 +10707,19 @@ def test_touch_surface() -> None:
           "three/four fingers off while full screen and put back after (and at the next start after a crash)",
           'require("koffi")' in mj and "SHGetPropertyStoreForWindow" in mj and "edgeSwitch(win, true)" in mj
           and "lockGestures(any)" in mj and '"enter-html-full-screen"' in mj and "lockGestures(false)" in mj
-          and '"_fingersWere" in saved' in mj and '"swipes:set"' in mj and "Off while Haze fills the screen" in (ROOT / "web" / "app" / "screens.js").read_text(encoding="utf-8")
+          and '"_fingersWere" in saved' in mj and '"swipes:set"' in mj and "Off while Haze fills the screen" in (ROOT / "web" / "app" / "shell" / "screens.js").read_text(encoding="utf-8")
           and '"Left_Edgy_Enabled"' in mj and '"Right_Edgy_Enabled"' in mj and "putTouchBack()" in mj, "")
     dc = (ROOT / "tools" / "desktopcheck.mjs").read_text(encoding="utf-8")
     check("the Windows desktop check reads back what Windows took",
           "no edge swipes while full screen" in dc and "three- and four-finger gestures off" in dc, "")
-    ui = (ROOT / "web" / "app" / "ui.js").read_text(encoding="utf-8")
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    ui = (ROOT / "web" / "app" / "core" / "ui.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("one finger per fader, button, pad, Flash and knob",
           "if (dragging !== null) return;" in ui and "if (finger !== null || sameTip(e)) return;" in qb
-          and "|| held || " in (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
+          and "|| held || " in (ROOT / "web" / "app" / "buttons" / "qbslide.js").read_text(encoding="utf-8")
           and "if (down !== null) return;" in qb
-          and "if (finger !== null) return;" in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
-          and "if (finger !== null || e.button !== 0) return;" in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8"), "")
+          and "if (finger !== null) return;" in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
+          and "if (finger !== null || e.button !== 0) return;" in (ROOT / "web" / "app" / "program" / "wheels.js").read_text(encoding="utf-8"), "")
     check("a tap that got no click (another finger down, a fader just let go) is given one, once",
           "const fingers = new Map(), served = new Set();" in ui and "if (served.delete(e.pointerId))" in ui, "")
     check("a finger held on a live button opens no menu (the mouse's right-click still does)",
@@ -10695,8 +10739,8 @@ def test_old_show_files() -> None:
     the SAME DMX, byte for byte: at rest, playing two cue lists, an old
     Flash button and an old palette, and booting on the old autosave."""
     print("Old show files open and play exactly as before")
-    from app import engine as eng
-    from app import showpack
+    from app.engine import core as eng
+    from app.shows import showpack
 
     data = ROOT / "tools" / "selftests" / "oldshows"
     want = json.loads((data / "oldshow-2026-10-expected.json").read_text(encoding="utf-8"))
@@ -10764,8 +10808,9 @@ def test_club_furniture() -> None:
     stools, a VIP rope and plants - in the 3D, on the plot, in Add, by the
     AI and from an MVR file - and a "Club with VIP lounge" room using them."""
     print("Club furniture: half-round bar, VIP booths, couches, high tables")
-    from app import aitools, mvr
-    from app import venue as V
+    from app.ai import aitools
+    from app.lights import mvr
+    from app.room import venue as V
 
     new = ("bar_curve", "high_table", "half_table", "couch", "vip_booth", "armchair", "stool", "rope", "plant")
     check("the new pieces are room objects", all(k in V.OBJECT_KINDS for k in new), "")
@@ -10786,14 +10831,14 @@ def test_club_furniture() -> None:
           ("VIP Booth 2", "Bar table", "Round bar", "Bar stool", "Sofa", "Palm tree", "Stanchion", "Bar", "Table 3")]
           == ["vip_booth", "high_table", "bar_curve", "stool", "couch", "plant", "rope", "bar", "table"], "")
     check("added in words, each piece is its own size", V.OBJECT_SIZE["stool"][2] == 0.75
-          and "OBJECT_SIZE" in (ROOT / "app" / "aitools.py").read_text(encoding="utf-8") and aitools is not None, "")
+          and "OBJECT_SIZE" in (ROOT / "app" / "ai" / "aitools.py").read_text(encoding="utf-8") and aitools is not None, "")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     fj = (ROOT / "web" / "js" / "stage" / "furniture.js").read_text(encoding="utf-8")
     check("the 3D draws each one", all(f'case "{k}"' in vj or f"  {k}(P, o, M, own)" in fj or f"PIECES.{k} = " in fj for k in new), "")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Add has them, with a curve and a colour to change",
           all(f'["{k}",' in vp for k in new) and 'field("Curve°"' in vp and 'field("Colour"' in vp, "")
-    pj = (ROOT / "web" / "app" / "plot.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "room" / "plot.js").read_text(encoding="utf-8")
     check("the plot draws the room's objects, half-rounds as half-rounds", "pl-obj" in pj and "CURVED.has(o.kind)" in pj, "")
 
 
@@ -10834,28 +10879,28 @@ def test_desktop_frame() -> None:
     print("Desktop: the desk's own title bar, the 3D window in front")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     pj = (ROOT / "desktop" / "preload.js").read_text(encoding="utf-8")
-    wc = (ROOT / "web" / "app" / "wincontrols.js").read_text(encoding="utf-8")
+    wc = (ROOT / "web" / "app" / "shell" / "wincontrols.js").read_text(encoding="utf-8")
     css = desk_css()
     check("no system title bar (a Mac keeps its window dots)", '{ frame: false }' in mj and 'titleBarStyle: "hidden"' in mj, "")
     check("the bar's buttons and HAZE menu reach the app", 'ipcMain.on("win:do"' in mj and 'ipcMain.handle("win:menu"' in mj
           and 'ipcMain.on("win:run"' in mj and 'act: (what) => ipcRenderer.send("win:do"' in pj, "")
     check("minimise / maximise / close on the top bar, the app's own things under HAZE",
-          'btn("min", "Minimise"' in wc and 'btn("close", "Close"' in wc and "deskMenuItems()" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8") and 'id="haze-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
+          'btn("min", "Minimise"' in wc and 'btn("close", "Close"' in wc and "deskMenuItems()" in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8") and 'id="haze-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
     check("the bar moves the window, its buttons stay clickable", ".frameless .topbar { padding-right: 0; -webkit-app-region: drag; }" in css
           and ".frameless .topbar > * { -webkit-app-region: no-drag; }" in css
           and '.frameless[data-window="stage"] .vis-bar { -webkit-app-region: drag;' in css and ".frameless .vis-bar > * { -webkit-app-region: no-drag; }" in css, "")
     check("the 3D window comes to the front, and can be kept on top", "win.moveTop();" in mj and "win.focus();" in mj
-          and '"3D view in front of the desk"' in (ROOT / "web" / "app" / "screens.js").read_text(encoding="utf-8") and 'setAlwaysOnTop(true, "floating")' in mj, "")
+          and '"3D view in front of the desk"' in (ROOT / "web" / "app" / "shell" / "screens.js").read_text(encoding="utf-8") and 'setAlwaysOnTop(true, "floating")' in mj, "")
     mn = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
     check("a setting changed in one window reaches the others (calm flashing, look, Gig mode)",
           'window.addEventListener("storage"' in mn and 'e.key === "haze.calm"' in mn and 'e.key === "haze.theme"' in mn, "")
 
-    ic = (ROOT / "web" / "app" / "icons.js").read_text(encoding="utf-8")
+    ic = (ROOT / "web" / "app" / "core" / "icons.js").read_text(encoding="utf-8")
     check("the keys have icons, as on a pro desk: Record, Update, Fade in, Delay, Fan, Flip, Mirror...",
           all(f"  {k}: '" in ic for k in ("rec", "update", "fadein", "fadeout", "delay", "fan", "flip", "mirror", "locate", "go", "stop"))
-          and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-          and 'icon("fadein")' in (ROOT / "web" / "app" / "cuedialogs.js").read_text(encoding="utf-8")
-          and 'icon("stop")' in (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8"), "")
+          and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+          and 'icon("fadein")' in (ROOT / "web" / "app" / "play" / "cuedialogs.js").read_text(encoding="utf-8")
+          and 'icon("stop")' in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8"), "")
 
 
 
@@ -10866,7 +10911,7 @@ def test_council_fixes() -> None:
     keeps GO on screen, finger-sized faders, touch-friendly options and
     sliders, every programmer tab named, and the show-safety check in CI."""
     print("UI/UX council: no stray GO, Update, Live playbacks, touch sizes")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -10884,14 +10929,14 @@ def test_council_fixes() -> None:
             check("recording can keep the programmer (build the next cue from it)", bool(e.programmer), "")
         finally:
             e.shutdown()
-    kj = (ROOT / "web" / "app" / "keys.js").read_text(encoding="utf-8")
+    kj = (ROOT / "web" / "app" / "core" / "keys.js").read_text(encoding="utf-8")
     check("Enter never fires GO; a number starts a command; O merges; X only blacks out",
           'if (k === "Enter") { e.preventDefault(); openCmdbar(); return; }' in kj and "openCmdbar(k)" in kj
           and 'mode: replace ? "replace" : "merge"' in kj and "Shift+X or the BLACKOUT button" in kj, "")
-    tb = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
+    tb = (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8")
     check("stopping the output takes a hold, not a tap", '"Hold to stop"' in tb and "}, 600);" in tb, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pb = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    pb = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     css = desk_css()
     check("Update next to Record cue; Live shows the playbacks with GO", 'id="prog-update"' in html and 'id="pb-mini"' in html
           and "function renderMini" in pb, "")
@@ -10901,15 +10946,15 @@ def test_council_fixes() -> None:
     check("every programmer tab is named (Saved, not an icon); the Rig tab's tools live where they are used",
           ">Saved</button>" in html and 'data-tab="tools"' not in html
           and "#prog-tabs :is([data-tab=looks], [data-tab=tools]) span { display: none; }" not in css, "")
-    rt = (ROOT / "web" / "app" / "rigtools.js").read_text(encoding="utf-8")
+    rt = (ROOT / "web" / "app" / "lights" / "rigtools.js").read_text(encoding="utf-8")
     check("...Spread on the value bar, limits and orientation on a light's menu, arranging on the 3D's light card, select by kind under the Lights ⋯",
-          'act("spread", {' in (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
-          and all(f"m.{f}(" in (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
-          and (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8").count('run("select_query", { role }') == 1
+          'act("spread", {' in (ROOT / "web" / "app" / "program" / "wheels.js").read_text(encoding="utf-8")
+          and all(f"m.{f}(" in (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8") for f in ("openLimits",))
+          and (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8").count('run("select_query", { role }') == 1
           and all(k in rt for k in ('"set_limits"', '"clear_limits"', '"set_orient"'))
-          and all(f'"{a}"' in (ROOT / "web" / "app" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
-    from app.engine_spread import SHAPES as spread_shapes
-    wj = (ROOT / "web" / "app" / "wheels.js").read_text(encoding="utf-8")
+          and all(f'"{a}"' in (ROOT / "web" / "app" / "view3d" / "lightcard.js").read_text(encoding="utf-8") for a in ("align", "distribute", "mirror")), "")
+    from app.engine.spread import SHAPES as spread_shapes
+    wj = (ROOT / "web" / "app" / "program" / "wheels.js").read_text(encoding="utf-8")
     check("...and Spread offers just the shapes the desk does",
           re.findall(r'\["(\w+)", "[^"]+", "M', wj) == list(spread_shapes), str(re.findall(r'\["(\w+)", "[^"]+", "M', wj)))
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -10919,7 +10964,7 @@ def test_council_fixes() -> None:
     mn = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
     check("one quality, the best: a quality an older desk saved (Low, Medium) goes",
           'localStorage.removeItem("haze.quality")' in mn and 'localStorage.removeItem("haze.qualityV")' in mn
-          and "haze.quality" not in (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8"), "")
+          and "haze.quality" not in (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8"), "")
 
 
 
@@ -10929,10 +10974,10 @@ def test_zones_window() -> None:
     kept in one more zone or let out of just one; the zones a room asks for
     found from its furniture; the sums of the board."""
     print("Zones: all at once, one Undo, found from the furniture; the board's sums")
-    from app import engine as eng
-    from app import venue as vm
-    from app import zonefinder
-    from app.engine_roam import _inside
+    from app.engine import core as eng
+    from app.room import venue as vm
+    from app.room import zonefinder
+    from app.engine.roam import _inside
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -10986,7 +11031,7 @@ def test_zones_window() -> None:
     check("an empty venue asks for none", zonefinder.suggest(vm.empty()) == [], "")
     node = shutil.which("node")
     if node:
-        js = (f"const Z=await import('{(ROOT / 'web' / 'app' / 'zoneshape.js').as_uri()}');"
+        js = (f"const Z=await import('{(ROOT / 'web' / 'app' / 'room' / 'zoneshape.js').as_uri()}');"
               "const box=Z.boxPoints(0,0,4,3), oval=Z.ovalPoints({x0:0,x1:4,z0:0,z1:2});"
               "const xs=oval.map(p=>p[0]), zs=oval.map(p=>p[1]);"
               "console.log(JSON.stringify([Z.isBox(box),Z.isBox([[0,0],[4,1],[4,3],[0,3]]),Z.isBox(oval),"
@@ -11006,8 +11051,8 @@ def test_room_by_pointing() -> None:
     whatever it plays; a light told to stay in a zone stays in it; the room
     grows to take in corners pointed outside it; all saved with the show."""
     print("Room zones taught by pointing; keep-out and stay-in hold every beam")
-    from app import engine as eng
-    from app.engine_roam import _inside
+    from app.engine import core as eng
+    from app.engine.roam import _inside
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11049,7 +11094,7 @@ def test_room_by_pointing() -> None:
             check("a beam aimed past a wall is outside the room", sp.get("ok") and not sp["in_room"], str(sp))
             r = e.act("keep_out_here", head=2)
             check("Not here on a wall keeps the whole wall", r.get("ok") and "Left wall" in r["summary"], str(r))
-            b = __import__("app.venue", fromlist=["bounds"]).bounds(e.venue)
+            b = __import__("app.room.venue", fromlist=["bounds"]).bounds(e.venue)
             check("...the beam stays in the room", lands(2)[0] > b["x0"] - 0.1, str(lands(2)))
             e.act("aim_at", x=4, y=0, z=8, heads=[2], glide=0)
             e.act("keep_out_here", head=2)
@@ -11069,18 +11114,18 @@ def test_room_by_pointing() -> None:
                   e.patch[1].get("stay") and sum(z["kind"] == "keepout" for z in e.venue["zones"]) >= 3, "")
         finally:
             e.shutdown()
-    rt = (ROOT / "web" / "app" / "zones.js").read_text(encoding="utf-8")
+    rt = (ROOT / "web" / "app" / "room" / "zones.js").read_text(encoding="utf-8")
     check("the Zones window: draw them, or point a light at the corners; keep beams off a place; keep lights in one", '"beam_spot"' in rt and '"keep_out_here"' in rt
           and '"stay_in"' in rt and '"room_fit"' in rt and "is here`" in rt and '"venue_zones"' in rt and '"zones_suggest"' in rt, "")
-    check("...on the Room page and the command bar", "zones.js" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "zones.js" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8") and not (ROOT / "web" / "app" / "roomteach.js").exists(), "")
+    check("...on the Room page and the command bar", "zones.js" in (ROOT / "web" / "app" / "shell" / "modehub.js").read_text(encoding="utf-8")
+          and "zones.js" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8") and not (ROOT / "web" / "app" / "roomteach.js").exists(), "")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     check("keep-out zones always show in the 3D, a wall as a band along it", 'buildZones(v, (z) => z.kind === "keepout")' in vj
           and "zoneOutline" in vj, "")
 
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     css = desk_css()
-    pt = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
+    pt = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
           "const on = paletteOn(kind, p);" in pt and 'if (on) run("clear_attrs"' in pt and ".pool-tile.on {" in css
           and "paletteTile(kind, p)" in pj, "")
@@ -11088,7 +11133,7 @@ def test_room_by_pointing() -> None:
           "overflow-y: auto; padding: var(--pad); container-type: inline-size; }" in css and ".aim-room { position: relative; flex: 1 1 0;" in css and ".pad { position: relative; flex: 1 1 0;" in css
           and ".swatches { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr));" in css and "calc(var(--ph, 400px) * .1)" in css and "grid-column: span 7;" in css, "")
 
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11103,27 +11148,27 @@ def test_room_by_pointing() -> None:
                   bar_rng != floor_rng and 1 in e._floor_limits(), str((floor_rng, bar_rng)))
         finally:
             e.shutdown()
-    mv = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
+    mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     check("Room: lights kept in a zone first, the old Cues & aims too only while a show has it on",
           "function zonesBlock" in mv and "[zonesBlock(), floorBlock()," in mv and "snap.floor_lock ? toggle(" in mv, "")
 
     css = desk_css()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    check("faders fill to their level, with a cap a finger can catch", "export function slide(tile" in (ROOT / "web" / "app" / "qbslide.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    check("faders fill to their level, with a cap a finger can catch", "export function slide(tile" in (ROOT / "web" / "app" / "buttons" / "qbslide.js").read_text(encoding="utf-8")
           and ".qs-fill { position: absolute;" in css and "height: calc((100% - var(--cap-l)) * var(--v) + 3px)" in css and "--cap-l: calc(18px * var(--ctl))" in css, "")
 
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the button editor in three tabs (what it does / look / how it plays), Timing explained, Try it",
           '["does", "What it does"], ["look", "How it looks"], ["play", "How it plays"]' in qb and 'row("When it starts"' in qb
           and '[1, "On the next beat"]' in qb and "function tryIt(btn, save)" in qb and 'row("Fires"' not in qb, "")
 
-    pb = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    pb = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     css = desk_css()
     check("Live's group faders: a grip sizes the strip (nearly shut folds it), the master rail goes left or right, no fold button",
           'class="grp-grip" id="grp-fold-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and '"haze.grpH"' in pb and '"haze.mastersSide"' in pb and "body.rail-left .workspace" in css, "")
 
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11146,18 +11191,18 @@ def test_room_by_pointing() -> None:
           'body[data-lock="locked"] :is(#programmer, #fixtures-panel) >' in css and ".lock-strip" in css
           and 'id="lock-strip"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and 'body:is([data-lock="locked"], [data-lock="operate"]) :is(#prog-record' in css
-          and "document.body.dataset.lock = lk" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
-    dj = (ROOT / "web" / "app" / "dialogs.js").read_text(encoding="utf-8")
+          and "document.body.dataset.lock = lk" in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8"), "")
+    dj = (ROOT / "web" / "app" / "shell" / "dialogs.js").read_text(encoding="utf-8")
     check("Help in tabs: Getting started, Keys (those that play the show only once they are on), Command line",
           '[["start", "Getting started"], ["keys", "Keys"], ["cmd", "Command line"]]' in dj and "group(KEY_GROUPS[0])" in dj and "KEY_GROUPS" in dj, "")
-    mp = (ROOT / "web" / "app" / "matchplan.js").read_text(encoding="utf-8")
+    mp = (ROOT / "web" / "app" / "room" / "matchplan.js").read_text(encoding="utf-8")
     check("Match the real room: the crosses are dragged on a plan of the room, with how far each is from the wall and the stage",
           "onMark(held.mark" in mp and "from the ${m.side}" in mp and "from the ${m.deep}" in mp, "")
 
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    rd = (ROOT / "web" / "app" / "roomdialog.js").read_text(encoding="utf-8")
-    rb = (ROOT / "web" / "app" / "roomboard.js").read_text(encoding="utf-8")
-    zb = (ROOT / "web" / "app" / "zoneboard.js").read_text(encoding="utf-8")
+    (ROOT / "web" / "app" / "room" / "roomdialog.js").read_text(encoding="utf-8")
+    rb = (ROOT / "web" / "app" / "room" / "roomboard.js").read_text(encoding="utf-8")
+    zb = (ROOT / "web" / "app" / "room" / "zoneboard.js").read_text(encoding="utf-8")
     check("which end is which: the 3D writes DJ / STAGE END, AUDIENCE END, LEFT, RIGHT on the floor while arranging; the plans and Make the room say it",
           "function sideLabels(R, orient, outline)" in st and '"AUDIENCE END"' in st and "this.sideLabels.visible = this.editing" in st
           and '"STAGE / DJ END"' in rb and '"AUDIENCE END"' in rb and '"STAGE / DJ END"' in zb and '"AUDIENCE END"' in zb, "")
@@ -11170,8 +11215,8 @@ def test_show_safety_speed() -> None:
     number on each fader; Shift+Record records at once; [ ] step through
     the lights; F1-F3 are the modes."""
     print("Show safety and speed: Release all, playback keys and MIDI, Swop, [ ], F1-F3")
-    from app import engine as eng
-    from app import midi
+    from app.engine import core as eng
+    from app.connect import midi
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11215,21 +11260,21 @@ def test_show_safety_speed() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web" / "app"
-    pb = (web / "playbacks.js").read_text(encoding="utf-8")
-    keys = (web / "keys.js").read_text(encoding="utf-8")
-    fx = (web / "fixtures.js").read_text(encoding="utf-8")
-    ws = (web / "workspaces.js").read_text(encoding="utf-8")
+    pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
+    keys = (web / "core" / "keys.js").read_text(encoding="utf-8")
+    fx = (web / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    ws = (web / "shell" / "workspaces.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("the page tabs count their running playbacks; RELEASE ALL beside BLACKOUT",
           'h("span.pg-run", String(live))' in pb and 'id="pb-relall"' in html and 'run("playback_release_all"' in pb, "")
     check("each fader shows its level; the Flash button says Swop when it is one; Shift+Record records at once",
           "c.lvl.textContent = `${Math.round(pb.level ?? 100)}%`" in pb and 'swop ? "Swop" : "Flash"' in pb and "function quickRecord(e, n)" in pb, "")
     check("keys and MIDI from a controller on this device play the playbacks", "function wireBindings()" in pb and "onCC((ev)" in pb
-          and "export function onCC" in (web / "webmidi.js").read_text(encoding="utf-8"), "")
+          and "export function onCC" in (web / "connect" / "webmidi.js").read_text(encoding="utf-8"), "")
     check("F1-F3 switch the modes; [ and ] step through the lights",
           '{ F1: "setup", F2: "program", F3: "live" }' in keys and 'k === "[" || k === "]"' in keys, "")
     check("the patch deletes say how many lights, in red, last on the menu",
-          "label: `Remove ${n} from the patch…`, danger: true" in fx and "Remove all ${lights(n)}" in fx and "...patchCleanup()," in (web / "setupscreen.js").read_text(encoding="utf-8"), "")
+          "label: `Remove ${n} from the patch…`, danger: true" in fx and "Remove all ${lights(n)}" in fx and "...patchCleanup()," in (web / "lights" / "setupscreen.js").read_text(encoding="utf-8"), "")
     check("going Live offers the lock once a session (Don't ask again kept)", "async function offerLock()" in ws and '"haze.noLockAsk"' in ws, "")
 
 
@@ -11240,18 +11285,18 @@ def test_clarity() -> None:
     print("Clarity: one name each, the command bar finds everything, Settings grouped")
     web = ROOT / "web" / "app"
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    fx = (web / "fixtures.js").read_text(encoding="utf-8")
-    cb = (web / "cmdbar.js").read_text(encoding="utf-8")
-    lc = (web / "lightcard.js").read_text(encoding="utf-8")
-    st = (web / "settings.js").read_text(encoding="utf-8")
-    ac = (web / "actions.js").read_text(encoding="utf-8")
-    every = "".join(p.read_text(encoding="utf-8") for p in web.glob("*.js")) + html
+    fx = (web / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    cb = (web / "shell" / "cmdbar.js").read_text(encoding="utf-8")
+    lc = (web / "view3d" / "lightcard.js").read_text(encoding="utf-8")
+    st = (web / "shell" / "settings.js").read_text(encoding="utf-8")
+    ac = (web / "core" / "actions.js").read_text(encoding="utf-8")
+    every = "".join(p.read_text(encoding="utf-8") for p in web.rglob("*.js")) + html
     check("one name each: Add lights, Find nodes, Copilot, Program",
           "Add fixtures" not in every and "Scan the network" not in every and "Ask AI" not in every
           and 'name: "Programming"' not in every, "")
     check("placing lights is in the 3D (Arrange on the light card), apart from Line up (that is matching the real lights)",
-          "arrangeItems(" in lc and "arrangeItems(" in (web / "stagepanel.js").read_text(encoding="utf-8")
-          and '"Across the stage"' in (web / "arrange.js").read_text(encoding="utf-8") and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
+          "arrangeItems(" in lc and "arrangeItems(" in (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
+          and '"Across the stage"' in (web / "room" / "arrange.js").read_text(encoding="utf-8") and "Arrange: " not in fx and "Line up in a row" not in fx + lc, "")
     check("the command bar finds every Settings page and opens it there, and the Set up steps",
           "SETTINGS_PAGES.map(([key, name, words])" in cb and "CONNECT_PAGES.map(([key, name, words])" in cb and "openSettingsAt(key)" in cb
           and all(t in cb for t in ("Make the room…", "Where the DJ is…", "Starter looks…", "Rigging report…", "Find nodes", "Songs…", "Autopilot…", "MIDI monitor…", "DMX map…")), "")
@@ -11278,7 +11323,7 @@ def test_visual_polish() -> None:
     check("one type scale: five steps on :root, every text size is one of them (bar the old screens' readouts)",
           "--t-xs: calc(12px * var(--ts));" in css and "--t-xl: calc(22px * var(--ts));" in css
           and sizes <= {"12", "13", "14", "16", "22", "18", "24", "30", "36", "44"}, str(sorted(sizes)))
-    ic = (web / "icons.js").read_text(encoding="utf-8")
+    ic = (web / "core" / "icons.js").read_text(encoding="utf-8")
     check("the old text symbols (carets, notes, full screen, pages, camera, arrows) are drawn as the desk's icons, wherever they appear",
           "export function upgradeGlyphs" in ic and all(f'{k}:' in ic for k in ("caret", "music", "full", "pages", "camera"))
           and "upgradeGlyphs();" in (web / "main.js").read_text(encoding="utf-8"), "")
@@ -11287,18 +11332,18 @@ def test_visual_polish() -> None:
           + css.count("background: var(--select); box-shadow: inset 0 0 0 1px var(--lit); color: var(--text);") >= 10
           and ".seg button.on, .seg button[aria-pressed=true], .seg button[aria-selected=true] { background: var(--pressed); color: var(--text); font-weight: 600; }" in css
           and ".btn.primary, .btn.on { background: var(--lit); color: var(--lit-ink);" in css, "")
-    mh = (web / "modehub.js").read_text(encoding="utf-8")
+    mh = (web / "shell" / "modehub.js").read_text(encoding="utf-8")
     check("Play: what plays now in one slim strip above the buttons, only while something plays",
           'h("div.hub-body.live.now"' in mh and 'box.classList.toggle("quiet", !busy)' in mh
           and "body[data-page=\"play\"] .work > .modehub.quiet { display: none; }" in css and ".lb-cells {" not in css, "")
-    ui = (web / "ui.js").read_text(encoding="utf-8")
+    ui = (web / "core" / "ui.js").read_text(encoding="utf-8")
     check("a menu item's description sits under it; a key or a count stays at the right",
           'h("small.mi-desc", it.hint)' in ui and "String(it.hint).length > 14" in ui, "")
-    mp = (web / "menuparts.js").read_text(encoding="utf-8")
+    mp = (web / "core" / "menuparts.js").read_text(encoding="utf-8")
     check("menus: what they are about on top with its name typed over, switches, choices and numbers in place, never a Rename… line",
           all(f"export function {k}(" in mp for k in ("top", "keys", "sw", "choice", "num", "cards", "typed"))
-          and not re.search(r'label: "(Rename…|Rename)"', "".join(p.read_text(encoding="utf-8") for p in web.glob("*.js"))), "")
-    check("Next GO names the playback it shows", "`Next GO (cue list ${pbN})`" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
+          and not re.search(r'label: "(Rename…|Rename)"', "".join(p.read_text(encoding="utf-8") for p in web.rglob("*.js"))), "")
+    check("Next GO names the playback it shows", "`Next GO (cue list ${pbN})`" in (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8"), "")
     tc = (ROOT / "tools" / "touchcheck.mjs").read_text(encoding="utf-8")
     check("touchcheck: in Gig mode every control played at a show is 40 px or more", "const MIN = 40;" in tc and "#pb-relall" in tc, "")
 
@@ -11309,7 +11354,7 @@ def test_pages_and_venue_reset() -> None:
     page no longer makes them.  The venue clears to be designed again: the
     walls kept or not, the lights where they hang, one undo."""
     print("Empty button pages go; the venue clears to start again")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11360,14 +11405,14 @@ def test_pages_and_venue_reset() -> None:
             check("...or the room too: it sizes itself round the lights again", e.venue.get("auto") is True, "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("Pages: any page there can be deleted (an empty one without asking); Remove the empty pages",
           "disabled: !used.has(p)" in qb and 'run("quick_page", { tidy: true }' in qb, "")
     check("Clear the venue in Arrange, Room, on the Room page and in the command bar",
           "export async function resetVenue" in vp and "Empty the room…" in vp
-          and "resetVenue" in (ROOT / "web" / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "resetVenue" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+          and "resetVenue" in (ROOT / "web" / "app" / "shell" / "modehub.js").read_text(encoding="utf-8")
+          and "resetVenue" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
 
 
 def test_dock_and_desk_fit() -> None:
@@ -11380,11 +11425,11 @@ def test_dock_and_desk_fit() -> None:
     can be put away."""
     print("The dock and the desk view fit: faders, group strip, slots, head chips, keys")
     web = ROOT / "web" / "app"
-    ui = (web / "ui.js").read_text(encoding="utf-8")
+    ui = (web / "core" / "ui.js").read_text(encoding="utf-8")
     css = desk_css()
-    pb = (web / "playbacks.js").read_text(encoding="utf-8")
-    pj = (web / "programmer.js").read_text(encoding="utf-8")
-    dv = (web / "palettes.js").read_text(encoding="utf-8")
+    pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
+    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    dv = (web / "program" / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
     check("group faders: room for the name beside a fader as tall as the strip, a strip that scrolls and fades where more wait",
@@ -11410,7 +11455,7 @@ def test_dock_and_desk_fit() -> None:
           and '"tiny-scroll"' in (ROOT / "tools" / "uicheck.mjs").read_text(encoding="utf-8"), "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("what the programmer holds: a part for each kind in its foot row, saying how many lights", 'class="prog-head"' in html and '<div class="prog-in" id="prog-in" hidden></div>' in html
-          and "const lights = (n) => `${n} light${n === 1 ? \"\" : \"s\"}`" in (web / "programmer.js").read_text(encoding="utf-8"), "")
+          and "const lights = (n) => `${n} light${n === 1 ? \"\" : \"s\"}`" in (web / "program" / "programmer.js").read_text(encoding="utf-8"), "")
 
 
 def test_programmer_overhaul() -> None:
@@ -11422,9 +11467,9 @@ def test_programmer_overhaul() -> None:
     print("Programmer overhaul: one strip, columns, sized to the height, Text size")
     web = ROOT / "web" / "app"
     css = desk_css()
-    pj = (web / "programmer.js").read_text(encoding="utf-8")
-    af = (web / "aimfollow.js").read_text(encoding="utf-8")
-    mv = (web / "movepanel.js").read_text(encoding="utf-8")
+    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    af = (web / "program" / "aimfollow.js").read_text(encoding="utf-8")
+    mv = (web / "program" / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("Position: the room with its own menu, the places beside it, all sized to the height",
           'h("div.aim-left"' in af and 'm.openWhereDj()' in af and "Turn the picture a quarter" in af and "--ph" in css
@@ -11436,27 +11481,27 @@ def test_programmer_overhaul() -> None:
           and ".beam-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);" in css, "")
     check("Text size: Standard / Large / Extra large, layout and all", ':root[data-textsize="xl"]' in css
           and "--ts: calc(var(--ts-base) * var(--ts-user) * var(--ts-gig))" in css
-          and "TEXT_SCALE" in (web / "theme.js").read_text(encoding="utf-8"), "")
+          and "TEXT_SCALE" in (web / "core" / "theme.js").read_text(encoding="utf-8"), "")
     check("the programmer's foot doesn't move (the why is a tooltip)", 'if (w) w.textContent = "";' in pj, "")
-    mp = (web / "movepanel.js").read_text(encoding="utf-8")
+    mp = (web / "program" / "movepanel.js").read_text(encoding="utf-8")
     check("Roam's speed is a slider (any speed, named as it moves)", "function roamBlock()" in mp and 'type: "range", min: 5, max: 100, step: 5, value: roamPct, "aria-label": "Roam speed"' in mp and "out.textContent = roamWord(roamPct)" in mp, "")
-    pj2 = (web / "effects.js").read_text(encoding="utf-8")
+    pj2 = (web / "program" / "effects.js").read_text(encoding="utf-8")
     check("a colour effect (and Breathe) goes through the colours you pick, in order",
           "function colourPicker(f)" in pj2 and '"haze.fxColours"' in pj2, "")
     check("Set up follows its panel: the patch and the light picked side by side, one under the other when it is narrow",
           "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
           and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")
     check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
-    dp = (web / "djplan.js").read_text(encoding="utf-8")
+    dp = (web / "room" / "djplan.js").read_text(encoding="utf-8")
     check("while the DJ or the middle is being set, both are drawn on the room's own plan, the DJ with a handle the way they face",
           all(f'grip("{g}"' in dp for g in ("dj", "turn", "mid")) and "contents({ ...v, objects:" in dp, "")
-    wh = (web / "wheels.js").read_text(encoding="utf-8")
+    wh = (web / "program" / "wheels.js").read_text(encoding="utf-8")
     check("a value the selection doesn't have is greyed in its place (the row never shifts)", 'el.classList.add("off")' in wh and ".pv.off {" in css, "")
-    ws = (web / "workspaces.js").read_text(encoding="utf-8")
+    ws = (web / "shell" / "workspaces.js").read_text(encoding="utf-8")
     check("no layouts menu: the three modes are the switch, and no 3D view toggle hides in a menu",
           "function openMenu" not in ws and '"3D view", hint: "show or hide' not in ws, "")
-    check("the navigation has a 3D view key (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d.js").read_text(encoding="utf-8")
-          and "m.open3d()" in (web / "topbar.js").read_text(encoding="utf-8") and 'id="view3d-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
+    check("the navigation has a 3D view key (the desktop app's 3D window, or a window of its own)", "export function open3d()" in (web / "view3d" / "view3d.js").read_text(encoding="utf-8")
+          and "m.open3d()" in (web / "shell" / "topbar.js").read_text(encoding="utf-8") and 'id="view3d-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8"), "")
 
 
 def test_freeze_watchdog() -> None:
@@ -11467,7 +11512,8 @@ def test_freeze_watchdog() -> None:
     print("The freeze watchdog: a held-up output is noticed and its cause written down")
     import threading
     import time as _time
-    from app import config, engine as eng
+    from app import config
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         fixtures.seed_generics(tmp / "f.db")
@@ -11500,7 +11546,7 @@ def test_freeze_watchdog() -> None:
             e.shutdown()
             config.DATA = old
     check("the status bar says the lights stopped and where the report is",
-          "data/freeze_reports/${stall.report}" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8"), "")
+          "data/freeze_reports/${stall.report}" in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8"), "")
 
 
 def test_shapes_drawn_palettes_fit() -> None:
@@ -11509,8 +11555,8 @@ def test_shapes_drawn_palettes_fit() -> None:
     a palette the selected lights can't take is dimmed."""
     print("Shapes drawn and explained; palettes dimmed for lights that can't take them")
     web = ROOT / "web" / "app"
-    se = (web / "shapeeditor.js").read_text(encoding="utf-8")
-    dv = (web / "palettes.js").read_text(encoding="utf-8")
+    se = (web / "program" / "shapeeditor.js").read_text(encoding="utf-8")
+    dv = (web / "program" / "palettes.js").read_text(encoding="utf-8")
     css = desk_css()
     check("a shape is drawn with one stroke, turned into key points (no clicking point by point)",
           "function fromStroke(raw)" in se and "Draw the path in one stroke. Drag a point to move it, tap the line to add one." in se and "const takeOut = (i) =>" in se and "undoKey" in se and "s.points.splice(best + 1, 0, p)" not in se, "")
@@ -11522,20 +11568,20 @@ def test_shapes_drawn_palettes_fit() -> None:
           "photoRoom(" in se and "beam(photo, ctx, px, hd, look, 1);" in se and "The real ones stay still." in se and "run(\"set" not in se, "")
     check("a palette the selected lights can't take is dimmed and says why", "export function paletteFits(p)" in dv
           and '(fits === false ? ".na" : "")' in dv and ".pool-tile.na {" in css, "")
-    pj = (web / "programmer.js").read_text(encoding="utf-8")
+    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
     check("...and the Beam / Colour / Position tabs list only the palettes the selected lights can take",
           "const fit = (pals[kind] || []).filter((p) => paletteFits(p) !== false);" in pj and "fit.map((p) => paletteTile(kind, p))" in pj, "")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("the desktop app keeps one address, so the screen settings survive a restart", "function localPort()" in mj
           and "await localPort()" in mj and "saved._localPort" in mj, "")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    vp = (web / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (web / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("the floor's DJ / back / left / right follow where the DJ is, inside the room's own outline",
-          "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "stagepanel.js").read_text(encoding="utf-8"), "")
-    dp = (web / "djplan.js").read_text(encoding="utf-8")
+          "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8"), "")
+    dp = (web / "room" / "djplan.js").read_text(encoding="utf-8")
     check("Where the DJ is: dragged, turned, at one of nine places, or worked out", "export function openWhereDj()" in dp
           and 'line("Where the DJ is…"' in vp and 'send("dj_place", { at: key })' in dp and 'send("venue_orient", { clear: "all" })' in dp, "")
-    cp = (web / "copilot.js").read_text(encoding="utf-8")
+    cp = (web / "copilot" / "copilot.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("the Copilot: wider (its edge sizes it), one box, one microphone, no tabs",
           "function wireCopilotWidth()" in cp and "Techno warehouse" not in cp and ".drawer.copilot { width: var(--copilot-w," in css
@@ -11544,7 +11590,7 @@ def test_shapes_drawn_palettes_fit() -> None:
 
 def test_fx_own_colours() -> None:
     """Colour effects and Breathe go through the colours chosen, in order."""
-    from app import fxlib as f
+    from app.effects import fxlib as f
     rgb = ["red", "green", "blue", "dimmer"]
     cols = ["#ff0000", "#00ff00", "#0000ff"]
     seen = {tuple(f.apply("colour_chase", {}, rgb, {"colours": cols}, elapsed=0, index=i, count=3).get(k) for k in ("red", "green", "blue")) for i in range(3)}
@@ -11564,7 +11610,9 @@ def test_renamed_haze() -> None:
     """The desk is called Haze; what was saved under the old name still works."""
     import tempfile
     from pathlib import Path
-    from app import fixlib, showbackup, showpack, config
+    from app.lights import fixlib
+    from app.shows import showbackup, showpack
+    from app import config
     old = "jar" + "vis"
     check("the desk is called Haze", config.APP_NAME == "HAZE" or config.APP_NAME.upper() != old.upper(), config.APP_NAME)
     check("a show file from before the rename is still a show file", f"{old}-pack" in showpack.OLD_KINDS, "")
@@ -11576,7 +11624,7 @@ def test_renamed_haze() -> None:
         dest = showbackup._dest(d)
         check("the old backup folder is renamed to 'Haze shows', its shows with it",
               dest.name == "Haze shows" and (dest / "gig.json").is_file(), str(dest))
-    osc = (ROOT / "app" / "engine_osc.py").read_text(encoding="utf-8")
+    osc = (ROOT / "app" / "engine" / "osc.py").read_text(encoding="utf-8")
     check("OSC controllers set up with the old address keep working", f'parts[0] not in ("haze", "{old}")' in osc, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("settings saved under the old name move to the new one", f'o="{old}."' in html and '"haze."+k.slice' in html, "")
@@ -11589,8 +11637,10 @@ def test_showkit_room() -> None:
     """A designed show comes with the buttons to play it live, by the room's rules."""
     import os
     import tempfile
-    from app import autoshow, llm, roomsense, showkit
-    from app import engine as E
+    from app.shows import autoshow, showkit
+    from app.ai import llm
+    from app.room import roomsense
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
@@ -11645,7 +11695,7 @@ def test_showkit_room() -> None:
 
 def test_web_inspiration() -> None:
     """The AI can look things up on the internet (no key), and says so when it can't."""
-    from app import assistant, websearch
+    from app.ai import assistant, websearch
     page = ('<div><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fxmas">'
             'Christmas <b>lighting</b> colours</a><a class="result__snippet" href="x">Red, green and <b>gold</b></a></div>'
             '<div><a class="result__a" href="https://example.org/two">Second</a></div>')
@@ -11663,9 +11713,10 @@ def test_busker() -> None:
     """With a show's buttons, the AI operator plays them; with no AI, the desk does by its own rules."""
     import os
     import tempfile
-    from app import ai_operator as op
-    from app import autoshow, llm, showkit
-    from app import engine as E
+    from app.ai import ai_operator as op
+    from app.shows import autoshow, showkit
+    from app.ai import llm
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
@@ -11688,8 +11739,8 @@ def test_busker() -> None:
             check("no AI: it busks the buttons - a colour per row, a movement", r and r["ok"] and len(e.quick_active) >= 3, str(r))
             r = op.decide(e, "drop")
             check("on a drop it hits a strobe", r and "Strobe" in r["text"], str(r))
-            plan_vip = {n for z in __import__("app.roomsense", fromlist=["x"]).plan(e)["zones"] if z["duty"] == "gentle"
-                        for n in __import__("app.roomsense", fromlist=["x"]).plan(e)["movers"].get(z["id"], [])}
+            plan_vip = {n for z in __import__("app.room.roomsense", fromlist=["x"]).plan(e)["zones"] if z["duty"] == "gentle"
+                        for n in __import__("app.room.roomsense", fromlist=["x"]).plan(e)["movers"].get(z["id"], [])}
             on_vip = [b for b in e.quick if b["id"] in e.quick_active and b["kind"] == "colour"
                       and set((b.get("target") or {}).get("heads") or []) <= plan_vip and plan_vip]
             check("the VIP's colour row stays warm", all(str(b.get("colour")).lower() in ("#ffbf00", "#ff4fa0", "#ffb36b") for b in on_vip), "")
@@ -11707,7 +11758,7 @@ def test_show_review() -> None:
     """Before doors, the ready check judges the design by the room's rules."""
     import os
     import tempfile
-    from app import engine as E
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
@@ -11744,8 +11795,8 @@ def test_show_review() -> None:
 def test_voice() -> None:
     """The microphone: held, one thing said (the browser's speech, or the AI
     writes down a recording); tapped, a talk back and forth."""
-    from app import llm
-    v = (ROOT / "web" / "app" / "voice.js").read_text(encoding="utf-8")
+    from app.ai import llm
+    v = (ROOT / "web" / "app" / "copilot" / "voice.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("one microphone beside Send", html.count('id="ai-mic"') == 1 and "export function wireMic(btn, onText, { tap" in v, "")
     check("the browser's own speech first, a 16 kHz WAV for the AI otherwise",
@@ -11765,7 +11816,7 @@ def test_voice() -> None:
 
 def test_dj_requests() -> None:
     """The DJ / host asks from a phone; the operator decides on the desk."""
-    from app import djrequests as dj
+    from app.system import djrequests as dj
 
     class E:
         pass
@@ -11790,8 +11841,9 @@ def test_design_night() -> None:
     """A show for every song of the night, kept in each song, one set of buttons."""
     import os
     import tempfile
-    from app import assistant, autoshow
-    from app import engine as E
+    from app.ai import assistant
+    from app.shows import autoshow
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
@@ -11823,7 +11875,7 @@ def test_design_night() -> None:
 
 def test_rig_from_photo() -> None:
     """A photo of the rig: the copilot is told how to turn it into lights in the room."""
-    from app import assistant
+    from app.ai import assistant
     sysp = assistant.SYSTEM
     check("a photo of a rig: kinds, counts, where, then find / add / place",
           "A PHOTO OF A RIG" in sysp and "place_lights" in sysp and "find_fixtures" in sysp, "")
@@ -11834,8 +11886,9 @@ def test_learn_from_corrections() -> None:
     """What the operator changes in a show the AI made is learnt for the next one."""
     import os
     import tempfile
-    from app import assistant, autoshow, showkit
-    from app import engine as E
+    from app.ai import assistant
+    from app.shows import autoshow, showkit
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
@@ -11889,8 +11942,9 @@ def test_three_takes() -> None:
     """Design a show: three takes to pick from, each its own direction."""
     import os
     import tempfile
-    from app import autoshow, llm
-    from app import engine as E
+    from app.shows import autoshow
+    from app.ai import llm
+    from app.engine import core as E
     old = os.environ.get("CONSOLE_DATA_DIR")
     asked = []
 
@@ -11910,7 +11964,7 @@ def test_three_takes() -> None:
             check("three takes, each its own direction", len(r["designs"]) == 3
                   and [d["take"] for d in r["designs"]] == [t for t, _ in autoshow.TAKES]
                   and all(t in q for (t, _), q in zip(autoshow.TAKES, asked)), str([d.get("take") for d in r["designs"]]))
-            js = (ROOT / "web" / "app" / "aicards.js").read_text(encoding="utf-8")
+            js = (ROOT / "web" / "app" / "copilot" / "aicards.js").read_text(encoding="utf-8")
             check("the copilot shows them as cards to open and build", "function versionsView(x, on)" in js and "Use this one" in js, "")
         finally:
             llm.available, llm.structured = avail, real
@@ -11928,7 +11982,8 @@ def test_ai_training() -> None:
     import sys
     import tempfile
     from pathlib import Path
-    from app import aiexamples, config
+    from app.ai import aiexamples
+    from app import config
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -11965,7 +12020,7 @@ def test_ai_training() -> None:
 def test_busy_desk_output() -> None:
     """A long job holding the desk never stops the lights: the last frame keeps going out."""
     import threading
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
     e = eng_mod.Engine(dry_run=True)
     try:
         e.act("venue_template", name="lounge")
@@ -11997,8 +12052,9 @@ def test_busy_desk_output() -> None:
 
 def test_action_registry() -> None:
     """Every desk action is one list: a method, and a place in the AI's tiers."""
-    from app import aitools, assistant, engine_base
-    from app.engine import Engine
+    from app.ai import aitools, assistant
+    from app.engine import base as engine_base
+    from app.engine.core import Engine
     acts = set(engine_base.ACTIONS)
     methods = {n[3:] for n in dir(Engine) if n.startswith("_a_")}
     inner = {"run_fx_named"}            # (a helper the effects share, not an action of its own)
@@ -12018,8 +12074,9 @@ def test_ai_routing() -> None:
     """The AI gets what the request is about: the actions it needs spelled out, the rest by name;
     the operator's own kept examples like this request; a wrong setting answered with the right ones."""
     from pathlib import Path
-    from app import aiexamples, assistant, config
-    from app import engine as eng_mod
+    from app.ai import aiexamples, assistant
+    from app import config
+    from app.engine import core as eng_mod
     check("a show request is about building, a truss about the room, the drop about the music",
           "build" in assistant.route("design me a halloween show") and "room" in assistant.route("hang 2 spots on the truss")
           and "music" in assistant.route("hit on the drop") and not assistant.route("warmer please"), "")
@@ -12061,8 +12118,10 @@ def test_ai_web_and_checks() -> None:
     and a designed show gets a second look."""
     import json
     from pathlib import Path
-    from app import assistant, autoshow, config, llm, websearch
-    from app import engine as eng_mod
+    from app.ai import assistant, llm, websearch
+    from app.shows import autoshow
+    from app import config
+    from app.engine import core as eng_mod
     g = websearch.parse_google({"candidates": [{"content": {"parts": [{"text": "Orange, purple and green; fog."}]},
                                                 "groundingMetadata": {"webSearchQueries": ["halloween lighting"],
                                                                       "groundingChunks": [{"web": {"uri": "https://a.example/x", "title": "A"}}]}}]})
@@ -12164,8 +12223,11 @@ def test_ai_control() -> None:
     import json
     import threading
     from pathlib import Path
-    from app import aiexamples, aitools, assistant, config, djrequests, roomsense
-    from app import engine as eng_mod
+    from app.ai import aiexamples, aitools, assistant
+    from app import config
+    from app.system import djrequests
+    from app.room import roomsense
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12265,8 +12327,10 @@ def test_ai_show_craft() -> None:
     """What makes a better show: the AI hears the song's parts (false builds too), strobes are held
     to a safe limit when asked, the AI knows what's on screen, and a show is built on palettes."""
     from pathlib import Path
-    from app import assistant, autoshow, config, llm, songear
-    from app import engine as eng_mod
+    from app.ai import assistant, llm
+    from app.shows import autoshow, songear
+    from app import config
+    from app.engine import core as eng_mod
     marks = songear.parts_to_markers({"parts": [
         {"start": 0, "kind": "intro", "energy": 1}, {"start": 30, "kind": "build", "energy": 3},
         {"start": 31, "kind": "verse"}, {"start": 45, "kind": "false build", "energy": 3},
@@ -12340,7 +12404,7 @@ def test_ai_show_craft() -> None:
 
 def test_two_screens() -> None:
     """Two people editing at once: a heads-up when another screen just changed the same thing."""
-    from app import editors
+    from app.system import editors
     editors.reset()
     check("the first edit says nothing", editors.note("record_cue", {"playback": 1, "cue": 3}, "laptop") == "", "")
     check("the same screen again says nothing", editors.note("edit_cue", {"playback": 1, "cue": 3}, "laptop") == "", "")
@@ -12359,8 +12423,9 @@ def test_chauvet_lights() -> None:
     """The real Chauvet lights match the desk: the Spot 260's strobe channel (216-255 is open, not a
     strobe), the Wave 360's colour macros (they override the RGB mix) and its mixed colours."""
     from pathlib import Path
-    from app import config, fixtures, profiles
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixtures, profiles
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12429,8 +12494,9 @@ def test_ai_learning_safe() -> None:
     undos only count for similar requests, a Keep can be taken back, learning can be paused."""
     import json
     from pathlib import Path
-    from app import aiexamples, ailearn, assistant, config
-    from app import engine as eng_mod
+    from app.ai import aiexamples, ailearn, assistant
+    from app import config
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12503,8 +12569,10 @@ def test_learning_story() -> None:
     Year, Techno - the AI learns only what was really done, a habit needs more shows for it than
     against, and a theme's earlier changes are offered, not applied."""
     from pathlib import Path
-    from app import assistant, autoshow, config, showkit
-    from app import engine as eng_mod
+    from app.ai import assistant
+    from app.shows import autoshow, showkit
+    from app import config
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12567,8 +12635,10 @@ def test_new_profile_not_overwrite() -> None:
     pages untouched; asked again, the first Christmas stays and the new one sits beside it."""
     import json
     from pathlib import Path
-    from app import assistant, autoshow, config
-    from app import engine as eng_mod
+    from app.ai import assistant
+    from app.shows import autoshow
+    from app import config
+    from app.engine import core as eng_mod
     old = config.DATA
     real = autoshow.design
     with tempfile.TemporaryDirectory() as td:
@@ -12633,8 +12703,10 @@ def test_ai_storm_fixes() -> None:
     lights unless the operator asked."""
     import json
     from pathlib import Path
-    from app import assistant, config, roomsense
-    from app import engine as eng_mod
+    from app.ai import assistant
+    from app import config
+    from app.room import roomsense
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12704,7 +12776,7 @@ def test_storm_leftovers() -> None:
     button whose zone has since gone from the room (it was silently dropped)."""
     from pathlib import Path
     from app import config
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12743,7 +12815,8 @@ def test_update_check() -> None:
     itself); 'Not now' hides that version; it can be switched off; a desk run from the code doesn't ask."""
     import os
     from pathlib import Path
-    from app import config, updates
+    from app import config
+    from app.system import updates
     check("versions compare as numbers", updates.newer("v0.10.0", "0.9.3") and not updates.newer("v0.2.0", "0.2.0")
           and not updates.newer("0.1.9", "0.2"), "")
     rel = {"tag_name": "v0.3.0", "html_url": "https://github.com/x/releases/v0.3.0", "body": "Better strobes",
@@ -12786,7 +12859,8 @@ def test_live_voice() -> None:
     import json
     import urllib.request
     from pathlib import Path
-    from app import config, llm
+    from app import config
+    from app.ai import llm
     old_data, old_key, old_base = config.DATA, config.LLM_API_KEY, config.LLM_BASE_URL
     real_open = urllib.request.urlopen
     sent = {}
@@ -12839,8 +12913,9 @@ def test_spark_heights() -> None:
     """A sparkle machine (Showven Sparkular): its own Sparks section, named heights as its file numbers
     them (not "Height" ten times), and a shot fires at the height picked, not always the lowest."""
     from pathlib import Path
-    from app import config, fixlib, fixtures
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixlib, fixtures
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12888,7 +12963,7 @@ def test_spark_heights() -> None:
             e.act("quick_press", id=bid, down=False)
             e.act("fx_kill")
             check("KILL FX: off again", out() <= 15, str(out()))
-            from app.engine_base import _fallback_fixture
+            from app.engine.base import _fallback_fixture
             check("a name the desk doesn't know is never made a PAR because 'par' is inside it ('Sparkular')",
                   _fallback_fixture("Sparkular") is None and _fallback_fixture("LED par 64") is not None, "")
         finally:
@@ -12900,8 +12975,9 @@ def test_encore_fr150z() -> None:
     """ADJ Encore FR150z: a warm-white LED fresnel (not a strobe unit, as its dimmer + strobe channels
     read), lit at rest ("ON" on its strobe channel, 0-31 is OFF), and its strobe in its real ranges."""
     from pathlib import Path
-    from app import config, fixlib, fixtures, fixture_kind
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixlib, fixtures, fixture_kind
+    from app.engine import core as eng_mod
     old = config.DATA
     with tempfile.TemporaryDirectory() as td:
         config.DATA = Path(td)
@@ -12964,7 +13040,7 @@ def test_howto_questions() -> None:
     import subprocess
     import sys as _sys
     from pathlib import Path
-    from app import assistant, console_ai, howto
+    from app.ai import assistant, console_ai, howto
     root = Path(__file__).resolve().parents[2]
     check("'help me align the lights' is a question; 'make it blue' is not",
           howto.is_howto("help me align the lights") and not howto.is_howto("make it blue")
@@ -12990,8 +13066,9 @@ def test_help_everywhere() -> None:
     it couldn't answer kept (here only), and the undo history in words."""
     import os
     from pathlib import Path
-    from app import config, console_ai, howto
-    from app import engine as eng_mod
+    from app import config
+    from app.ai import console_ai, howto
+    from app.engine import core as eng_mod
     check("'what is a cue?' gets the word's meaning", (howto.glossary("what is a cue?") or {}).get("term") == "cue", "")
     check("...and the no-AI copilot says it in one line", console_ai.plan("whats a gobo", offline=True)["reply"].startswith("gobo:"), "")
     old = config.DATA
@@ -13022,7 +13099,7 @@ def test_help_everywhere() -> None:
         finally:
             config.DATA = old
     root = Path(__file__).resolve().parents[2]
-    gc = (root / "web" / "app" / "guidecard.js").read_text(encoding="utf-8")
+    gc = (root / "web" / "app" / "copilot" / "guidecard.js").read_text(encoding="utf-8")
     check("the help card has Open it for me, the step-by-step coach and 'Not what I asked'",
           all(w in gc for w in ("Open it for me", "Show me step by step", "Not what I asked")), "")
     del os
@@ -13032,8 +13109,9 @@ def test_build_fixture_yourself() -> None:
     """Build a fixture yourself (no library file, no manual): a typed-in moving head and a confetti cannon
     become working lights - roles, a shutter that's open at rest, its strobe range, an effect that fires."""
     from pathlib import Path
-    from app import config, fixtures, manual
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixtures, manual
+    from app.engine import core as eng_mod
     rng = lambda *r: [list(x) for x in r]  # noqa: E731
     spot = {"manufacturer": "Generic", "model": "My Spot", "type": "light", "modes": [{"name": "10-channel", "channels": [
         {"name": "Pan", "function": "pan", "ranges": []}, {"name": "Pan fine", "function": "pan fine", "ranges": []},
@@ -13083,8 +13161,9 @@ def test_spark_machine_manual() -> None:
     """A cold spark machine's manual read offline ("CH1 0-255 0-99: Preheating Off"): three channels named
     from their values, the heater as ARM, the spray as its fire (Low / High), cleaning never fired."""
     from pathlib import Path
-    from app import config, fixtures, manual
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixtures, manual
+    from app.engine import core as eng_mod
     chart = ("6. DMX Channel Table\nCH Value Function Description\nCH1 0-255 0-99: Preheating Off\n100-255: Preheating On\n"
              "CH2 0-255 0-50: Stop Spraying Effect\n51-180: Low-Level Spraying\n181-255: High-Level Spraying\n"
              "CH3 0-255 0-99: No Function\n100-255: Remove Preheating Consumables\n7. Remote Control Button Instructions")
@@ -13138,8 +13217,9 @@ def test_stop_output_effects_off() -> None:
     """Hold to stop / closing the app: the last frame turns every effect off (a node holds the last
     frame - a spark heater kept heating, a spray or fog kept going); the lights keep their look."""
     from pathlib import Path
-    from app import config, fixtures, manual
-    from app import engine as eng_mod
+    from app import config
+    from app.lights import fixtures, manual
+    from app.engine import core as eng_mod
     chart = ("CH1 0-255 0-99: Preheating Off\n100-255: Preheating On\nCH2 0-255 0-50: Stop Spraying Effect\n"
              "51-180: Low-Level Spraying\n181-255: High-Level Spraying\nCH3 0-255 0-99: No Function\n100-255: Remove Preheating Consumables")
     old = config.DATA
@@ -13204,7 +13284,7 @@ def test_fix_floating() -> None:
     """Ready? spots hung lights in mid air (no truss, pipe or ceiling) and floor things up in the air
     with nothing under them; its Fix puts a truss along each row at the height they hang, and a stand
     under the rest - nothing moves."""
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -13242,8 +13322,8 @@ def test_ndi_kept() -> None:
     """NDI (the desktop app): a screen showing an NDI source and an NDI source in Paint the rig are
     kept by name - with the venue and the show, through a save and an open; frames come in like a
     video's.  (The video itself: tools/ndicheck.mjs.)"""
-    from app import engine as eng_mod
-    from app import venue as venue_mod
+    from app.engine import core as eng_mod
+    from app.room import venue as venue_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -13272,7 +13352,7 @@ def test_remote_address_first() -> None:
     """The phone remote's address: the Wi-Fi / network one first.  A VPN on the desk computer
     (Radmin VPN 26.x, Hamachi 25.x) has its own address a phone on the Wi-Fi can't reach - it
     loaded forever - so it goes last and is said to be a VPN's, in the desk and the desktop app."""
-    from app import remote
+    from app.system import remote
     from unittest import mock
     check("192.168 / 10 / 172.16-31 are the network; 26.x (Radmin) and 25.x (Hamachi) a VPN's; 100.64/10 Tailscale",
           [remote.kind(a) for a in ("192.168.1.20", "10.0.0.7", "172.20.1.1", "26.169.25.197", "25.3.4.5", "100.101.5.6")]
@@ -13281,17 +13361,18 @@ def test_remote_address_first() -> None:
     with mock.patch("socket.getaddrinfo", return_value=fake), mock.patch("socket.socket", side_effect=OSError):
         got = remote.lan_addresses()
     check("...the Wi-Fi one first, the VPN's last", got == ["192.168.1.20", "100.101.5.6", "26.169.25.197"], got)
-    js = (ROOT / "web" / "app" / "remotepanel.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "connect" / "remotepanel.js").read_text(encoding="utf-8")
     main = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("...the QR codes leave a VPN's address out (said why), and so does the desktop app's list",
           "a.vpn" in js and "Not for phones" in js and "isVpn(a)" in main and "VIRTUAL.test(name)" in main, "")
 
 
 def test_desk_name_on_network() -> None:
-    """One home-screen icon for every venue: the desk answers to haze.local (multicast DNS, app/mdns.py) -
+    """One home-screen icon for every venue: the desk answers to haze.local (multicast DNS, app/connect/mdns.py) -
     a question for the name gets this computer's address on the asker's network, a second desk takes
     haze-2; the icon is named after the venue (a template's stock name doesn't count)."""
-    from app import mdns, remote
+    from app.connect import mdns
+    from app.system import remote
     import struct as _struct
     q = mdns.query("haze.local")
     check("a question for haze.local reads back as one (A record)", mdns.questions(q) == [("haze.local", 1, False)], mdns.questions(q))
@@ -13323,7 +13404,7 @@ def test_phone_hold_lease() -> None:
     """A phone holding a hold button checks in every second (quick_alive); the desk lets go of it
     by itself after LEASE_S without one - a light never stays on because a phone went quiet.  The
     desk's own screens (no lease) hold as long as they like."""
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -13355,8 +13436,8 @@ def test_light_output() -> None:
     """How bright a light is in the 3D: lumens and lens angles from its fixture file (QLC+ and OFL),
     an estimate from its wattage and kind when the file says nothing, the operator's correction per
     model (output_set - every head of it), back to the file (clear); the snapshot carries it to the 3D."""
-    from app import engine as eng_mod
-    from app import fixlib
+    from app.engine import core as eng_mod
+    from app.lights import fixlib
     aura = fixlib.physical("qlc:Martin/Martin-MAC-Aura.qxf")
     check("a QLC+ file's lumens and lens angles are read", aura.get("lm") == 3850 and aura.get("lens") == [11.0, 58.0], aura)
     par = fixlib.physical("ofl:eurolite/led-par-56-tcl.json")
@@ -13387,8 +13468,8 @@ def test_light_output() -> None:
 def test_haze_area() -> None:
     """A haze area (Arrange -> + More): a part of the room where the 3D's haze is thicker - nothing
     solid; its thickness kept between a hint and a cloud; not written into an MVR for another app."""
-    from app import engine as eng_mod
-    from app import mvr
+    from app.engine import core as eng_mod
+    from app.lights import mvr
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -13417,7 +13498,7 @@ def test_palette_tile_colour() -> None:
     """A saved colour's tile shows the colour it makes: recorded on a wheel light and LED lights
     together, its colour comes from a light that mixes (a wheel only gets near it: Pink read
     magenta, UV blue); the tile works it out from the values, white, amber and UV included."""
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "f.db"
@@ -13445,7 +13526,7 @@ def test_palette_tile_colour() -> None:
                   g >= 0x60, hx)
         finally:
             e.shutdown()
-    pal = (ROOT / "web" / "app" / "palettes.js").read_text(encoding="utf-8")
+    pal = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
     check("the tile works its colour out from the values (white, amber and UV on top), the stored colour only for a wheel's step",
           "mixedHex(p.values || {}) || p.hex" in pal and "export function mixedHex(v)" in pal and 'n("uv")' in pal, "")
 
@@ -13456,13 +13537,13 @@ def test_setup_screen() -> None:
     the room, connections, on the day), each step's main key and the rest under its ⋯; the
     selected light's name, mode, address and Pan / Tilt switches.  No side panel in Set up."""
     web = ROOT / "web" / "app"
-    ss = (web / "setupscreen.js").read_text(encoding="utf-8")
-    mh = (web / "modehub.js").read_text(encoding="utf-8")
+    ss = (web / "lights" / "setupscreen.js").read_text(encoding="utf-8")
+    mh = (web / "shell" / "modehub.js").read_text(encoding="utf-8")
     css = desk_css()
     check("the patch: every column, + Add lights, Import, Auto-address",
           all(f'"{c}"' in ss for c in ("No.", "Light", "Maker", "Kind", "Mode", "Address", "Channels", "Groups"))
           and all(k in ss for k in ('"+ Add lights"', '"Import ▾"', '"Auto-address"', '"auto_patch"')), "")
-    lp, pt = (web / "lightpics.js").read_text(encoding="utf-8"), (ROOT / "web" / "js" / "stage" / "portrait.js").read_text(encoding="utf-8")
+    lp, pt = (web / "lights" / "lightpics.js").read_text(encoding="utf-8"), (ROOT / "web" / "js" / "stage" / "portrait.js").read_text(encoding="utf-8")
     check("...or as pictures: each kind of light once with its own 3D photographed, its lights a key each with the address",
           "function kindCard(of)" in ss and "kindsOf(list).map(kindCard)" in ss and '"haze.lightsView"' in ss and "h(\"b\", String(y.head_no))" in ss
           and "indexedDB.open(" in lp and "buildGdtf(" in pt and "buildFixture(" in pt, "")
@@ -13470,13 +13551,13 @@ def test_setup_screen() -> None:
           "function paintOverview(box)" in ss and "No two lights share an address" in ss and "function whereBox(" in ss, "")
     check("...each universe in use (one strip for one), its DMX map… opening the map at that universe",
           "unis.map((u, ui) =>" in ss and "m.openDmxMap(u)" in ss
-          and "export function openDmxMap(atUniverse = null)" in (web / "fixtures.js").read_text(encoding="utf-8"), "")
+          and "export function openDmxMap(atUniverse = null)" in (web / "lights" / "fixtures.js").read_text(encoding="utf-8"), "")
     check("...each universe: channels used, clashes, a block per light (selected lit, lasers and effects amber)",
           "channels used, " in ss and '"lasers and effects"' in ss and ".su-uni-bar i.sel {" in css and ".su-uni-bar i.fx {" in css
           and ".su-uni-bar i.clash {" in css, "")
     check("...a click selects (Ctrl adds, Shift a run), a right-click is the light's menu",
           '"select_heads"' in ss and "e.shiftKey && anchorHead !== null" in ss and "rowMenu(atPointer(e)" in ss, "")
-    sp = (web / "setuppages.js").read_text(encoding="utf-8")
+    sp = (web / "shell" / "setuppages.js").read_text(encoding="utf-8")
     check("Before the show: grouped, done of all, the next step lit, one key and a ⋯ each",
           all(f'name: "{g}"' in mh for g in ("The lights", "The room", "Connections", "The show", "On the day"))
           and '"Before the show"' in sp and "done" in sp and "ck-next" in sp and "const [main, ...rest] = st.buttons.filter(Boolean);" in sp, "")
@@ -13484,7 +13565,7 @@ def test_setup_screen() -> None:
           all(k in ss for k in ('"rename_head"', '"change_type"', '"set_address"', '"set_orient"', '"Pan"', '"Tilt"', '"Test this light…"', '"Limits…"')), "")
     check("no side panel in Set up (the patch lists the lights), its width kept for Program",
           'body[data-page]:not([data-page="program"]) .workspace { --cols: minmax(0, 1fr) var(--rail-w);' in css
-          and "saved.sideW" in (web / "workspaces.js").read_text(encoding="utf-8"), "")
+          and "saved.sideW" in (web / "shell" / "workspaces.js").read_text(encoding="utf-8"), "")
 
 
 def test_shortcuts_off() -> None:
@@ -13493,31 +13574,31 @@ def test_shortcuts_off() -> None:
     keys that only edit (undo, save, copy, select all, delete) always work; no tooltip, menu or
     message points at a key that does nothing; the key fields hide."""
     web = ROOT / "web" / "app"
-    sc = (web / "shortcuts.js").read_text(encoding="utf-8")
+    sc = (web / "core" / "shortcuts.js").read_text(encoding="utf-8")
     check("one switch, off unless turned on", 'localStorage.getItem("haze.shortcuts") === "1"' in sc and "export function shortcutsOn()" in sc, "")
-    keys = (web / "keys.js").read_text(encoding="utf-8")
+    keys = (web / "core" / "keys.js").read_text(encoding="utf-8")
     esc_at, gate_at = keys.find('if (e.key === "Escape") {'), keys.find("if (!shortcutsOn()) return;")
     check("...the desk's keys wait on it, Esc still closes before it", 0 <= esc_at < gate_at, "")
     undo_at, go_at, x_at = keys.find('=== "z"'), keys.find('if (k === " ")'), keys.find('if (low === "x")')
     check("undo, save and select all always work; GO and Blackout only once turned on",
           0 <= undo_at < gate_at < go_at and gate_at < x_at and 0 <= keys.find('=== "s"') < gate_at and 0 <= keys.find('=== "a") {') < gate_at, "")
-    st_js = (web / "settings.js").read_text(encoding="utf-8")
-    check("the switch is in Settings, and in Help", "Play from the keyboard" in st_js and "setShortcuts(play.checked)" in st_js and "setShortcuts(true)" in (web / "dialogs.js").read_text(encoding="utf-8"), "")
+    st_js = (web / "shell" / "settings.js").read_text(encoding="utf-8")
+    check("the switch is in Settings, and in Help", "Play from the keyboard" in st_js and "setShortcuts(play.checked)" in st_js and "setShortcuts(true)" in (web / "shell" / "dialogs.js").read_text(encoding="utf-8"), "")
     guarded = {"playbacks.js": "if (!shortcutsOn()) return;", "quickbuttons.js": "if (!shortcutsOn()) return [];",
                "timeline.js": 'e.key === " " && e.shiftKey && shortcutsOn()'}
     check("...and so do a playback's and a button's own key, and the timeline's play",
-          all(g in (web / f).read_text(encoding="utf-8") for f, g in guarded.items()), "")
+          all(g in app_js(f).read_text(encoding="utf-8") for f, g in guarded.items()), "")
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
     check("...and the 3D view's keys (the same switch)", 'localStorage.getItem("haze.shortcuts") === "1"' in st and "if (!keysOn()) return;" in st, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    code = "".join((web / f).read_text(encoding="utf-8") for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
+    code = "".join(app_js(f).read_text(encoding="utf-8") for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
     dead = [k for k in ("Blackout (X)", "(F1)", "(F2)", "(F3)", "<kbd>/</kbd>", "(Shift+Space)", "Full (F)", "(Ctrl+A)", "key F", "hint: \"G\"", "hint: \"X\"", "hint: \"T\"")
             if k in html or k in code]
     check("no tooltip or menu points at a key that does nothing", not dead, ", ".join(dead))
-    msgs = "".join(f.read_text(encoding="utf-8") for f in web.glob("*.js") if f.name not in ("keys.js", "shortcuts.js"))
+    msgs = "".join(f.read_text(encoding="utf-8") for f in web.rglob("*.js") if f.name not in ("keys.js", "shortcuts.js"))
     check("...and no message says Ctrl+Z (it says Undo, the title bar's key)",
           not any(m in msgs for m in ("Ctrl+Z brings", "Ctrl+Z undoes", "Ctrl+Z takes", "Ctrl+Z puts")), "")
-    qb, pb = (web / "quickbuttons.js").read_text(encoding="utf-8"), (web / "playbacks.js").read_text(encoding="utf-8")
+    qb, pb = (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8"), (web / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("a button's and a playback's key fields show only while the shortcuts are on",
           'if (shortcutsOn()) kids.push(row("Keyboard key"' in qb and 'shortcutsOn() ? row("button", "GO key"' in pb, "")
 
@@ -13562,7 +13643,7 @@ def test_pods_and_copies() -> None:
     """Copies of lights, a truss copied with its lights, and pods: a truss
     with its lights saved and put into the room again, each one undo step."""
     print("pods, duplicate with lights, copy lights")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -13597,7 +13678,7 @@ def test_pods_and_copies() -> None:
             check("...in one undo step", len(e.patch) == 3 and len(e.venue["rigging"]) == 1, "")
         finally:
             e.shutdown()
-    pc = (ROOT / "web" / "app" / "plotcheck.js").read_text(encoding="utf-8")
+    pc = (ROOT / "web" / "app" / "room" / "plotcheck.js").read_text(encoding="utf-8")
     check("Check the plot finds lights outside, not hung, into walls, and trusses too low over the stage",
           all(k in pc for k in ('kind: "outside"', 'kind: "floating"', 'kind: "wall"', 'kind: "headroom"', "st.height + 2")), "")
 
@@ -13607,7 +13688,7 @@ def test_room_model() -> None:
     upload knows each kind by its bytes, the venue keeps where it sits."""
     print("room model: kinds of file, placing it")
     import base64
-    from app import engine as eng
+    from app.engine import core as eng
     from app import main as app_main
 
     with tempfile.TemporaryDirectory() as td:
@@ -13652,9 +13733,9 @@ def test_room_model() -> None:
             check("...one undo step", not e.venue.get("shell"), "")
         finally:
             e.shutdown()
-    from app import assistant
-    cp = (ROOT / "web" / "app" / "copilot.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    from app.ai import assistant
+    cp = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("a room from a photo or sketch: the Copilot is told how to read its sizes and build it",
           "A PHOTO OR SKETCH OF THE ROOM" in assistant.SYSTEM and "a door is 2 m high" in assistant.SYSTEM
           and "venue_build" in assistant.SYSTEM and "export async function askWithPhoto(file, text)" in cp
@@ -13678,7 +13759,7 @@ def test_ai_pictures_and_models() -> None:
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    from app import llm, localai
+    from app.ai import llm, localai
     from app import config as cfg
 
     offered = ["models/gemini-2.5-flash-lite", "models/gemini-3.5-flash-lite", "models/gemini-4.0-flash-lite-preview",
@@ -13854,7 +13935,7 @@ def test_ai_model_list() -> None:
     import os
     import re
 
-    from app import localai
+    from app.ai import localai
     from app import config as cfg
 
     shipped_raw = _json.loads((ROOT / "app" / "ai_models.json").read_text(encoding="utf-8"))
@@ -13929,7 +14010,7 @@ def test_ai_model_list() -> None:
                   [m["id"] for m in localai.CATALOG] == [m["id"] for m in localai.SHIPPED], str([m["id"] for m in localai.CATALOG]))
             check("a model the list dropped can still be finished downloading", localai._item("gemma-3-12b") is not None
                   and localai._item("qwen4-9b") is None, "")
-            js = (ROOT / "web" / "app" / "aisettings.js").read_text(encoding="utf-8")
+            js = (ROOT / "web" / "app" / "copilot" / "aisettings.js").read_text(encoding="utf-8")
             check("Settings -> AI: where the list came from, and Check for new models",
                   "Check for new models" in js and "catalog: true" in js and "catalog_info" in js, "")
         finally:
@@ -13954,12 +14035,12 @@ def test_easier_screens() -> None:
     import subprocess
     web = ROOT / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    ws = (web / "app" / "workspaces.js").read_text(encoding="utf-8")
-    ui = (web / "app" / "ui.js").read_text(encoding="utf-8")
-    prog = (web / "app" / "programmer.js").read_text(encoding="utf-8")
+    ws = (web / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
+    ui = (web / "app" / "core" / "ui.js").read_text(encoding="utf-8")
+    prog = (web / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     css = (web / "app" / "css" / "program.css").read_text(encoding="utf-8") + (web / "app" / "css" / "shell.css").read_text(encoding="utf-8")
     check("the jobs are Set up / Build / Play (the saved name stays 'live')",
-          'export const MODES = ["setup", "program", "live"];' in (web / "app" / "wslayouts.js").read_text(encoding="utf-8")
+          'export const MODES = ["setup", "program", "live"];' in (web / "app" / "shell" / "wslayouts.js").read_text(encoding="utf-8")
           and all(f">{w}<" in html for w in ("Set up", "Build")) and 'data-page="play"' in html, "")
     check("on Play with the output not live, a bar says the lights don't see it, with Go live",
           'hintBar("blind-play"' in ws and "goLive()" in ws and "outputState()" in ws, "")
@@ -13983,7 +14064,7 @@ def test_easier_screens() -> None:
           and all(w in prog for w in ('"As a button…"', '"As the next cue"', '"A button and the next cue"', '"A cue, with its options…"')), "")
     check("one box for the AI and commands (the Copilot beside it is its panel)",
           "Ask for a look, find anything, or type a command…" in html and "Command or ask" not in html, "")
-    setup = (web / "app" / "setuppages.js").read_text(encoding="utf-8")
+    setup = (web / "app" / "shell" / "setuppages.js").read_text(encoding="utf-8")
     check("Set up: one Next step key to what is left (and Ready when it's all done)",
           "ck-next" in setup and "Next" in setup and "Ready: everything before the show is done" in setup, "")
     node = shutil.which("node")
@@ -13996,7 +14077,7 @@ console.log(JSON.stringify({ fold: W.frameFor({}, "program").fold,
   foldMax: W.frameFor({}, "program", "buttons").fold, foldPlay: W.frameFor({}, "live").fold,
   kept: W.clean({ by: { program: { tray: true } } }).by.program.tray }));
 """
-    r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "wslayouts.js").as_uri()], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([node, "--input-type=module", "-e", js, (web / "app" / "shell" / "wslayouts.js").as_uri()], capture_output=True, text=True, timeout=30)
     got = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
     check("the tray starts folded, on Program only, and stays as you leave it",
           got == {"fold": True, "foldOpen": False, "foldMax": False, "foldPlay": False, "kept": True}, str(got) + r.stderr[-200:])
@@ -14011,10 +14092,10 @@ def test_run_by_clock() -> None:
     print("Run by the clock: looks, the autopilot and blackout at set times")
     import datetime as dt
 
-    from app import aitools, console_ai
-    from app import engine as eng
-    from app import engine_clock as ck
-    from app.engine_base import ACTIONS
+    from app.ai import aitools, console_ai
+    from app.engine import core as eng
+    from app.engine import clock as ck
+    from app.engine.base import ACTIONS
 
     for bad, why in (({"time": "25:00", "do": "cue"}, "time"), ({"time": "22:00", "do": "fire"}, "what"),
                      ({"time": "22:00", "do": "cue", "days": []}, "day"), ({"time": "22:00", "do": "master", "level": "loud"}, "level")):
@@ -14119,17 +14200,17 @@ def test_run_by_clock() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web"
-    rb = (web / "app" / "runsby.js").read_text(encoding="utf-8")
+    rb = (web / "app" / "play" / "runsby.js").read_text(encoding="utf-8")
     check("the screen: the clock is on the page Runs by itself; the command box opens it",
           'data-page="auto"' in (web / "index.html").read_text(encoding="utf-8") and "clockCard()" in rb
-          and "openSchedule" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+          and "openSchedule" in (web / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
 
 
 def test_furniture_and_people() -> None:
     """The room's furniture and people: every piece builds, fits the size it
     was given (the plan and the beams go by that) and draws as its plain
     outline on paper; the figures stand on the floor at their own height."""
-    from app import venue as V
+    from app.room import venue as V
     base = ROOT / "web" / "js" / "stage"
     sizes = {k: V.OBJECT_SIZE.get(k) or (1.0, 1.0, 1.0) for k in V.OBJECT_KINDS}
     got = _node_three(
@@ -14181,8 +14262,7 @@ def test_stand_in_lights() -> None:
     see from the front (a blinder's bulbs and a boxy head's lens used to sit
     inside their own housings), the desk aims from where the 3D has the tilt
     axis, and the most used lights each have their own shape."""
-    from app import fixture_kind
-    from app.engine import Engine
+    from app.lights import fixture_kind
     models = (ROOT / "web" / "js" / "stage" / "models.js").as_uri()
     kinds = sorted(fixture_kind.TYPES)
     looks = {"par": ["Slim Par 64", "COB PAR 100", "Outdoor PAR IP65", "Battery Uplight", "LED PAR 18x10W"],
@@ -14224,7 +14304,7 @@ def test_stand_in_lights() -> None:
             for r in rows if r.get("seen") and r["seen"][0] < max(1, r["seen"][1] * 0.6)}
     check("from the front, every stand-in shows its lens (none buried in its own housing)", not dark, str(dark)[:300])
     check("a stand-in is the size of a light, not a wall", all(0.1 < r["size"] < 2.4 for rows in out.values() for r in rows if "size" in r), "")
-    from app import fixture_kind
+    from app.lights import fixture_kind
     pivots = {k: (round(out[k][0]["axis"], 3), v) for k, v in fixture_kind._PIVOT.items() if k in out}
     check("the desk aims from where the 3D has the tilt axis", all(abs(a - v) < 0.012 for a, v in pivots.values()), str(pivots))
     check("fog, haze and effects have a nozzle to leave from",
@@ -14243,7 +14323,8 @@ def test_program_in_3d() -> None:
     most desks never have stays off the screen until it is there."""
     print("Programming straight from the 3D; Hue, NDI, timecode and lasers only when they are there")
     import tempfile
-    from app import engine as eng, fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         db = Path(td) / "f.db"
         fixtures.seed_generics(db)
@@ -14277,20 +14358,20 @@ def test_program_in_3d() -> None:
             e.shutdown()
     web = ROOT / "web" / "app"
     st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    lc = (web / "lightcard.js").read_text(encoding="utf-8")
-    sp = (web / "stagepanel.js").read_text(encoding="utf-8")
+    lc = (web / "view3d" / "lightcard.js").read_text(encoding="utf-8")
+    sp = (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("a ring where each selected light's beam lands, lit or not; never in a photo, a film or a recording",
           all(k in st for k in ("_drawAim()", "landing(inst)", "this.filming || this.recording", "this._aimLines.visible = false")) and "onAim: (points, final)" in sp, "")
     check("the light card: level, colour (tapped or dropped on a light), aim, Save",
           all(k in lc for k in ("lc-fader", "colourKey(", "stage.headAt(", '"Aim at ▾"', '"To one spot"', '"Save ▾"')), "")
     check("one line for the crowd in Show", sp.count('show("The crowd"') == 1 and sp.count("crowdItems(") >= 2, "")
-    ex = (web / "extras.js").read_text(encoding="utf-8")
-    su = (web / "setuppages.js").read_text(encoding="utf-8")
+    ex = (web / "shell" / "extras.js").read_text(encoding="utf-8")
+    su = (web / "shell" / "setuppages.js").read_text(encoding="utf-8")
     check("Hue, NDI and timecode stand in Connect once they are there or asked for", all(k in ex for k in ("hue:", "video:", "timecode:"))
           and su.count("extra: true") == 3 and '"Something else… ▾"' in su, "")
     check("...and nowhere else before: the screens' content, the pixel panel, the timeline's menu",
-          all('hasExtra("' in (web / f).read_text(encoding="utf-8") for f in ("venuepanel.js", "pixpanel.js", "timeline.js")), "")
-    check("a laser's button needs a laser in the rig (or is one already)", (web / "quickbuttons.js").read_text(encoding="utf-8").count("hasLaser()") >= 2, "")
+          all('hasExtra("' in app_js(f).read_text(encoding="utf-8") for f in ("venuepanel.js", "pixpanel.js", "timeline.js")), "")
+    check("a laser's button needs a laser in the rig (or is one already)", (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8").count("hasLaser()") >= 2, "")
 
 
 def test_runs_by_itself() -> None:
@@ -14299,7 +14380,9 @@ def test_runs_by_itself() -> None:
     the songs and the clock."""
     print("Runs by itself: one page, one Stop, the AI a setting of the autopilot")
     import tempfile
-    from app import ai_operator as op, aitools, assistant, engine as eng, fixtures
+    from app.ai import ai_operator as op, aitools, assistant
+    from app.engine import core as eng
+    from app.lights import fixtures
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         db = Path(td) / "f.db"
         fixtures.seed_generics(db)
@@ -14341,7 +14424,7 @@ def test_runs_by_itself() -> None:
         finally:
             e.shutdown()
     app = ROOT / "web" / "app"
-    rb = (app / "runsby.js").read_text(encoding="utf-8")
+    rb = (app / "play" / "runsby.js").read_text(encoding="utf-8")
     check("the page: what runs now, one Stop, the three parts", "autopilotCard(), songsCard(), clockCard()" in rb and '"Stop everything"' in rb
           and '"by_itself", { state: false }' in rb and not (app / "aioperator.js").exists(), "")
 
@@ -14370,10 +14453,10 @@ def test_open_qlc_show() -> None:
     dimmer pack is a light per channel; what doesn't come over is named;
     "Add to this show" reuses a light at the same address; one Undo."""
     print("Open a QLC+ show: lights, scenes and chasers")
-    from app import aitools, console_ai
-    from app import engine as eng
-    from app import engine_qlc as qlc
-    from app.engine_base import ACTIONS
+    from app.ai import aitools, console_ai
+    from app.engine import core as eng
+    from app.engine import qlc
+    from app.engine.base import ACTIONS
 
     show = qlc.parse(QLC_SAMPLE)
     check("the file is read: 4 lights, 2 scenes, a chaser and a sequence",
@@ -14451,9 +14534,9 @@ def test_open_qlc_show() -> None:
             e.shutdown()
     web = ROOT / "web"
     check("the screen: the show's name, Set up's lights step and the command box open it",
-          "function importQlc(" in (web / "app" / "dialogs.js").read_text(encoding="utf-8")
-          and "Open a QLC+ show…" in (web / "app" / "modehub.js").read_text(encoding="utf-8")
-          and "importQlc" in (web / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+          "function importQlc(" in (web / "app" / "shell" / "dialogs.js").read_text(encoding="utf-8")
+          and "Open a QLC+ show…" in (web / "app" / "shell" / "modehub.js").read_text(encoding="utf-8")
+          and "importQlc" in (web / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "## Moving over from QLC+" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14463,9 +14546,9 @@ def test_safe_start() -> None:
     on real output (blind is never slowed), kept for this desk beside the
     strobe limit, and the strobe limit no longer wipes it."""
     print("Safe start: going live fades up from black")
-    from app import aitools
-    from app import engine as eng
-    from app.engine_base import ACTIONS, UNDO_EXCLUDED
+    from app.ai import aitools
+    from app.engine import core as eng
+    from app.engine.base import ACTIONS, UNDO_EXCLUDED
 
     check("the action is the desk's; the AI asks first", "safe_start" in ACTIONS
           and "safe_start" in aitools.CONFIRM and "safe_start" in UNDO_EXCLUDED, "")
@@ -14516,7 +14599,7 @@ def test_safe_start() -> None:
             e.shutdown()
             config.DATA = old_data
     check("the screen: Connect -> Output has it",
-          "function safeStartRow(" in (ROOT / "web" / "app" / "settings.js").read_text(encoding="utf-8"), "")
+          "function safeStartRow(" in (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Safe start" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14526,10 +14609,10 @@ def test_night_recap() -> None:
     when the output stops (the last 30), so the morning after shows what
     happened.  Blind programming isn't a night; nothing counts then."""
     print("The night's recap: what happened while live")
-    from app import aitools
-    from app import engine as eng
-    from app import engine_recap as rc
-    from app.engine_base import ACTIONS
+    from app.ai import aitools
+    from app.engine import core as eng
+    from app.engine import recap as rc
+    from app.engine.base import ACTIONS
 
     check("the action is read-only and the AI may read it", "recap" in ACTIONS and "recap" in aitools.MORE, "")
     with tempfile.TemporaryDirectory() as td:
@@ -14583,10 +14666,10 @@ def test_night_recap() -> None:
           and rc._label("quick_press", "Strobe fired") == "Strobe fired", "")
     web = ROOT / "web" / "app"
     check("the screen: a bar when the output stops, the output menu and the command box open it",
-          "offerRecap" in (web / "topbar.js").read_text(encoding="utf-8")
-          and "The night's recap…" in (web / "topbar.js").read_text(encoding="utf-8")
-          and "openRecap" in (web / "cmdbar.js").read_text(encoding="utf-8")
-          and "export async function openRecap(" in (web / "recap.js").read_text(encoding="utf-8"), "")
+          "offerRecap" in (web / "shell" / "topbar.js").read_text(encoding="utf-8")
+          and "The night's recap…" in (web / "shell" / "topbar.js").read_text(encoding="utf-8")
+          and "openRecap" in (web / "shell" / "cmdbar.js").read_text(encoding="utf-8")
+          and "export async function openRecap(" in (web / "play" / "recap.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### The night's recap" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14597,7 +14680,7 @@ def test_handover() -> None:
     itself, the lock - and the sheet can still be read when the desk is
     locked for the guest."""
     print("Hand over to a guest: the lock and a sheet for tonight's operator")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -14633,8 +14716,8 @@ def test_handover() -> None:
           "function handoverSheet(" in js and "If something goes wrong" in js and "only=handover" in js
           and 'id="show-handover"' in (ROOT / "web" / "plot.html").read_text(encoding="utf-8"), "")
     check("the screen: the lock menu and the command box open it",
-          "Hand over to a guest…" in (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
-          and "handOver" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+          "Hand over to a guest…" in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8")
+          and "handOver" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Hand over to a guest" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14646,8 +14729,8 @@ def test_practice_mode() -> None:
     when this was built; here the wiring is checked.)"""
     print("Practise at home: the desk listens to a recorded set")
     app = ROOT / "web" / "app"
-    sin = (app / "soundin.js").read_text(encoding="utf-8")
-    dlg = (app / "sounddialog.js").read_text(encoding="utf-8")
+    sin = (app / "music" / "soundin.js").read_text(encoding="utf-8")
+    dlg = (app / "music" / "sounddialog.js").read_text(encoding="utf-8")
     check("a file is listened to through the same analysis as the microphone",
           "export async function practiseWith(" in sin and "createMediaElementSource" in sin
           and "attach(null, el)" in sin, "")
@@ -14676,10 +14759,10 @@ def test_rider_check() -> None:
     rider's own line, a button where the desk has the setting, and the AI
     operator is told; kept for tonight, never in the show."""
     print("Tonight's rider: what it asks of the lights")
-    from app import ai_operator, aitools
-    from app import engine as eng
-    from app import rider
-    from app.engine_base import ACTIONS
+    from app.ai import ai_operator, aitools
+    from app.engine import core as eng
+    from app.shows import rider
+    from app.engine.base import ACTIONS
 
     found = rider.read(RIDER_SAMPLE)
     topics = [f["topic"] for f in found]
@@ -14714,9 +14797,9 @@ def test_rider_check() -> None:
             e.shutdown()
     app = ROOT / "web" / "app"
     check("the screen: Set up's On the day and the command box open it",
-          "openRider" in (app / "modehub.js").read_text(encoding="utf-8")
-          and "openRider" in (app / "cmdbar.js").read_text(encoding="utf-8")
-          and "export async function openRider(" in (app / "riderdialog.js").read_text(encoding="utf-8"), "")
+          "openRider" in (app / "shell" / "modehub.js").read_text(encoding="utf-8")
+          and "openRider" in (app / "shell" / "cmdbar.js").read_text(encoding="utf-8")
+          and "export async function openRider(" in (app / "lights" / "riderdialog.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Tonight's rider" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14728,7 +14811,7 @@ def test_photo_look() -> None:
     print("Make it look like this: colours from a photo, or the whole look by the AI")
     import json as _json
     import subprocess
-    src = (ROOT / "web" / "app" / "photolook.js").read_text(encoding="utf-8")
+    src = (ROOT / "web" / "app" / "program" / "photolook.js").read_text(encoding="utf-8")
     fn = src[src.index("export function mainColours("):src.index("async function pixels(")].replace("export function", "function")
     pre = src[src.index("const hex2"):src.index("/** The photo's main colours")]
     script = pre + fn + """
@@ -14755,11 +14838,11 @@ console.log(JSON.stringify(mainColours(px)));
     check("put on or spread across the selected lights", 'run("set_colour", { hex: c.hex }' in src
           and "Spread them over the selected lights" in src, "")
     check("a seeing AI copies the whole look, and the copilot is told how",
-          "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "aiprompt.py").read_text(encoding="utf-8"), "")
+          "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "ai" / "aiprompt.py").read_text(encoding="utf-8"), "")
     check("the screen: Program's colour tab and the command box open it",
           'id="photo-look"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and "openPhotoLook" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-          and "openPhotoLook" in (ROOT / "web" / "app" / "cmdbar.js").read_text(encoding="utf-8"), "")
+          and "openPhotoLook" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+          and "openPhotoLook" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Make it look like this (a photo)" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -14771,10 +14854,11 @@ def test_led_panels() -> None:
     pattern or a drawing like any effect."""
     print("LED panels: grids, pixel patterns, drawing on them")
     import base64
-    from app import aitools, config
-    from app import engine as eng
-    from app import pixels as pix
-    from app.engine_base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
+    from app.ai import aitools
+    from app import config
+    from app.engine import core as eng
+    from app.effects import pixels as pix
+    from app.engine.base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
 
     for a in ("run_matrix", "set_grid", "media_get"):
         check(f"{a} is a desk action", a in ACTIONS, "")
@@ -14911,16 +14995,16 @@ def test_led_panels() -> None:
             config.DATA = old
     web = ROOT / "web" / "app"
     check("the screen: patterns, Draw on the panels and Panel layout in Effects -> Step & paint",
-          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("run_matrix", "set_grid", "media_get", "Draw on the panels"))
-          and "matrixBlock" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
+          all(s in (web / "program" / "pixdraw.js").read_text(encoding="utf-8") for s in ("run_matrix", "set_grid", "media_get", "Draw on the panels"))
+          and "matrixBlock" in (web / "program" / "pixpanel.js").read_text(encoding="utf-8"), "")
     check("a PNG onto the panels: shrunk to their pixels (fit, fill or stretch), see-through is off, then touched up",
-          all(s in (web / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Choose a picture…"))
-          and "PNG onto the panels…" in (web / "pixpanel.js").read_text(encoding="utf-8"), "")
+          all(s in (web / "program" / "pixdraw.js").read_text(encoding="utf-8") for s in ("pictureToPixels", '"fill"', '"stretch"', "image/png", "Choose a picture…"))
+          and "PNG onto the panels…" in (web / "program" / "pixpanel.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### LED panels: patterns and drawing" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
           and "animated GIF" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
     check("a GIF from + Picture or video… keeps moving; in the drawing it brings every frame",
-          "readPictureFile" in (web / "pixpanel.js").read_text(encoding="utf-8")
-          and "delays" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+          "readPictureFile" in (web / "program" / "pixpanel.js").read_text(encoding="utf-8")
+          and "delays" in (web / "program" / "pixdraw.js").read_text(encoding="utf-8"), "")
     _gif_decoder_check()
 
 
@@ -14947,9 +15031,8 @@ console.log(JSON.stringify(out));
 
 
 def _gif_decoder_check() -> None:
-    """The GIF reader (web/app/gif.js) under node, against what Pillow wrote."""
+    """The GIF reader (web/app/program/gif.js) under node, against what Pillow wrote."""
     import base64
-    import io
     import subprocess as _sp
     from tools.selftests.common import _which
     node = _which("node")
@@ -14957,7 +15040,7 @@ def _gif_decoder_check() -> None:
         print("  skip  node not found")
         return
     tricky = _tricky_gif()
-    js = (_GIF_SIM.replace("MODULE", (ROOT / "web" / "app" / "gif.js").as_uri()).replace("SMALL", _GIF_SMALL)
+    js = (_GIF_SIM.replace("MODULE", (ROOT / "web" / "app" / "program" / "gif.js").as_uri()).replace("SMALL", _GIF_SMALL)
           .replace("TRICKY", base64.b64encode(tricky[0]).decode()))
     proc = _sp.run([node, "--input-type=module", "-e", js], capture_output=True, text=True, timeout=60)
     try:
@@ -15038,9 +15121,8 @@ def test_qlc_effects() -> None:
     pattern over its group, and the group's grid gives a panel its wiring
     (here snaking rows).  A chaser's steps that run an EFX run it."""
     print("Open a QLC+ show: EFX and RGB matrices")
-    from app import engine as eng
-    from app import engine_qlc as qlc
-    from app import pixels as pix
+    from app.engine import core as eng
+    from app.engine import qlc
 
     heads = []
     for k in range(25):
@@ -15118,10 +15200,11 @@ def test_panel_wall() -> None:
     far apart aren't taken for one screen."""
     print("A wall of LED panels: one picture across them")
     import base64
-    from app import aitools, config
-    from app import engine as eng
-    from app import pixels as pix
-    from app.engine_base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
+    from app.ai import aitools
+    from app import config
+    from app.engine import core as eng
+    from app.effects import pixels as pix
+    from app.engine.base import ACTIONS, UNDO_EXCLUDED, _READ_ONLY
 
     check("the actions: Make a wall asks first on the AI; the wall's size is a question",
           "panel_wall" in ACTIONS and "panel_wall" in aitools.CONFIRM and "wall_size" in _READ_ONLY
@@ -15200,9 +15283,9 @@ def test_panel_wall() -> None:
             config.DATA = old
     web = ROOT / "web" / "app"
     check("the screen: Make a wall…, Across the wall, and the drawing for the whole wall",
-          "Make a wall…" in (web / "pixpanel.js").read_text(encoding="utf-8")
-          and "Across the wall" in (web / "pixpanel.js").read_text(encoding="utf-8")
-          and "The whole wall" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+          "Make a wall…" in (web / "program" / "pixpanel.js").read_text(encoding="utf-8")
+          and "Across the wall" in (web / "program" / "pixpanel.js").read_text(encoding="utf-8")
+          and "The whole wall" in (web / "program" / "pixdraw.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "Make a wall…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -15214,8 +15297,8 @@ def test_video_wall() -> None:
     print("Video across the LED panel wall")
     import base64
     from app import config
-    from app import engine as eng
-    from app import pixels as pix
+    from app.engine import core as eng
+    from app.effects import pixels as pix
 
     check("the sizes: a 20 x 5 wall is sent 20 x 5; a huge wall is capped, same shape",
           pix.shaped_size(20, 5) == (20, 5) and pix.shaped_size(200, 100) == (96, 48), str(pix.shaped_size(200, 100)))
@@ -15285,10 +15368,10 @@ def test_video_wall() -> None:
             e.shutdown()
             config.DATA = old
     web = ROOT / "web" / "app"
-    pp = (web / "pixpanel.js").read_text(encoding="utf-8")
+    pp = (web / "program" / "pixpanel.js").read_text(encoding="utf-8")
     check("the screen: Video onto the panels…, the fit choice, frames shrunk to the size asked",
           "Video onto the panels…" in pp and "Fill (crop the edges)" in pp and "frameFor" in pp
-          and "export function shrinkTo" in (web / "pixdraw.js").read_text(encoding="utf-8"), "")
+          and "export function shrinkTo" in (web / "program" / "pixdraw.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "Video onto the panels…" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")
 
 
@@ -15302,8 +15385,9 @@ def test_desk_video() -> None:
     import os
     import shutil
     import subprocess
-    from app import engine as eng
-    from app import showpack, videoplay
+    from app.engine import core as eng
+    from app.shows import showpack
+    from app.connect import videoplay
 
     check("FFmpeg's picture steps: fill crops, whole picture pads, stretch squashes, 25 a second",
           "crop=20:5" in videoplay._filter(20, 5, "fill") and "pad=20:5" in videoplay._filter(20, 5, "fit")
@@ -15385,7 +15469,7 @@ def test_desk_video() -> None:
             else:
                 os.environ["HAZE_FFMPEG"] = old_env
             videoplay.forget()
-    pp = (ROOT / "web" / "app" / "pixpanel.js").read_text(encoding="utf-8")
+    pp = (ROOT / "web" / "app" / "program" / "pixpanel.js").read_text(encoding="utf-8")
     check("the screen: the file goes to the desk once; the desk plays it, or this window from the desk's copy",
           "uploadClip" in pp and "keepVideo" in pp and "clipUrl" in pp and "the desk plays it" in pp and "Pick the file…" in pp, "")
     check("the desktop app's start-up installs FFmpeg (Windows, Mac, Linux), and goes on without it",
@@ -15399,7 +15483,7 @@ def test_quick_surface() -> None:
     place, buttons that change places, ones put down freely, titles with a
     row of their own, solid colours instead of pictures."""
     print("Buttons: moved, put down freely, titles, solid colours")
-    from app import engine as eng
+    from app.engine import core as eng
     with tempfile.TemporaryDirectory() as td:
         e = eng.Engine(db_path=Path(td) / "f.db", dry_run=True, show_dir=Path(td) / "s")
         try:

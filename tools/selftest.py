@@ -142,7 +142,6 @@ from tools.selftests.part08 import (  # noqa: E402
     test_show_building,
 )
 from tools.selftests.part09 import (  # noqa: E402
-    test_spread,
     test_program_in_3d,
     test_stand_in_lights, test_furniture_and_people,
     test_runs_by_itself,
@@ -412,6 +411,7 @@ from tools.selftests.part12 import (  # noqa: E402
 from tools.selftests.part13 import (  # noqa: E402
     test_from_nothing,
     test_button_names,
+    test_files_in_place,
     test_row_leans_together,
     test_cue_notes,
     test_fix_later,
@@ -791,6 +791,7 @@ def _standalone_suites():
     ("A show from nothing", test_from_nothing),
     ("Buttons name themselves", test_button_names),
     ("A row of lights moves together", test_row_leans_together),
+    ("Every file where the others look for it", test_files_in_place),
     ("Notes on cues", test_cue_notes),
     ("Fix later", test_fix_later),
     )

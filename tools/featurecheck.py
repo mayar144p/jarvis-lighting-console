@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app import config      # noqa: E402
-from app import engine as eng  # noqa: E402
+from app.engine import core as eng  # noqa: E402
 
 A = set(eng.ACTIONS)
 rows = []          # (area, feature, yes/no, how it was determined)
@@ -59,7 +59,7 @@ if config.DB_PATH.exists():
     shutil.copy2(str(config.DB_PATH), str(_scratch_db))
 # The probes need a known head to act on, whatever the operator's library
 # holds - and this is a copy, so seeding it touches nothing real.
-from app import fixtures as _fx  # noqa: E402
+from app.lights import fixtures as _fx  # noqa: E402
 _fx.seed_generics(str(_scratch_db))
 e = eng.Engine(db_path=_scratch_db, dry_run=True, show_dir=td / "shows")
 
@@ -118,7 +118,7 @@ def web():
     """
     if not _WEB:
         files = [ROOT / "web" / "index.html"] + sorted((ROOT / "web" / "app" / "css").glob("*.css"))
-        files += sorted((ROOT / "web" / "app").glob("*.js"))
+        files += sorted((ROOT / "web" / "app").rglob("*.js"))
         files += sorted((ROOT / "web" / "js").rglob("*.js"))
         for path in files:
             _WEB[path.name] = path.read_text(encoding="utf-8")
@@ -138,7 +138,7 @@ def client(feature, *needles):
 # --------------------------------------------------------------------------
 yes("setup", "DMX address / universe per fixture", "set_address, add_heads")
 yes("setup", "unlimited fixture groups", "group_create (no cap in code)")
-yes("setup", "fixture library from the cloud", "app/gdtfshare.py + /api/gdtf/*")
+yes("setup", "fixture library from the cloud", "app/lights/gdtfshare.py + /api/gdtf/*")
 yes("setup", "fixture profile editor", "fixtures.set_channel_label/range")
 yes("setup", "patch sheet (CSV)", "Engine.patch_csv / export_patch")
 yes("setup", "auto-patch, no overlaps", "auto_patch / plan_addresses")
@@ -175,13 +175,13 @@ yes("control", "scene fade in and out", "per-cue fade_s, interpolated")
 yes("control", "master dimmer", "master")
 yes("control", "blackout", "blackout")
 yes("control", "per-playback level", "playback_level")
-yes("control", "MIDI", "app/midi.py" if mod("midi") else "not present")
-no("control", "OSC", "no app/osc.py")
+yes("control", "MIDI", "app/connect/midi.py" if mod("connect.midi") else "not present")
+no("control", "OSC", "no app/connect/osc.py")
 no("control", "MIDI Clock / Ableton Link / tap tempo",
    "no clock follower")
 no("control", "audio beat detection", "no audio input")
 yes("control", "DMX input (a desk driving this one)",
-   "app/dmxin.py, started from config" if mod("dmxin") else "not present")
+   "app/connect/dmxin.py, started from config" if mod("connect.dmxin") else "not present")
 no("control", "computer-keyboard mapping mode", "fixed keys, not mappable")
 no("control", "scene mapping (link any control to any scene)",
    "not implemented")
@@ -189,7 +189,7 @@ no("control", "scene mapping (link any control to any scene)",
 # --------------------------------------------------------------------------
 # LIVE
 # --------------------------------------------------------------------------
-yes("live", "live output with a real sender", "app/artnet.py, app/sacn.py")
+yes("live", "live output with a real sender", "app/connect/artnet.py, app/connect/sacn.py")
 yes("live", "direct Art-Net (no external desk needed)",
    "the app IS the desk")
 yes("live", "blind mode (edit without affecting the show)", "dry run")
@@ -223,7 +223,7 @@ no("misc", "detachable windows for a dual-monitor setup", "not implemented")
 yes("misc", "undo / redo that names the edit", "_undo_public labels")
 yes("misc", "command line", "run_command")
 yes("misc", "context help", "? overlay + `?` in the command line")
-yes("misc", "audit of overlaps / wasted universes", "app/doctor.py (Set up → Checklist)")
+yes("misc", "audit of overlaps / wasted universes", "app/shows/doctor.py (Set up → Checklist)")
 
 e.shutdown()
 

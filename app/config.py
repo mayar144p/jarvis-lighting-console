@@ -144,7 +144,7 @@ LLM_API_KEY = _get("LLM_API_KEY", "")
 LLM_BASE_URL = _get("LLM_BASE_URL",
                     "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
 LLM_MODEL = _get("LLM_MODEL", "gemini-3.5-flash-lite")
-# talking with the copilot (app/llm.py live_token): Gemini's Live model -
+# talking with the copilot (app/ai/llm.py live_token): Gemini's Live model -
 # the one that hears and speaks; the desk's own copilot still does the work
 LIVE_MODEL = _get("LIVE_MODEL", "gemini-2.5-flash-native-audio-preview-09-2025")
 LLM_TIMEOUT = int(_get("LLM_TIMEOUT", "45"))
@@ -156,8 +156,8 @@ LLM_TIMEOUT = int(_get("LLM_TIMEOUT", "45"))
 # Dry run = frames are built and counted but never reach the network.
 CONSOLE_DRY_RUN = _bool("CONSOLE_DRY_RUN", "true")
 # Wire protocol for the Haze engine.  Both transports carry the same
-# 512-slot frame through the SAME sender interface (app/artnet.py
-# ArtNetSender / app/sacn.py SacnSender) - fixture, patch, merge and FX
+# 512-slot frame through the SAME sender interface (app/connect/artnet.py
+# ArtNetSender / app/connect/sacn.py SacnSender) - fixture, patch, merge and FX
 # logic never know which one is underneath.
 DMX_TRANSPORT = _get("DMX_TRANSPORT", "artnet").strip().lower()
 if DMX_TRANSPORT not in ("artnet", "sacn"):
@@ -265,7 +265,7 @@ DB_PATH = Path(_get("FIXTURE_DB", str(DATA / "fixtures.db")))
 # The trade-off is real: with seeding off, NOTHING can be patched while
 # the Share is unreachable, and the add-heads list is empty until you
 # have fetched something.  The channel definitions themselves are NOT
-# affected - app/profiles.py is an in-code registry read for defaults and
+# affected - app/lights/profiles.py is an in-code registry read for defaults and
 # ranges, and a patched head carries its own channel map, so heads that
 # are already on the patch keep working either way.
 FIXTURE_SEED_BUILTINS = _bool("FIXTURE_SEED_BUILTINS", "false")

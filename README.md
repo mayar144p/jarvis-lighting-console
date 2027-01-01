@@ -157,6 +157,7 @@ so undo, the patch lock and blind work the same whichever you used.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the engine and the screens fit together |
 | [docs/REAL_LIGHT_CHECKLIST.md](docs/REAL_LIGHT_CHECKLIST.md) | checking the desk against real lights |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | what's planned |
+| [AGENTS.md](AGENTS.md) | for an AI (or a person) about to change the code: start here |
 
 ## Settings file (`.env`)
 

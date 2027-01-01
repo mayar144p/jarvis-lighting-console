@@ -25,9 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import config, fixtures                       # noqa: E402
-from app import artnet                                 # noqa: E402
-from app import engine as engine_mod                   # noqa: E402
+from app import config                       # noqa: E402
+from app.lights import fixtures                       # noqa: E402
+from app.connect import artnet                                 # noqa: E402
+from app.engine import core as engine_mod                   # noqa: E402
 
 PASS, FAIL = 0, 0
 

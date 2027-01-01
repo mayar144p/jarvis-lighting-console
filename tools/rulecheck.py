@@ -67,7 +67,7 @@ def r_strobe_direction(e, h):
 
 
 def _colours_it_makes(e, h):
-    from app import fxlib
+    from app.effects import fxlib
     return len(fxlib._palette(fxlib.normalise(h["map"]))) >= 2 or bool(e._wheel_colours(h))
 
 
@@ -116,7 +116,7 @@ def r_lit_shows_colour(e, h):
 
 
 def _repeated(h):
-    from app import merge
+    from app.connect import merge
     return merge._repeated(h["map"])
 
 
@@ -209,7 +209,8 @@ RULES = [
 
 def worker(args: tuple) -> list[dict]:
     batch, only_rule = args
-    from app import engine as eng, fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
     rules = [r for r in RULES if not only_rule or r[0] == only_rule]
     out = []
     with tempfile.TemporaryDirectory() as td:

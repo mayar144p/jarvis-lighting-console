@@ -89,7 +89,7 @@ def pick(brand: str | None = None, product: str | None = None) -> list[dict]:
     """[{brand, items: [{src, key, name, kind}]}] - up to 15 per brand.
     `brand`: that brand only (one of the 20 or any other); `product`: every
     library light whose maker + model has all those words (up to 15)."""
-    from app import fixlib
+    from app.lights import fixlib
     brands = BRANDS
     if brand:
         want = brand.strip().lower()
@@ -144,7 +144,8 @@ def check(rigs: list[dict]) -> int:
     """libsweep's checks on every pick, and: an effects machine fires only
     when armed."""
     import tools.libsweep as ls
-    from app import engine as eng, fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
     bad = 0
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

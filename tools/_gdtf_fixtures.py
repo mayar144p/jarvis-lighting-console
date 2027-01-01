@@ -136,7 +136,7 @@ def manifest() -> dict:
     """
     import sys
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from app import gdtf_geom as G
+    from app.lights import gdtf_geom as G
 
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'

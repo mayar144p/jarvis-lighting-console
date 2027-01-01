@@ -53,7 +53,7 @@ const closeModals = async () => { for (let i = 0; i < 4 && await p.locator(".mod
 
 // -- Match the real room: crosses, light by light, and the phone's part --------
 console.log("Match the real room");
-await p.evaluate(() => { import("/app/matchroom.js").then((m) => m.openMatchRoom([1])); });
+await p.evaluate(() => { import("/app/room/matchroom.js").then((m) => m.openMatchRoom([1])); });
 await sleep(1500);
 await p.waitForFunction(() => document.querySelectorAll(".mr-mark").length >= 4, null, { timeout: 10000 }).catch(() => {});   // (a busy computer takes longer)
 check("first the crosses, each with how far it is from the wall and the stage", (await p.locator(".mr-mark").count()) === 4
@@ -94,7 +94,7 @@ await act("match_forget", { heads: [1] });
 
 // -- the Copilot's first look ------------------------------------------------
 console.log("Copilot");
-await p.evaluate(() => import("/app/copilot.js").then((m) => (m.openCopilot || m.toggleCopilot || (() => {}))()));
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => (m.openCopilot || m.toggleCopilot || (() => {}))()));
 await sleep(800);
 const opened = await p.locator("#ai-suggest").count();
 if (opened) {
@@ -132,7 +132,7 @@ if (opened) {
 console.log("Cues");
 await act("select_heads", { heads: [3, 4] }); await act("set_intensity", { level: 40 }); await act("record_cue", { playback: 1, name: "Second" });
 await act("clear_programmer");
-await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("cues"))); await sleep(900);
+await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("cues"))); await sleep(900);
 const pb1 = async () => ((await snap()).playbacks || []).find((x) => x.n === 1);
 await p.locator(".cue-then select").first().selectOption("auto"); await sleep(900);
 { const l = await pb1(), last = l.stack.length - 1;
@@ -148,7 +148,7 @@ await p.locator(".cue-then select").first().selectOption("auto"); await sleep(90
 
 // -- several things in a row ---------------------------------------------------
 console.log("A button that does several things");
-{ await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.newButton("several"))); await p.locator(".st-can").first().waitFor();
+{ await p.evaluate(() => import("/app/buttons/quickbuttons.js").then((m) => m.newButton("several"))); await p.locator(".st-can").first().waitFor();
   const add = async (t) => { if (!(await p.locator(".st-can").count())) await p.locator(".st-more").click(); await p.locator(".st-can", { hasText: t }).first().click(); await sleep(120); };
   await add("Set the master"); await p.locator(".st-row input").last().fill("60");
   await add("Wait"); await p.locator(".st-row.wait input").fill("1");
@@ -170,7 +170,7 @@ console.log("A button that does several things");
 console.log("Position");
 { const made = await act("add_heads", { query: "Moving Head Spot", qty: 2 });
   const mv = made.heads; await act("select_heads", { heads: mv }); await act("set_intensity", { level: 100 });
-  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p.click('#prog-tabs [data-tab="position"]');
+  await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("program"))); await p.click('#prog-tabs [data-tab="position"]');
   await p.locator('.aim-head [data-k="room"]').click().catch(() => {});
   await p.locator(".ar-note").waitFor({ state: "hidden", timeout: 30000 }).catch(() => {});
   const at = async () => { const v = (await snap()).programmer.values || {}; return mv.map((n) => [v[n] && v[n].pan, v[n] && v[n].tilt]); };
@@ -183,7 +183,7 @@ console.log("Position");
   const two = await at();
   check("...and dragged, they follow", two.every((v, i) => v[0] !== one[i][0]), JSON.stringify([one, two]));
   await p.locator(".mv-spot").first().hover(); await sleep(900);
-  check("resting on a place shows it, and the lights don't move", await p.evaluate(() => import("/app/store.js").then((m) => !!m.state.peek)) && JSON.stringify(await at()) === JSON.stringify(two));
+  check("resting on a place shows it, and the lights don't move", await p.evaluate(() => import("/app/core/store.js").then((m) => !!m.state.peek)) && JSON.stringify(await at()) === JSON.stringify(two));
   await p.locator(".mv-spot").first().click(); await sleep(500);
   check("...pressed, they go there", JSON.stringify(await at()) !== JSON.stringify(two));
   await p.locator('.aim-head [data-k="hand"]').click(); await sleep(400);
@@ -200,29 +200,29 @@ console.log("Timeline");
 { const tr = (await act("timeline_track", { kind: "cue", playback: 1 })).id;
   await act("timeline_set", { length: 30 });
   await act("timeline_clip", { track: tr, t: 0, cue: 1 }); await act("timeline_clip", { track: tr, t: 15, cue: 2 });
-  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("timeline"))); await sleep(2200);
+  await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("timeline"))); await sleep(2200);
   const lit = await p.evaluate(() => { const c = document.querySelector(".tl-light"); if (!c) return 0; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n / (d.length / 4); });
   check("the light along the song is drawn", lit > 0.1, String(lit));
   check("...the whole song is in sight, each cue as long as it stands", await p.evaluate(() => { const s = document.querySelector("#tl-scroll"), w = [...document.querySelectorAll(".tl-clip.cue")].map((x) => x.offsetWidth); return s.scrollWidth <= s.clientWidth + 1 && w.length === 2 && Math.abs(w[0] - w[1]) < 6; }), "");
   const bx = await p.locator(".light-lane").boundingBox(), before = await fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, s.playbacks.map((x) => x.active)]));
   await p.mouse.move(bx.x + bx.width * 0.7, bx.y + 20); await sleep(900);
-  const peek = await p.evaluate(() => import("/app/store.js").then((m) => m.state.peek && m.state.peek.name));
+  const peek = await p.evaluate(() => import("/app/core/store.js").then((m) => m.state.peek && m.state.peek.name));
   check("...resting on it shows that moment on the picture of the rig, and the lights don't change", /^0:2\d$/.test(peek || "")
     && before === await fetch(BASE + "api/console").then((r) => r.json()).then((s) => JSON.stringify([s.programmer, s.playbacks.map((x) => x.active)])), String(peek));
   await p.mouse.move(5, 5); await act("timeline_track", { id: tr, remove: true }); }
 
 // -- Check the show: the Checklist finds what is wrong, each with its key ------
 console.log("Check the show");
-await p.evaluate(() => import("/app/showcheck.js").then((m) => m.openShowCheck())); await sleep(1500);
+await p.evaluate(() => import("/app/shell/showcheck.js").then((m) => m.openShowCheck())); await sleep(1500);
 const found = await p.locator("#ck-found").innerText().catch(() => "");
 check("Check the show opens the Checklist with what the desk found", /to put right/i.test(found) && !/DMX_HOST|\(s\)|playback/i.test(found), found.slice(0, 200));
 const noKey = await p.locator("#ck-found .ck-items > .ck-item:not(.info)").evaluateAll((els) => els.filter((x) => !x.querySelector(".btn")).map((x) => x.innerText.split("\n")[0]));
 check("...each with a key that puts it right", !noKey.length, noKey.join(" | "));
-await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await sleep(400);
+await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("program"))); await sleep(400);
 
 // -- the problems list: click one to see it in full, with its fix --------------
 console.log("Problems");
-await p.evaluate(() => import("/app/api.js").then((m) => m.noteError("/api/console/autoshow: Designing a whole show needs the AI: Settings -> AI (a key, or the offline AI)")));
+await p.evaluate(() => import("/app/core/api.js").then((m) => m.noteError("/api/console/autoshow: Designing a whole show needs the AI: Settings -> AI (a key, or the offline AI)")));
 await sleep(300);
 await p.locator("#err-btn").click(); await sleep(300);
 await p.locator(".menu button, .menu .menu-item").filter({ hasText: "The AI isn't set up" }).first().click(); await sleep(500);
@@ -232,7 +232,7 @@ await closeModals();
 
 // -- What the AI has learned -----------------------------------------------------
 console.log("What the AI has learned");
-await p.evaluate(() => import("/app/ailearning.js").then((m) => m.openLearning())); await sleep(1000);
+await p.evaluate(() => import("/app/copilot/ailearning.js").then((m) => m.openLearning())); await sleep(1000);
 await p.locator(".ai-learn input.input").fill("warm white for speeches");
 await p.locator(".ai-learn-tell button", { hasText: "Remember" }).click(); await sleep(800);
 check("a note typed in is kept and shown", /warm white for speeches/.test(await p.locator(".ai-learn").innerText()), "");
@@ -248,7 +248,7 @@ await closeModals();
 
 // -- Settings: strobe safety; the update check ---------------------------------
 console.log("Settings");
-await p.evaluate(() => import("/app/settings.js").then((m) => m.openSettingsAt("safety"))); await sleep(1200);
+await p.evaluate(() => import("/app/shell/settings.js").then((m) => m.openSettingsAt("safety"))); await sleep(1200);
 const strobe = p.locator("label.check", { hasText: "At most 3 flashes a second" }).locator("input");
 check("the strobe safety switch is there", (await strobe.count()) === 1, "");
 if (await strobe.count()) {
@@ -264,7 +264,7 @@ await closeModals();
   for (const [width, height] of [[1280, 720], [1440, 900]]) {
     await p.setViewportSize({ width, height });
     for (const k of ["look", "screen", "safety", "backup", "ai"]) {
-      await p.evaluate((x) => import("/app/settings.js").then((m) => m.openSettings(x)), k); await sleep(500);
+      await p.evaluate((x) => import("/app/shell/settings.js").then((m) => m.openSettings(x)), k); await sleep(500);
       const [a, b] = await p.locator(".settings > .set-pane").evaluate((e) => [e.scrollHeight, e.clientHeight]);
       if (a > b + 1) long.push(`${k} at ${width}x${height}: ${a}/${b}`);
       await closeModals();
@@ -327,7 +327,7 @@ check("a newer Haze shows by the name", /Haze 9\.9\.0 is out/.test(await p.locat
 
 // -- talking with the copilot (Google's side stood in for) ----------------------
 console.log("Talking with the copilot");
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot())); await sleep(300);
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.openCopilot())); await sleep(300);
 check("with no AI the box says so, and what it can still do", /No AI: short requests only/.test(await p.locator("#ai-status").innerText()), "");
 await p.route("**/api/console/assistant", async (route) => {
   const b = JSON.parse(route.request().postData() || "{}");
@@ -353,9 +353,9 @@ await p.evaluate(() => {
     }
     close() { this.readyState = 3; }
   };
-  return import("/app/store.js").then((s) => { if (s.state.status) { s.state.status.llm_configured = true; s.state.status.ai = { ...(s.state.status.ai || {}), mode: "online" }; } s.emit("snapshot", s.state.snap); });
+  return import("/app/core/store.js").then((s) => { if (s.state.status) { s.state.status.llm_configured = true; s.state.status.ai = { ...(s.state.status.ai || {}), mode: "online" }; } s.emit("snapshot", s.state.snap); });
 });
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot()));
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.openCopilot()));
 await p.locator("#ai-mic").click(); await sleep(2700);
 const log = await p.locator("#ai-log").innerText();
 const sent = await p.evaluate(() => window.__sent);
@@ -370,7 +370,7 @@ await p.unroute("**/api/console/assistant");
 
 // -- a sparkle machine: its own Sparks section, its heights by name, a shot at the one picked --
 console.log("Sparkle machine");
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot())); await closeModals();
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.closeCopilot())); await closeModals();
 const ins = await post("api/fixtures/library/install", { src: "ofl", key: "showven/sparkular.json" });
 const sp = (await act("add_heads", { fixture_id: ins.fixture.id, qty: 1 })).heads[0];
 await act("select_heads", { heads: [sp] }); await sleep(1200);
@@ -413,7 +413,7 @@ await act("fx_kill");
 // -- how do I...?  answered from the guide (no AI key here), nothing changed --
 console.log("How do I...?");
 const rigBefore = JSON.stringify(((await snap()).patch || []).map((x) => [x.head_no, x.x, x.y, x.z]));
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.openCopilot())); await sleep(600);
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.openCopilot())); await sleep(600);
 await p.locator("#ai-text").fill("help me align the lights");
 await p.locator("#ai-send").click(); await sleep(1500);
 const card = p.locator(".guide-card").last();
@@ -448,9 +448,9 @@ check("...Esc stops it, and nothing stays lit", (await p.locator(".coach").count
 await card.locator("button", { hasText: "Open it for me" }).click(); await sleep(1200);
 check("Open it for me opens the Match window", (await p.locator(".mr").count()) === 1, "");
 await closeModals();
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot())); await sleep(300);
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.closeCopilot())); await sleep(300);
 const cmd = async (text) => {
-  await p.evaluate((t) => import("/app/cmdbar.js").then((m) => m.openCmdbar(t)), text); await sleep(500);
+  await p.evaluate((t) => import("/app/shell/cmdbar.js").then((m) => m.openCmdbar(t)), text); await sleep(500);
   const r = await p.locator("#cmd-results").innerText().catch(() => "");
   await p.keyboard.press("Escape"); await sleep(200);
   return r;
@@ -458,12 +458,12 @@ const cmd = async (text) => {
 check("the command bar finds a guide topic ('strobe safety')", /How to: Strobe safety/.test(await cmd("strobe safety")), "");
 check("...a lighting word ('gobo')", /What is .gobo.\?/.test(await cmd("gobo")), "");
 check("...and a button on the screen now ('arrange')", /Show me: Arrange/.test(await cmd("arrange")), await p.locator(".cmdbar, .modal").last().innerText().catch(() => ""));
-await p.evaluate(() => import("/app/helpmode.js").then((m) => m.whatsThis())); await sleep(300);
+await p.evaluate(() => import("/app/shell/helpmode.js").then((m) => m.whatsThis())); await sleep(300);
 await p.getByRole("button", { name: "Arrange in the 3D", exact: true }).first().click(); await sleep(1200);
 const wt = await p.locator(".modal .guide-card").innerText().catch(() => "");
 check("What's this? then a click on 'Arrange in the 3D' opens its card (and doesn't arrange)", /Arrange/.test(wt), wt.slice(0, 120));
 await closeModals();
-await p.evaluate(() => import("/app/helpmode.js").then((m) => m.explainScreen())); await sleep(1200);
+await p.evaluate(() => import("/app/shell/helpmode.js").then((m) => m.explainScreen())); await sleep(1200);
 check("Explain this screen opens the card for the screen you're on", (await p.locator(".modal .guide-card").count()) === 1, "");
 await closeModals();
 // a hint when it looks stuck: blackout on with lights up
@@ -495,7 +495,7 @@ check("a question the guide couldn't answer is kept for filling the guide in", (
 // -- Effects: made one way, whatever they change; Spread; Saved -----------------
 console.log("Effects, Spread and Saved");
 {
-  const prog = async (t) => { await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p.click(`#prog-tabs [data-tab="${t}"]`); await sleep(700); };
+  const prog = async (t) => { await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("program"))); await p.click(`#prog-tabs [data-tab="${t}"]`); await sleep(700); };
   const mine = async () => ((await snap()).fx || []).filter((f) => (f.from || "programmer") === "programmer");
   const across = async (sel, share) => { const g = await p.locator(sel).first().boundingBox(); await p.mouse.move(g.x + 3, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(g.x + g.width * share, g.y + g.height / 2, { steps: 8 }); await p.mouse.up(); await sleep(500); };
   await closeModals(); await act("stop_fx"); await act("clear_programmer"); await act("select_all"); await prog("fx");
@@ -580,8 +580,8 @@ console.log("The button editor");
     { kind: "arm", label: "A" }, { kind: "tempo", label: "T" }, { kind: "fader", label: "N", control: { what: "speed" } }, { kind: "xy", label: "J", target: T },
   ];
   for (let i = 0; i < old.length; i++) await act("quick_set", { page: 20, slot: i + 1, button: old[i] });
-  await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("buttons")));
-  await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.setPage(20))); await sleep(500);
+  await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("buttons")));
+  await p.evaluate(() => import("/app/buttons/quickbuttons.js").then((m) => m.setPage(20))); await sleep(500);
   const mine = async () => (await snap()).quick.buttons.filter((x) => x.page === 20).map(({ pic, ...b }) => JSON.stringify(b, Object.keys(b).sort()) + JSON.stringify([b.target, b.params, b.fx_list, b.values, b.offset, b.control]));
   const before = await mine();
   for (let i = 1; i <= old.length; i++) {
@@ -602,13 +602,13 @@ console.log("The button editor");
   const made = (await snap()).quick.buttons.find((x) => x.page === 20 && x.slot === old.length + 1) || {};
   check("a red circle from three taps, named by what it does, with its picture", made.label === "Red Circle" && made.colour === "#ff0000" && made.mode === "latch"
     && (made.fx_list || [])[0].name === "circle" && (made.pic || {}).lights.every((x) => x === "#ff0000"), JSON.stringify(made));
-  await p.evaluate(() => import("/app/quickbuttons.js").then((m) => m.setPage(1)));
+  await p.evaluate(() => import("/app/buttons/quickbuttons.js").then((m) => m.setPage(1)));
 }
 
 // -- Build a fixture yourself: no library file, no manual ----------------------
 console.log("Build a fixture yourself");
 await closeModals();
-await p.evaluate(() => import("/app/dialogs.js").then((m) => m.openAddDialog())); await sleep(800);
+await p.evaluate(() => import("/app/shell/dialogs.js").then((m) => m.openAddDialog())); await sleep(800);
 await p.locator(".modal button", { hasText: "Can't find it?" }).click(); await sleep(200);
 await p.locator(".menu button", { hasText: "Build it yourself" }).click(); await sleep(500);
 const bm = p.locator(".modal").last();
@@ -638,7 +638,7 @@ await closeModals();
 // -- Light output in the 3D: from the light's own menu, corrected from a data sheet --
 console.log("Light output in the 3D");
 await closeModals();
-await p.evaluate(() => import("/app/fixtures.js").then((m) => m.rowMenu(m.atPointer({ clientX: 500, clientY: 300 }), 3)));
+await p.evaluate(() => import("/app/lights/fixtures.js").then((m) => m.rowMenu(m.atPointer({ clientX: 500, clientY: 300 }), 3)));
 await sleep(400);
 await p.locator(".menu button", { hasText: "Address, type and channels" }).click(); await sleep(300);
 const lmItem = p.locator(".menu button", { hasText: "Light output in the 3D" });
@@ -735,15 +735,15 @@ console.log("The DJ in a corner, and the lights that point at the DJ");
   console.log("The desk and the 3D's own window");
   {
     const d = await p3.context().newPage(), bad = []; d.on("pageerror", (e) => bad.push(String(e)));
-    await d.goto(BASE); await d.waitForFunction(() => import("/app/view3d.js").then((m) => m.sees3d()), null, { timeout: 20000 });
+    await d.goto(BASE); await d.waitForFunction(() => import("/app/view3d/view3d.js").then((m) => m.sees3d()), null, { timeout: 20000 });
     await p3.evaluate(() => { window.stillHere = 1; });
-    await d.evaluate(() => import("/app/view3d.js").then((m) => m.in3d("truss")));
+    await d.evaluate(() => import("/app/view3d/view3d.js").then((m) => m.in3d("truss")));
     await p3.waitForFunction(() => /truss/i.test((document.querySelector("#arr-sheet") || {}).innerText || ""), null, { timeout: 15000 });
     check("Add truss on the desk opens it in the 3D window, which isn't loaded again", await p3.evaluate(() => window.stillHere === 1), "");
-    const got = await d.evaluate(() => import("/app/view3d.js").then(async (m) => [String(await m.ask3d("photo", 320)).slice(0, 11), Array.isArray(await m.ask3d("lux", null))]));
+    const got = await d.evaluate(() => import("/app/view3d/view3d.js").then(async (m) => [String(await m.ask3d("photo", 320)).slice(0, 11), Array.isArray(await m.ask3d("lux", null))]));
     check("...and the desk gets the 3D's picture and its light readings (the Copilot's eyes)", got[0] === "data:image/" && got[1], JSON.stringify(got));
     // Where the DJ is: dragged into a corner, and back with its own Undo
-    await d.evaluate(() => import("/app/djplan.js").then((m) => m.openWhereDj())); await d.locator("[data-g=dj] .dw-hit").waitFor();
+    await d.evaluate(() => import("/app/room/djplan.js").then((m) => m.openWhereDj())); await d.locator("[data-g=dj] .dw-hit").waitFor();
     const home = await booth(), h0 = await d.locator("[data-g=dj] .dw-hit").boundingBox(), w = await d.locator(".dw-svg .rb-wall").boundingBox();
     await d.mouse.move(h0.x + h0.width / 2, h0.y + h0.height / 2); await d.mouse.down(); await d.mouse.move(w.x + w.width / 2, w.y + w.height / 2, { steps: 4 }); await d.mouse.move(w.x + 10, w.y + w.height - 10, { steps: 4 }); await d.mouse.up(); await d.locator(".dw-said", { hasText: "DJ is moved" }).waitFor({ timeout: 8000 }).catch(() => {});
     const put = await booth();
@@ -757,9 +757,9 @@ console.log("The DJ in a corner, and the lights that point at the DJ");
   console.log("Position: the picture of the room in a big room, and closer");
   await act("venue_room", { width: 40, depth: 60, height: 12 }); await act("select_heads", { heads: mv });
   await p3.setViewportSize({ width: 1440, height: 900 }); await p3.goto(BASE); await sleep(1500);
-  await p3.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program"))); await p3.click('#prog-tabs [data-tab="position"]');
+  await p3.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("program"))); await p3.click('#prog-tabs [data-tab="position"]');
   await p3.locator(".ar-note").waitFor({ state: "hidden", timeout: 30000 }); await sleep(800);
-  const pic = await p3.locator(".ar-pic").boundingBox(), spot = async (u, v) => { await p3.mouse.click(pic.x + pic.width * u, pic.y + pic.height * v); await sleep(900); return (await p3.evaluate(() => import("/app/aimroom.js").then((m) => m.whereOnPicture()))); };
+  const pic = await p3.locator(".ar-pic").boundingBox(), spot = async (u, v) => { await p3.mouse.click(pic.x + pic.width * u, pic.y + pic.height * v); await sleep(900); return (await p3.evaluate(() => import("/app/program/aimroom.js").then((m) => m.whereOnPicture()))); };
   const near = (r, u, v) => r.length === mv.length && r.every((q) => Math.hypot((q[0] - u) * pic.width, (q[1] - v) * pic.height) < 12);
   const one = await spot(0.55, 0.7);
   check("pressed: the lights land under the pointer", near(one, 0.55, 0.7), JSON.stringify(one));
@@ -774,7 +774,7 @@ await b3.close();
 // -- Patterns only on lights they suit ------------------------------------------
 console.log("Effects: patterns only on lights they suit");
 {
-  await closeModals(); await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("program")));
+  await closeModals(); await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("program")));
   const col = (await snap()).patch.filter((x) => (x.map || []).includes("red") && !(x.pixgrid && x.pixgrid.cols * x.pixgrid.rows >= 6)).map((x) => x.head_no);
   const tiles = () => p.evaluate(() => [...document.querySelectorAll("#pix-pane .fx-card b")].map((x) => x.textContent));
   await act("select_heads", { heads: col.slice(0, 1) }); await p.click('#prog-tabs [data-tab="fx"]'); await sleep(700);
@@ -800,7 +800,7 @@ await closeModals();
 // -- The makers' 3D bodies: not signed in to GDTF Share, the 3D asks right there --
 console.log("The makers' 3D bodies (GDTF Share sign-in)");
 await closeModals();
-const bodiesRun = p.evaluate(() => import("/app/stagepanel.js").then((m) => m.realBodies()));
+const bodiesRun = p.evaluate(() => import("/app/view3d/stagepanel.js").then((m) => m.realBodies()));
 let signTxt = "";
 for (let i = 0; i < 20 && !/Sign in to GDTF Share/.test(signTxt); i++) { await sleep(300); signTxt = await p.locator(".modal").last().innerText().catch(() => ""); }
 const signBox = p.locator(".modal").last();
@@ -813,14 +813,14 @@ const ranOut = await Promise.race([bodiesRun.then(() => "done"), sleep(3000).the
 check("...cancelled, it stops there", ranOut === "done" && (await p.locator(".modal").count()) === 0, ranOut);
 await closeModals();
 
-const laid = await p.evaluate(() => import("/app/guidecard.js").then((m) => {
+const laid = await p.evaluate(() => import("/app/copilot/guidecard.js").then((m) => {
   const v = m.replyView("Lines the real lights up with the desk.\n1. Room → **Match…**\n2. Nudge it onto the mark, press **It's on the mark ✓**\n- tip: *Fine* for the last bit");
   return { steps: v.querySelectorAll(".gc-step").length, names: v.querySelectorAll(".gc-ui").length, seps: v.querySelectorAll(".gc-sep").length,
     stars: /\*/.test(v.textContent) };
 }));
 check("an AI answer is laid out too: numbered steps, button names as buttons, '→' as a breadcrumb",
   laid.steps === 2 && laid.names === 2 && laid.seps === 1 && !laid.stars, JSON.stringify(laid));
-await p.evaluate(() => import("/app/copilot.js").then((m) => m.closeCopilot()));
+await p.evaluate(() => import("/app/copilot/copilot.js").then((m) => m.closeCopilot()));
 
 // -- Show keys act when touched, and fast taps all count --
 console.log("Fast presses: BLACKOUT, GO, the programmer's contents");

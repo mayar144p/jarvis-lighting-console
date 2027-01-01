@@ -3,7 +3,7 @@
     pip install mypy
     python tools/typecheck.py
 
-The engine's parts (engine_*.py) are mixins that only make sense together,
+The engine's parts (engine/*.py) are mixins that only make sense together,
 so they aren't on the list yet; a module joins it once it checks clean, and
 CI keeps it that way.
 """
@@ -14,15 +14,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CLEAN = [
-    "aichats", "aiexamples", "aipreview", "aiprompt", "aiwindows", "artnet", "autopilot", "beamlook", "config", "djplace", "djrequests", "dmxin", "doctor", "engine_support",
-    "fixture_kind", "fx", "gdtfshare", "link", "llm", "motion", "netif", "osc", "pdftext", "procs", "profiles", "rdm",
-    "roomsense", "sacn", "searchmatch", "showpack", "showreview", "showtemplates", "streamdeck", "tempo", "webguard", "websearch",
-]
+CLEAN = {
+    "": "config",
+    "ai": "aichats aiexamples aipreview aiprompt aiwindows llm websearch",
+    "connect": "artnet dmxin link netif osc rdm sacn streamdeck",
+    "effects": "autopilot fx motion tempo",
+    "engine": "support",
+    "lights": "beamlook fixture_kind gdtfshare pdftext profiles searchmatch",
+    "room": "djplace roomsense",
+    "shows": "doctor showpack showreview showtemplates",
+    "system": "djrequests procs webguard",
+}
 
 
 def run() -> int:
-    files = [str(ROOT / "app" / f"{m}.py") for m in CLEAN]
+    files = [str(ROOT / "app" / folder / f"{m}.py") for folder, names in CLEAN.items() for m in names.split()]
     r = subprocess.run([sys.executable, "-m", "mypy", "--ignore-missing-imports", "--follow-imports=silent",
                         "--no-error-summary", "--disable-error-code", "annotation-unchecked", *files], cwd=ROOT, capture_output=True, text=True)
     out = (r.stdout + r.stderr).strip()

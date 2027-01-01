@@ -32,8 +32,10 @@ os.environ["CONSOLE_DATA_DIR"] = str(SCRATCH)
 os.environ.setdefault("CONSOLE_AUTOSAVE", "false")
 sys.path.insert(0, str(ROOT))
 
-from app import assistant, autoshow, llm, roomsense, showkit, showreview  # noqa: E402
-from app import engine as engine_mod  # noqa: E402
+from app.ai import assistant, llm  # noqa: E402
+from app.shows import autoshow, showkit, showreview  # noqa: E402
+from app.room import roomsense  # noqa: E402
+from app.engine import core as engine_mod  # noqa: E402
 
 CASES = ROOT / "tools" / "aiexam" / "cases.json"
 

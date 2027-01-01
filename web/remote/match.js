@@ -1,6 +1,6 @@
 // "Match the real room" on a phone: the desk's step (app/matchroom.js), with
 // the arrows in your hand while you stand at the cross on the floor.
-import { gather, markWords, matchPad, matchPlan, offWords } from "../app/matchplan.js";
+import { gather, markWords, matchPad, matchPlan, offWords } from "../app/room/matchplan.js";
 
 /** `h` and `act` are the remote's own; `get()` gives {m, snap}. */
 export function matchView(h, act, get) {

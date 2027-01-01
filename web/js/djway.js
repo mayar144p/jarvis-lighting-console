@@ -1,5 +1,5 @@
 // Where the DJ is and which way the room goes from there: one answer for the
-// 3D, the maps and the camera (the desk's own is app/djplace.py).  Seen from
+// 3D, the maps and the camera (the desk's own is app/room/djplace.py).  Seen from
 // above x goes right and z down; something turned by `rot` looks along
 // (-sin rot, cos rot): at 0 down the plan, to the audience.
 const RAD = Math.PI / 180;

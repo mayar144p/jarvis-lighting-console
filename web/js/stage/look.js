@@ -38,7 +38,7 @@ export function lookFrom(row, scratch) {
     fx: row.fx || null,          // an effect firing: {fire, fog, laser, pattern...}
     prog: row.prog || null,      // running a program of its own ("Program 3")
     spin: row.spin || null,      // endless pan / tilt rotation: {pan: ±speed}
-    // what the beam is doing, in the fixture file's words (app/beamlook.py):
+    // what the beam is doing, in the fixture file's words (app/lights/beamlook.py):
     // prism facets and turn, gobo turn / shake / scroll, split colours,
     // the colour wheel turning, the strobe's kind
     look: row.look || {},

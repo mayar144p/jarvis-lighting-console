@@ -214,7 +214,7 @@ const m = await act("media_save", { kind: "ndi", source: "TEST (Green)" });
 check("Paint the rig keeps an NDI source with the show, by name", m.id && (m.media || []).some((x) => x.kind === "ndi" && x.source === "TEST (Green)"), JSON.stringify(m).slice(0, 200));
 const noSrc = await act("media_save", { kind: "ndi" });
 check("...an NDI source needs its name", !!noSrc.error || noSrc.ok === false, JSON.stringify(noSrc).slice(0, 200));
-await p.evaluate(() => import("/app/pixpanel.js").then((x) => x.renderPix(true)));
+await p.evaluate(() => import("/app/program/pixpanel.js").then((x) => x.renderPix(true)));
 await sleep(600);
 // (its tile on Effects opens its settings beside the tiles)
 await p.evaluate(() => { const t = [...document.querySelectorAll("#pix-pane .fx-card")].find((x) => /TEST \(Green\)/.test(x.textContent)); if (t) t.click(); });
@@ -238,7 +238,7 @@ const val = (r) => (ch.find((c) => c.role === r) || {}).value;
 check("...and the lights take its colour (green)", val("green") > 200 && (val("red") || 0) < 40, JSON.stringify(ch.map((c) => [c.role, c.value])));
 
 // Connect -> Video (NDI): the 3D out
-await p.evaluate(() => import("/app/settings.js").then((x) => x.openSettingsAt("video")));
+await p.evaluate(() => import("/app/shell/settings.js").then((x) => x.openSettingsAt("video")));
 await sleep(1200);
 const box = await p.evaluate(() => {
   const lab = [...document.querySelectorAll("label.check")].find((l) => /Send the 3D view as an NDI source/.test(l.textContent));

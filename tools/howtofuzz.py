@@ -29,7 +29,7 @@ os.environ.setdefault("CONSOLE_DATA_DIR", tempfile.mkdtemp(prefix="haze-howto-")
 os.environ.setdefault("CONSOLE_AUTOSAVE", "false")
 sys.path.insert(0, str(ROOT))
 
-from app import assistant, console_ai, howto  # noqa: E402
+from app.ai import assistant, console_ai, howto  # noqa: E402
 
 # (the guide section that must answer it - a regex on its title, what the operator wants to do)
 TOPICS: list[tuple[str, list[str]]] = [
@@ -128,7 +128,7 @@ def gui_names() -> tuple[list[str], list[str]]:
     # the screens, and the names the engine gives them (templates, menus it sends)
     src = "\n".join(p.read_text(encoding="utf-8", errors="ignore")
                     for p in list((ROOT / "web").rglob("*.js")) + list((ROOT / "web").rglob("*.html"))
-                    + list((ROOT / "app").glob("*.py"))
+                    + list((ROOT / "app").rglob("*.py"))
                     # (the desktop app's own boxes and menu: Desk -> ...)
                     + list((ROOT / "desktop").glob("*.js")))
     src_l = re.sub(r"\s+", " ", src.lower().replace("\\u2026", "…").replace("&amp;", "&"))
@@ -185,7 +185,7 @@ def stand_in(question: str):
 
 def run(turns: int = 600, seed: int = 1, quiet: bool = False) -> dict:
     rnd = random.Random(seed)
-    from app import engine as engine_mod
+    from app.engine import core as engine_mod
     eng = engine_mod.Engine(dry_run=True)
     eng.act("venue_template", name="club")
     eng.act("add_heads", query="moving head", qty=4)

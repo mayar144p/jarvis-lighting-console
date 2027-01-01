@@ -3,8 +3,8 @@
 // phone runs on a battery, so it draws only when the light changed or a head
 // is still turning, ten times a second at most, and not at all while the
 // picture is folded away, scrolled off or the phone is in a pocket.
-import { drawLights, drawRoom, rgbOf, rigScene } from "../app/rigpic.js";
-import { patch, state } from "../app/store.js";
+import { drawLights, drawRoom, rgbOf, rigScene } from "../app/rig/rigpic.js";
+import { patch, state } from "../app/core/store.js";
 import { motorStep, strobeLevel, TRAVEL } from "../js/stage/lightmath.js";
 
 const STEP = 100;                                // ms between two pictures

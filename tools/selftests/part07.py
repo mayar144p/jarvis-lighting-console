@@ -8,7 +8,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from app import fixtures
+from app.lights import fixtures
 from tools.selftests import fakes
 from tools.selftests.common import ROOT, check, desk_css, dialogs_js, stage_js
 
@@ -19,7 +19,7 @@ def test_button_tiles() -> None:
     print("button tiles (size and icon)")
     import tempfile
 
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -40,7 +40,7 @@ def test_button_tiles() -> None:
                   and moved[0].get("icon") == "moon", str(moved))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     m = re.search(r"const ICONS = \{(.*?)\n\};", qb, re.S)
     ui = set(re.findall(r"^\s+(\w+):", m.group(1), re.M)) if m else set()
     check("the editor's icons are the engine's icons", ui == set(eng.Engine.QUICK_ICONS),
@@ -52,8 +52,8 @@ def test_button_speed() -> None:
     """A button's effects run at its own speed, changeable live, and can
     ignore the Speed master."""
     print("button speed")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -88,7 +88,7 @@ def test_button_speed() -> None:
             check("a button without effects has no speed", not r.get("ok"), str(r))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the tile changes speed by scroll and right-click", '"wheel"' in qb and '"contextmenu"' in qb
           and "quick_rate" in qb, "")
 
@@ -97,8 +97,8 @@ def test_button_midi() -> None:
     """A MIDI note given to a button plays it (ahead of the map file), a
     hold button lets go on note off, and the last note is kept for Learn."""
     print("button MIDI notes")
-    from app import engine as eng
-    from app import midi
+    from app.engine import core as eng
+    from app.connect import midi
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -129,9 +129,9 @@ def test_button_midi() -> None:
             check("other notes still go to the map", (m.status.get("last_note") or {}).get("number") == 50, "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the editor learns a note from the MIDI input", "learnMidi" in qb and "last_note" in qb, "")
-    wm = (ROOT / "web" / "app" / "webmidi.js").read_text(encoding="utf-8")
+    wm = (ROOT / "web" / "app" / "connect" / "webmidi.js").read_text(encoding="utf-8")
     check("a controller on this computer plays buttons too (Web MIDI, off until switched on)",
           "requestMIDIAccess" in wm and "onNote(" in qb and "haze.webmidi" in wm, "")
     check("speed by touch: the tile's speed badge opens the menu", 'closest(".qrate")' in qb, "")
@@ -141,8 +141,8 @@ def test_group_flash_laser_button() -> None:
     """Holding a group chip flashes that group (never stored); the Laser
     tab turns the laser look in the programmer into an on / off button."""
     print("group flash and laser buttons")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -195,7 +195,7 @@ def test_group_flash_laser_button() -> None:
             e.act("fx_kill")
         finally:
             e.shutdown()
-    fx = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("the Laser tab records a cue and makes a button", "quick_from_laser" in fx and "openCueDialog" in fx, "")
 
 
@@ -204,8 +204,8 @@ def test_cue_fx_parts() -> None:
     them, the next cue replaces them, release stops them, and they survive
     a save.  A cue part (colour, position...) can have a fade of its own."""
     print("effects in cues, cue part times, buttons from movements")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -272,8 +272,8 @@ def test_cue_fx_parts() -> None:
             check("...and the next one after it", r.get("id") == "q1-2", str(r))
         finally:
             e.shutdown()
-    mv = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")
-    check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
+    mv = (ROOT / "web" / "app" / "program" / "savedfx.js").read_text(encoding="utf-8")
+    check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8"), "")
     dl = dialogs_js()
     check("the cue list shows effects and part times", "cue-fx" in dl and "Its parts in times of their own" in dl, "")
 
@@ -282,8 +282,8 @@ def test_change_type() -> None:
     """A patched light swaps fixture type in place: its number, position,
     groups and cues stay; the address stays when the new one fits."""
     print("change fixture type")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -328,7 +328,7 @@ def test_ready_versions() -> None:
     """The pre-gig check names what would bite; every save that changes a
     show keeps the one before, and an earlier version can be opened."""
     print("Ready? check and show versions")
-    from app import engine as eng
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -382,8 +382,8 @@ def test_review_fixes() -> None:
     print("review of PR #28")
     import time as _time
 
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -442,8 +442,9 @@ def test_steady_dmx() -> None:
     import tempfile
     import time as _time
 
-    from app import artnet, fxlib, sacn
-    from app import engine as eng
+    from app.connect import artnet, sacn
+    from app.effects import fxlib
+    from app.engine import core as eng
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", 0))
@@ -479,7 +480,7 @@ def test_steady_dmx() -> None:
         ss.close()
     finally:
         sock.close()
-    tb = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
+    tb = (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8")
     check("the status bar shows frame timing and only recent errors",
           "#st-timing" in tb and "recent_error" in tb, "")
     check("CI runs the frame-timing check",
@@ -544,7 +545,7 @@ def test_desktop_only() -> None:
     check("no phone layout: no bottom tabs, no narrow-screen rules, a desktop minimum width",
           "mobile-tabs" not in html and "mobile-tabs" not in css and "min-width: 1280px;" in css
           and "(max-width: 820px)" not in css, "")
-    api = (web / "app" / "api.js").read_text(encoding="utf-8")
+    api = (web / "app" / "core" / "api.js").read_text(encoding="utf-8")
     check("a quiet stream is dropped and re-opened; coming back online retries at once",
           "watchdog" in api and '"online"' in api and "wakeWait" in api, "")
     dj = dialogs_js()
@@ -556,8 +557,8 @@ def test_room_fit() -> None:
     """Shrinking or reshaping the room pulls rigging (and the lights hung
     on it) back inside; a truss keeps its length when it fits."""
     print("room reshape keeps rigging inside")
-    from app import engine as eng
-    from app import venue as venue_mod
+    from app.engine import core as eng
+    from app.room import venue as venue_mod
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -586,7 +587,7 @@ def test_room_fit() -> None:
             check("a resize that leaves it inside moves nothing", "rigging" not in r.get("summary", ""), r.get("summary"))
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     check("an empty desk asks which venue at start-up", "Where are you playing tonight?" in vp
           and "haze.venuepick" in vp, "")
 
@@ -595,8 +596,8 @@ def test_look_types() -> None:
     """A look keeps the kinds of light it was made on, so at another venue
     (other head numbers) it plays on every light of those kinds."""
     print("looks on any light of these types")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -622,7 +623,7 @@ def test_look_types() -> None:
             check("'every light of these types' ignores the selection", r.get("ok") and r.get("heads") == 3, str(r))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the Saved tab has a search and 'Play on every …'", "#look-search" in pj and 'on: "types"' in pj, "")
 
 
@@ -631,7 +632,7 @@ def test_more_models() -> None:
     scanners and flower / derby effects have models of their own, and
     lasers, hazers and studio lights are recognised by name."""
     print("more 3D models")
-    from app import fixture_kind as fk
+    from app.lights import fixture_kind as fk
 
     def kind(man, model, roles):
         return fk.describe({"manufacturer": man, "model": model, "map": roles})["type"]
@@ -661,8 +662,8 @@ def test_rdm() -> None:
     import socket
     import tempfile
 
-    from app import engine as eng
-    from app import rdm
+    from app.engine import core as eng
+    from app.connect import rdm
 
     lights = {
         bytes.fromhex("02A012345678"): {"man": b"Chauvet", "model": b"Intimidator Spot 360", "addr": 1, "fp": 14,
@@ -759,8 +760,8 @@ def test_rdm() -> None:
         stop.set()
         t.join(1)
         sock.close()
-    fj = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
-    check("the Lights page asks the lights", "openCheckin" in (ROOT / "web/app/setupscreen.js").read_text(encoding="utf-8") and "/api/console/rdm" in (ROOT / "web/app/checkin.js").read_text(encoding="utf-8"), "")
+    (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
+    check("the Lights page asks the lights", "openCheckin" in (ROOT / "web/app/lights/setupscreen.js").read_text(encoding="utf-8") and "/api/console/rdm" in (ROOT / "web/app/lights/checkin.js").read_text(encoding="utf-8"), "")
 
 
 def test_names_are_brought_in() -> None:
@@ -842,8 +843,8 @@ def test_aim_debug() -> None:
     print("aiming debug (towers, scanners, 8-bit tilt)")
     import math
 
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -896,8 +897,8 @@ def test_rig_tools() -> None:
     rig is never left outside the walls or through the ceiling; a resized
     room's zones scale with it; a light dragged up high hangs."""
     print("rig tools")
-    from app import engine as eng
-    from app import venue as V
+    from app.engine import core as eng
+    from app.room import venue as V
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -958,8 +959,8 @@ def test_virtual_dimmer() -> None:
     (white with none set).  "Full" used to do nothing on them.  And the
     mode picked by default is one that can control the light."""
     print("virtual dimmer and default modes")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1012,8 +1013,8 @@ def test_cue_list_modes() -> None:
     programmer's changes and keeps the rest, Insert puts a new cue before
     it.  Updating a cue used to rename it "Cue 2" and zero its fade."""
     print("cue list (merge / replace / insert; update keeps name and times)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1064,8 +1065,8 @@ def test_multi_head() -> None:
     print("multi-head lights (Wave 360: per-head colour / tilt, effects across heads)")
     import time as _t
 
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1121,14 +1122,14 @@ def test_multi_head() -> None:
             check("...and draws the light as that many heads", e.snapshot()["patch"][0]["body"].get("heads") == 4, "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    ac = (ROOT / "web" / "app" / "actions.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    ac = (ROOT / "web" / "app" / "core" / "actions.js").read_text(encoding="utf-8")
     md = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
     sj = stage_js()
     check("a multi-head 3D model: heads on a bar, each tilting and coloured on its own",
           "function multiHead" in md and "sk.cells" in sj and "L.cells" in sj, "")
     check("the programmer offers Heads: All 1 2 3 4 and 'across each light's heads'",
-          "renderProgCells" in js and "Through each light's heads" in (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8") and "state.cells" in ac, "")
+          "renderProgCells" in js and "Through each light's heads" in (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8") and "state.cells" in ac, "")
 
 
 def test_dmx_clashes() -> None:
@@ -1137,8 +1138,8 @@ def test_dmx_clashes() -> None:
     with 13 channels, laser B at 25): now every clash is listed, and one tap
     moves a light to the first free block of addresses."""
     print("DMX map (clashes found both ways; move to free)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1167,7 +1168,7 @@ def test_dmx_clashes() -> None:
                   and not e._patch_clashes(), str(e._head(a["head_no"])["address"]))
         finally:
             e.shutdown()
-    fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
     check("the list warns about clashes and opens a DMX map", "openDmxMap" in fx and '"patch_move_free"' in fx
           and "fx-clash" in fx, "")
 
@@ -1177,8 +1178,8 @@ def test_my_venues() -> None:
     truss, vertical poles), zones and, if wanted, the lights in it - and
     opened again at the next gig there, with or without its lights."""
     print("My venues (save / open / delete; room shape; poles; with or without lights)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1213,15 +1214,15 @@ def test_my_venues() -> None:
             check("delete a saved venue", not (e.snapshot().get("venues") or []), "")
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pbj = (ROOT / "web" / "app" / "playbacks.js").read_text(encoding="utf-8")
+    pbj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     stj = stage_js()
-    tbj = (ROOT / "web" / "app" / "topbar.js").read_text(encoding="utf-8")
+    tbj = (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8")
     check("less clutter: every executor in its place (an empty one a quiet Record here), short 3D labels, a plain-words status bar",
           "Record here" in pbj and "firstEmpty" not in pbj and "placed.some(" in stj and "let clash = taken(sy)" in stj
           and "Safe to program: nothing reaches the lights" in tbj, "")
-    fxj = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    fxj = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("SFX: CO2 hold + 0.5 / 1 / 3 s shots, confetti only after a 1 s hold, haze levels",
           "HOLD TO FIRE" in fxj and "[0.5, 1, 3]" in fxj and "confettiButton" in fxj
           and "}, 1000);" in fxj and '"prog-haze"' in fxj, "")
@@ -1239,8 +1240,8 @@ def test_big_rig_groups() -> None:
     selection, buttons aimed at those groups, a folded list and a box
     select on the stage."""
     print("grouping for big rigs (auto groups, splits, folded list, box select)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1281,11 +1282,11 @@ def test_big_rig_groups() -> None:
                   len(e.quick_active["q1-1"]["heads"]) == 9, str(len(e.quick_active["q1-1"]["heads"])))
         finally:
             e.shutdown()
-    fx = (ROOT / "web" / "app" / "fixtures.js").read_text(encoding="utf-8")
+    fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
     st = stage_js()
     check("the list folds lights of one model into one row; the selection named by its group (an automatic one too) and split",
           "FOLD_MIN" in fx and "auto_groups" in fx
-          and all(w in (ROOT / "web" / "app" / "selbar.js").read_text(encoding="utf-8") for w in ("function whatOf", '"select_split"')), "")
+          and all(w in (ROOT / "web" / "app" / "program" / "selbar.js").read_text(encoding="utf-8") for w in ("function whatOf", '"select_split"')), "")
     check("Shift-drag on the stage box-selects", "headsInRect" in st and "onBox" in st, "")
     css = desk_css()
     mj = (ROOT / "web" / "app" / "main.js").read_text(encoding="utf-8")
@@ -1303,8 +1304,8 @@ def test_looks() -> None:
     on the selection, or with nothing selected on the lights it came from.
     Parts can be left out; it can be renamed, updated, made a button."""
     print("Looks (named; values + effects; one tap; parts; rename; button)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1355,7 +1356,7 @@ def test_looks() -> None:
         finally:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the Saved tab shows named look tiles with Save look",
           "As a look…" in js and 'id="preset-list"' in html and "lookTile" in js and '"rename_preset"' in js, "")
 
@@ -1365,8 +1366,8 @@ def test_my_moves() -> None:
     a name, played on any lights from a list or a button, looping until
     stopped - not a cue, and not tied to the lights it was made on."""
     print("My moves (save, play, rename, delete, on a button, saved with the show)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1414,10 +1415,10 @@ def test_my_moves() -> None:
             check("the Position tab gets them in the snapshot", len(e.snapshot().get("moves") or []) == 2, "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "savedfx.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "savedfx.js").read_text(encoding="utf-8")
     check("Saved lists your effects with save / play / rename / delete",
           all(k in js for k in ('"move_save"', '"move_play"', '"move_rename"', '"move_delete"'))
-          and "As an effect…" in (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8"), "")
+          and "As an effect…" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8"), "")
 
 
 def test_arm_for_set() -> None:
@@ -1427,8 +1428,8 @@ def test_arm_for_set() -> None:
     print("ARM until disarmed, lasers without a time cap")
     import math
 
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1453,9 +1454,9 @@ def test_arm_for_set() -> None:
             check("disarming still stops it at once", not e.fx_runs, str(e.fx_runs))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("ARM stays armed until a disarm (no timer to pick)", 'minutes: "until"' in js and "until you disarm" in js, "")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("tab dots use the same kinds as the programmer bar", "GROUP_OF[r.replace" in pj, "")
     check("a light with no dimmer gets big On / Off, not a fader that does nothing",
           "gateOnly" in pj and '$(".big-fader-row").hidden = gateOnly' in pj, "")
@@ -1469,9 +1470,9 @@ def test_co2_preset() -> None:
     fader fired the jet over and over whenever it was armed.  GO is its fire
     output now: armed + held only, capped, released when the finger lifts."""
     print("CO2 jet preset mode (GO is the fire channel)")
-    from app import engine as eng
-    from app import fixlib, fixtures
-    from app.engine_support import channel_role
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
+    from app.engine.support import channel_role
 
     check("'Preset' is not a reset/maintenance channel", channel_role("Preset") != "unused"
           and channel_role("FixtureGlobalReset") == "unused", channel_role("Preset"))
@@ -1508,8 +1509,8 @@ def test_co2_preset() -> None:
             check("released: it stops", go() == 0, str(go()))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("a hold is released by any pointer release; stop waits for start (a button: numbered presses)",
           'addEventListener("pointerup", releaseAll, true)' in js and "started.then(() => stop())" in js
           and "seq: ++pressSeq, client: CLIENT" in qb, "")
@@ -1521,8 +1522,8 @@ def test_aux_channels() -> None:
     programs) used to be `raw` - DMX with no control, held at 0.  Each now
     has its own named control with its ranges as steps."""
     print("every channel gets a control (Wave 360's missing movement)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     it = fixlib.apply_aux(fixlib.apply_fx(fixlib.load("qlc", "Chauvet/Chauvet-Intimidator-Wave-360-IRC.qxf")[0]))
     det = {d["n"]: d for d in it["modes"][0]["detail"]}
@@ -1561,7 +1562,7 @@ def test_aux_channels() -> None:
         # a Wave stored by an older Haze, its original file gone (a GDTF
         # Share download no longer cached): upgraded in the database on start
         old = tmp / "old.db"
-        from app import fixlib as _fl
+        from app.lights import fixlib as _fl
         keep = _fl.apply_aux
         _fl.apply_aux = lambda item: item                 # store it the old way
         try:
@@ -1609,5 +1610,5 @@ def test_aux_channels() -> None:
               fixlib.apply_aux({"fx_kind": "", "modes": [{"channels": ["X"], "detail": [
                   {"label": "X", "name": "X", "role": "raw", "caps": [[None, 1, "a"], [2, 3, "b"], [4, 9, "c"]]}]}]})
               ["modes"][0]["detail"][0]["role"] == "aux1", "")
-    js = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
     check("the Beam tab shows them under their own names", "a.name || attrName(a.role)" in js, "")

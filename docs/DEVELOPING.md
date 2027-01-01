@@ -31,9 +31,9 @@ not a re-run), the full screen check runs at three widths, and both
 installers are built and checked (`desktop.yml`).
 
 Two rules keep the desk from hanging: another program is only ever run
-through `app/procs.py` (it stops the program and everything it started when
+through `app/system/procs.py` (it stops the program and everything it started when
 time is up), and every request from the screen has a time limit
-(`web/app/api.js`: 30 s, 5 minutes for AI, imports and downloads).  The
+(`web/app/core/api.js`: 30 s, 5 minutes for AI, imports and downloads).  The
 self-test fails any code that breaks either.
 
 The other checks (all in `tools/`, all on scratch data - `data/` is never
@@ -62,57 +62,21 @@ is the 15-minute check with real lights.
 
 ## Project layout
 
-```
-├── run-desktop.bat/.sh   the desktop app (Windows / Mac & Linux)
-├── .env.example           configuration template
-├── docs/ARCHITECTURE.md   how the pieces fit together
-├── app/
-│   ├── main.py            HTTP server, routes, auth, live stream
-│   ├── engine.py          the Engine: desk state, act(), undo, frames, state feeds
-│   ├── engine_base.py     the action list, constants and helpers the parts share
-│   ├── engine_*.py        the Engine's parts (mixins): patch, select, attrs, rig, quick, fxlayer,
-│   │                      move, timeline, program, cues, output, cmdline, looks, shows
-│   ├── engine_support.py  DMX vocabulary, 16-bit maths, curves (pure)
-│   ├── merge.py           the 40 Hz core: resolve and build frames (pure)
-│   ├── match.py           how a real light hangs, worked out from its beam on a few marks (pure)
-│   ├── fx.py, fxlib.py    waveform engine and named effects
-│   ├── artnet.py, sacn.py output senders and discovery
-│   ├── dmxin.py, midi.py  inputs
-│   ├── fixtures.py        SQLite fixture library and GDTF import
-│   ├── gdtf_geom.py       GDTF geometry and model extraction for the visualiser
-│   ├── gdtfshare.py       GDTF Share client
-│   ├── fixlib.py          Open Fixture Library + QLC+ parsers and search
-│   ├── fixlib/            the two libraries, bundled (zips + licences)
-│   ├── fixture_kind.py    physical type, brand and auto-placement of a fixture
-│   ├── venue.py           the room: templates, rigging, mounts, zones (pure)
-│   ├── timeline.py        the show timeline: tracks, clips, automation (pure)
-│   ├── autoshow.py        rig analysis → show design → cues + timeline
-│   ├── profiles.py        built-in generic profiles
-│   ├── llm.py             OpenAI-compatible client (tool-call structured output)
-│   ├── console_ai.py      copilot: rig context, allowlist, plans, offline compiler
-│   ├── colournames.py     a colour's name, and the colour a name means
-│   ├── doctor.py          show health checks
-│   └── config.py          .env loading and defaults
-├── web/
-│   ├── index.html         the app shell
-│   ├── app/               UI modules (store, actions, panels, copilot, keys,
-│   │                      venue panel, quick buttons, timeline)
-│   ├── app/css/           the desk's look, one file per part (see Stylesheets)
-│   ├── js/stage/          visualiser (models, materials, venue, editor, GDTF meshes)
-│   └── vendor/            three.js and pdf.js, vendored for offline use
-├── tools/
-│   ├── roompics.mjs       photographs the rooms, walls and sets for the app
-│   ├── selftest.py        the test suite (runs tools/selftests/)
-│   ├── touchcheck.mjs     real fingers on the desk; surfacecheck.mjs: on the show surface
-│   │                      (arranging, and many fingers at once), both in a browser
-│   ├── featurecheck.py    feature coverage report
-│   ├── artnet_loopback.py prove the UDP path locally
-│   ├── import_gdtf.py     bulk fixture import
-│   ├── build_fixture_libraries.py  refresh the bundled OFL / QLC+ zips
-│   └── update.py          fast-forward update, run by the launchers
-├── fixtures_inbox/        drop .gdtf / .qxf / OFL .json files here
-└── data/                  runtime data (git-ignored): fixtures.db, shows, cache
-```
+The folders, and what goes where, are in [AGENTS.md](../AGENTS.md).  The files
+that matter most in each:
+
+| Folder | Look first at |
+|---|---|
+| `app/engine/` | `core.py` (the desk's state, `act()`, undo, the frames), `base.py` (the list of actions, what the parts share), `support.py` (DMX words, 16-bit sums, curves) |
+| `app/connect/` | `merge.py` (the 40 Hz core: resolve and build frames), `artnet.py` and `sacn.py` (out), `dmxin.py` and `midi.py` (in) |
+| `app/effects/` | `fx.py` (the waves), `fxlib.py` (the named effects) |
+| `app/lights/` | `fixtures.py` (the library's database, GDTF in), `fixlib.py` with `fixlib/` (Open Fixture Library and QLC+, bundled), `fixture_kind.py` (type, brand, where it hangs), `gdtf_geom.py` (the makers' 3D) |
+| `app/room/` | `venue.py` (templates, rigging, zones), `match.py` (how a real light hangs, from its beam on a few marks) |
+| `app/shows/` | `autoshow.py` (rig -> design -> cues and timeline), `timeline.py`, `doctor.py` (what would bite) |
+| `app/ai/` | `assistant.py` (a request), `aiskills.py` (its tools), `aiprompt.py` (what it is told), `aitools.py` (what it may do), `llm.py` (the client) |
+| `web/app/core/` | `store.js` (the state), `api.js` (requests), `actions.js` (`run`), `ui.js` (buttons, menus, windows) |
+| `web/js/stage/` | `stage.js` (the 3D), `models.js`, `materials.js`, `venue.js`, `gdtf.js` |
+| `tools/` | `selftest.py` (runs `selftests/`), `uicheck.mjs`, `build_fixture_libraries.py` (the bundled libraries, fresh), `import_gdtf.py`, `update.py` (run by the launchers) |
 
 ## Stylesheets
 
@@ -145,7 +109,7 @@ another screen). `test_stylesheet_rules` in the self-test holds these.
 The phone remote (`web/remote/remote.css`), the DJ request page and the
 paperwork load `tokens.css` too, so they share the desk's colours and
 typeface. Canvas drawings read the named colours with `cssVar()`
-(`web/app/ui.js`).
+(`web/app/core/ui.js`).
 
 ## Running the visual checks on your own PC (graphics card)
 

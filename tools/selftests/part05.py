@@ -8,7 +8,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from app import fixtures
+from app.lights import fixtures
 from tools.selftests import fakes
 from tools.selftests.common import (
     ROOT,
@@ -44,11 +44,11 @@ def test_web_app() -> None:
     print("web app (modules, ids, actions, routes, maths, stream)")
     import subprocess as _sp
 
-    from app import engine as eng_mod
-    from app import fixture_kind
+    from app.engine import core as eng_mod
+    from app.lights import fixture_kind
     web = ROOT / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    mods = sorted((web / "app").glob("*.js")) + sorted((web / "js").rglob("*.js"))
+    mods = sorted((web / "app").rglob("*.js")) + sorted((web / "js").rglob("*.js"))
     srcs = {m: m.read_text(encoding="utf-8") for m in mods}
 
     # A class name used for two things: the later style file squashes the other
@@ -92,7 +92,7 @@ def test_web_app() -> None:
     # some seconds (null in the show file: as the list does), said in words,
     # and the keys must be able to say the same.
     dlg = dialogs_js()
-    keys = (web / "app" / "keys.js").read_text(encoding="utf-8")
+    keys = (web / "app" / "core" / "keys.js").read_text(encoding="utf-8")
     check("the cue list edits what comes after a cue: waits for GO, or the next by itself after so many seconds",
           'run("cues_edit", { playback: n, cues: [c.n], follow: sel.value === "wait" ? 0 : firstWait(pb, c) })' in dlg
           and '"Waits for GO"' in dlg and '"Next by itself after"' in dlg, "")
@@ -130,7 +130,7 @@ def test_web_app() -> None:
     check("every API route the UI calls is served", not missing_routes,
           str(missing_routes))
 
-    api = (web / "app" / "api.js").read_text(encoding="utf-8")
+    api = (web / "app" / "core" / "api.js").read_text(encoding="utf-8")
     check("the access token lives for this tab only (sessionStorage)",
           "sessionStorage" in api and "localStorage" not in api, "")
     check("and a 401 cannot open a prompt loop",
@@ -152,7 +152,7 @@ def test_web_app() -> None:
     if node is None:
         print("  skip  node not found - the maths below is not run")
         return
-    picker = (web / "app" / "picker.js").as_uri()
+    picker = (web / "app" / "program" / "picker.js").as_uri()
     script = (
         f'import {{ hsvToRgb, rgbToHsv, hexToRgb, rgbToHex }} from "{picker}";'
         'const out = {cyan: hsvToRgb(180, 1, 1), magenta: hsvToRgb(300, 1, 1),'
@@ -222,7 +222,7 @@ def test_web_app() -> None:
     # The doctor: findings a tech can act on, with fixes the desk can run.
     import tempfile as _tf
 
-    from app import doctor
+    from app.shows import doctor
     tmpd = Path(_tf.mkdtemp())
     db = tmpd / "doc.db"
     fixtures.seed_generics(db)
@@ -243,9 +243,9 @@ def test_web_app() -> None:
     check("and once packed, that finding is gone",
           not any("unused" in f["title"] for f in rep), "")
     # said by someone who runs lights, not by the file it is set in
-    words = json.dumps(rep) + (ROOT / "app" / "showreview.py").read_text(encoding="utf-8").split("def items")[1]
+    words = json.dumps(rep) + (ROOT / "app" / "shows" / "showreview.py").read_text(encoding="utf-8").split("def items")[1]
     check("a finding names no settings file, and nothing in brackets like (s)",
-          "DMX_HOST" not in (ROOT / "app" / "doctor.py").read_text(encoding="utf-8")
+          "DMX_HOST" not in (ROOT / "app" / "shows" / "doctor.py").read_text(encoding="utf-8")
           and not re.search(r"\\w\\(s\\)", words), "")
     # sending to this same computer: the output it really has, not the setting it began with
     e.act("set_dmx_target", mode="node", host="127.0.0.1")
@@ -272,8 +272,8 @@ def test_hardening(tmp: Path) -> None:
     import urllib.error
     import urllib.request
 
-    from app import console_ai
-    from app import engine as eng_mod
+    from app.ai import console_ai
+    from app.engine import core as eng_mod
 
     # ---- engine: atomic batches and undo hygiene -------------------------
     db = tmp / "hard.db"
@@ -459,8 +459,8 @@ def test_hardening(tmp: Path) -> None:
 def test_fixture_kind(tmp: Path) -> None:
     """Every head knows what it physically is, so the 3D stage can draw it."""
     print("fixture kind + placement")
-    from app import engine as eng_mod
-    from app import fixture_kind as fk
+    from app.engine import core as eng_mod
+    from app.lights import fixture_kind as fk
 
     def kind(man, model, roles):
         return fk.describe({"manufacturer": man, "model": model,
@@ -563,8 +563,8 @@ def test_gdtf_share(tmp: Path) -> None:
     print("gdtf share (client, cache, download - no network)")
     import json as _json
 
-    from app import fixtures as fx
-    from app import gdtfshare as gs
+    from app.lights import fixtures as fx
+    from app.lights import gdtfshare as gs
 
     db = tmp / "share.db"
     fx.seed_generics(db)
@@ -1070,7 +1070,7 @@ def test_api_auth() -> None:
     # ---- the foreign key, which the schema declared and never enforced
     import tempfile as _tf
 
-    from app import fixtures as _fx
+    from app.lights import fixtures as _fx
     tmp2 = _tf.mkdtemp()
     try:
         db2 = _os.path.join(tmp2, "fk.db")
@@ -1152,7 +1152,7 @@ def test_gdtf_geometry() -> None:
     import shutil as _shutil
     import tempfile as _tempfile
 
-    from app import gdtf_geom as G
+    from app.lights import gdtf_geom as G
 
     # ---- matrices ------------------------------------------------------
     ident = G.identity()
@@ -1420,7 +1420,7 @@ def test_fx_library() -> None:
     The promise the whole feature rests on.  A picker that lists Circle for
     a PAR is worse than one that omits it, because the operator finds out
     at 4pm on a rig that nothing happened.  So the filter is a pure
-    function in `app/fxlib.py`, the engine and the UI both call it, and it
+    function in `app/effects/fxlib.py`, the engine and the UI both call it, and it
     is checked here against the rig's four real capability sets.
 
     The checks live in `tools/_fx_check.py` rather than inline because

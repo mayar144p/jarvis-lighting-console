@@ -43,10 +43,10 @@ p.on("pageerror", (e) => errs.push(e.message));
 await p.addInitScript(() => { try { sessionStorage.setItem("haze.venuepick", "1"); localStorage.setItem("haze.noLockAsk", "1"); } catch {} });
 await p.goto(BASE);
 await sleep(3000);
-const ws = (w) => p.evaluate((w) => import("/app/workspaces.js").then((m) => m.useWorkspace(w, { quiet: true })), w);
+const ws = (w) => p.evaluate((w) => import("/app/shell/workspaces.js").then((m) => m.useWorkspace(w, { quiet: true })), w);
 const blur = () => p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
 const cmdOpen = () => p.evaluate(() => !document.querySelector("#cmdbar-scrim").classList.contains("hidden"));
-const closeCmd = () => p.evaluate(() => import("/app/cmdbar.js").then((m) => m.close()));
+const closeCmd = () => p.evaluate(() => import("/app/shell/cmdbar.js").then((m) => m.close()));
 
 await ws("program");
 await act("select_heads", { heads: [1] });
@@ -81,7 +81,7 @@ await p.keyboard.type("2");
 await sleep(300);
 check("a typed number goes to the command line: 12 stays 12", (await p.evaluate(() => document.querySelector("#cmd-input").value)) === "12");
 await closeCmd();
-await p.evaluate(() => import("/app/cmdbar.js").then((m) => m.openCmdbar("")));
+await p.evaluate(() => import("/app/shell/cmdbar.js").then((m) => m.openCmdbar("")));
 await p.keyboard.type("go live");
 await sleep(700);
 check("typing \"go live\" offers Go live - not a cue GO", /Go live/.test(await p.evaluate(() => document.querySelector("#cmdbar-scrim").innerText)));
@@ -110,7 +110,7 @@ const upd = await p.evaluate(() => { const b = document.querySelector("#prog-upd
 check("the programmer has Update, naming the cue it merges into", /Update Cue 1/.test(upd.t) && !upd.d, JSON.stringify(upd));
 
 // the playback fader and options are a finger's size
-await p.evaluate(() => import("/app/workspaces.js").then((m) => m.usePage("cues")));
+await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.usePage("cues")));
 await sleep(600);
 const fader = await p.evaluate(() => { const f = document.querySelector('.pb[data-pb="1"] .vfader'); return f ? f.getBoundingClientRect().width : 0; });
 check("a playback fader is at least 36 px wide", fader >= 35.5, String(fader));
@@ -128,7 +128,7 @@ await act("set_output", { state: 1, confirm: true });
 await sleep(1200);
 await p.click("#out-arm");
 await sleep(700);
-const live = await p.evaluate(() => import("/app/store.js").then((m) => m.outputState()));
+const live = await p.evaluate(() => import("/app/core/store.js").then((m) => m.outputState()));
 check("a tap on Hold to stop does not stop sending", live === "live", String(live));
 await act("set_output", { state: 0 });
 

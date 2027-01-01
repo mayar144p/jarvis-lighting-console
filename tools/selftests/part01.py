@@ -6,7 +6,8 @@ import json
 import zipfile
 from pathlib import Path
 
-from app import config, fixtures
+from app import config
+from app.lights import fixtures
 from tools import import_gdtf
 from tools.selftests.common import SPEC_GDTF, SYNTHETIC_GDTF, _valueerror, check
 
@@ -151,7 +152,7 @@ def test_db(tmp: Path) -> None:
 
 def test_artnet() -> None:
     print("Art-Net packets")
-    from app import artnet
+    from app.connect import artnet
 
     pkt = artnet.build_artdmx(1, bytes(512), 1)
     check("packet size = 530", len(pkt) == 530, str(len(pkt)))
@@ -218,7 +219,7 @@ def test_artnet_discovery() -> None:
     import threading as _threading
     import time as _time
 
-    from app import artnet
+    from app.connect import artnet
 
     print("Art-Net discovery (ArtPoll / ArtPollReply / sniff)")
 
@@ -348,7 +349,7 @@ def test_artnet_discovery() -> None:
 
 def test_channel_roles() -> None:
     print("channel roles")
-    from app import engine as eng
+    from app.engine import core as eng
 
     cases = {
         "Dimmer": "dimmer", "Red": "red", "Pan": "pan",
@@ -365,8 +366,8 @@ def test_channel_roles() -> None:
 def test_engine(tmp: Path) -> None:
     import time as _time
 
-    from app import artnet
-    from app import engine as eng
+    from app.connect import artnet
+    from app.engine import core as eng
 
     print("console engine")
     db = tmp / "engine.db"
@@ -583,7 +584,7 @@ def test_engine(tmp: Path) -> None:
 def test_autopatch(tmp: Path) -> None:
     """Auto-patching: profile library, dynamic addressing, rollover."""
     print("auto patch engine")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "autopatch.db"
     fixtures.seed_generics(db)
@@ -720,8 +721,8 @@ def test_autopatch(tmp: Path) -> None:
 def test_fx_autosave(tmp: Path) -> None:
     """FX wave engine (resolve, precedence, expiry) and autosave/restore."""
     print("fx + autosave")
-    from app import engine as eng
-    from app import fx as fxmod
+    from app.engine import core as eng
+    from app.effects import fx as fxmod
 
     db = tmp / "fx.db"
     fixtures.seed_generics(db)
@@ -913,8 +914,8 @@ def _pos_byte(universe: int, address: int) -> int:
 
 def test_console_ai(tmp: Path) -> None:
     print("AI console compiler")
-    from app import console_ai
-    from app import engine as eng_mod
+    from app.ai import console_ai
+    from app.engine import core as eng_mod
 
     # The suite must never depend on a live model: force the offline path
     # (llm.available() reads config.LLM_API_KEY at call time).
@@ -1137,7 +1138,7 @@ def test_sacn(tmp: Path) -> None:
     import socket as _socket
     import struct as _struct
 
-    from app import artnet, sacn
+    from app.connect import artnet, sacn
 
     print("sACN (E1.31) transport")
     data = bytes((i * 7) % 256 for i in range(512))

@@ -9,7 +9,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from app import fixtures
+from app.lights import fixtures
 from tools.selftests.common import (
     ROOT,
     _free_udp_port,
@@ -28,9 +28,9 @@ def test_beam_bar() -> None:
     unless the laser is armed and fired; its output channel's mode (own
     beams / built-in programs) is a per-laser setting."""
     print("beam bar lasers (per-beam channels, output only when armed)")
-    from app import engine as eng
-    from app import fixlib, fixtures
-    from app.engine_support import channel_role
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
+    from app.engine.support import channel_role
 
     item = {"manufacturer": "Acme", "model": "Laser Bar 6G", "type": "", "modes": [{"name": "8ch", "channels": [], "detail": []}]}
     for i, n in enumerate(["Mode", "Motor position"] + [f"Laser {k}" for k in range(1, 7)]):
@@ -50,7 +50,7 @@ def test_beam_bar() -> None:
           len(set(r)) == 3, str(r))
     # the same bar from its manual: a chart with no name column ("1 0-49
     # laser off"), a rear-panel list and a German copy of the chart around it
-    from app import manual
+    from app.lights import manual
     chart = ["1 0-49 laser off", "50-99 sound mode", "100-149 automatic mode",
              "150-199 DMX mode (Channel 2 --> Channel 3 valid)", "200-255 DMX mode (Channel 4 --> Channel 13 valid)",
              "2 0-255 program / effect selection", "3 0-255 Speed (slow to fast, 21 levels) WEEE-Reg.-No. (G",
@@ -152,7 +152,7 @@ def test_beam_bar() -> None:
             check("KILL FX stops it", wire()[0] == 0, "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "fxpanel.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("the Laser tab has beams, patterns, output mode and every other channel",
           all(k in js for k in ("function beamsBlock", "BEAM_PATTERNS", "function modeBlock", "function otherBlock")), "")
 
@@ -162,7 +162,7 @@ def test_fixture_search() -> None:
     extra describing words and typos find the light; brand + model typed
     together finds a GDTF Share entry; stale replies never win in the UI."""
     print("fixture search (forgiving, one matcher for every source)")
-    from app import fixlib, fixtures, gdtfshare, searchmatch
+    from app.lights import fixlib, fixtures, gdtfshare, searchmatch
 
     def top(q):
         r = fixlib.search(q, 5)
@@ -207,9 +207,10 @@ def test_light_test() -> None:
     if none lights it, every other channel - on the REAL light; what works
     is saved for the model, and a model that passed is not asked again."""
     print("test this light (walk the open values on the real light)")
-    from app import console_ai, fixlib, fixtures
-    from app import engine as eng
-    from app.engine_support import channel_role
+    from app.ai import console_ai
+    from app.lights import fixlib, fixtures
+    from app.engine import core as eng
+    from app.engine.support import channel_role
 
     # an LED head at Full with no colour set is white, not dark (Wave 360)
     with tempfile.TemporaryDirectory() as wd:
@@ -349,8 +350,8 @@ def test_share_relogin() -> None:
     """An expired GDTF Share session must not need a restart: with an
     account at hand the download signs in again and retries once."""
     print("gdtf share (expired session re-signs in)")
-    from app import fixtures as fx
-    from app import gdtfshare as gs
+    from app.lights import fixtures as fx
+    from app.lights import gdtfshare as gs
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "s.db"
@@ -382,8 +383,8 @@ def test_manual_fixture() -> None:
     """A manual's DMX chart becomes a fixture: offline reader, the
     review round trip, and storing it through the effects classifier."""
     print("fixture from its manual (DMX chart -> fixture)")
-    from app import engine as eng
-    from app import fixtures, manual
+    from app.engine import core as eng
+    from app.lights import fixtures, manual
 
     # The Funfetti Shot's QRG, as a PDF extracts it (the arrow between the
     # two values is a private-use glyph, U+F0F3)
@@ -448,8 +449,9 @@ def test_fx_safety() -> None:
     print("lasers and special effects (classes, ARM, limits, kill)")
     import time as _t
 
-    from app import console_ai, fixlib, fixtures
-    from app import engine as eng
+    from app.ai import console_ai
+    from app.lights import fixlib, fixtures
+    from app.engine import core as eng
 
     kinds = {k: fixlib.fx_kind(*k.split("|"), "", []) for k in (
         "Chauvet DJ|Funfetti Shot", "MagicFX|Psyco2Jet", "Pro-Lights|Jet Wash19",
@@ -610,8 +612,8 @@ def test_realtime(tmp: Path) -> None:
     passes with a wide margin and a real regression fails loudly.
     """
     print("realtime budget (40 Hz = 25 ms per tick)")
-    from app import engine as eng
-    from app import profiles
+    from app.engine import core as eng
+    from app.lights import profiles
 
     db = tmp / "perf.db"
     fixtures.seed_generics(db)
@@ -718,7 +720,7 @@ def test_discovery() -> None:
     print("rig discovery (unicast sweep + ArtDmx depth)")
     import socket
 
-    from app import artnet
+    from app.connect import artnet
 
     # --- the reply we answer with must survive our own parser ------------
     reply = artnet.build_artpollreply("127.0.0.50", ports=(0, 1, 2))
@@ -852,15 +854,15 @@ def test_discovery() -> None:
 
 
 def test_merge() -> None:
-    """The real-time merge, tested on its own (app/merge.py).
+    """The real-time merge, tested on its own (app/connect/merge.py).
 
     These functions run every 25 ms at 40 Hz and are shared by the wire
     and the visualiser, so they are deliberately free of engine state -
     which means they can be pinned down without building a console.
     """
     print("merge (the real-time core)")
-    from app import engine_support as sup
-    from app import merge
+    from app.engine import support as sup
+    from app.connect import merge
 
     # --- role vocabulary -------------------------------------------------
     check("label -> role, plain", sup.channel_role("Dimmer") == "dimmer", "")
@@ -983,7 +985,7 @@ def test_merge() -> None:
     # "no socket" must not fail the check, but an actual import of one
     # must.  This is the property that keeps the 25 ms budget.
     import ast
-    tree = ast.parse((ROOT / "app" / "merge.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "app" / "connect" / "merge.py").read_text(encoding="utf-8"))
     imported: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1006,8 +1008,8 @@ def test_engine_api() -> None:
     """The new console actions the UI depends on (set_place, set_venue,
     look_feed) - the pieces the visualiser and the patch highlight call."""
     print("console api: place, venue, look feed")
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

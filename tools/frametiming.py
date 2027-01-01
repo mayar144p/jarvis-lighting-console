@@ -24,8 +24,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app import config, fixlib, fixtures  # noqa: E402
-from app import engine as eng  # noqa: E402
+from app import config  # noqa: E402
+from app.lights import fixlib, fixtures  # noqa: E402
+from app.engine import core as eng  # noqa: E402
 
 BUILD_BUDGET_MS = 12.0
 

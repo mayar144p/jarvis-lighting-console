@@ -1,7 +1,7 @@
 // A light's own portrait: its 3D (the maker's when there is one, else the
 // drawn stand-in) photographed once, like in a catalogue - three quarters
 // from the front, its lens lit - for the pages that list lights
-// (web/app/lightpics.js asks for them and keeps them).
+// (web/app/lights/lightpics.js asks for them and keeps them).
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildFixture } from "./models.js";

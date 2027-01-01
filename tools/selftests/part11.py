@@ -129,7 +129,7 @@ def _internet(names: dict | None = None):
     """A pretend internet: every name is a public number, and whatever is
     connected to lands on a small server here.  What was really asked of the
     network is kept in `.dialled` and `.looked_up`."""
-    from app import webguard
+    from app.system import webguard
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _Site)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -176,7 +176,7 @@ def test_web_guard() -> None:
     """The AI can be sent to any address by a page, a search or a link: it
     never reaches this computer or its network, whatever the spelling."""
     print("web reading: never the user's own network")
-    from app import webguard as w
+    from app.system import webguard as w
     inside = ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "100.100.100.100",
               "100.127.255.254", "0.0.0.0", "224.0.0.1", "239.255.0.1", "240.0.0.1", "255.255.255.255", "192.0.0.1", "192.0.2.5",
               "198.18.0.1", "198.51.100.7", "203.0.113.9", "192.88.99.1", "::1", "::", "fe80::1", "fc00::1", "fd7a:115c:a1e0::1",
@@ -342,7 +342,9 @@ def test_web_reading() -> None:
     """Pages and PDFs from the web: their title and source, only what a
     person would see, the useful part of a long one."""
     print("web reading: titles, sources, hidden words, PDFs")
-    from app import config, webguard, websearch
+    from app import config
+    from app.system import webguard
+    from app.ai import websearch
     long = "\n".join(f"<p>Paragraph {i} about nothing much at all, to fill the page.</p>" + (
         "<p>The gobo wheel sits on channel nine.</p>" if i == 300 else "") for i in range(600))
     old = config.DATA
@@ -385,7 +387,8 @@ def test_web_reading() -> None:
             r = websearch.read("http://lan.example.com/x")
             check("the reader stands behind the guard", not r["ok"] and "own network" in r["error"] and not net.dialled, str(r))
 
-            from app import llm, manual
+            from app.ai import llm
+            from app.lights import manual
             net.looked_up.clear()
             llm.save_settings(web=False)
             r = [websearch.read("http://example.com/spot"), websearch.search("x"), manual.draft(url="http://example.com/m.pdf")]
@@ -427,7 +430,7 @@ def test_pdf_text() -> None:
     """The words of a PDF with nothing but Python: tables as lines, packed
     and locked files, odd fonts; broken files end in plain words."""
     print("a PDF's text, offline")
-    from app import pdftext
+    from app.lights import pdftext
     rows = [("1", "0-255", "Pan 0\xb0-540\xb0"), ("", "0-9", "White"), ("2", "10-19", "Red"), ("", "20-255", "Rainbow")]
     want = "1  0-255  Pan 0°-540°\n0-9  White\n2  10-19  Red\n20-255  Rainbow"
     for packed in (False, True):
@@ -521,7 +524,8 @@ def test_light_from_manual() -> None:
     """A light from its manual, one way in: words, a PDF, a picture or a
     link -> a draft and its doubts, nothing stored; then saved on a yes."""
     print("a light from its manual (draft, doubts, save)")
-    from app import config, fixlib, fixtures, manual
+    from app import config
+    from app.lights import fixlib, fixtures, manual
     old, olddb = config.DATA, config.DB_PATH
     with tempfile.TemporaryDirectory() as td, _internet() as net:
         config.DATA, config.DB_PATH = Path(td), Path(td) / "f.db"
@@ -543,7 +547,7 @@ def test_light_from_manual() -> None:
             s = manual.save(d)
             m14 = next((m for m in (s.get("fixture") or {}).get("modes") or [] if m["channel_count"] == 14), {})
             check("saved after the yes: in the library, with its modes", s["ok"] and "Acme Spot 9" in s["summary"] and m14, str(s)[:300])
-            from app import engine as eng
+            from app.engine import core as eng
             e = eng.Engine(db_path=config.DB_PATH, dry_run=True, show_dir=Path(td) / "s")
             try:
                 e.act("add_heads", query="Spot 9", qty=1, universe=1, address=1, mode="14-channel")
@@ -616,7 +620,7 @@ def test_manual_safe_roles() -> None:
     lights a laser never comes out as an ordinary control."""
     print("a light from its manual: nothing dangerous as an ordinary control")
     import itertools
-    from app import fixlib, manual
+    from app.lights import fixlib, manual
     guarded = {"fx_fire", "fx_arm", "fog", "laser_on"}
     off_on = [[0, 9, "Off"], [10, 255, "On"]]
     cases = [("flame", "Flame Jet 5", "Safety", [[0, 99, "Safety on"], [100, 155, "Safety off"], [156, 255, "Test"]], "fx_arm"),
@@ -665,7 +669,9 @@ def test_manual_ai() -> None:
     """The manual's reader uses the AI set in Settings (its key too); a
     picture only goes to an AI that sees; what it reads is checked."""
     print("a light from its manual, read by the AI")
-    from app import config, llm, manual
+    from app import config
+    from app.ai import llm
+    from app.lights import manual
     asked: list = []
     answer: dict = {}
 

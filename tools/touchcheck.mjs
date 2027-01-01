@@ -44,7 +44,7 @@ p.on("pageerror", (e) => errs.push(e.message));
 await p.addInitScript(() => { try { sessionStorage.setItem("haze.venuepick", "1"); localStorage.setItem("haze.noLockAsk", "1"); } catch {} });
 await p.goto(BASE);
 await sleep(3500);
-await p.evaluate(() => import("/app/workspaces.js").then((m) => m.useWorkspace("live", { quiet: true })));
+await p.evaluate(() => import("/app/shell/workspaces.js").then((m) => m.useWorkspace("live", { quiet: true })));
 await sleep(1200);
 const cdp = await ctx.newCDPSession(p);
 const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });

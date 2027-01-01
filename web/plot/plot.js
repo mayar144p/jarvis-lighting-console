@@ -3,7 +3,7 @@
 // its DMX address, a legend and a title block), the patch sheet (every
 // light by universe and address) and the rigging (pieces, loads, parts).
 // Print it or "Save as PDF" from the browser's print dialog.
-import { act } from "/app/api.js";
+import { act } from "/app/core/api.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const $ = (s) => document.querySelector(s);

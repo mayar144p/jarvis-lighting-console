@@ -1,5 +1,5 @@
 // The sums behind how a light moves, flashes and hangs, shared by the 3D view
-// and the flat live picture (web/app/rigpic.js).  Pure: no scene, no DOM, no
+// and the flat live picture (web/app/rig/rigpic.js).  Pure: no scene, no DOM, no
 // three.js - so a screen without the 3D never loads it.
 
 export const DEG = Math.PI / 180;
@@ -9,7 +9,7 @@ export const DEFAULT_TILT = [-135, 135];
 
 // How a light is mounted (hung, standing, on its back, on a boom): the turn
 // from a light standing on the floor, rows of a 3 x 3 matrix - the same
-// table the desk aims with (app/venue.py HANG_BASE).
+// table the desk aims with (app/room/venue.py HANG_BASE).
 export const HANG_BASE = {
   standing: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
   hung: [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
@@ -22,7 +22,7 @@ export const HANG_BASE = {
 };
 
 /** How a light is mounted: its hang (on its back, on a boom...), else hung
- *  or standing from its stance (as app/venue.py hang_of). */
+ *  or standing from its stance (as app/room/venue.py hang_of). */
 export function hangOf(f) {
   if (f.hang && HANG_BASE[f.hang] && f.hang !== "hung" && f.hang !== "standing") return f.hang;
   const hung = f.stance ? f.stance === "hang" : (f.kind || (f.y >= 2 ? "truss" : "floor")) === "truss";

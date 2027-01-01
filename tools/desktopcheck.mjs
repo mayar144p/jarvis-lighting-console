@@ -59,7 +59,7 @@ check("the window's live link to the engine works (the list shows them)", linked
 // Windows: Settings -> Screen & 3D offers to turn the touch swipes off (the
 // "Allow Edge swipe" policy; "Always off" asks for admin, so not pressed here)
 if (process.platform === "win32") {
-  await win.evaluate(() => import("/app/settings.js").then((m) => m.openSettings("screen")));
+  await win.evaluate(() => import("/app/shell/settings.js").then((m) => m.openSettings("screen")));
   const cards = await win.waitForSelector(".set-pane .ow-ways.cards button.on", { timeout: 10000 }).then((x) => x.textContent()).catch((e) => String(e));
   check("touch: Settings says what Windows' swipes do, and offers to change it", /Off while Haze fills|Always off/.test(cards), cards);
   await win.keyboard.press("Escape");

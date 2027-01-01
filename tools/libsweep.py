@@ -41,7 +41,7 @@ CONTROLS = ("light", "blackout", "colour", "gobo", "move", "locate", "effects", 
 
 def lights(only: str = "", limit: int = 0, all_modes: bool = False) -> list[tuple]:
     """(src, key, name) per light - or (src, key, name, mode) per mode."""
-    from app import fixlib
+    from app.lights import fixlib
     out = []
     for src in ("qlc", "ofl", "haze"):
         try:
@@ -105,8 +105,8 @@ class Probe:
 
 def probe(e, n: int) -> dict[str, tuple[str, str]]:
     """{control: (ok | fail | skip, detail)} for one patched light."""
-    from app import fixlib as fxlib_lib  # noqa: F401 - imported for the side effect of loading
-    from app import fxlib, motion
+    from app.lights import fixlib as fxlib_lib  # noqa: F401 - imported for the side effect of loading
+    from app.effects import fxlib, motion
     p = Probe(e, n)
     m = p.m
     res: dict[str, tuple[str, str]] = {}
@@ -296,7 +296,8 @@ def probe(e, n: int) -> dict[str, tuple[str, str]]:
 
 
 def worker(batch: list[tuple]) -> list[dict]:
-    from app import engine as eng, fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
     out = []
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

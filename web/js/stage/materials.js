@@ -140,7 +140,7 @@ export const GRID = {
   dims: uniform(new THREE.Vector2(1, 1)),       // cells across, down
 };
 
-// Real gobo pictures (the fixture file's own, app/fixlib gobos.zip), drawn
+// Real gobo pictures (the fixture file's own, app/lights/fixlib gobos.zip), drawn
 // into one atlas of 8 x 8 cells as they arrive.  A light's cone.z of 100 + n
 // samples cell n; 1..7 are the drawn patterns, for lights whose file names
 // no pictures.

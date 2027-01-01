@@ -70,7 +70,7 @@ async function scene(mode) {
   const film = await win.evaluate(async () => {
     const st = window.hazeStage;
     st.setOptions({ lightMap: false });
-    const M = await import("/app/movierender.js");
+    const M = await import("/app/view3d/movierender.js");
     const codec = await M.pickCodec(320, 180, 10, 2e6);
     if (!codec) return { none: true };
     const notes = new M.ShowNotes(st);

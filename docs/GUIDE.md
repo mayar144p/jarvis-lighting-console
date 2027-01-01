@@ -386,7 +386,7 @@ Add a fixture and its model appears on the stage immediately, before a cue
 exists and even while the output is dry. Each light is built for what it
 physically is and who made it:
 
-* **Type** comes from the fixture's channels and name (`app/fixture_kind.py`):
+* **Type** comes from the fixture's channels and name (`app/lights/fixture_kind.py`):
   moving spot, moving wash, beam, profile, PAR, batten/bar, pixel bar, blinder,
   strobe, fresnel, followspot, laser, hazer, and more, each with its own
   procedural body: yoke and head, can, panel, batten, cells.
@@ -2535,7 +2535,7 @@ strobe button, or the strobe channel inside a range its fixture file marks as
 strobe, never an "open" value.
 
 To refresh the bundled libraries from upstream, run
-`python tools/build_fixture_libraries.py`. `app/fixlib/NOTICE.md` has the
+`python tools/build_fixture_libraries.py`. `app/lights/fixlib/NOTICE.md` has the
 licences and the exact upstream commits.
 
 ## Lasers and special effects

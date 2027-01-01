@@ -135,7 +135,7 @@ async function build(rig) {
   for (let i = 0; i < 40 && !patch.length; i++) {
     await sleep(500);
     patch = await p.evaluate(async () => {
-      const st = (await import("/app/store.js")).state;
+      const st = (await import("/app/core/store.js")).state;
       return ((st.snap && st.snap.patch) || []).map((h) => ({ head_no: h.head_no, model: h.model, map: h.map || [] }));
     });
   }
@@ -257,7 +257,7 @@ async function fit(rig) {
   console.log("0. programmer and 3D fit, product by product");
   const byName = Object.fromEntries(rig.items.map((it) => [it.name, it]));
   const info = await p.evaluate(async () => {
-    const st = (await import("/app/store.js")).state;
+    const st = (await import("/app/core/store.js")).state;
     return ((st.snap && st.snap.patch) || []).map((h) => ({ n: h.head_no, model: h.model, manufacturer: h.manufacturer, map: h.map || [], body: h.body || {} }));
   });
   for (const hd of info) {
@@ -408,7 +408,7 @@ async function steps() {
   const movers = Object.entries(V).filter(([, v]) => v.moving).map(([h]) => +h);
   if (movers.length || !BRANDS) {
   await click('#sel-picks [data-act="clear_selection"]', "None");
-  await p.evaluate((hs) => import("/app/actions.js").then((m) => m.select(hs)), movers);
+  await p.evaluate((hs) => import("/app/core/actions.js").then((m) => m.select(hs)), movers);
   await click('#prog-tabs [data-tab="position"]', "Position tab");
   const pan0 = Object.fromEntries(movers.map((h) => [h, F[h] && F[h].pan]));
   await clickText(".mv-spot", "Dance floor");
@@ -433,7 +433,7 @@ async function steps() {
   // at that moment (read together, so the effect can't move in between)
   // (in the 3D window: its own copy of the desk's looks, beside its 3D)
   const liveBad = await w3.evaluate(async () => {
-    const looks = (await import("/app/store.js")).state.looks || {};
+    const looks = (await import("/app/core/store.js")).state.looks || {};
     const bad = [];
     for (const [head, inst] of window.hazeStage.fixtures) {
       const row = looks[head];
@@ -473,7 +473,7 @@ async function steps() {
   await shot(`${tag}08-go`);
 
   console.log("9. Undo (the title bar's key)");
-  const undoDepth = () => p.evaluate(async () => (((await import("/app/store.js")).state.snap || {}).undo || {}).depth || 0);
+  const undoDepth = () => p.evaluate(async () => (((await import("/app/core/store.js")).state.snap || {}).undo || {}).depth || 0);
   const depth = await undoDepth();
   await p.bringToFront();                        // the desk, not a field in it
   await p.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
@@ -494,7 +494,7 @@ async function effects() {
   if (!sfx.length) return;
   console.log(`10. effects (${sfx.length})`);
   // what the page was sent (the live stream: it carries effects too)
-  const sent = () => p.evaluate(async () => (await import("/app/store.js")).state.looks || {});
+  const sent = () => p.evaluate(async () => (await import("/app/core/store.js")).state.looks || {});
   const wire = async () => JSON.stringify(await getj(`api/console/channels?heads=${sfx.join(",")}`));
   await act("fx_kill");
   await act("clear_programmer");

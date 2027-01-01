@@ -53,11 +53,11 @@ def rig() -> list[tuple[str, str, str]]:
 
 
 def main(argv: list[str]) -> int:
-    from app import beamlook
+    from app.lights import beamlook
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")   # a file's "°" or "‘" on a Windows console
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
     only = " ".join(argv).lower()
     missed_total, drawn, quiet_n, gaps, plain = 0, 0, 0, 0, 0
     with tempfile.TemporaryDirectory() as td:

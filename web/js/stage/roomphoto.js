@@ -1,6 +1,6 @@
 // The room photographed once from where you want to see it (the audience, the
 // DJ, from above), with the working lights on: what the Position tab is aimed
-// on (web/app/aimroom.js).  With the picture comes its geometry - where a
+// on (web/app/program/aimroom.js).  With the picture comes its geometry - where a
 // point of the room is on it, and what of the room is under a point of it -
 // so beams can be drawn on it and spots picked, without a 3D view running.
 import { crowdWay, djFront } from "../djway.js";

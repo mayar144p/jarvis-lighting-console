@@ -20,7 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app import engine as eng, fixlib, fixtures  # noqa: E402
+from app.engine import core as eng  # noqa: E402
+from app.lights import fixlib, fixtures  # noqa: E402
 
 LIBRARY = [("qlc", "Chauvet/Chauvet-Intimidator-Wave-360-IRC.qxf"), ("qlc", "Nicols/Nicols-Moover-Spot-120.qxf"),
            ("qlc", "Laserworld/Laserworld-RS400G.qxf"), ("ofl", "stairville/af-180-led-fogger.json"),

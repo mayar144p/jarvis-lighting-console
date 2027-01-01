@@ -36,8 +36,11 @@ os.environ["CONSOLE_DATA_DIR"] = str(SCRATCH)
 os.environ.setdefault("CONSOLE_AUTOSAVE", "false")
 sys.path.insert(0, str(ROOT))
 
-from app import assistant, autoshow, djrequests, llm, roomsense, websearch  # noqa: E402
-from app import engine as engine_mod  # noqa: E402
+from app.ai import assistant, llm, websearch  # noqa: E402
+from app.shows import autoshow  # noqa: E402
+from app.system import djrequests  # noqa: E402
+from app.room import roomsense  # noqa: E402
+from app.engine import core as engine_mod  # noqa: E402
 
 PROMPTS = [
     "warm wash on the VIP", "make the dance floor blue and slow", "the drop needs to hit harder", "calmer for the speeches",

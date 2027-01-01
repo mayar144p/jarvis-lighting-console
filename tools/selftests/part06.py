@@ -8,7 +8,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from app import config, fixtures
+from app import config
+from app.lights import fixtures
 from tools.selftests.common import ROOT, _raises, check
 
 
@@ -17,9 +18,9 @@ def test_venue() -> None:
     print("venue (templates, rigging, mounts, placement)")
     import base64
 
-    from app import engine as eng
-    from app import merge
-    from app import venue as V
+    from app.engine import core as eng
+    from app.connect import merge
+    from app.room import venue as V
 
     # --- the model on its own ------------------------------------------
     junk = V.normalise({"version": 2, "room": {"width": "x", "depth": -3},
@@ -222,8 +223,8 @@ def test_quick_buttons() -> None:
     print("quick buttons and aim")
     import math
 
-    from app import engine as eng
-    from app import merge
+    from app.engine import core as eng
+    from app.connect import merge
 
     # the override layer on its own
     head = {"head_no": 1, "map": ["dimmer", "red", "green", "blue"]}
@@ -322,7 +323,7 @@ def test_quick_buttons() -> None:
                 hung = h.get("stance") == "hang"
                 if hung:
                     d = [-d[0], -d[1], d[2]]
-                from app import fixture_kind as _fk
+                from app.lights import fixture_kind as _fk
                 dsc = _fk.describe(h)
                 piv = dsc.get("pivot", 0.4)
                 o = [h["x"], h["y"] + (-piv if hung else piv), h["z"]]      # the model's tilt axis
@@ -343,8 +344,8 @@ def test_quick_buttons() -> None:
 def test_timeline() -> None:
     """The show timeline: tracks, clips, the clock, seeking and saving."""
     print("timeline (tracks, clips, clock, chase)")
-    from app import engine as eng
-    from app import timeline as T
+    from app.engine import core as eng
+    from app.shows import timeline as T
 
     junk = T.normalise({"length": -5, "bpm": 9999, "tracks": [
         {"kind": "nope"}, {"kind": "button", "clips": [{"t": 1}]},
@@ -432,8 +433,9 @@ def test_timeline() -> None:
 def test_autoshow() -> None:
     """A whole show designed from the rig and built onto the timeline."""
     print("auto show (rig analysis, design, build)")
-    from app import autoshow, console_ai
-    from app import engine as eng
+    from app.shows import autoshow
+    from app.ai import console_ai
+    from app.engine import core as eng
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -528,8 +530,10 @@ def test_autoshow() -> None:
 def test_dmx_target() -> None:
     """Every venue's node has its own IP: pick it, check it, keep it."""
     print("dmx target (node IP per venue, network check)")
-    from app import artnet, console_ai, fixtures, netif
-    from app import engine as eng
+    from app.connect import artnet, netif
+    from app.ai import console_ai
+    from app.lights import fixtures
+    from app.engine import core as eng
 
     ipconfig = """Windows IP Configuration
 
@@ -650,8 +654,8 @@ Wireless LAN adapter Wi-Fi:
 def test_shutter_rest() -> None:
     """A mover whose shutter reads 0 as CLOSED still lights on Full."""
     print("shutter rests open (moves but no light)")
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     def gdtf(path, name, shutter_xml, highlight=""):
         with zipfile.ZipFile(path, "w") as zf:
@@ -731,8 +735,8 @@ def test_shutter_rest() -> None:
 def test_wheel_slots() -> None:
     """Wheel buttons land on the fixture's real slots, from its file."""
     print("colour wheel slots (GDTF wheels, nearest colour)")
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     xml = (
         '<GDTF DataVersion="1.1"><FixtureType Name="WheelSpot" Manufacturer="TestCo">'
@@ -806,7 +810,7 @@ def test_auto_update() -> None:
     sys.path.insert(0, str(ROOT / "tools"))
     import update as upd
 
-    from app import fixtures
+    from app.lights import fixtures
 
     if shutil.which("git") is None:
         check("git is available for the update test", True, "skipped: no git")
@@ -915,8 +919,8 @@ def test_open_libraries() -> None:
     print("open fixture libraries (OFL + QLC+, bundled offline)")
     import json as _json
 
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     for src, least in (("ofl", 500), ("qlc", 1500)):
         n = len(fixlib.index(src))
@@ -1032,8 +1036,8 @@ def test_visual_motion() -> None:
     """The 3D view strobes only when the light does, and moves at the
     real light's measured speed."""
     print("visual matches the rig (strobe, movement speed)")
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     detail = fixlib.load("ofl", "chauvet-dj/intimidator-spot-260.json")[0]["modes"][0]["detail"]
     strobe = next(d for d in detail if d["role"] == "strobe")
@@ -1109,8 +1113,8 @@ def test_remember_open() -> None:
     widely, and what the operator finds on the real light is remembered
     for the model - surviving a re-import."""
     print("shutter open value (GDTF wording, remembered by the operator)")
-    from app import engine as eng
-    from app import fixlib, fixtures
+    from app.engine import core as eng
+    from app.lights import fixlib, fixtures
 
     def gdtf(path, name, shutter):
         with zipfile.ZipFile(path, "w") as zf:
@@ -1178,8 +1182,9 @@ def test_motion() -> None:
     print("movement effects (around the aim, fitted, slow, speed master)")
     import time as _t
 
-    from app import engine as eng
-    from app import fixlib, motion
+    from app.engine import core as eng
+    from app.lights import fixlib
+    from app.effects import motion
 
     c, a = motion.fit(0.95, 0.2, 0.0, 1.0)
     check("a swing near the end of travel shifts to fit, it isn't clipped flat",
@@ -1321,7 +1326,7 @@ def test_motion() -> None:
             e.shutdown()
 
     # ---- the laser safe zone: beam height and size stay where they were marked
-    from app.engine_support import channel_role
+    from app.engine.support import channel_role
     item = {"manufacturer": "Acme", "model": "Safe Laser", "type": "", "modes": [{"name": "4ch", "channel_count": 4, "channels": [], "detail": []}]}
     for i, n in enumerate(["Laser output", "Laser pattern", "Laser Y", "Laser size"]):
         item["modes"][0]["channels"].append(n)
@@ -1359,18 +1364,18 @@ def test_motion() -> None:
             check("...Clear removes it", "laser_y" not in e.patch[0]["limits"], "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "movepanel.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "programmer.js").read_text(encoding="utf-8")
-    ej = (ROOT / "web" / "app" / "effects.js").read_text(encoding="utf-8")
+    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("tidy: an 'In the programmer' bar, Effects tab without movements, keyed Stop / Record",
           '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in ej and "runKey" in ej and "looksKey" in pj
           and 'id="prog-in"' in html and 'data-tab="tools"' not in html and 'id="fx-more"' in html, "")
     check("the Laser tab has a laser safe zone", "Laser safe zone" in js and '"laser_size", "max"' in js, "")
     check("moving lights: places to point at, steps by hand, movement tiles, the speed of all, range",
           all(k in js for k in ('"aim_spot"', "axisRows()", '"run_fx"', '"move_range"'))
-          and 'run("nudge"' in (ROOT / "web" / "app" / "byhand.js").read_text(encoding="utf-8")
-          and 'run("speed_master"' in (ROOT / "web" / "app" / "tempo.js").read_text(encoding="utf-8")
+          and 'run("nudge"' in (ROOT / "web" / "app" / "program" / "byhand.js").read_text(encoding="utf-8")
+          and 'run("speed_master"' in (ROOT / "web" / "app" / "music" / "tempo.js").read_text(encoding="utf-8")
           and re.search(r'data-tab="position"[^>]*>Position</button>', html) and 'id="move-panel"' in html, "")
 
 
@@ -1382,8 +1387,8 @@ def test_custom_buttons() -> None:
     print("custom buttons (mix, capture, dim, split, timer, radio, pages)")
     import time as _t
 
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1489,7 +1494,7 @@ def test_custom_buttons() -> None:
             check("page names are saved with the show", (e.quick_names or {}).get("5") == "Drops", str(e.quick_names))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the editor offers every option as a tap",
           all(k in js for k in ('b.capture = true', '"Hold down"', "SPLITS", "exclusive", "quick_move",
                                 "quick_page", "Timed shot", '"Leave it"')), "")
@@ -1505,8 +1510,8 @@ def test_button_fades() -> None:
     print("button fades and keys")
     import time as _t
 
-    from app import engine as eng
-    from app import fixlib
+    from app.engine import core as eng
+    from app.lights import fixlib
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1544,5 +1549,5 @@ def test_button_fades() -> None:
             check("a dim button eases down to its level", 60 < easing < 255, str(easing))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
     check("the editor sets fades and a key; keys play buttons", "fade_in" in qb and "RESERVED" in qb and '"keydown"' in qb, "")

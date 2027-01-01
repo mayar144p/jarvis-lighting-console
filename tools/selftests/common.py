@@ -85,8 +85,8 @@ PASS, FAIL = 0, 0
 
 
 def engine_source() -> str:
-    """The engine's source: app/engine.py and its parts (engine_*.py)."""
-    return "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "app").glob("engine*.py")))
+    """The engine's source: app/engine/core.py and its parts (engine/*.py)."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "app" / "engine").glob("*.py")))
 
 
 def check(label: str, condition: bool, detail: str = "") -> None:
@@ -218,6 +218,14 @@ def _which(prog: str) -> str | None:
     return which(prog)
 
 
+def app_js(name: str) -> Path:
+    """One of the page's scripts by its file name, whichever folder of
+    web/app it stands in (no two share a name)."""
+    got = list((ROOT / "web" / "app").rglob(name))
+    assert len(got) == 1, f"{name}: {len(got)} files of that name in web/app"
+    return got[0]
+
+
 DIALOG_FILES = ("dialogs.js", "addlights.js", "cuedialogs.js", "settings.js", "lightdialogs.js")
 
 
@@ -233,7 +241,7 @@ def desk_css() -> str:
 
 def dialogs_js() -> str:
     """The dialogs' source: dialogs.js and the files split out of it."""
-    return "\n".join((ROOT / "web" / "app" / f).read_text(encoding="utf-8") for f in DIALOG_FILES)
+    return "\n".join(app_js(f).read_text(encoding="utf-8") for f in DIALOG_FILES)
 
 
 STAGE_FILES = ("stage.js", "gpu.js", "look.js", "lightmath.js", "preview.js")

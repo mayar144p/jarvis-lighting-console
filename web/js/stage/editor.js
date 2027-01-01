@@ -297,7 +297,7 @@ export class VenueEditor {
   }
 
   /** The middle of a set on the floor and its size (the engine's own sum:
-   *  app/roomsets.py extent), so a turn lands where it was shown. */
+   *  app/room/roomsets.py extent), so a turn lands where it was shown. */
   _setBox(pieces) {
     const b = [Infinity, Infinity, -Infinity, -Infinity];
     for (const o of pieces) {

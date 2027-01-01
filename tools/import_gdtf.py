@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app import config, fixtures  # noqa: E402
+from app import config  # noqa: E402
+from app.lights import fixtures  # noqa: E402
 
 
 def run(db_path: Path, folder: Path) -> dict:

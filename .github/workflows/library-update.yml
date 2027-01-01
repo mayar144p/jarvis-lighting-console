@@ -1,7 +1,7 @@
 name: Fixture library update
 
 # Once a week: fetch the newest Open Fixture Library and QLC+ fixtures,
-# rebuild app/fixlib/, and - only when a fixture file changed - check every
+# rebuild app/lights/fixlib/, and - only when a fixture file changed - check every
 # light against the desk's rules and open a pull request with what's new.
 # Once merged, every desk gets the new lights the next time it starts
 # (tools/update.py), still searchable offline at a venue.
@@ -60,7 +60,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add app/fixlib
+          git add app/lights/fixlib
           git commit -q -m "Fixture libraries: update from upstream ($day)"
           git push -u origin "$branch"
           {

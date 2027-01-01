@@ -8,14 +8,14 @@ import threading
 import zipfile
 from pathlib import Path
 
-from app import fixtures
+from app.lights import fixtures
 from tools.selftests import fakes
 from tools.selftests.common import ROOT, _free_udp_port, _valueerror, _wait_until, check
 
 
 def test_dmx16(tmp: Path) -> None:
-    from app import engine as eng_mod
-    from app import profiles
+    from app.engine import core as eng_mod
+    from app.lights import profiles
 
     print("16-bit DMX assembly (coarse + fine pairing)")
     # -- pure helpers: 0 / 1 / byte edges / midpoint / max / round-trip ---
@@ -163,7 +163,7 @@ def test_dmx16(tmp: Path) -> None:
 def test_dmx_input(tmp: Path) -> None:
     import socket as _socket
 
-    from app import artnet, dmxin, sacn
+    from app.connect import artnet, dmxin, sacn
 
     print("DMX input (receive, observe, degrade)")
     check("empty map is identity", dmxin.parse_map("") == {})
@@ -308,8 +308,8 @@ def test_dmx_input(tmp: Path) -> None:
 
 
 def test_midi(tmp: Path) -> None:
-    from app import engine as eng_mod
-    from app import midi
+    from app.engine import core as eng_mod
+    from app.connect import midi
 
     print("MIDI input (parse, mapping, devices, engine)")
     ev = midi.parse_short(0x90, 36, 100)
@@ -464,7 +464,7 @@ def test_autofollow(tmp: Path) -> None:
     import threading as _threading
     import time as _time
 
-    from app import engine as eng_mod
+    from app.engine import core as eng_mod
 
     print("auto-follow (timed cue-stack advance)")
     db = tmp / "follow.db"
@@ -614,8 +614,8 @@ def test_autofollow(tmp: Path) -> None:
 
 
 def test_profiles(tmp: Path) -> None:
-    from app import engine as eng_mod
-    from app import profiles
+    from app.engine import core as eng_mod
+    from app.lights import profiles
 
     print("fixture profile library (data-driven definitions)")
     db = tmp / "profiles.db"
@@ -812,7 +812,7 @@ class _LoopNode:
     def _run(self) -> None:
         import socket as _socket
 
-        from app import artnet
+        from app.connect import artnet
         s = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
         s.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
         try:
@@ -854,7 +854,7 @@ def test_scan_simulated() -> None:
     import socket as _socket
     import time as _time
 
-    from app import artnet
+    from app.connect import artnet
 
     print("Art-Net scan (simulated nodes over loopback)")
     port = _free_udp_port()
@@ -945,7 +945,7 @@ def test_scan_simulated() -> None:
     # listening (0.4 s) + the unicast sweep (1.5 s) + listing this computer's
     # adapters (up to two commands, each capped; on GitHub's Ubuntu runners
     # both run into the cap): within those bounds it is prompt, not hanging
-    from app import netif
+    from app.connect import netif
     check("silent wire returns promptly", elapsed3 < 0.4 + 1.5 + 2 * netif.RUN_TIMEOUT_S + 1.0,
           f"{elapsed3:.2f}s {result3.get('took')} subnets {result3.get('subnets')}")
     check("silent wire: empty result, no error, polls still sent",
@@ -981,8 +981,8 @@ def test_aim() -> None:
     print("moving-head aim (engine reports, client carries, viz aims)")
     import math
 
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     def seed_16bit_moving_head(db_path):
         """A 16-bit pan/tilt head, inserted the way a GDTF import does.
@@ -1201,8 +1201,8 @@ def test_palette_targets(tmp: Path) -> None:
     import json
     from pathlib import Path as _P
 
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     td = tempfile.mkdtemp()
     db = _P(td) / "x.db"
@@ -1330,8 +1330,8 @@ def test_channels(tmp: Path) -> None:
     print("channel sheet + capabilities")
     from pathlib import Path as _P
 
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     td = tempfile.mkdtemp()
     db = _P(td) / "x.db"
@@ -1413,8 +1413,8 @@ def test_channels_16bit(tmp: Path) -> None:
     own absolute address, carrying the low half of the split.
     """
     print("channel sheet: 16-bit pairs")
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     # Seeded, not borrowed: the built-in "16ch Advanced" generic is 8-bit
     # throughout, so a 16-bit head has to exist before there is anything

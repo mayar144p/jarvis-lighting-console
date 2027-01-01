@@ -180,7 +180,7 @@ const isVpn = (a) => !isLan(a) && !isTailscale(a);
 // computer.  One rule for the desk's port, from this network and Tailscale
 // only (never the open internet), added after Windows' admin prompt.
 const fwName = (port) => `Haze desk (port ${port})`;
-// and the desk's name on the network (haze.local, app/mdns.py): phones ask for it on UDP 5353
+// and the desk's name on the network (haze.local, app/connect/mdns.py): phones ask for it on UDP 5353
 const FW_NAME_RULE = "Haze desk (its name on the network)";
 const fwRule = (name) => process.platform !== "win32"
   || spawnSync("netsh", ["advfirewall", "firewall", "show", "rule", `name=${name}`], { windowsHide: true }).status === 0;
@@ -257,7 +257,7 @@ function hazeBox() {
 // The engine can't make its report when it is the one that stopped: the
 // browser opens a new one with the version in it, and the log is shown in
 // its folder, to drag in or not.
-const REPO = "mayar144p/haze-lighting-console";              // (as app/bugreport.py)
+const REPO = "mayar144p/haze-lighting-console";              // (as app/system/bugreport.py)
 function reportEngine(what, log) {
   const body = `${what}\n\nHaze ${app.getVersion()}, ${process.platform} ${os.release()}\n\nWhat was going on when it happened:\n\n\n(Drag ${path.basename(log)} in here: its folder is open.)`;
   shell.openExternal(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(what)}&body=${encodeURIComponent(body)}`).catch(() => {});
@@ -293,7 +293,7 @@ async function startAsking(box = null) {
 
 // The engine ended by itself, perhaps in the middle of a show: said in
 // Haze's own window over the desk.  It starts again by itself, on the same
-// cue (app/engine_standby.py carry_on), once: stopping again within a few
+// cue (app/engine/standby.py carry_on), once: stopping again within a few
 // minutes means it would go on doing so, and then the operator decides.
 let stoppedBox = null, againAt = 0;
 async function engineStopped() {
@@ -386,7 +386,7 @@ async function startEngine() {
     env: { ...process.env, ...userFolders(), HOST: remote ? "0.0.0.0" : "127.0.0.1", PORT: String(port),
       CONSOLE_TOKEN: key, HAZE_DESKTOP: "1", PYTHONUNBUFFERED: "1", HAZE_AGAIN: again || "",
       // this app's version, and that it's the installed one: the desk checks
-      // whether a newer Haze is out (app/updates.py)
+      // whether a newer Haze is out (app/system/updates.py)
       HAZE_VERSION: app.getVersion(), HAZE_PACKED: PACKED ? "1" : "",
       // the report relay this installer was built with (HAZE -> Report a
       // bug: Send report, no GitHub account); a desk's own .env still wins
@@ -832,7 +832,7 @@ async function machineSwipes(lock) {
 }
 
 // HAZE -> Screens: which part of the desk each monitor shows (drawn by the
-// page, web/app/screens.js).  A part has one window; a monitor shows one part,
+// page, web/app/shell/screens.js).  A part has one window; a monitor shows one part,
 // or nothing (free for other programs).  The 3D can also float: a window of
 // its own in front of the desk, on the same monitor.
 const displays = () => screen.getAllDisplays().slice().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
@@ -1004,7 +1004,7 @@ async function restartEngine(box = null, carryOn = "") {
 }
 
 // HAZE -> Phones and other computers: a window of the desk page
-// (web/app/remotepanel.js), which asks for and changes this through
+// (web/app/connect/remotepanel.js), which asks for and changes this through
 // preload.js.  Letting others in, stopping it and a new code start the engine
 // again (the address and the key change), and the pages with it: the window
 // comes back by itself on the page that asked.

@@ -172,7 +172,7 @@ if (FLOORS.some((k) => want("floor-" + k))) {
     await photo("floor-" + k, 240);
   }
 }
-// the sets for a corner of the room (app/roomsets.py), in a plain club
+// the sets for a corner of the room (app/room/roomsets.py), in a plain club
 const SETS = { vip: { cam: [[-3.7, 2.9, 17.9], [0.2, 0.45, 22.1]], hex: "#ff9a5c" }, couch: { cam: [[-2.1, 1.95, 19], [0, 0.42, 22.05]], hex: "#ff9a5c" }, bar: { cam: [[-3.4, 1.9, 18.9], [-0.1, 0.62, 22.1]], hex: "#ffb46b" }, dj: { cam: [[-3.7, 2.2, 27.4], [0, 1, 22]], hex: "#4f9dff" } };
 for (const [k, S] of Object.entries(SETS)) {
   if (!want("set-" + k)) continue;
@@ -197,7 +197,7 @@ for (const [k, S] of Object.entries(SETS)) {
   await sleep(1200);
   await photo("set-" + k, 480);
 }
-// the shows of New show (app/showtemplates.py), each opened by the desk and playing
+// the shows of New show (app/shows/showtemplates.py), each opened by the desk and playing
 // (its own rig, a look on it that says what kind of night it is: [the group's
 // name, colours along it, level], the moving ones fanned out or on a spot)
 const SHOWS = {

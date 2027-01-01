@@ -56,8 +56,8 @@ class Desk:
               ("qlc", "Stairville/Stairville-AF-180-LED-Fogger-Co2-FX.qxf", 1))
 
     def __init__(self, tmp: Path):
-        from app import engine as eng
-        from app import fixlib, fixtures
+        from app.engine import core as eng
+        from app.lights import fixlib, fixtures
         self.db = tmp / "f.db"
         fixtures.seed_generics(self.db)
         self.e = eng.Engine(db_path=self.db, dry_run=True, show_dir=tmp / "shows")
@@ -69,7 +69,7 @@ class Desk:
             r = e.act("add_heads", fixture_id=done["imported"][0]["fixture_id"], qty=qty)
             ids[key] = r["heads"]
         self.movers, self.pars = ids[self.MOVERS[1]], ids[self.PARS[1]]
-        from app import aitools
+        from app.ai import aitools
         aitools.place_lights(e, heads=self.movers, on="r2", where="spread")
         aitools.place_lights(e, heads=self.pars, on="r4", where="spread")
         e.act("select_heads", heads=self.movers)
@@ -119,7 +119,7 @@ class Desk:
         return any(float(self.rows().get(n, {}).get("hz") or 0) > 0 for n in heads) and any(w in ("strobe", "flash") for w in words)
 
     def beams_in(self, heads, zone) -> bool:
-        from app import assistant
+        from app.ai import assistant
         got = assistant.check_lights(self.e, heads)["lights"]
         return bool(got) and all(zone.lower() in str(x.get("beam", "")).lower() for x in got) or \
             self.fx_has(heads, "roam", zone.lower())
@@ -248,7 +248,7 @@ def main(argv) -> int:
         shutil.copy(home / "ai.json", tmp / "data" / "ai.json")
     if home and (home / "ai").is_dir():
         os.environ["CONSOLE_AI_DIR"] = str(home / "ai")
-    from app import assistant, llm
+    from app.ai import assistant, llm
     if a.mode:
         llm.save_settings(mode=a.mode)
     if not llm.available():

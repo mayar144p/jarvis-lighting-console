@@ -95,7 +95,7 @@ window.SC = {
       stage: more.stage || null, rigging: more.rigging || [], objects: more.objects || [], zones: more.zones || [],
       cameras: [], crowd: { style: "simple", density: 0.5, show: true }, underlay: null };
   },
-  /** a light's description, as the desk sends it (app/fixture_kind.py) */
+  /** a light's description, as the desk sends it (app/lights/fixture_kind.py) */
   body(type, beam, more = {}) {
     return { type, label: type, moving: /^moving/.test(type), class: "light", brand: "generic", brand_name: "",
       style: { body: "#1b1c20", accent: "#9aa4b2", finish: "matte" }, cells: 1, beam: { min: beam, max: beam },
@@ -784,7 +784,7 @@ add("film", async () => {
       fixtures: [{ head_no: 1, model: "A", body: S.body("par", 40), x: 0, y: 4.5, z: 6, stance: "hang", rot: [0, -90], kind: "truss" }],
       looks: { 1: { hex: "#00ff00", a: 1 } }, options: { haze: 0, house: 0.2 },
       camera: { pos: [0, 6, 13], target: [0, 0, 6] } });
-    const M = await import("/app/movierender.js");
+    const M = await import("/app/view3d/movierender.js");
     const before = [st.renderer.domElement.width, st.renderer.domElement.height, st.q.ratio];
     // as the first pass notes them: red, then blue half a second in
     const notes = { seconds: 1.0, cams: [],

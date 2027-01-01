@@ -4,7 +4,7 @@
 // Back and Release beside it, and the cues still to come.  A tap on a cue
 // sets it up for this GO - nothing plays until GO is pressed.  The other
 // lists are one tap away at the top.
-import { rigThumb, showThumbs } from "../app/rigthumb.js";
+import { rigThumb, showThumbs } from "../app/rig/rigthumb.js";
 import { fader } from "./fader.js";
 
 const KEY = "haze.remote.list";

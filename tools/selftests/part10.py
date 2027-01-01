@@ -7,13 +7,13 @@ import math
 import tempfile
 from pathlib import Path
 
-from app import fixtures
-from tools.selftests.common import ROOT, check
+from app.lights import fixtures
+from tools.selftests.common import ROOT, app_js, check
 from tools.selftests.part09 import _node_three
 
 
 def _rig(tmp: Path):
-    from app import engine as eng
+    from app.engine import core as eng
     db = tmp / "f.db"
     fixtures.seed_generics(db)
     e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
@@ -173,7 +173,7 @@ def test_rig_picture() -> None:
                         pub = next(x for x in snap["patch"] if x["head_no"] == h["head_no"])
                         cases.append({"hd": {**pub, "hang": hang, "stance": hang, "yaw": math.degrees(math.radians(e._head_yaw(m)))},
                                       "pan": p, "tilt": t, "span": list(a), "want": list(want)})
-            src = (ROOT / "web" / "app" / "rigpic.js").as_uri()
+            src = (ROOT / "web" / "app" / "rig" / "rigpic.js").as_uri()
             got = _node_three(
                 f"const m=await import('{src}');const C={json.dumps(cases)};const P={json.dumps(snap['patch'])};"
                 "const d=C.map(c=>{const a=m.aimOf(c.hd,c.pan,c.tilt,c.span,{front:0,height:5});return Math.hypot(...a.map((x,i)=>x-c.want[i]))});"
@@ -190,13 +190,13 @@ def test_rig_picture() -> None:
         finally:
             e.shutdown()
     app = ROOT / "web" / "app"
-    peek, view = (app / "peek.js").read_text(encoding="utf-8"), (app / "rigview.js").read_text(encoding="utf-8")
+    peek, view = (app / "rig" / "peek.js").read_text(encoding="utf-8"), (app / "rig" / "rigview.js").read_text(encoding="utf-8")
     check("a press, a scroll or leaving the window ends a preview", all(k in peek for k in ('"pointerdown"', '"wheel"', '"pointerleave"', '"blur"')), "")
     check("the preview only asks (/api/console/peek), it never runs an action", "/api/console/peek" in peek and "run(" not in peek and "act(" not in peek, "")
     check("the live picture says that the lights don't change while it shows a preview", "the lights don't change" in view, "")
     check("cues, looks, buttons and positions carry what to show",
-          all("peek:" in (app / f).read_text(encoding="utf-8") for f in ("cuedialogs.js", "playbacks.js", "programmer.js", "palettes.js", "quickbuttons.js")), "")
-    check("it can be turned off in Settings", "setPeek(" in (app / "settings.js").read_text(encoding="utf-8"), "")
+          all("peek:" in app_js(f).read_text(encoding="utf-8") for f in ("cuedialogs.js", "playbacks.js", "programmer.js", "palettes.js", "quickbuttons.js")), "")
+    check("it can be turned off in Settings", "setPeek(" in (app / "shell" / "settings.js").read_text(encoding="utf-8"), "")
 
 
 def test_cards() -> None:
@@ -231,7 +231,7 @@ def test_cards() -> None:
             h["x"] = x
         heads = [5, 1, 4, 2, 6]
         rows = [{"head_no": h["head_no"], "x": h["x"]} for h in e.patch]
-        js = (ROOT / "web" / "app" / "selbar.js").read_text(encoding="utf-8")
+        js = (ROOT / "web" / "app" / "program" / "selbar.js").read_text(encoding="utf-8")
         fn = js[js.index("export function splitOf"):js.index("// the dots of a pick")].replace("export ", "").replace("rows = patch()", "rows")
         code = fn + f"\nconst r = {json.dumps(rows)}; console.log(JSON.stringify(['odd','even','left','right'].map((s) => splitOf({heads}, s, r).sort((a, b) => a - b))));"
         try:
@@ -245,7 +245,8 @@ def test_cards() -> None:
 
 def test_rehang() -> None:
     """Another room under the same lights: each finds its place in it."""
-    from app import engine as eng, venue as V
+    from app.engine import core as eng
+    from app.room import venue as V
     print("Lights that go with the room")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -311,11 +312,12 @@ def test_rehang() -> None:
 
 def test_rooms_and_sets() -> None:
     """Rooms chosen by picture, the wall finishes, and the sets of furniture."""
-    from app import engine as eng, roomsets as R, venue as V
+    from app.engine import core as eng
+    from app.room import roomsets as R, venue as V
     print("Rooms by picture, walls, and furniture in sets")
     pics = ROOT / "web" / "img" / "rooms"
-    js = (ROOT / "web" / "app" / "finishes.js").read_text(encoding="utf-8")
-    panel = (ROOT / "web" / "app" / "venuepanel.js").read_text(encoding="utf-8")
+    js = (ROOT / "web" / "app" / "room" / "finishes.js").read_text(encoding="utf-8")
+    panel = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
     names = [t["key"] for t in V.template_list()]
     check("every ready-made room is offered, each with its picture",
           names == list(V.TEMPLATES) and all((pics / f"{n}.webp").is_file() for n in names), str(names))
@@ -393,7 +395,9 @@ def test_dj_anywhere() -> None:
     """The DJ at a wall, in a corner, turned any way: all of the booth inside the room, facing it, and
     the maps, the zone, the spots and the lights that point at the DJ go along."""
     import math
-    from app import djplace as D, engine as eng, fixtures, roomshape
+    from app.room import djplace as D, roomshape
+    from app.engine import core as eng
+    from app.lights import fixtures
     print("The DJ in a corner or anywhere else; the lights know where")
     with tempfile.TemporaryDirectory() as td:
         db = Path(td) / "r.db"
@@ -471,7 +475,7 @@ def test_dj_anywhere() -> None:
             mids = [f["centre"] for f in e.fx if f.get("centre")]
             check("...the button's movement, running, goes round the new place", len(mids) == 1 and all(miss(hs[n], v) < 0.35 for n, v in mids[0].items()), str(mids)[:300])
             z = next(x for x in e.venue["zones"] if x["kind"] == "dj")
-            from app import venue as V
+            from app.room import venue as V
             cx, cz = V.zone_centroid(z)
             check("...the DJ's zone and the DJ spot go along", math.hypot(cx - dj()["x"], cz - dj()["z"]) < 1.5
                   and any(s["key"] == "dj" and math.hypot(s["x"] - dj()["x"], s["z"] - dj()["z"]) < 0.8 for s in e._move_spots()), str((cx, cz)))
@@ -495,7 +499,7 @@ def test_dj_anywhere() -> None:
             free = dict(e.programmer)
             e.act("dj_place", at="left")
             check("lights on the floor stay where they point", e.programmer == free, "")
-            from app import console_ai
+            from app.ai import console_ai
             for words, where in (("move the DJ to the back left corner", "back-left"), ("put the dj booth at the entrance", "front"), ("put the DJ on the right", "right"), ("move the dj to the middle", "middle")):
                 got = console_ai.plan(words, offline=True)["steps"]
                 check(f"asked in words: {words}", len(got) == 1 and got[0]["action"] == "dj_place" and got[0]["attributes"] == {"at": where}, str(got))
@@ -509,14 +513,15 @@ def test_dj_anywhere() -> None:
 
 
 def V_mid(v) -> tuple:
-    from app import venue as V
+    from app.room import venue as V
     b = V.bounds(v)
     return (b["x0"] + b["x1"]) / 2, (b["z0"] + b["z1"]) / 2
 
 
 def test_starter_looks() -> None:
     """A dozen looks made for the rig; a look brings each light back as it was."""
-    from app import engine as eng, starters
+    from app.engine import core as eng
+    from app.shows import starters
     print("Starter looks, and looks with a colour and an aim for each light")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

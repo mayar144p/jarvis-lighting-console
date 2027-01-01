@@ -10,12 +10,12 @@
 // finger.  Cues (cuedeck.js) lead with one list and one GO, and stand beside
 // the buttons where there is room.  Faders stand up like a console's.
 
-import { groupColour } from "../app/groupcolour.js";
-import { icon } from "../app/icons.js";
+import { groupColour } from "../app/play/groupcolour.js";
+import { icon } from "../app/core/icons.js";
 import { matchView } from "./match.js";
-import { picturesFrom, rigThumb, showThumbs } from "../app/rigthumb.js";
-import { solidColour, solidTile } from "../app/solid.js";
-import { applySnapDiff, setSnapshot, state } from "../app/store.js";
+import { picturesFrom, rigThumb, showThumbs } from "../app/rig/rigthumb.js";
+import { solidColour, solidTile } from "../app/buttons/solid.js";
+import { applySnapDiff, setSnapshot, state } from "../app/core/store.js";
 import { cueDeck } from "./cuedeck.js";
 import { dropFaders, fader } from "./fader.js";
 import { lamps, lightNow, liveRig, wake as wakeRig } from "./livepic.js";
@@ -1377,7 +1377,7 @@ function fxMenuItems(close) {
     confirmBtn(".kill", "Kill FX: stop every effect", "Tap again to stop them all", () => act("fx_kill", {}).then(() => note("Every effect stopped, disarmed"))))];
 }
 
-// the desk's question before it arms (web/app/fxpanel.js toggleArm), as short
+// the desk's question before it arms (web/app/program/fxpanel.js toggleArm), as short
 // as a phone needs it
 function armBox() {
   const box = sheet(".rm-sheet", { role: "dialog", "aria-label": "Arm fire, CO2, confetti and lasers" },
@@ -1390,7 +1390,7 @@ function armBox() {
 }
 
 // ----------------------------------------------- one icon for every venue
-// The desk answers to a name as well as its address (haze.local, app/mdns.py).
+// The desk answers to a name as well as its address (haze.local, app/connect/mdns.py).
 // The address changes from venue to venue; the name doesn't.  Opened at the
 // address (the QR code), the remote checks this phone can reach the same desk
 // by its name, and moves there - so the home-screen icon, made after that,

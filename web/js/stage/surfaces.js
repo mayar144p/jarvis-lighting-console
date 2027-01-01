@@ -199,7 +199,7 @@ function slopes(high, metres) {
   return px;
 }
 
-// The walls a room can have (app/venue.py WALLS): the picture each is made
+// The walls a room can have (app/room/venue.py WALLS): the picture each is made
 // of and how much it shines.
 export const WALL_FINISH = {
   plaster: ["plaster", 0], brick: ["brick", 0.08], concrete: ["shutter", 0.12], wood: ["slats", 0.3],

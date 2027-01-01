@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from app import fixtures
+from app.lights import fixtures
 from tools.selftests.common import ROOT, check, engine_source
 
 
@@ -26,7 +26,7 @@ def test_attribute_grid(tmp: Path) -> None:
     BEFORE it happens rather than discovered in the room.
     """
     print("attribute grid (what the selection can do)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "attrs.db"
     fixtures.seed_generics(db)
@@ -248,7 +248,7 @@ def test_fan(tmp: Path) -> None:
         look that is wrong on half the rig and says nothing.
     """
     print("fanning (spread a value across a selection)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "fan.db"
     fixtures.seed_generics(db)
@@ -373,7 +373,7 @@ def test_cue_editing(tmp: Path) -> None:
     so a recorded cue was opaque and you could not see what it lit.
     """
     print("cue-list editing (insert, delete, move, rename, timing, info)")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "cues.db"
     fixtures.seed_generics(db)
@@ -529,7 +529,7 @@ def test_selection_tools(tmp: Path) -> None:
         take everything shown" is one round trip.
     """
     print("selection by type and by condition")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "sel.db"
     fixtures.seed_generics(db)
@@ -652,7 +652,7 @@ def test_undo(tmp: Path) -> None:
         refreshes the entry's timestamp and keeps its ORIGINAL state.
     """
     print("undo / redo")
-    from app import engine as eng
+    from app.engine import core as eng
 
     db = tmp / "undo.db"
     fixtures.seed_generics(db)
@@ -848,8 +848,8 @@ def test_ux_contracts() -> None:
     headless run cannot drive a browser.
     """
     print("console UX contracts (hot programmer, keyboard, camera, layout)")
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1038,8 +1038,8 @@ def test_ux_contracts() -> None:
 
 def test_client_contracts() -> None:
 
-    from app import engine as eng
-    from app import fixtures
+    from app.engine import core as eng
+    from app.lights import fixtures
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -1122,9 +1122,9 @@ def test_console_only() -> None:
     main_src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
     for name in ("agent.py", "showread.py", "showbuild.py", "layouts.py"):
-        check(f"app/{name} is deleted", not (ROOT / "app" / name).exists(), "")
+        check(f"app/{name} is deleted", not list((ROOT / "app").rglob(name)), "")
     # ...and nothing stale is left in __pycache__ to be imported by accident
-    stale = [p.name for p in (ROOT / "app" / "__pycache__").glob("*.pyc")
+    stale = [p.name for p in (ROOT / "app").rglob("__pycache__/*.pyc")
              if p.name.split(".")[0] in ("agent", "showread", "showbuild",
                                          "layouts")]
     check("and no stale .pyc of a deleted module is left to be imported",
@@ -1150,26 +1150,26 @@ def test_console_only() -> None:
 
     for mod in ("agent", "showread", "showbuild", "layouts"):
         check(f"nothing imports app.{mod} any more",
-              not re.search(rf"from app import [^\n]*\b{mod}\b", main_src)
-              and not re.search(rf"from \. import [^\n]*\b{mod}\b", main_src),
+              not re.search(rf"from app[\w.]* import [^\n]*\b{mod}\b", main_src)
+              and not re.search(rf"from \.[\w.]* import [^\n]*\b{mod}\b", main_src),
               "")
     check("including from within app/ itself",
-          not any(re.search(rf"^from \. import [^\n]*\b{m}\b", p.read_text(
+          not any(re.search(rf"^\s*from (?:\.|app)[\w.]* import [^\n]*\b{m}\b", p.read_text(
               encoding="utf-8"), re.M)
-              for p in (ROOT / "app").glob("*.py")
+              for p in (ROOT / "app").rglob("*.py")
               for m in ("agent", "showread", "showbuild", "layouts")), "")
 
     # The rig studio's bridge into the patch went too.  It could only ever
     # succeed after a layout had been generated, and the studio was the
     # only thing that generated one - so it was a door to nothing, and a
     # dead branch that looks like a feature is worse than a missing one.
-    from app import engine as eng
+    from app.engine import core as eng
     check("and `patch_from_layout` is gone from the action table",
           "patch_from_layout" not in eng.ACTIONS, "")
     check("and from the lock's patch set, which is where a stale name hides",
           "patch_from_layout" not in eng.Engine.LOCK_PATCH, "")
     check("and from the AI's denylist, so it cannot drift back in",
-          "patch_from_layout" not in (ROOT / "app" / "console_ai.py"
+          "patch_from_layout" not in (ROOT / "app" / "ai" / "console_ai.py"
                                       ).read_text(encoding="utf-8"), "")
     check("and from the patch route, which defaulted to it",
           'body.get("action", "from_csv")' in main_src
@@ -1180,19 +1180,19 @@ def test_console_only() -> None:
     # be there, and they are checked by RUNNING them, because a panel that
     # calls a route which 404s is not an AI capability.
     check("with the plain-text compiler and the offline fallback",
-          "console_ai.plan(message, offline=True, eng=eng)" in (ROOT / "app" / "assistant.py").read_text(encoding="utf-8")
+          "console_ai.plan(message, offline=True, eng=eng)" in (ROOT / "app" / "ai" / "assistant.py").read_text(encoding="utf-8")
           and "offline=" in main_src, "")
-    skills_src = (ROOT / "app" / "aiskills.py").read_text(encoding="utf-8")
+    skills_src = (ROOT / "app" / "ai" / "aiskills.py").read_text(encoding="utf-8")
     check("and show-from-a-prompt, one of the Copilot's own tools",
           '@_tool("design_show"' in skills_src and "autoshow.design(" in skills_src and "/api/console/assistant" in main_src, "")
     check("and the allowlist still keeps the AI away from arming output, "
           "show files and destructive edits",
-          all(x in (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8")
+          all(x in (ROOT / "app" / "ai" / "console_ai.py").read_text(encoding="utf-8")
               for x in ("set_output", "save_show", "load_show",
                         "patch_clear", "remove_heads")), "")
     check("`llm` was NOT collateral: the console's AI needs it",
-          (ROOT / "app" / "llm.py").exists()
-          and bool(re.search(r"from \. import [^\n]*\bllm\b", (ROOT / "app" / "console_ai.py").read_text(encoding="utf-8"))), "")
+          (ROOT / "app" / "ai" / "llm.py").exists()
+          and bool(re.search(r"from app\.ai import [^\n]*\bllm\b", (ROOT / "app" / "ai" / "console_ai.py").read_text(encoding="utf-8"))), "")
 
     # `style.css` and `viz.js` are SHARED.  The assistant page loaded them
     # too, which is exactly why they look like part of it and must not be
@@ -1230,7 +1230,7 @@ def test_console_only() -> None:
 
 def test_colour_picker() -> None:
     print("colour picker")
-    from app import engine as eng
+    from app.engine import core as eng
 
     # The pick goes out through a 45 ms throttle, so for up to three feed
     # ticks the engine still holds the PREVIOUS colour.  Writing that into
@@ -1286,7 +1286,7 @@ def test_colour_picker() -> None:
     import shutil as _shutil
     import tempfile as _tempfile
 
-    from app import fixtures as _fx
+    from app.lights import fixtures as _fx
     _tmp = _tempfile.mkdtemp()
     try:
         _db = _os.path.join(_tmp, "pick.db")

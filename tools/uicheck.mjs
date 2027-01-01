@@ -239,7 +239,7 @@ async function closeAll(p) {
 
 const mod = (p, file, fn, ...a) => p.evaluate(async ({ file, fn, a }) => {
   const m = await import("/app/" + file);
-  const st = (await import("/app/store.js")).state;
+  const st = (await import("/app/core/store.js")).state;
   const hd = (st.snap && st.snap.patch || []).find((x) => (x.map || []).includes("pan")) || (st.snap && st.snap.patch || [])[0];
   const args = a.map((x) => (x === "$hd" ? hd : x === "$heads" ? [hd && hd.head_no] : x));
   // not awaited: some openers resolve only when their dialog closes
@@ -337,9 +337,9 @@ const STEPS = [
   ["06a-fx-knobs", async (p) => { await tab("fx")(p); await p.click('.fx-card[data-fx="rainbow"]:not(.on)', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(700); }],
   ["06b-fx-stop", async (p) => { const { post } = await setup(p); await post("stop_fx"); await p.waitForTimeout(300); }],
   ["07-palettes", tab("desk"), { click: '.tab-pane[data-pane="desk"]' }],
-  ["08-rig-tools", async (p) => { await closeAll(p); await sel(H.movers)(p); await mod(p, "rigtools.js", "openLimits"); await p.waitForTimeout(500); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["08-rig-tools", async (p) => { await closeAll(p); await sel(H.movers)(p); await mod(p, "lights/rigtools.js", "openLimits"); await p.waitForTimeout(500); }, { click: ".modal-scrim:last-of-type .modal" }],
   // (the step before leaves its window open: the click-through puts each step back after)
-  ["08a-match-crosses", async (p) => { await closeAll(p); await sel(H.movers)(p); p.evaluate(() => { import("/app/matchroom.js").then((m) => m.openMatchRoom()); }); await p.waitForTimeout(900); }],
+  ["08a-match-crosses", async (p) => { await closeAll(p); await sel(H.movers)(p); p.evaluate(() => { import("/app/room/matchroom.js").then((m) => m.openMatchRoom()); }); await p.waitForTimeout(900); }],
   ["08b-match-light", async (p) => { await p.click(".mr-go"); await p.waitForTimeout(700); }],
   ["08c-match-check", async (p) => { for (let i = 0; i < 5 && await p.locator(".mr-big").count(); i++) { await p.click(".mr-go"); await p.waitForTimeout(400); } await p.locator(".mr-steps button").nth(2).click(); await p.waitForTimeout(500); }],
   ["09-movers", async (p) => { await closeAll(p); await sel(H.movers)(p); }],
@@ -377,7 +377,7 @@ const STEPS = [
   ["30-arrange-room", arrTab("room"), { click: "#arr-tab", again: arrTab("room") }],
   ["31-arrange-done", async (p) => { await arrTab("add")(p); await p.click("#vt-done"); await p.waitForTimeout(500); }],
   ["32-add-dialog", async (p) => { await closeAll(p); await p.click('#nav [data-page="program"]'); await p.waitForTimeout(300); await p.click("#add-btn"); await p.waitForTimeout(800); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["32b-starter-looks", async (p) => { await closeAll(p); await p.evaluate(() => import("/app/starters.js").then((m) => m.openStarters())); await p.waitForTimeout(1500); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["32b-starter-looks", async (p) => { await closeAll(p); await p.evaluate(() => import("/app/program/starters.js").then((m) => m.openStarters())); await p.waitForTimeout(1500); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["32a-add-list", async (p) => { await closeAll(p); await p.click("#add-btn"); await p.waitForTimeout(600); for (const q of ["4x slimpar", "2x sharpy"]) { await p.fill(".al-q", q); await p.press(".al-q", "Enter"); await p.waitForTimeout(700); } await p.locator(".al-where").first().click(); await p.waitForTimeout(400); }],
   ["33-settings", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.click("#settings-btn"); await p.waitForTimeout(900); }, { click: ".modal-scrim:last-of-type .modal" }],
   ["34-help", async (p) => { await closeAll(p); await p.click("#haze-btn"); await p.click("#help-btn"); await p.waitForTimeout(500); }],
@@ -388,31 +388,31 @@ const STEPS = [
   ["38-copilot-chats", async (p) => { await p.locator("#ai-pv .btn", { hasText: "Throw away" }).click(); await p.waitForTimeout(500); await p.click("#ai-chats"); await p.waitForTimeout(500); }],
   ["39-ai-memory", async (p) => { if (await p.locator("#ai-list").isVisible()) await p.click("#ai-chats"); await p.click("#ai-more"); await p.getByRole("menuitem", { name: /learned/ }).click(); await p.waitForTimeout(500); }],
   ["40-copilot-close", async (p) => { await closeAll(p); await p.click("#copilot-close"); await p.waitForTimeout(400); }],
-  ["41-cue-dialog", async (p) => mod(p, "dialogs.js", "openCueDialog", 1), { click: ".modal-scrim:last-of-type .modal" }],
-  ["42-cue-list", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openCueList", 1); }, { click: ".modal-scrim:last-of-type .modal" }],
-  ["43-ready-check", async (p) => { await closeAll(p); await mod(p, "showcheck.js", "openShowCheck"); await p.waitForTimeout(900); }],
-  ["44-dmx-map", async (p) => { await closeAll(p); await mod(p, "fixtures.js", "openDmxMap"); await p.waitForTimeout(500); }],
-  ["45-channels", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openChannels", "$heads"); await p.waitForTimeout(500); }],
-  ["46-profile-editor", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openProfileEditor", "$hd"); await p.waitForTimeout(500); }],
-  ["47-light-test", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openLightTest", "$hd"); await p.waitForTimeout(500); }],
-  ["48-motion-cal", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openMotionCalibration", "$hd"); await p.waitForTimeout(500); }],
-  ["49-csv-import", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openCsvImport"); }],
-  ["50-manual-fixture", async (p) => { await closeAll(p); await mod(p, "dialogs.js", "openManualFixture"); }],
-  ["51-several", async (p) => { await closeAll(p); await mod(p, "quickbuttons.js", "newButton", "several"); await p.waitForTimeout(500);
+  ["41-cue-dialog", async (p) => mod(p, "shell/dialogs.js", "openCueDialog", 1), { click: ".modal-scrim:last-of-type .modal" }],
+  ["42-cue-list", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openCueList", 1); }, { click: ".modal-scrim:last-of-type .modal" }],
+  ["43-ready-check", async (p) => { await closeAll(p); await mod(p, "shell/showcheck.js", "openShowCheck"); await p.waitForTimeout(900); }],
+  ["44-dmx-map", async (p) => { await closeAll(p); await mod(p, "lights/fixtures.js", "openDmxMap"); await p.waitForTimeout(500); }],
+  ["45-channels", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openChannels", "$heads"); await p.waitForTimeout(500); }],
+  ["46-profile-editor", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openProfileEditor", "$hd"); await p.waitForTimeout(500); }],
+  ["47-light-test", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openLightTest", "$hd"); await p.waitForTimeout(500); }],
+  ["48-motion-cal", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openMotionCalibration", "$hd"); await p.waitForTimeout(500); }],
+  ["49-csv-import", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openCsvImport"); }],
+  ["50-manual-fixture", async (p) => { await closeAll(p); await mod(p, "shell/dialogs.js", "openManualFixture"); }],
+  ["51-several", async (p) => { await closeAll(p); await mod(p, "buttons/quickbuttons.js", "newButton", "several"); await p.waitForTimeout(500);
     for (const t of ["Press a button", "Wait", "Type a command"]) { if (!(await p.locator(".st-can").count())) await p.locator(".st-more").click(); await p.locator(".st-can", { hasText: t }).first().click(); }
     await p.waitForTimeout(300); }, { click: ".steps" }],
-  ["52-node-monitor", async (p) => { await closeAll(p); await mod(p, "monitors.js", "openNodeMonitor"); await p.waitForTimeout(600); }],
-  ["53-midi-monitor", async (p) => { await closeAll(p); await mod(p, "monitors.js", "openMidiMonitor"); await p.waitForTimeout(400); }],
-  ["54-sound", async (p) => { await closeAll(p); await mod(p, "sounddialog.js", "openSoundDialog"); await p.waitForTimeout(500); }],
-  ["55-step-editor", async (p) => { await closeAll(p); await sel(H.few)(p); await mod(p, "stepfx.js", "openStepEditor"); await p.waitForTimeout(400); }],
-  ["56-shape-editor", async (p) => { await closeAll(p); await mod(p, "shapeeditor.js", "openShapeEditor"); await p.waitForTimeout(400); }],
-  ["57-teach-wheel", async (p) => { await closeAll(p); await sel(H.teach)(p); await mod(p, "teachwheel.js", "openTeachWheel", "wheel"); await p.waitForTimeout(400); }],
-  ["58-colour-match", async (p) => { await closeAll(p); await mod(p, "colourmatch.js", "openColourMatch"); await p.waitForTimeout(400); }],
+  ["52-node-monitor", async (p) => { await closeAll(p); await mod(p, "connect/monitors.js", "openNodeMonitor"); await p.waitForTimeout(600); }],
+  ["53-midi-monitor", async (p) => { await closeAll(p); await mod(p, "connect/monitors.js", "openMidiMonitor"); await p.waitForTimeout(400); }],
+  ["54-sound", async (p) => { await closeAll(p); await mod(p, "music/sounddialog.js", "openSoundDialog"); await p.waitForTimeout(500); }],
+  ["55-step-editor", async (p) => { await closeAll(p); await sel(H.few)(p); await mod(p, "program/stepfx.js", "openStepEditor"); await p.waitForTimeout(400); }],
+  ["56-shape-editor", async (p) => { await closeAll(p); await mod(p, "program/shapeeditor.js", "openShapeEditor"); await p.waitForTimeout(400); }],
+  ["57-teach-wheel", async (p) => { await closeAll(p); await sel(H.teach)(p); await mod(p, "program/teachwheel.js", "openTeachWheel", "wheel"); await p.waitForTimeout(400); }],
+  ["58-colour-match", async (p) => { await closeAll(p); await mod(p, "program/colourmatch.js", "openColourMatch"); await p.waitForTimeout(400); }],
   ["59-by-itself", async (p) => { await closeAll(p); await p.click('#nav [data-page="auto"]'); await p.waitForTimeout(500); }, { click: ".ra" }],
   ["59a-by-itself-running", async (p) => { await closeAll(p); const { post } = await setup(p); await post("schedule", { add: { time: "03:00", do: "blackout" } }); await post("song_follow", { state: null, between: "autopilot" });
     await p.click("#ra-clock button[aria-expanded]"); await p.locator("#ra-autopilot button", { hasText: "The AI" }).click(); await p.waitForTimeout(700); }],
   ["59b-by-itself-stop", async (p) => { const { post } = await setup(p); await post("by_itself"); await post("autopilot", { by: "looks" }); await p.waitForTimeout(400); }],
-  ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "rigdialog.js", "openRigReport"); await p.waitForTimeout(500); }],
+  ["60-rig-dialog", async (p) => { await closeAll(p); await mod(p, "room/rigdialog.js", "openRigReport"); await p.waitForTimeout(500); }],
   // Set up: the patch table, its universes, Before the show and the light picked
   ["60b-setup", async (p) => { await closeAll(p); await p.click('#nav [data-page="lights"]'); await p.waitForTimeout(700);
     await p.locator("#su-kindlist .su-light").first().click(); await p.waitForTimeout(500); }],
@@ -429,7 +429,7 @@ const STEPS = [
   ["60g-live-rig", async (p) => { await closeAll(p); await p.click('#nav [data-page="cues"]'); await p.waitForTimeout(700);
     const at = await p.evaluate(() => { const o = document.querySelector("#rig").rigState().scene.heads[0], r = document.querySelector("#rig canvas").getBoundingClientRect(); return { n: o.n, x: r.left + o.x, y: r.top + o.y }; });
     await p.mouse.click(at.x, at.y); await p.waitForTimeout(600);
-    const store = () => p.evaluate(async () => { const s = (await import("/app/store.js")).state; return { sel: s.snap.selected, peek: s.peek && s.peek.name, prog: JSON.stringify(s.snap.programmer.values || {}) }; });
+    const store = () => p.evaluate(async () => { const s = (await import("/app/core/store.js")).state; return { sel: s.snap.selected, peek: s.peek && s.peek.name, prog: JSON.stringify(s.snap.programmer.values || {}) }; });
     const a = await store();
     if (!(a.sel || []).includes(at.n)) throw new Error(`a click on light ${at.n} in the live picture selected ${a.sel}`);
     await p.hover(".cue-table tbody tr:nth-child(2) .cue-pic"); await p.waitForTimeout(1200);
@@ -437,7 +437,7 @@ const STEPS = [
     if (!b.peek) throw new Error("the pointer rests on a cue: no preview in the live picture");
     if (b.prog !== a.prog) throw new Error("a preview changed the programmer"); }],
   // the timeline with something on it: its light, a picture on each cue, the tracks' menus
-  ["60h-timeline", async (p) => { await closeAll(p); const act = (a, q) => p.evaluate(([a, q]) => import("/app/actions.js").then((m) => m.run(a, q)).then((r) => r.result || r), [a, q]);
+  ["60h-timeline", async (p) => { await closeAll(p); const act = (a, q) => p.evaluate(([a, q]) => import("/app/core/actions.js").then((m) => m.run(a, q)).then((r) => r.result || r), [a, q]);
     await act("timeline_set", { length: 60, markers: [{ t: 0, name: "Intro" }, { t: 30, name: "Drop" }] });
     const id = (await act("timeline_track", { kind: "cue", playback: 1 })).id;
     await act("timeline_clip", { track: id, t: 0, cue: 1 }); await act("timeline_clip", { track: id, t: 30, cue: 1 });

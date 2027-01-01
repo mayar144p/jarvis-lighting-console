@@ -7,9 +7,9 @@ import queue
 import socket
 import struct
 
-from app.link import (ALIVE, DISCOVERY, GHOST_TIME, HOST_TIME, MEASURE, MEP4, PING, PONG, SESSION, TIMELINE,
+from app.connect.link import (ALIVE, DISCOVERY, GHOST_TIME, HOST_TIME, MEASURE, MEP4, PING, PONG, SESSION, TIMELINE,
                       entries, entry)
-from app.tempo import F_MASTER, F_PLAYING, PRODJ_BEAT, PRODJ_MAGIC, PRODJ_STATUS
+from app.effects.tempo import F_MASTER, F_PLAYING, PRODJ_BEAT, PRODJ_MAGIC, PRODJ_STATUS
 
 
 def matrix_translation(m: list[float]) -> tuple[float, float, float]:

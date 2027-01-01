@@ -25,10 +25,15 @@ from urllib.parse import parse_qs, urlparse
 # Works both as `python app/main.py` and `python -m app.main`.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import (artnet, autoshow, showkit, rekordbox, bugreport, config, console_ai, dmxin, fixlib, localai, manual,  # noqa: E402
-                 fixture_kind, fixtures, gdtf_geom, gdtfshare, llm, midi, mvr, profiles, rdm, roomshape, streamdeck)
-from app import engine as engine_mod  # noqa: E402
-from app.engine_support import channel_role  # noqa: E402
+from app.connect import artnet, dmxin, midi, rdm, streamdeck  # noqa: E402
+from app.shows import autoshow, showkit, rekordbox  # noqa: E402
+from app.system import bugreport  # noqa: E402
+from app import config  # noqa: E402
+from app.ai import localai, llm  # noqa: E402
+from app.lights import fixlib, manual, fixture_kind, fixtures, gdtf_geom, gdtfshare, mvr, profiles  # noqa: E402
+from app.room import roomshape  # noqa: E402
+from app.engine import core as engine_mod  # noqa: E402
+from app.engine.support import channel_role  # noqa: E402
 from tools import import_gdtf  # noqa: E402
 
 # GDTF archives arrive as base64 in a JSON body; a big profile is a few MB.
@@ -572,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/remote.html", "/remote/manifest.webmanifest"):
             # the home-screen icon's name: the venue's (the phone's "Add to
             # Home Screen" box shows it, to keep or type over)
-            from app import remote
+            from app.system import remote
             label = remote.home_name(engine_mod.ENGINE)
             if route == "/remote.html":
                 return self._file(config.WEB / "remote.html", fill={"{{REMOTE_NAME}}": label})
@@ -591,7 +596,7 @@ class Handler(BaseHTTPRequestHandler):
             # "is this Haze, and which desk?" - asked by the phone remote from the
             # desk's address before it moves to the desk's name (haze.local), so
             # any page may ask; the id is a one-way mark of the pairing code
-            from app import remote
+            from app.system import remote
             body = json.dumps({"haze": True, "id": remote.desk_id()}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -633,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/request":
             # a DJ / host asking from a phone (web/requests.html): only with
             # the requests code (or the desk's own token)
-            from app import djrequests
+            from app.system import djrequests
             eng = engine_mod.ENGINE
             try:
                 body = self._read_body()
@@ -670,8 +675,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({**out, "ai": llm.public()})
         if route == "/api/console/unpack":
             # The show's name -> Bring in, send out -> Open everything from a file: a show with its
-            # fixtures, per-model settings and files (app/showpack.py)
-            from app import showpack
+            # fixtures, per-model settings and files (app/shows/showpack.py)
+            from app.shows import showpack
             try:
                 data = read_upload(self.rfile, int(self.headers.get("Content-Length") or 0), showpack.MAX_BYTES)
             except ValueError as exc:
@@ -771,7 +776,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(done, 200 if done["ok"] else 400)
             if route == "/api/howto":
                 # "Not this" on an answer, or clear the list of unanswered questions
-                from app import howto
+                from app.ai import howto
                 if body.get("clear"):
                     howto.clear_unanswered()
                 elif body.get("not_this"):
@@ -796,7 +801,7 @@ class Handler(BaseHTTPRequestHandler):
                                    f"{fixlib.SOURCES[src]['name']}"})
             if route == "/api/update":
                 # a newer Haze: "not now" for this version, or the check on / off
-                from app import updates
+                from app.system import updates
                 if body.get("dismiss"):
                     return self._json(updates.dismiss())
                 if "off" in body:
@@ -834,7 +839,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": str(exc), **localai.status()}, 200)
                 return self._json({**out, "ai": llm.public()})
             if route == "/api/console/bug_report":
-                # A report with the evidence attached (app/bugreport.py):
+                # A report with the evidence attached (app/system/bugreport.py):
                 # preview lists the files; otherwise it is saved and the
                 # pre-filled GitHub issue's link comes back.
                 pic = str(body.get("picture") or "")
@@ -955,13 +960,13 @@ class Handler(BaseHTTPRequestHandler):
             action = str(body.get("action", ""))
             # touching the desk while the AI runs the lights hands them back
             if eng.__dict__.get("ai_operator"):
-                from app import ai_operator
+                from app.ai import ai_operator
                 ai_operator.take_over(eng, action)
             res = eng.act_in(str(body.get("stroke") or ""), action, params)
             if res.get("ok"):
                 # two people editing at once: a heads-up when another screen
                 # just changed the same cue / button / palette / room
-                from app import editors
+                from app.system import editors
                 warn = editors.note(action, params, self.headers.get("X-Haze-Client") or "")
                 if warn:
                     res = {**res, "warning": warn}
@@ -1179,7 +1184,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(eng.sound_feed(body, str(body.get("device") or self.client_address[0])))
         if route == "/api/console/requests":
             # the operator's side of the DJ requests: the code, an answer
-            from app import djrequests
+            from app.system import djrequests
             if body.get("new_code"):
                 djrequests.new_code(eng)
             if body.get("answer") is not None:
@@ -1201,7 +1206,7 @@ class Handler(BaseHTTPRequestHandler):
             # The AI assistant: a loop of tool calls (look, act, check, ask)
             # off the engine lock; everything it does is one undo step and,
             # with preview, 3D only until the operator keeps it.
-            from app import assistant
+            from app.ai import assistant
             session = str(body.get("session") or "")[:64]
             if body.get("reset"):
                 assistant.forget_session(session)
@@ -1220,7 +1225,7 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("example") is not None:
                 # the operator's verdict on a request (kept / thrown away),
                 # and the examples' counts / export for the fine-tuning kit
-                from app import aiexamples
+                from app.ai import aiexamples
                 if body.get("export"):
                     return self._json({"ok": True, **aiexamples.export(tools=assistant.TOOLS)})
                 if body.get("example"):
@@ -1228,9 +1233,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "examples": aiexamples.stats()})
             if body.get("notes") is not None or body.get("learning") is not None:
                 # everything the AI has learnt, and the operator's say over it
-                # (app/ailearn.py): keep / forget a note, forget a habit or an
+                # (app/ai/ailearn.py): keep / forget a note, forget a habit or an
                 # undo, take back a Keep, pause learning, start again
-                from app import aiexamples, ailearn
+                from app.ai import aiexamples, ailearn
                 op = str(body.get("op") or "")
                 said = {}
                 if op in ("keep", "drop"):
@@ -1270,7 +1275,7 @@ class Handler(BaseHTTPRequestHandler):
                     "examples": aiexamples.kept_list(), "undone": aiexamples.recently_undone(k=10)})
             if body.get("operator"):
                 # the AI running the lights live: start / stop / status
-                from app import ai_operator
+                from app.ai import ai_operator
                 what = str(body.get("operator"))
                 if what == "start":
                     # (the autopilot, with the AI picking: one of its settings)
@@ -1426,8 +1431,8 @@ class Handler(BaseHTTPRequestHandler):
     def _api_get(self, route: str, query: dict) -> None:
         if route == "/api/remote":
             # the phone remote's address and code, for the desk's QR code
-            # (app/remote.py) - only to a screen that is already signed in
-            from app import remote
+            # (app/system/remote.py) - only to a screen that is already signed in
+            from app.system import remote
             return self._json(remote.info())
         if route == "/api/status":
             status = config.status()
@@ -1444,7 +1449,7 @@ class Handler(BaseHTTPRequestHandler):
                 status["console"]["live"] = engine_mod.ENGINE.live
                 status["console"]["patched"] = len(engine_mod.ENGINE.patch)
                 status["console"]["selected"] = len(engine_mod.ENGINE.selected)
-            from app import editors, updates
+            from app.system import editors, updates
             status["screens"] = editors.screens()     # people working the desk now
             status["update"] = updates.status()       # a newer Haze out? (installed app only)
             status["dmx_input"] = dmxin.snapshot()   # observable input state
@@ -1627,8 +1632,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return None
         if route == "/api/console/pack":
-            # The show's name -> Bring in, send out -> Save everything to a file (app/showpack.py)
-            from app import showpack
+            # The show's name -> Bring in, send out -> Save everything to a file (app/shows/showpack.py)
+            from app.shows import showpack
             try:
                 fname, data = showpack.build(engine_mod.ENGINE, str(query.get("show", "")))
             except ValueError as exc:
@@ -1728,7 +1733,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/howto":
             # how do I...? the guide's answer, a word's meaning, the topics,
             # or the questions the guide couldn't answer (kept here only)
-            from app import howto
+            from app.ai import howto
             if query.get("topics"):
                 return self._json({"topics": howto.topics(), "glossary": howto.GLOSSARY})
             if query.get("unanswered"):
@@ -1806,7 +1811,7 @@ def main() -> None:
     midi.start_from_config(engine_mod.ENGINE, config)
     engine_mod.ENGINE.ensure_venue("club")      # a fresh desk opens in a club
     # the desktop app starts Haze again after it stopped by itself: what
-    # played, plays on (app/engine_standby.py)
+    # played, plays on (app/engine/standby.py)
     try:
         if engine_mod.ENGINE.running_start(os.environ.get("HAZE_AGAIN", "")):
             print("* carried on where Haze stopped")
@@ -1843,8 +1848,8 @@ def main() -> None:
             print(f"* control API token required (CONSOLE_TOKEN set, "
                   f"{config.HOST} is not loopback)")
             # the desk's own name on the network (haze.local): one home-screen
-            # icon on a phone finds it at any venue (app/mdns.py)
-            from app import mdns
+            # icon on a phone finds it at any venue (app/connect/mdns.py)
+            from app.connect import mdns
             if mdns.enabled():
                 got = mdns.start()
                 print(f"* on the network as {got}" if got else f"* no network name: {mdns.error()}")

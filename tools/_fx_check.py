@@ -11,7 +11,7 @@ WHAT IT GUARDS
 The promise the feature rests on: **an effect is offered only to a fixture
 that can do it.**  A picker that lists Circle for a PAR is worse than one
 that omits it, because the operator finds out on a rig that nothing
-happened.  So the filter is a pure function in `app/fxlib.py`, the engine
+happened.  So the filter is a pure function in `app/effects/fxlib.py`, the engine
 and the UI both call it, and it is checked here.
 
 SYNTHETIC, like every other fixture test in this repo: the four capability
@@ -49,7 +49,7 @@ TWO_STATE = {"alternate", "fan", "pulse", "shutter_flicker", "sparks",
 
 def run(check) -> int:
     """Run every check.  `check(label, ok, detail)` is the selftest's."""
-    from app import fxlib as FX
+    from app.effects import fxlib as FX
 
     bad = 0
 

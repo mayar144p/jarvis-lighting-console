@@ -41,8 +41,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("DMX_HOST", "127.0.0.1")     # never the real node
 
-from app import engine as eng, fixlib, fixtures, hue  # noqa: E402
-from app.engine_base import ACTIONS  # noqa: E402
+from app.engine import core as eng  # noqa: E402
+from app.lights import fixlib, fixtures  # noqa: E402
+from app.connect import hue  # noqa: E402
+from app.engine.base import ACTIONS  # noqa: E402
 
 # Looking for Hue bridges listens on the real network for 2 s; given junk 64
 # times that was 2 of the check's 9 minutes, waiting for lamps that are not
