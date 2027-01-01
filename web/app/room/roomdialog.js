@@ -141,7 +141,7 @@ export function openRoomDialog(start = "template") {
   const planFrom = async (f) => {
     let got;
     planKey.textContent = "Reading the plan…";
-    try { got = await (await import("./venuepanel.js")).fileToImage(f); } catch (e) { toast(`Couldn't read that file: ${e.message || e}`, "bad"); paintSide(); return; }
+    try { got = await (await import("./roomfiles.js")).fileToImage(f); } catch (e) { toast(`Couldn't read that file: ${e.message || e}`, "bad"); paintSide(); return; }
     const c = got.canvas, width = got.metres || 20;
     // (black on white: turned dark for the board; a drawing that is dark already stays)
     const tiny = h("canvas", { width: 16, height: 16 }), g = tiny.getContext("2d");

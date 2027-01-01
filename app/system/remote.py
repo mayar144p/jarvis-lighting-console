@@ -1,4 +1,4 @@
-"""The phone and tablet remote (web/remote.html): where a phone finds the desk.
+"""The phone and tablet remote (web/remote/): where a phone finds the desk.
 
 The desk's own screens run on this computer (127.0.0.1); a phone needs the
 computer's address on the Wi-Fi, and the pairing code.  ``info()`` gives both
@@ -77,9 +77,9 @@ def home_name(eng) -> str:
     """The phone remote's name on a home screen: the venue's own name, else
     the show's, else Haze (a template's stock name like "Club" doesn't count).
     The phone's Add to Home Screen box shows it, to keep or type over."""
-    from app.room import venue as venue_mod
+    from app.room import roomtemplates
     v = (getattr(eng, "venue", None) or {}) if eng is not None else {}
-    stock = {str(t.get("name") or "").lower() for t in (venue_mod.template(n) for n in venue_mod.TEMPLATES)}
+    stock = {str(t.get("name") or "").lower() for t in (roomtemplates.template(n) for n in roomtemplates.TEMPLATES)}
     name = str(v.get("name") or "").strip()
     if name and name.lower() not in stock:
         return name[:30]

@@ -12,8 +12,6 @@ import { showCue } from "./cuedialogs.js";
 const list = () => (state.snap && state.snap.fix_later) || [];
 const pbOf = (n) => ((state.snap && state.snap.playbacks) || []).find((p) => p.n === n);
 /** How many things wait, for the Checklist's key. */
-export const fixCount = () => list().length;
-
 /** The key's own press: keep what is on now; what was wrong with it can be
  *  said straight away, or tomorrow. */
 export async function fixNow() {

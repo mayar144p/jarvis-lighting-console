@@ -103,7 +103,7 @@ function symbol(type) {
 function plotSheet(showAddr) {
   const v = data.venue || {};
   const r = v.room || { width: 12, depth: 12, back: -1, cx: 0 };
-  const x0 = (r.cx || 0) - r.width / 2, z0 = r.back ?? -1;
+  const z0 = r.back ?? -1;
   // a deep room is drawn on its side (stage on the left) to fill the page
   const side = r.depth > r.width * 1.15;
   const P = side ? (x, z) => [z, -x] : (x, z) => [x, z];

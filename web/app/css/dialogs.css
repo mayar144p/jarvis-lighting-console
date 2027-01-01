@@ -188,7 +188,6 @@
 
 .modal-body > h3, .modal-body section > h3 { font-size: var(--t-s); font-weight: 500; color: var(--text-3); margin: 18px 0 8px; }
 .modal-body > h3:first-child, .modal-body section:first-child > h3:first-child { margin-top: 0; }
-.look-row > .muted { min-width: 0; }
 
 
 .lineup-pad { display: grid; grid-template-columns: repeat(3, calc(52px * var(--ctl))); grid-template-rows: repeat(3, calc(48px * var(--ctl))); gap: 6px; }

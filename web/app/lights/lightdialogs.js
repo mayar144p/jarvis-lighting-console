@@ -226,7 +226,7 @@ const fnWord = (f) => { const w = FN_LABEL(f); return w === "uv" ? "UV" : w.repl
 const QUICK = [["Level", "dimmer"], ["Red", "red"], ["Green", "green"], ["Blue", "blue"], ["White", "white"], ["Pan", "pan"], ["Tilt", "tilt"], ["Strobe", "strobe"]];
 
 /** `kinds`: the kind is asked here too; `changed`: after a channel or a mode came or went. */
-export function modesEditor(draft, { kinds = true, changed = null } = {}) {
+function modesEditor(draft, { kinds = true, changed = null } = {}) {
   const box = h("div.man-editor");
   const paint = () => {
     const type = h("select.select", { "aria-label": "Kind of fixture" }, ...FIXTURE_TYPES.map(([k, l]) => h("option", { value: k }, l)));

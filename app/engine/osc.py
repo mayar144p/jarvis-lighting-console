@@ -223,9 +223,7 @@ class OscMixin:
         st["last"] = {"address": addr, "args": [a if isinstance(a, (int, float, str)) else str(a) for a in args][:4],
                       "at": time.time()}
         parts = [p for p in addr.split("/") if p]
-        # (/jarvis/... is the address before the desk was called Haze: a
-        # controller set up then keeps working)
-        if not parts or parts[0] not in ("haze", "jarvis"):
+        if not parts or parts[0] != "haze":
             return False, f"not a Haze address: {addr}"
         cmd, rest = (parts[1] if len(parts) > 1 else ""), parts[2:]
         a0 = args[0] if args else None

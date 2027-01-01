@@ -128,13 +128,6 @@ on("snapshot", () => {
   wasLive = live;
 });
 
-/** The jobs by their older names and places (the checks and saved
- *  shortcuts use them): "programming" is Build, 1..3 are the jobs in order. */
-export function useWorkspace(which) {
-  const m = typeof which === "number" ? MODES[which - 1] : which === "programming" ? "program" : which;
-  return PAGE_IDS.includes(m) && m !== "program" ? usePage(m) : useMode(m);
-}
-
 /** Program: the tray under the programmer closed, or open. */
 export function setDockFold(folded) {
   if (frameFor(saved).page !== "program") return;

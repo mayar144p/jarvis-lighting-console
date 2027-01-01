@@ -5,7 +5,7 @@
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /** The wall nearest (x, z): {i, t (0..1 along it), d (metres away), a, b}. */
-export function nearestWall(walls, x, z) {
+function nearestWall(walls, x, z) {
   let best = null;
   walls.forEach((a, i) => {
     const b = walls[(i + 1) % walls.length];

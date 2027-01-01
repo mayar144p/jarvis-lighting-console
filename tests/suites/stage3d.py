@@ -17,7 +17,9 @@ from pathlib import Path
 from app import config
 from tests import fakes
 from app.lights import fixtures
-from tests.common import ROOT, _node_three, _rig, _share_login_ok, app_js, check, desk_css, dialogs_js, stage_js, suite
+from tests.common import (
+    ROOT, _node_three, _rig, _share_login_ok, app_src, check, desk_css, server_source, stage_js, suite,
+)
 
 
 @suite("3D detail: focus, frost, prism, gobo shafts, reflections")
@@ -35,7 +37,7 @@ def test_3d_detail() -> None:
     mj = (st / "materials.js").read_text(encoding="utf-8")
     sj = stage_js()
     vj = (st / "venue.js").read_text(encoding="utf-8")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     lg = (st / "lightgrid.js").read_text(encoding="utf-8")
     check("each light carries blur (focus, frost) and prism to the shaders",
           "uLook" in mj + (st / "beams.js").read_text(encoding="utf-8") and "L[o + 13] = l.blur || 0; L[o + 14] = l.prism || 0" in lg and "L.beam.focus" in sj and "L.beam.prism" in sj, "")
@@ -217,7 +219,7 @@ def test_real_light_look() -> None:
 
     sj = stage_js()
     mj = (ROOT / "web" / "js" / "stage" / "materials.js").read_text(encoding="utf-8")
-    mo = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    mo = stage_js("models.js")
     check("the 3D reads the look: facets, turns, shake, scroll, split, strobe kinds",
           all(k in sj for k in ("lk.prism", "lk.prot", "lk.grot", "lk.gshake", "lk.gscroll", "lk.cscroll", "lk.split", "lk.smode")), "")
     check("prisms of any facet count, linear prisms, and half beams in the shader",
@@ -282,7 +284,7 @@ def test_real_bodies() -> None:
         except gs.GdtfShareError as exc:
             refused = exc.code == "no_session"
         check("signed out: it asks for a sign-in, it doesn't half-work", refused, "")
-    mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    mj = server_source()
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("the 3D model list uses a fetched body when the profile has none",
           'bodies.body_file(x.get("manufacturer") or "", x.get("model") or "")' in mj and '"/api/gdtf/bodies"' in mj, "")
@@ -330,7 +332,7 @@ def test_more_models() -> None:
     check("a moving head called Acrobat is still a moving head",
           kind("Showtec", "Acrobat", ["pan", "tilt", "gobo", "dimmer"]) == "moving_spot", "")
     check("a scanning laser is a laser", kind("Shehds", "Constellaser 12W Scan Laser", ["raw"]) != "scanner", "")
-    js = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    js = stage_js("models.js")
     block = js[js.index("const BUILDERS = {"):]
     block = block[:block.index("};")]
     keys = set(re.findall(r"^\s+([a-z_0-9]+)(?::|,)", block, re.M))
@@ -453,7 +455,7 @@ def test_gdtf_own_3d_and_placeholders() -> None:
     print("A GDTF's own 3D, and placeholders that say so")
     import tempfile as _tf
     from app.lights import gdtf_geom
-    from app import main as main_mod
+    from app.lights import gdtfshare
     inbox, cache = Path(_tf.mkdtemp()), Path(_tf.mkdtemp())
     (inbox / "sub").mkdir()
     (inbox / "sub" / "Acme@Mover.gdtf").write_bytes(b"PK-not-really-a-zip")
@@ -461,21 +463,21 @@ def test_gdtf_own_3d_and_placeholders() -> None:
     config.INBOX, config.GDTF_SHARE_CACHE = inbox, cache / "share"
     try:
         check("a light imported from fixtures_inbox/ finds its .gdtf for the 3D (copied over once)",
-              main_mod.gdtf_at_hand("Acme@Mover.gdtf") and (cache / "share" / "Acme@Mover.gdtf").is_file())
-        check("...a second ask uses the copy", main_mod.gdtf_at_hand("Acme@Mover.gdtf"))
-        check("...a light with no .gdtf anywhere: no (the placeholder)", not main_mod.gdtf_at_hand("Nope@Missing.gdtf")
-              and not main_mod.gdtf_at_hand("built-in") and not main_mod.gdtf_at_hand(""))
+              gdtfshare.gdtf_at_hand("Acme@Mover.gdtf") and (cache / "share" / "Acme@Mover.gdtf").is_file())
+        check("...a second ask uses the copy", gdtfshare.gdtf_at_hand("Acme@Mover.gdtf"))
+        check("...a light with no .gdtf anywhere: no (the placeholder)", not gdtfshare.gdtf_at_hand("Nope@Missing.gdtf")
+              and not gdtfshare.gdtf_at_hand("built-in") and not gdtfshare.gdtf_at_hand(""))
         check("...only the file's own name is used (a path can't reach outside)",
-              main_mod.gdtf_at_hand("../../elsewhere/Acme@Mover.gdtf") and not main_mod.gdtf_at_hand("../../etc/passwd.gdtf"))
+              gdtfshare.gdtf_at_hand("../../elsewhere/Acme@Mover.gdtf") and not gdtfshare.gdtf_at_hand("../../etc/passwd.gdtf"))
     finally:
         config.INBOX, config.GDTF_SHARE_CACHE = old
         gdtf_geom.clear_manifest_cache()
-    src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    src = server_source()
     check("the Add preview and the stage both look the file up this way", src.count("gdtf_at_hand(src)") == 2)
     r3 = (ROOT / "web" / "app" / "lights" / "real3d.js").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     fx = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     sj = stage_js()
     check("one answer for which lights are drawn, shared by the 3D and the list", "state.drawn3d" in r3 and "modelDefs(" in sp and "isDrawn(" in fx)
     check("the stage says 'standard model' on the light's tag, and Show ▾ counts them (it fetches the makers' 3D)",
@@ -483,7 +485,7 @@ def test_gdtf_own_3d_and_placeholders() -> None:
           and "realBodies()" in sp)
     check("the fixture list marks a drawn light's icon, and the Add preview says when it is a stand-in",
           'classList.add("drawn")' in fx and "A stand-in: no 3D model came with this light" in dj)
-    mj = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    mj = stage_js("models.js")
     check("placeholders differ per model (shape, ribs, base, size from the name), the same model always the same",
           "export function variantOf" in mj and "v: variantOf(family)" in mj and '"square"' in mj and '"tapered"' in mj)
 
@@ -668,7 +670,7 @@ def test_vis_toolbar() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     st = stage_js()
-    pg = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pg = app_src("programmer.js")
     css = (ROOT / "web" / "app" / "css" / "stage.css").read_text(encoding="utf-8")
     bar = html[html.index('id="vis-bar"'):html.index('id="stage-look"')]
     check("the toolbar: 3D, Plan, Front, Side and one Select box",
@@ -840,7 +842,7 @@ def test_program_in_3d() -> None:
         finally:
             e.shutdown()
     web = ROOT / "web" / "app"
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+    st = stage_js()
     lc = (web / "view3d" / "lightcard.js").read_text(encoding="utf-8")
     sp = (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     check("a ring where each selected light's beam lands, lit or not; never in a photo, a film or a recording",
@@ -853,8 +855,8 @@ def test_program_in_3d() -> None:
     check("Hue, NDI and timecode stand in Connect once they are there or asked for", all(k in ex for k in ("hue:", "video:", "timecode:"))
           and su.count("extra: true") == 3 and '"Something else… ▾"' in su, "")
     check("...and nowhere else before: the screens' content, the pixel panel, the timeline's menu",
-          all('hasExtra("' in app_js(f).read_text(encoding="utf-8") for f in ("venuepanel.js", "pixpanel.js", "timeline.js")), "")
-    check("a laser's button needs a laser in the rig (or is one already)", (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8").count("hasLaser()") >= 2, "")
+          all('hasExtra("' in app_src(f) for f in ("venuepanel.js", "pixpanel.js", "timeline.js")), "")
+    check("a laser's button needs a laser in the rig (or is one already)", app_src("quickbuttons.js").count("hasLaser()") >= 2, "")
 
 
 @suite("The rig as a picture")
@@ -899,13 +901,13 @@ def test_rig_picture() -> None:
     check("the preview only asks (/api/console/peek), it never runs an action", "/api/console/peek" in peek and "run(" not in peek and "act(" not in peek, "")
     check("the live picture says that the lights don't change while it shows a preview", "the lights don't change" in view, "")
     check("cues, looks, buttons and positions carry what to show",
-          all("peek:" in app_js(f).read_text(encoding="utf-8") for f in ("cuedialogs.js", "playbacks.js", "programmer.js", "palettes.js", "quickbuttons.js")), "")
+          all("peek:" in app_src(f) for f in ("cuedialogs.js", "playbacks.js", "programmer.js", "palettes.js", "quickbuttons.js")), "")
     check("it can be turned off in Settings", "setPeek(" in (app / "shell" / "settings.js").read_text(encoding="utf-8"), "")
 
 
 @suite("Video render: the 3D view as a video")
 def test_video_render() -> None:
-    """Offline programming with a video render (A10 item 7): the 3D view
+    """Offline programming with a video render: the 3D view
     recorded as a video for the client - MP4 where the browser makes it,
     named after the show, the timeline's length when it plays the timeline."""
     print("Video render: the 3D view as a video")
@@ -1019,7 +1021,7 @@ def test_sweep3_fixes() -> None:
     check("...and a computer slow over every picture leaves the page time between them (the desk's buttons answer)",
           "this._slow = took > 250 ? this._slow + 1 : 0;" in st and "if (t < this._restUntil) return;" in st
           and "this._slow >= 3 ? performance.now() + Math.min(took, 2000) : 0" in st)
-    dialogs_js()
+    app_src("dialogs.js")
     css = desk_css()
     check("Output's choices have room (not cut off)", "ow-ways" in (ROOT / "web" / "app" / "connect" / "connectpanes.js").read_text(encoding="utf-8") and ".ow-ways" in css)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
@@ -1027,7 +1029,7 @@ def test_sweep3_fixes() -> None:
     check("no Groups strip above the fixture list (groups are its folders)", 'id="group-chips"' not in html and "#group-chips" not in fx)
     dv = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
     gi = (ROOT / "web" / "app" / "program" / "goboicon.js").read_text(encoding="utf-8")
-    pg = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pg = app_src("programmer.js")
     check("each gobo button shows its gobo (its picture, as the light throws it)", "/api/console/gobo?ref=" in gi
           and "export function goboIcon" in gi and ": goboRef(a.role, s)), goboName(s)" in pg and ".map((s) => beamTile(goboIcon(" in pg
           and "goboIcon(ref)" in dv, "")
@@ -1071,7 +1073,7 @@ def test_sweep3_adds() -> None:
                       and not list((cfg.DATA / "ai").glob("*.part")) and not (cfg.DATA / "ai" / "cut.gguf").exists())
         finally:
             cfg.DATA = saved
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main = server_source()
     ai = (ROOT / "web" / "app" / "copilot" / "aisettings.js").read_text(encoding="utf-8")
     check("Settings -> AI: Choose an AI pack… streams it to the desk", '"/api/ai/pack"' in main and "Choose an AI pack" in ai and "x.send(f)" in ai)
     # -- MVR, a light whose GDTF isn't inside
@@ -1179,7 +1181,7 @@ console.log(JSON.stringify({ av: V.pickFormat((m) => true, true), plain: V.pickF
           '"Walk round in VR"' in sp and "vrSupported()" in sp and "stage.enterVR(" in sp and "haze.renderer" in sp
           and 'requestSession("immersive-vr"' in vr and 'setReferenceSpaceType("local-floor")' in vr, "")
     # step 8: the stand-ins' lenses, the makers' bodies signed in right there
-    mo = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    mo = stage_js("models.js")
     lg = (ROOT / "web" / "js" / "stage" / "lensglass.js").read_text(encoding="utf-8")
     check("A stand-in's lens is coated glass (an LED cell its die, a Fresnel its rings), lit brightest at its source",
           'lensMaterial("cell")' in mo and 'lensMaterial("fresnel")' in mo and "emissiveMap: look.emissiveMap" in mo

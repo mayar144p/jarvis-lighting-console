@@ -131,10 +131,8 @@ LOCAL_IP = _lan_ip()
 
 # --- Branding / server -------------------------------------------------
 APP_NAME = _get("APP_NAME", "HAZE")
-if APP_NAME.strip().upper() == "JARVIS":          # a .env from before the desk was called Haze
+if APP_NAME.strip().upper() == "JARVIS":          # a settings file from before the desk was called Haze
     APP_NAME = "HAZE"
-APP_SUBTITLE = _get("APP_SUBTITLE", "Lighting Assistant")
-APP_LOGO = _get("APP_LOGO", "dog.svg")
 HOST = _get("HOST", "127.0.0.1")
 PORT = int(_get("PORT", "8787"))
 
@@ -285,7 +283,7 @@ if not GDTF_SHARE_CACHE.is_absolute():
     GDTF_SHARE_CACHE = ROOT / GDTF_SHARE_CACHE
 GDTF_SHARE_TIMEOUT = float(_get("GDTF_SHARE_TIMEOUT", "20"))
 
-# Bug reports without a GitHub account (backlog): the address of a report
+# Bug reports without a GitHub account: the address of a report
 # relay (tools/report-relay/) that files the issue and keeps the zip.  Empty:
 # the report is saved and the GitHub page opens, as before.
 # (.env first; else the address the installed app was built with)
@@ -295,21 +293,10 @@ REPORT_RELAY_KEY = (_get("REPORT_RELAY_KEY", "") or _get("HAZE_REPORT_RELAY_KEY"
 DATA.mkdir(parents=True, exist_ok=True)
 
 
-def logo_path() -> Path | None:
-    """Find APP_LOGO in web/, haze/ or the project folder above haze/."""
-    for folder in (WEB, ROOT, ROOT.parent):
-        candidate = folder / APP_LOGO
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def status() -> dict:
     """Public status for the UI."""
     return {
         "app": APP_NAME,
-        "subtitle": APP_SUBTITLE,
-        "logo": APP_LOGO,
         "llm_configured": bool(LLM_API_KEY),
         "model": LLM_MODEL,
         "base_url": LLM_BASE_URL,

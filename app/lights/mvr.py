@@ -1,4 +1,4 @@
-"""MVR (My Virtual Rig) in and out - backlog A10 item 3.
+"""MVR (My Virtual Rig) in and out.
 
 An MVR file is a zip: GeneralSceneDescription.xml (the plot: every light
 with its GDTF file, mode, DMX address and place; trusses; layers and
@@ -35,6 +35,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from app.lights.gdtf import parse_gdtf
 from app.room import venue as venue_mod
 
 SCENE = "GeneralSceneDescription.xml"
@@ -560,7 +561,7 @@ def import_into(eng, data: bytes, gdtf_dir: Path, replace: bool = False) -> dict
         if not path.is_file():
             path.write_bytes(blob)
         try:
-            done = fixtures.store_parsed(eng.db_path, fixtures.parse_gdtf(path), path.name)
+            done = fixtures.store_parsed(eng.db_path, parse_gdtf(path), path.name)
         except (ValueError, ET.ParseError, zipfile.BadZipFile, KeyError) as exc:
             problems.append(f"{spec}: {exc}")
             continue

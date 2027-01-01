@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from tests import fakes
 from app.lights import fixtures
-from tests.common import ROOT, _free_port, _raises_ok, _which, check, suite
+from tests.common import ROOT, _free_port, _raises_ok, _which, app_src, check, server_source, suite
 
 
 @suite("timeline")
@@ -200,7 +200,7 @@ def test_beat_clock() -> None:
     tj = (web / "app" / "music" / "tempo.js").read_text(encoding="utf-8")
     kj = (web / "app" / "core" / "keys.js").read_text(encoding="utf-8")
     wm = (web / "app" / "connect" / "webmidi.js").read_text(encoding="utf-8")
-    (web / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    app_src("programmer.js")
     html = (web / "index.html").read_text(encoding="utf-8")
     check("the top bar has the tempo, a beat light, tap (T) and the 1 (Shift+T)",
           'id="tempo"' in html and 'id="tempo-dot"' in html and '"tempo_tap"' in tj and "downbeat" in kj, "")
@@ -301,7 +301,7 @@ def test_sound_reactive() -> None:
     si = (web / "music" / "soundin.js").read_text(encoding="utf-8") + (web / "music" / "soundanalysis.js").read_text(encoding="utf-8")
     sd = (web / "music" / "sounddialog.js").read_text(encoding="utf-8")
     tj = (web / "music" / "tempo.js").read_text(encoding="utf-8")
-    mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    mj = server_source()
     check("the browser listens: bands with their own gain, beats, the tempo, drops",
           "getUserMedia" in si and "estimateBpm" in si and "breakdown" in si and '"/api/console/sound"' in si, "")
     cp = (web / "connect" / "connectpanes.js").read_text(encoding="utf-8")
@@ -681,7 +681,7 @@ def test_songs() -> None:
 
 @suite("DJ sync: the master deck, the phrase")
 def test_dj_master_and_phrase() -> None:
-    """DJ sync (A10 item 4): with two decks playing, the desk follows the
+    """DJ sync: with two decks playing, the desk follows the
     MASTER (the players' status says who), else stays with the deck it
     follows until that goes quiet - never flip-flopping between two
     tempos.  And the phrase: 8 bars from a "phrase starts here", buttons
@@ -795,5 +795,5 @@ def test_dj_requests() -> None:
     old = dj.code(e)
     dj.new_code(e)
     check("a new code shuts out the old link", not dj.allowed(e, old), "")
-    html = (ROOT / "web" / "requests.html").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "requests" / "requests.html").read_text(encoding="utf-8")
     check("the phone page sends with the request code only", '"X-Haze-Request": code' in html and "X-Haze-Token" not in html, "")

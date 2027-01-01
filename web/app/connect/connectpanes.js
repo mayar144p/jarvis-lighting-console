@@ -83,7 +83,7 @@ export function tempoPane() {
 // ------------------------------------------------------- MIDI controllers
 const NS = "http://www.w3.org/2000/svg", INK = { blue: "#2f6bff", cyan: "#22c7e8", pink: "#f03fb4" };
 /** A controller from above: its pads, faders and keys where they are. */
-export function controllerPic(p, id) {
+function controllerPic(p, id) {
   const svg = document.createElementNS(NS, "svg"), put = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.append(e); };
   svg.setAttribute("viewBox", "0 0 120 84");
   svg.setAttribute("class", "ctl-pic");

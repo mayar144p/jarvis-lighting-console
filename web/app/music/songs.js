@@ -14,7 +14,7 @@ import { songParts, loudness, musicTraits } from "./songparts.js";
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const songs = () => (state.snap && state.snap.songs) || { songs: [], follow: false };
 
-export async function keepAsSong() {
+async function keepAsSong() {
   const d = (state.snap && state.snap.timeline) || {};
   const music = (d.audio && d.audio.name || "").replace(/\.[A-Za-z0-9]{2,4}$/, "");
   const name = await promptBox("Keep the timeline as a song", "", music || "", { ok: "Keep it", pic: "music", placeholder: "The song's name" });
@@ -131,7 +131,7 @@ async function partsFromMusic(tl) {
   return raw.map((p, i) => ({ t: +(p.t + off).toFixed(2), name: p.name, hear: (hear[i] || {}).hear || "" }));
 }
 
-export function openSongShows() {
+function openSongShows() {
   const list = (songs().songs || []);
   const brief = h("textarea", { rows: 2, spellcheck: "false", placeholder: "e.g. dark techno in a warehouse, red and white, hard drops", style: { width: "100%" } });
   let offline = !((state.status || {}).llm_configured);

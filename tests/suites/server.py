@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from app.lights import fixtures
 from tests import fakes
-from tests.common import ROOT, _which, check, dialogs_js, suite
+from tests.common import ROOT, _which, app_src, check, server_source, stage_js, suite
 
 
 @suite("console api")
@@ -307,9 +307,13 @@ def test_hardening(tmp: Path) -> None:
                    headers={"Host": "attacker.example:%d" % port}) == 403, "")
         check("a malformed GET answers 400 instead of dropping the connection",
               call("/api/gdtf/search?limit=abc") == 400, "")
-        check("the desk itself has no app manifest; phones get their own remote page (web/remote.html)",
+        check("the desk itself has no app manifest; phones get their own remote page (web/remote/)",
               call("/manifest.webmanifest") == 404 and call("/remote.html") == 200
               and call("/remote/manifest.webmanifest") == 200, "")
+        from app.server.handler import PAGES
+        check("the phone's, the DJ's and the paperwork's pages keep their addresses (saved links, printed QR codes)",
+              set(PAGES) == {"/remote.html", "/requests.html", "/plot.html"}
+              and all(call(a) == 200 and call("/" + f) == 200 for a, f in PAGES.items()), "")
         check("the network check answers (Connect -> Output)",
               call("/api/console/network") == 200, "")
         check("the Stream Deck plugin downloads (Connect -> Stream Deck and OSC)",
@@ -731,12 +735,7 @@ def test_api_auth() -> None:
         # every head's channel-to-role map - so this is not an info leak, it
         # is a way to change what the engine will be told to do.
         for route, body in (
-            ("/api/fixtures/create",
-             {"manufacturer": "EvilCo", "model": "Backdoor 9000",
-              "mode": "8ch", "channels": ["Dimmer", "Red"]}),
             ("/api/fixtures/channel", {"mode_id": 1, "channel": 0, "label": "X"}),
-            ("/api/fixtures/range",
-             {"mode_id": 1, "channel": 0, "min": 0, "max": 9}),
             ("/api/fixtures/import", {"path": "nope.gdtf"}),
         ):
             code, body_text = call(route, "POST", body)
@@ -829,7 +828,7 @@ def test_api_auth() -> None:
         _shutil.rmtree(tmp, ignore_errors=True)
 
     # ---- properties of the CODE, which a live run cannot show --------
-    src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    src = server_source()
     # Grep the CODE, not the prose.  The comment that documents the old
     # prefix test quotes the old prefix test verbatim, so a naive substring
     # check reads the explanation of the bug as the bug - which is what the
@@ -976,7 +975,7 @@ def test_web_app() -> None:
     # Show building: a cue waits for GO or the next one comes by itself after
     # some seconds (null in the show file: as the list does), said in words,
     # and the keys must be able to say the same.
-    dlg = dialogs_js()
+    dlg = app_src("dialogs.js")
     keys = (web / "app" / "core" / "keys.js").read_text(encoding="utf-8")
     check("the cue list edits what comes after a cue: waits for GO, or the next by itself after so many seconds",
           'run("cues_edit", { playback: n, cues: [c.n], follow: sel.value === "wait" ? 0 : firstWait(pb, c) })' in dlg
@@ -1007,7 +1006,7 @@ def test_web_app() -> None:
     check("every engine action the UI calls exists", not unknown and actions,
           str(unknown))
 
-    main_src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main_src = server_source()
     routes = set()
     for s in srcs.values():
         routes |= set(re.findall(r'"(/api/[a-z_/]+)', s))
@@ -1021,7 +1020,7 @@ def test_web_app() -> None:
     check("and a 401 cannot open a prompt loop",
           "snoozeUntil" in api and "if (asking) return asking" in api, "")
 
-    models = (web / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    models = stage_js("models.js")
     table = models[models.index("const BUILDERS = {"):]
     table = table[:table.index("};")]
     missing_types = [t for t in fixture_kind.TYPES
@@ -1150,7 +1149,7 @@ def test_console_only() -> None:
     imports them, and the AI that stayed is the AI the console already had.
     """
     print("console only (the assistant page is gone)")
-    main_src = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main_src = server_source()
 
     for name in ("agent.py", "showread.py", "showbuild.py", "layouts.py"):
         check(f"app/{name} is deleted", not list((ROOT / "app").rglob(name)), "")
@@ -1385,6 +1384,11 @@ def test_files_in_place() -> None:
                     lost.append(f"{where} {node.module}.{a.name}")
     check("every part of the engine is found, also the ones fetched only when needed", not lost, "; ".join(lost[:5]))
 
+    from app.engine.core import Engine
+    of = Counter(n for part in Engine.__mro__[:-1] for n in vars(part) if not n.startswith("__"))
+    check("no two parts of the engine have the same name for two things (one would hide the other)",
+          not [n for n, k in of.items() if k > 1], str([n for n, k in of.items() if k > 1]))
+
     web, src, gone, unnamed = ROOT / "web", {}, [], []
     pages = [p for p in web.rglob("*") if p.suffix in (".js", ".html") and "vendor" not in p.parts]
     for p in pages:
@@ -1405,6 +1409,15 @@ def test_files_in_place() -> None:
             for n in (x.split(" as ")[0].strip() for x in names.split(",")):
                 if n and file_of(p, s) in src and not has(file_of(p, s), n):
                     unnamed.append(f"{here}: {n} from {s}")
+        # (and what is fetched only when it is needed: lazy("x.js", "name"), import("x.js").then((m) => m.name))
+        for s, n in re.findall(rf"lazy\([\"']{path}[\"'],\s*[\"'](\w+)[\"']", text) \
+                + [(s, n) for s, v, rest in re.findall(rf"import\([\"']{path}[\"']\)\.then\(\((\w+)\) =>([^\n]*)", text)
+                   for n in re.findall(rf"(?<![\w.]){v}\.(\w+)", rest)] \
+                + re.findall(rf"await import\([\"']{path}[\"']\)\)\.(\w+)", text) \
+                + [(s, n.split(":")[0].strip()) for ns, s in re.findall(rf"\{{([^{{}}]*)\}} = await import\([\"']{path}[\"']\)", text)
+                   for n in ns.split(",") if n.strip()]:
+            if file_of(p, s) in src and not has(file_of(p, s), n):
+                unnamed.append(f"{here}: {n} from {s}")
     check("every script and stylesheet a screen asks for is there", len(src) > 150 and not gone, "; ".join(gone[:5]))
     check("...and has what is asked of it", not unnamed, "; ".join(unnamed[:5]))
 

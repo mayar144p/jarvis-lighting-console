@@ -136,11 +136,11 @@ export function matrixBlock(effect, playing, redraw) {
 
 // --- Draw on panels -----------------------------------------------------------
 const PALETTE = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0040ff", "#8000ff", "#ff00ff", "#ffffff", "#000000"];
-export const MAX_FRAMES = 64;      // the desk keeps at most this many (a longer GIF is thinned)
+const MAX_FRAMES = 64;      // the desk keeps at most this many (a longer GIF is thinned)
 const MAX_PIXELS = 64 * 64 * 64;   // ... and this many pixels, all frames together
 const MAX_SIDE_DRAW = 96;          // a drawing (a wall of panels) up to 96 pixels each way
 /** How many frames a drawing this size can have. */
-export const frameCap = (cols, rows) => Math.max(1, Math.min(MAX_FRAMES, Math.floor(MAX_PIXELS / (cols * rows))));
+const frameCap = (cols, rows) => Math.max(1, Math.min(MAX_FRAMES, Math.floor(MAX_PIXELS / (cols * rows))));
 
 const hex = (r, g, b) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -194,7 +194,7 @@ export function shrinkTo(img, cols, rows, fit = "fit") {
 }
 
 /** One decoded GIF frame as a canvas (something pictureToPixels can shrink). */
-export function gifFrameCanvas(gif, frame) {
+function gifFrameCanvas(gif, frame) {
   const c = document.createElement("canvas");
   c.width = gif.width; c.height = gif.height;
   c.getContext("2d").putImageData(new ImageData(frame.rgba, gif.width, gif.height), 0, 0);

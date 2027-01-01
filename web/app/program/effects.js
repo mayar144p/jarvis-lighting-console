@@ -27,7 +27,7 @@ export function headCount(hd) {
 const sel = () => selected();
 const all = () => (state.snap && state.snap.fx) || [];
 export const isMine = (f) => (f.from || "programmer") === "programmer";
-export const isMove = (f) => MOVE_FX.has(f.lib) || f.lib === "shape";
+const isMove = (f) => MOVE_FX.has(f.lib) || f.lib === "shape";
 export const fxBeats = (f) => (f.params && f.params.beats) || f.beats || 0;
 const fxSpace = (f) => (f.params && f.params.space) || "";
 const fxSpeed = (f) => +((f.params && f.params.speed) ?? f.speed ?? 1);

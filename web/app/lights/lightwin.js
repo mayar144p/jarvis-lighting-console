@@ -8,7 +8,7 @@ import { icon } from "../core/icons.js";
 import { lightPic } from "./lightpics.js";
 import { get } from "../core/api.js";
 
-export const addressOf = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
+const addressOf = (hd) => `${hd.universe}.${String(hd.address).padStart(3, "0")}`;
 /** What a light is called: its own name, else its model. */
 export const nameOf = (hd) => hd.name || hd.model || `Light ${hd.head_no}`;
 

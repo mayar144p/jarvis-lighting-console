@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, stage_js, suite
+from tests.common import ROOT, app_src, check, desk_css, stage_js, suite
 
 
 @suite("lasers and special effects")
@@ -170,7 +170,7 @@ def test_co2_preset() -> None:
         finally:
             e.shutdown()
     js = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("a hold is released by any pointer release; stop waits for start (a button: numbered presses)",
           'addEventListener("pointerup", releaseAll, true)' in js and "started.then(() => stop())" in js
           and "seq: ++pressSeq, client: CLIENT" in qb, "")
@@ -211,7 +211,7 @@ def test_arm_for_set() -> None:
             e.shutdown()
     js = (ROOT / "web" / "app" / "program" / "fxpanel.js").read_text(encoding="utf-8")
     check("ARM stays armed until a disarm (no timer to pick)", 'minutes: "until"' in js and "until you disarm" in js, "")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("tab dots use the same kinds as the programmer bar", "GROUP_OF[r.replace" in pj, "")
     check("a light with no dimmer gets big On / Off, not a fader that does nothing",
           "gateOnly" in pj and '$(".big-fader-row").hidden = gateOnly' in pj, "")
@@ -512,7 +512,7 @@ def test_led_sfx() -> None:
                "LED Blue": {"capability": {"type": "ColorIntensity", "color": "Blue"}},
                "LED Dimmer": {"capability": {"type": "Intensity"}}},
            "modes": [{"name": "5ch", "channels": ["CO2 Valve", "LED Red", "LED Green", "LED Blue", "LED Dimmer"]}]}
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("button presses go out at once, numbered (not each waiting for the last answer)",
           "seq: ++pressSeq" in qb and "inflight" not in qb, "")
     with tempfile.TemporaryDirectory() as td:
@@ -565,7 +565,7 @@ def test_led_sfx() -> None:
             e.act("quick_press", id=fire["id"], down=False, seq=2, client="b")
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("the programmer shows Colour and Level for an effects machine with LEDs",
           'hd.body.class === "sfx" && (hd.map || []).some((r) => LED_ROLES.has(r))' in pj, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")

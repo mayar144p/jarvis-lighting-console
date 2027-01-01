@@ -5,8 +5,6 @@
 .set-nav { display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); padding-right: 12px; }
 .set-nav button { text-align: left; height: calc(36px * var(--ctl)); padding: 0 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); font-weight: 500; }
 .set-nav button:hover { background: var(--raised); color: var(--text); }
-.set-nav .set-group { margin: 12px 12px 2px; font-size: var(--t-xs); font-weight: 500; color: var(--text-3); }
-.set-nav .set-group:first-child { margin-top: 0; }
 .set-nav button[aria-selected=true] { background: var(--select); border-color: var(--lit); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--lit); }
 .set-pane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .set-pane > h3 { margin: 12px 0 0; }

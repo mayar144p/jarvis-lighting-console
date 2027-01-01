@@ -51,7 +51,6 @@ class Op(str):
 
 
 # ------------------------------------------------------------ the file's words
-_SPACE = b"\x00\t\n\x0c\r "
 _TOKEN = re.compile(rb"[\x00\t\n\x0c\r ]*(?:%[^\r\n]*[\x00\t\n\x0c\r ]*)*"
                     rb"(?:(?P<ref>\d{1,10}[\x00\t\n\x0c\r ]+\d{1,5}[\x00\t\n\x0c\r ]+R(?![A-Za-z0-9]))"
                     rb"|(?P<num>[+-]*(?:\d+\.?\d*|\.\d+)(?:-\d+)?)"

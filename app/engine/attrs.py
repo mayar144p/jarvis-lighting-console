@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import re
 
-from app.lights import fixlib, fixtures, profiles
+from app.lights.gdtf import gdtf_gobo_pictures
+from app.lights import fixlib, profiles
 from app.connect import merge
 from app.room import venue as venue_mod
 from app.engine.base import (
@@ -505,7 +506,7 @@ class AttrMixin:
                 from app.lights import gdtfshare
                 body = gdtfshare.GdtfShare.cached_body(config.GDTF_SHARE_CACHE, head.get("manufacturer") or "",
                                                        head.get("model") or "")
-                pics = fixtures.gdtf_gobo_pictures(body) if body else []
+                pics = gdtf_gobo_pictures(body) if body else []
                 twin = pics if len(pics) == len(stand) else []
             for r, pic in zip(stand, twin):
                 r[2] = pic

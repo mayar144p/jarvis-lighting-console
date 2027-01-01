@@ -7,7 +7,8 @@ import zipfile
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, aitools_more, check, desk_css, dialogs_js, stage_js, suite
+from tests.common import ROOT, aitools_more, app_src, check, desk_css, stage_js, suite
+from tests.fakes import make_light
 
 
     # -- the GDTF Share panel is reachable from the add-heads dialog -----
@@ -652,7 +653,7 @@ def test_command_line(tmp: Path) -> None:
         # A hand-written mover WITH TRAVEL.  The built-in generic declares
         # no ranges (see 17.19), so using it here would test the command
         # line on the one path it does not have.
-        fixtures.create_profile(
+        make_light(
             db, "TestCo", "Mover540", "3ch",
             ["Pan = -270..270", "Tilt = -117..117", "Dimmer"])
         e.act("add_heads", query="Mover540", mode="3ch", qty=2,
@@ -993,7 +994,7 @@ def test_arrange(tmp: Path) -> None:
 
     db = tmp / "arr.db"
     fixtures.seed_generics(db)
-    fixtures.create_profile(db, "TestCo", "Mover", "3ch",
+    make_light(db, "TestCo", "Mover", "3ch",
                             ["Pan = -270..270", "Tilt = -117..117",
                              "Dimmer"])
     e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "arr")
@@ -1344,7 +1345,7 @@ def test_big_rig_groups() -> None:
     check("gig mode: 44 px controls, a switch in Settings; on by itself only on a touch-only screen with no choice saved",
           "body.gig .btn" in css and "min-height: calc(44px * var(--ctl))" in css
           and 'gig === null && matchMedia("(pointer: coarse) and (hover: none)").matches' in mj
-          and "haze.gig" in dialogs_js(), "")
+          and "haze.gig" in app_src("dialogs.js"), "")
     del html
 
 

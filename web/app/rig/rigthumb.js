@@ -19,7 +19,7 @@ let fetcher = request;
 export const picturesFrom = (fn) => { fetcher = fn; };
 
 /** The key of what a picture is of. */
-export const picKey = (w) => (w.cue !== undefined ? `c:${w.playback || 1}:${w.cue}` : w.look !== undefined ? `l:${w.look}`
+const picKey = (w) => (w.cue !== undefined ? `c:${w.playback || 1}:${w.cue}` : w.look !== undefined ? `l:${w.look}`
   : w.steps ? `x:${JSON.stringify(w.steps)}` : w.ask ? `a:${w.ask}` : w.starter ? `s:${w.starter}` : w.button ? `b:${w.button}` : w.draft ? `d:${JSON.stringify(w.draft)}` : `p:${w.kind}:${w.palette}`);
 
 const eye = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((list) => {

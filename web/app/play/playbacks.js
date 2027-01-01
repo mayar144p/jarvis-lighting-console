@@ -233,8 +233,8 @@ const bindText = (b) => [b.key && shortcutsOn() ? `${b.key.toUpperCase()}` : "",
 // A cue list's own controls: a keyboard key for GO, a MIDI pad for GO and
 // one for Flash, a MIDI fader (CC) for its level.  Learn listens for the
 // next pad or fader moved.
-export async function openBind(n) {
-  const { padField, RESERVED } = await import("../buttons/quickbuttons.js");
+async function openBind(n) {
+  const [{ padField }, { RESERVED }] = await Promise.all([import("../buttons/qbedit.js"), import("../buttons/qbkinds.js")]);
   const pb = allPbs().find((p) => p.n === n) || {};
   const s = { key: "", go: "", flash: "", fader: "", swop: false, ...(pb.bind || {}) };
   const note = h("small", "a key on the keyboard");

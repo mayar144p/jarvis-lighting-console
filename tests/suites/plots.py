@@ -41,7 +41,7 @@ def _zip(files: dict) -> bytes:
 
 @suite("MVR: a plot in (patched, placed, trusses), the rig out")
 def test_mvr() -> None:
-    """MVR in and out (A10 item 3): a plot from Vectorworks / Capture /
+    """MVR in and out: a plot from Vectorworks / Capture /
     grandMA3 comes in with every light installed from its own GDTF, patched
     at its address in its mode and placed - hanging or standing, inside
     nested groups - and lights hung in a row get a truss they're mounted

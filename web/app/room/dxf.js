@@ -14,7 +14,7 @@ function pairs(text) {
 }
 
 /** -> {segs: [[x0,y0,x1,y1]...], closed: [[[x,y]...]...], unit (m per unit)} */
-export function parseDxf(text) {
+function parseDxf(text) {
   const P = pairs(text);
   let unit = 0;
   for (let i = 0; i < P.length; i++) {

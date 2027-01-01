@@ -47,7 +47,7 @@ async function take(x, def, key) {
 }
 
 /** The picture's address, or null: `x` is a light of the patch, or of the library. */
-export async function picOf(x) {
+async function picOf(x) {
   const defs = await modelDefs();
   const def = (defs || []).find((d) => d.ok && (d.heads || []).includes(x.head_no)) || null;
   const key = keyOf(x, def ? def.id || def.name || true : null);

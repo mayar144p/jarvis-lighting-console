@@ -10,12 +10,12 @@ import time
 import zipfile
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from tests.common import ROOT, check, suite
+from tests.common import ROOT, check, server_source, suite
 
 
 @suite("The AI switch and the desk's own offline AI")
 def test_ai_switch() -> None:
-    """The AI switch (A12): Online / Local / Auto - Auto carries on with the
+    """The AI switch: Online / Local / Auto - Auto carries on with the
     local AI when the online one is at its limit, and says so; the desk
     starts its own offline AI by itself; the model downloads (pause / resume,
     checked), never while live; an AI pack imports; Remove frees it; the key
@@ -616,7 +616,7 @@ def test_ai_installer_tick() -> None:
     nsh = (ROOT / "desktop" / "res" / "installer.nsh").read_text(encoding="utf-8")
     pkg = (ROOT / "desktop" / "package.json").read_text(encoding="utf-8")
     js = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main = server_source()
     check("the installer has the ticked 'Include the offline AI' page",
           "customPageAfterChangeDir" in nsh and "BST_CHECKED" in nsh and "offline-ai-wanted" in nsh
           and '"include": "res/installer.nsh"' in pkg)

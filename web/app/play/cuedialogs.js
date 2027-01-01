@@ -171,7 +171,7 @@ function timing(n, c, refresh) {
 
 /** What a cue does beside its own look: the same steps as a button that
  *  does several things (steplist.js). */
-export function openCueActions(n, c, done) {
+function openCueActions(n, c, done) {
   const list = JSON.parse(JSON.stringify(c.actions || []));
   const close = modal({
     title: `When cue ${c.n}${c.name ? ` “${c.name}”` : ""} plays`, wide: true,

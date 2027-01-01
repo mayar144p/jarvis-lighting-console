@@ -11,7 +11,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, _node_stage, _node_three, _which, aitools_more, check, stage_js, suite
+from app.room import roomtemplates
+from tests.common import ROOT, _node_stage, _node_three, _which, aitools_more, app_src, check, stage_js, suite
 
 
 @suite("venue")
@@ -31,14 +32,14 @@ def test_venue() -> None:
           junk["auto"] and junk["room"]["width"] == 0
           and [r["kind"] for r in junk["rigging"]] == ["truss"] and junk["zones"] == [],
           json.dumps(junk)[:200])
-    for key in V.TEMPLATES:
-        t = V.template(key)
+    for key in roomtemplates.TEMPLATES:
+        t = roomtemplates.template(key)
         w, d, h = V.dims(t)
         ids = [x["id"] for k in ("rigging", "objects", "zones") for x in t[k]]
         check(f"template {key} is a real room with unique ids",
               w > 0 and d > 0 and h > 0 and not t["auto"] and len(ids) == len(set(ids))
               and V.normalise(t) == t, f"{w}x{d}x{h} {len(ids)}")
-    club = V.template("club")
+    club = roomtemplates.template("club")
     check("a club has trusses, a dance floor and a DJ booth",
           sum(r["kind"] == "truss" for r in club["rigging"]) >= 3
           and any(z["kind"] == "dancefloor" for z in club["zones"])
@@ -197,26 +198,27 @@ def test_venue() -> None:
             e.shutdown()
 
     # --- floor plans ----------------------------------------------------------
-    from app import main as main_mod
+    from app import config
+    from app.server import uploads
     png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64).decode()
-    old_data = main_mod.config.DATA
+    old_data = config.DATA
     with tempfile.TemporaryDirectory() as td:
-        main_mod.config.DATA = Path(td)
+        config.DATA = Path(td)
         try:
-            got = main_mod.save_underlay({"data": "data:image/png;base64," + png})
+            got = uploads.save_underlay({"data": "data:image/png;base64," + png})
             check("a PNG floor plan is stored by content",
-                  len(got["id"]) == 32 and main_mod.underlay_path(got["id"]) is not None, str(got))
+                  len(got["id"]) == 32 and uploads.underlay_path(got["id"]) is not None, str(got))
             check("a path in the id finds nothing",
-                  main_mod.underlay_path("../" + got["id"]) is not None
-                  and main_mod.underlay_path("../../etc/passwd") is None, "")
+                  uploads.underlay_path("../" + got["id"]) is not None
+                  and uploads.underlay_path("../../etc/passwd") is None, "")
             try:
-                main_mod.save_underlay({"data": base64.b64encode(b"%PDF-1.4 junk").decode()})
+                uploads.save_underlay({"data": base64.b64encode(b"%PDF-1.4 junk").decode()})
                 refused = False
             except ValueError:
                 refused = True
             check("a non-image is refused (PDFs are rendered in the browser)", refused, "")
         finally:
-            main_mod.config.DATA = old_data
+            config.DATA = old_data
 
 
 @suite("My venues: saved per venue, any room shape, poles")
@@ -261,7 +263,7 @@ def test_my_venues() -> None:
             check("delete a saved venue", not (e.snapshot().get("venues") or []), "")
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     pbj = (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
     stj = stage_js()
@@ -315,7 +317,7 @@ def test_room_fit() -> None:
             check("a resize that leaves it inside moves nothing", "rigging" not in r.get("summary", ""), r.get("summary"))
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("an empty desk asks which venue at start-up", "Where are you playing tonight?" in vp
           and "haze.venuepick" in vp, "")
 
@@ -405,9 +407,9 @@ def test_room_making() -> None:
             check("...or only the walls, with what was in it", r.get("ok") and len(e.venue["rigging"]) == rigs and e.venue["underlay"]["id"] == "abc123", str(r.get("error")))
             e.act("undo")
             check("a room a hand wide is refused, in plain words", "too small" in str(e.act("venue_build", spec={"outline": [[0, 0], [0.4, 0], [0.4, 5]]}).get("error")), "")
-            for name in venue_mod.TEMPLATES:
+            for name in roomtemplates.TEMPLATES:
                 for size in ((None, None), (12, 18), (24, 34)):
-                    t = venue_mod.template(name, *size)
+                    t = roomtemplates.template(name, *size)
                     rr = t["room"]
                     out = [o["name"] for o in t["objects"] if o["z"] > rr["back"] + rr["depth"] - 0.1 and o["kind"] in ("bar", "table", "couch", "speaker")]
                     check(f"{name} {size}: nothing stands behind its back wall", not out, str(out))
@@ -444,7 +446,7 @@ def test_room_making() -> None:
             check(f"the drawing board: {what}", said.get(key) is True, got.stderr[:300] or str(said))
     rd = (ROOT / "web" / "app" / "room" / "roomdialog.js").read_text(encoding="utf-8")
     ed = (ROOT / "web" / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("the room dialog: a ready-made one, a drawing board, words - what stands in it drawn from the engine's preview",
           all(k in rd for k in ('"venue_preview"', '"/api/console/room"', '"venue_room"', '"venue_build"', '"venue_template"', "roomBoard(", "fileToImage")), "")
     check("walls are drawn like a plan: right angles, typed lengths",
@@ -459,11 +461,11 @@ def test_rooms_and_sets() -> None:
     print("Rooms by picture, walls, and furniture in sets")
     pics = ROOT / "web" / "img" / "rooms"
     js = (ROOT / "web" / "app" / "room" / "finishes.js").read_text(encoding="utf-8")
-    panel = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
-    names = [t["key"] for t in V.template_list()]
+    panel = app_src("venuepanel.js")
+    names = [t["key"] for t in roomtemplates.template_list()]
     check("every ready-made room is offered, each with its picture",
-          names == list(V.TEMPLATES) and all((pics / f"{n}.webp").is_file() for n in names), str(names))
-    check("every one says how big it is and what is in it", all(t["size"] and t["about"] for t in V.template_list()), "")
+          names == list(roomtemplates.TEMPLATES) and all((pics / f"{n}.webp").is_file() for n in names), str(names))
+    check("every one says how big it is and what is in it", all(t["size"] and t["about"] for t in roomtemplates.template_list()), "")
     check("every wall finish has its picture and its button",
           all((pics / f"wall-{w}.webp").is_file() and f'"{w}"' in js for w in V.WALLS), str(list(V.WALLS)))
     check("every set has its picture and its card",
@@ -477,14 +479,14 @@ def test_rooms_and_sets() -> None:
         check("a room with the walls asked for", r["ok"] and e.venue["room"]["wall"] == "brick", str(e.venue["room"]))
         e.act("venue_room", wall="tiles")
         check("the walls changed by themselves, the room as it was",
-              e.venue["room"]["wall"] == "tiles" and e.venue["room"]["width"] == V.TEMPLATES["club"][1][0], str(e.venue["room"]))
+              e.venue["room"]["wall"] == "tiles" and e.venue["room"]["width"] == roomtemplates.TEMPLATES["club"][1][0], str(e.venue["room"]))
         bad = e.act("venue_room", wall="cheese")
         check("a finish there is none of: the walls stay", e.venue["room"]["wall"] == "tiles", str(bad)[:200])
 
         def box(objs):
             return R.extent(objs)
 
-        for name in V.TEMPLATES:
+        for name in roomtemplates.TEMPLATES:
             e.act("venue_template", name=name)
             for kind in R.SETS:
                 had = [o["id"] for o in e.venue["objects"]]
@@ -568,7 +570,7 @@ def test_rehang() -> None:
         far = max((r for r in e.venue["rigging"] if not V.is_vertical(r)), key=lambda r: r["a"][2])
         e.act("attach_heads", heads=strobes, rig=far["id"])
         was_far = {h["head_no"] for h in rows()[far["id"]]}
-        for name in V.TEMPLATES:
+        for name in roomtemplates.TEMPLATES:
             r = e.act("venue_template", name=name)
             b = V.bounds(e.venue)
             inside = all(b["x0"] <= h["x"] <= b["x1"] and b["z0"] <= h["z"] <= b["z1"] and h["y"] <= b["h"] for h in e.patch)
@@ -736,7 +738,7 @@ def test_b5_room() -> None:
     print("B5 the room: DJ booth, middle, front; the map from the DJ")
     from app.engine import core as eng
     from app.room import venue as V
-    o = V.orientation(V.template("club"))
+    o = V.orientation(roomtemplates.template("club"))
     check("worked out from the room: the booth at the DJ booth, the middle on the dance floor, facing it",
           o["booth"][2] < o["centre"][1] and abs(o["front"]) < 1 and o["set"] == [], str(o))
     with tempfile.TemporaryDirectory() as td:
@@ -771,7 +773,7 @@ def test_b5_room() -> None:
             e.shutdown()
     af = (ROOT / "web" / "app" / "program" / "aimfollow.js").read_text(encoding="utf-8")
     mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+    st = stage_js()
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
     ar = (ROOT / "web" / "app" / "program" / "aimroom.js").read_text(encoding="utf-8")
     check("the room to point on: from the audience / the DJ / above and turned, the spot moved as the picture lies",
@@ -861,7 +863,7 @@ def test_drafting() -> None:
     import subprocess as _sp
     web = ROOT / "web"
     ed = (web / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (web / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("the editor draws doors and balconies with two clicks, pillars one by one",
           "TWO_CLICK = { door: 1, balcony: 1," in ed and 'onDrawn("pillar"' in ed, "")
     check("Arrange -> Add has Draw a door / pillars / a balcony",
@@ -919,7 +921,7 @@ def test_room_look() -> None:
     check("LED panels keep their tile and gap; what they show is the lights unless it is a clip or picture",
           pn["tile"] == 0.5 and pn["gap"] == 0.25 and pn["content"] == "rig", str(pn))
     check("a new stage deck is grey", v["stage"]["colour"] == venue_mod.DECK_GREY, str(v["stage"]))
-    t = venue_mod.template("concert")
+    t = roomtemplates.template("concert")
     drapes = [o for o in t["objects"] if o["kind"] == "drape"]
     check("the concert template: a grey pleated drape across the back of a grey stage",
           len(drapes) == 1 and drapes[0]["w"] >= t["stage"]["width"] and drapes[0]["colour"] == venue_mod.DRAPE_GREY
@@ -950,7 +952,7 @@ def test_room_look() -> None:
           got.get("cols") == 8 and got.get("rows") == 4 and got.get("umin", -1) >= -1e-6 and got.get("umax", 9) <= 1 + 1e-6, str(got))
     check("...and they show the rig's colours like a screen; the drape is drawn in the room",
           got.get("screens") == 1 and got.get("drape") is True, str(got))
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("Arrange's Add has a drape and LED panels", '["drape", "Drape (pleated curtain)"]' in vp and '["panels", "LED panels (a grid)"]' in vp, "")
 
 
@@ -1042,7 +1044,7 @@ def test_club_furniture() -> None:
 
     new = ("bar_curve", "high_table", "half_table", "couch", "vip_booth", "armchair", "stool", "rope", "plant")
     check("the new pieces are room objects", all(k in V.OBJECT_KINDS for k in new), "")
-    v = V.template("lounge")
+    v = roomtemplates.template("lounge")
     kinds = {o["kind"] for o in v["objects"]}
     check("the VIP lounge room has a half-round bar, booths, couches, stools, high tables, ropes, plants",
           {"bar_curve", "vip_booth", "couch", "stool", "high_table", "rope", "plant", "half_table"} <= kinds, str(kinds))
@@ -1063,7 +1065,7 @@ def test_club_furniture() -> None:
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     fj = (ROOT / "web" / "js" / "stage" / "furniture.js").read_text(encoding="utf-8")
     check("the 3D draws each one", all(f'case "{k}"' in vj or f"  {k}(P, o, M, own)" in fj or f"PIECES.{k} = " in fj for k in new), "")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("Add has them, with a curve and a colour to change",
           all(f'["{k}",' in vp for k in new) and 'field("Curve°"' in vp and 'field("Colour"' in vp, "")
     pj = (ROOT / "web" / "app" / "room" / "plot.js").read_text(encoding="utf-8")
@@ -1154,7 +1156,7 @@ def test_projector_object() -> None:
             check("...and it goes into an MVR (a real device in the room)", "FOH projector" in xml, "")
         finally:
             e.shutdown()
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("Arrange -> Add has it, with its lumens, throw, tilt, picture shape and what it shows",
           '["projector", "Projector (throws a video or picture)"]' in vp and "projectorFields(o, upd)" in vp
           and 'o.kind === "projector" ? screenContent(o, upd)' in vp, "")
@@ -1238,8 +1240,8 @@ def test_zones_window() -> None:
             check("asking what zones the room needs changes nothing", f["ok"] and n == len(e._undo), "")
         finally:
             e.shutdown()
-    for name in vm.TEMPLATES:
-        v = vm.template(name)
+    for name in roomtemplates.TEMPLATES:
+        v = roomtemplates.template(name)
         b = vm.bounds(v)
         got = zonefinder.suggest({**v, "zones": []})
         kinds = [z["kind"] for z in got]

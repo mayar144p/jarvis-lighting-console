@@ -75,7 +75,7 @@ function goboOf(p) {
 }
 
 /** What a palette tile shows of it: a colour's colour, a beam's gobo. */
-export function paletteSwatch(kind, p) {
+function paletteSwatch(kind, p) {
   if (kind === "beam") {
     const ref = goboOf(p);
     return ref === null ? null : goboIcon(ref);

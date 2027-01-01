@@ -9,7 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, suite
+from tests.common import ROOT, app_js, app_src, check, desk_css, server_source, suite
+from tests.fakes import make_light
 
 
 @suite("Programmer: one page per tab, one Save")
@@ -20,7 +21,7 @@ def test_programmer_pages() -> None:
     what is running on the right.  Where beams may go is the Room page's."""
     print("Programmer: one page per tab, one Save")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "shell" / "setuppages.js").read_text(encoding="utf-8")
     tabs = re.findall(r'role="tab" data-tab="([a-z]+)"', html)
@@ -43,7 +44,7 @@ def test_programmer_pages() -> None:
     check("the lasers' safe zone is on the Laser tab", 'id="laser-safe"' in pane("laser") and "laserBlock(ls)" in mv, "")
     check("direction, arc and lock fold away; the shutter's open-value finder once it is known",
           "Direction, arc and lock" in mv and 'h("span.k", "Direction")' in mv and "This is open" in pj and "a.open_known" in pj, "")
-    save = pj[pj.index("function saveMenu("):pj.index("export function initProgrammer()")]
+    save = app_js("progsave.js").read_text(encoding="utf-8").split("function saveMenu(")[1]
     check("one Save for all of it: button, cue, look, palettes, effects", all(f'"{k}"' in save for k in ("As a button…", "As the next cue",
           "A button and the next cue", "A cue, with its options…", "As a look…", "As a saved colour…", "As a saved position…",
           "As a saved beam…", "As an effect…")) and "+ Save look" not in html and "saveTile" not in pj and "Save this as my move" not in mv, "")
@@ -74,7 +75,7 @@ def test_programmer_overhaul() -> None:
     print("Programmer overhaul: one strip, columns, sized to the height, Text size")
     web = ROOT / "web" / "app"
     css = desk_css()
-    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     af = (web / "program" / "aimfollow.js").read_text(encoding="utf-8")
     mv = (web / "program" / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
@@ -98,7 +99,7 @@ def test_programmer_overhaul() -> None:
     check("Set up follows its panel: the patch and the light picked side by side, one under the other when it is narrow",
           "container: hub / inline-size" in css and "@container hub (max-width: 760px)" in css
           and ".su-grid { display: grid; grid-template-columns: minmax(0, 1fr) calc(320px * var(--ctl));" in css, "")
-    check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
+    check("Settings opens without waiting on the local AI", "ai = llm.public(wait=False)" in server_source(), "")
     dp = (web / "room" / "djplan.js").read_text(encoding="utf-8")
     check("while the DJ or the middle is being set, both are drawn on the room's own plan, the DJ with a handle the way they face",
           all(f'grip("{g}"' in dp for g in ("dj", "turn", "mid")) and "contents({ ...v, objects:" in dp, "")
@@ -124,7 +125,7 @@ def test_programmer_pro_tools() -> None:
         tmp = Path(td)
         db = tmp / "a.db"
         fixtures.seed_generics(db)
-        fixtures.create_profile(db, "TestCo", "Mover2", "5ch",
+        make_light(db, "TestCo", "Mover2", "5ch",
                                 ["Pan = -270..270", "Pan fine", "Tilt = -117..117", "Tilt fine", "Dimmer"])
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
@@ -271,7 +272,7 @@ def test_looks() -> None:
         finally:
             e.shutdown()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    js = app_src("programmer.js")
     check("the Saved tab shows named look tiles with Save look",
           "As a look…" in js and 'id="preset-list"' in html and "lookTile" in js and '"rename_preset"' in js, "")
 
@@ -308,7 +309,7 @@ def test_look_types() -> None:
             check("'every light of these types' ignores the selection", r.get("ok") and r.get("heads") == 3, str(r))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("the Saved tab has a search and 'Play on every …'", "#look-search" in pj and 'on: "types"' in pj, "")
 
 
@@ -456,7 +457,7 @@ def test_easier_screens() -> None:
     html = (web / "index.html").read_text(encoding="utf-8")
     ws = (web / "app" / "shell" / "workspaces.js").read_text(encoding="utf-8")
     ui = (web / "app" / "core" / "ui.js").read_text(encoding="utf-8")
-    prog = (web / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    prog = app_src("programmer.js")
     css = (web / "app" / "css" / "program.css").read_text(encoding="utf-8") + (web / "app" / "css" / "shell.css").read_text(encoding="utf-8")
     check("the jobs are Set up / Build / Play (the saved name stays 'live')",
           'export const MODES = ["setup", "program", "live"];' in (web / "app" / "shell" / "wslayouts.js").read_text(encoding="utf-8")

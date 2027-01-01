@@ -4,7 +4,7 @@
 
 // MP4 first: a client's phone and PowerPoint play it.  WebM where the
 // browser can't make MP4 (older Chrome, Firefox).
-export const FORMATS = [
+const FORMATS = [
   { mime: "video/mp4;codecs=avc1.640028", ext: "mp4" },
   { mime: "video/mp4", ext: "mp4" },
   { mime: "video/webm;codecs=vp9", ext: "webm" },
@@ -13,7 +13,7 @@ export const FORMATS = [
 ];
 
 // with the timeline's music: the same, with a sound codec
-export const FORMATS_AV = [
+const FORMATS_AV = [
   { mime: "video/mp4;codecs=avc1.640028,mp4a.40.2", ext: "mp4", audio: true },
   { mime: "video/webm;codecs=vp9,opus", ext: "webm", audio: true },
   { mime: "video/webm;codecs=vp8,opus", ext: "webm", audio: true },

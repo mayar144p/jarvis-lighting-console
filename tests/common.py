@@ -116,6 +116,11 @@ def engine_source() -> str:
     return "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "app" / "engine").glob("*.py")))
 
 
+def server_source() -> str:
+    """The server's source: app/main.py and app/server/*.py."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in [ROOT / "app" / "main.py", *sorted((ROOT / "app" / "server").glob("*.py"))])
+
+
 def check(label: str, condition: bool, detail: str = "") -> None:
     global PASS, FAIL
     if condition:
@@ -253,7 +258,18 @@ def app_js(name: str) -> Path:
     return got[0]
 
 
-DIALOG_FILES = ("dialogs.js", "addlights.js", "cuedialogs.js", "settings.js", "lightdialogs.js")
+# the parts of a page that is in several files: app_src("programmer.js") is all of it
+SCREEN_PARTS = {
+    "dialogs.js": ("addlights.js", "cuedialogs.js", "settings.js", "lightdialogs.js"),
+    "quickbuttons.js": ("qbkinds.js", "qbface.js", "qbcontrols.js", "qbform.js", "qbpages.js", "qbedit.js"),
+    "programmer.js": ("progcolour.js", "progbeam.js", "progcells.js", "progin.js", "progsave.js"),
+    "venuepanel.js": ("roomfiles.js", "addtab.js", "drawtab.js", "itemcard.js", "roomtab.js"),
+}
+
+
+def app_src(name: str) -> str:
+    """One of the page's scripts as text, with the files that hold the rest of it."""
+    return "\n".join(app_js(f).read_text(encoding="utf-8") for f in (name, *SCREEN_PARTS.get(name, ())))
 
 
 def desk_css() -> str:
@@ -266,17 +282,16 @@ def desk_css() -> str:
     return "\n".join((web / f).read_text(encoding="utf-8") for f in files)
 
 
-def dialogs_js() -> str:
-    """The dialogs' source: dialogs.js and the files split out of it."""
-    return "\n".join(app_js(f).read_text(encoding="utf-8") for f in DIALOG_FILES)
+STAGE_PARTS = {
+    "stage.js": ("camera.js", "plan.js", "pointer.js", "lightwork.js", "frames.js",
+                 "gpu.js", "look.js", "lightmath.js", "preview.js"),
+    "models.js": ("modelparts.js", "modelmovers.js", "modelstatics.js", "modeleffects.js"),
+}
 
 
-STAGE_FILES = ("stage.js", "gpu.js", "look.js", "lightmath.js", "preview.js")
-
-
-def stage_js() -> str:
-    """The 3D view's source: stage.js and the files split out of it."""
-    return "\n".join((ROOT / "web" / "js" / "stage" / f).read_text(encoding="utf-8") for f in STAGE_FILES)
+def stage_js(name: str = "stage.js") -> str:
+    """The 3D view's source (or its drawn lights', "models.js"), with the files that hold the rest of it."""
+    return "\n".join((ROOT / "web" / "js" / "stage" / f).read_text(encoding="utf-8") for f in (name, *STAGE_PARTS[name]))
 
 
 def _free_port() -> int:

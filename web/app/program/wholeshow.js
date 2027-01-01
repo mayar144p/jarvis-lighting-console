@@ -10,7 +10,7 @@ import { keys, line } from "../core/menuparts.js";
 import { lightPic } from "../lights/lightpics.js";
 import { lookThumb, rigThumb } from "../rig/rigthumb.js";
 
-export const LOOK_PARTS = [["intensity", "Level"], ["colour", "Colour"], ["position", "Position"], ["beam", "Beam"], ["fx", "Effects"]];
+const LOOK_PARTS = [["intensity", "Level"], ["colour", "Colour"], ["position", "Position"], ["beam", "Beam"], ["fx", "Effects"]];
 const COLOURS = [["#ff1a1a", "Red"], ["#ff5a00", "Orange"], ["#ffb000", "Amber"], ["#ffe600", "Yellow"], ["#30ff30", "Green"], ["#00ffcc", "Turquoise"],
   ["#00d5ff", "Cyan"], ["#1a4dff", "Blue"], ["#7a30ff", "Violet"], ["#ff20c8", "Magenta"], ["#ff70c0", "Pink"], ["#ffd9a8", "Warm white"], ["#ffffff", "White"]];
 

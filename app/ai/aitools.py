@@ -1,4 +1,4 @@
-"""The AI's hands on the whole desk (backlog A13), beyond one action at a time.
+"""The AI's hands on the whole desk, beyond one action at a time.
 
 - `capabilities`: what each light CAN and CAN'T do, from its patch (the
   same facts the programmer shows), in plain words, so the AI never acts
@@ -138,7 +138,7 @@ def step_named(eng, action: str) -> str | None:
     stack = eng._undo if action == "undo" else eng._redo
     if not stack:
         return ""
-    from app.engine.core import undo_words
+    from app.engine.undo import undo_words
     return f"{action.capitalize()}: {undo_words(stack[-1].get('label') or stack[-1]['action'])}"
 
 

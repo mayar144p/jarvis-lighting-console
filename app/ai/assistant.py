@@ -637,7 +637,7 @@ def _shown_steps(steps: list[dict]) -> list[dict]:
 
 def _step_words(s: dict) -> str:
     said, action = str(s.get("summary") or ""), str(s.get("action") or "")
-    from app.engine.core import undo_words
+    from app.engine.undo import undo_words
     return (undo_words(action) if not said or said == action else said)[:400]
 
 

@@ -71,7 +71,7 @@ function askToken() {
   return asking;
 }
 
-export class ApiError extends Error {}
+class ApiError extends Error {}
 
 // Nothing on the screen may wait for ever (a desk step that hangs used to
 // leave a button or a dialog "working…" until the page was reloaded).

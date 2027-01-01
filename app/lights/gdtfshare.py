@@ -34,7 +34,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from app.lights import fixtures
+from app import config
+from app.lights.gdtf import parse_gdtf
+from app.lights import fixtures, gdtf_geom
 
 BASE = "https://gdtf-share.com/apis/public"
 LOGIN_URL = f"{BASE}/login.php"
@@ -92,7 +94,6 @@ def _as_json(payload: bytes) -> dict:
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise GdtfShareError(
             "bad_response", f"gdtf-share.com sent something that is not JSON: {exc}") from exc
-
 
 
 def _int(value, default: int = 0) -> int:
@@ -455,7 +456,7 @@ class GdtfShare:
         target = self.cache_dir / f"rev{rid}.gdtf"
         try:
             target.write_bytes(payload)
-            parsed = fixtures.parse_gdtf(target)
+            parsed = parse_gdtf(target)
         except (OSError, ValueError) as exc:
             raise self._fail(GdtfShareError(
                 "bad_file", f"revision {rid} is not a readable GDTF: {exc}")) from exc
@@ -597,3 +598,47 @@ class GdtfShare:
             "last_error": self.last_error,
             "last_error_code": self.last_error_code,
         }
+
+
+# One GDTF Share client for the process.  It owns the session cookie, so
+# it has to be a singleton: a per-request client would drop the 2-hour
+# login every call and the operator would be asked to sign in again on
+# every search.  Created lazily so importing main does not touch disk.
+_SHARE: GdtfShare | None = None
+
+
+def gdtf_share() -> GdtfShare:
+    global _SHARE
+    if _SHARE is None:
+        _SHARE = GdtfShare(
+            config.DB_PATH, config.GDTF_SHARE_CACHE,
+            user=config.GDTF_SHARE_USER,
+            password=config.GDTF_SHARE_PASSWORD,
+            timeout=config.GDTF_SHARE_TIMEOUT)
+    return _SHARE
+
+
+def gdtf_at_hand(name: str) -> bool:
+    """The 3D reads every .gdtf from one folder (GDTF_SHARE_CACHE).  A file
+    imported from fixtures_inbox/ stays in the inbox, so its own 3D body was
+    never found and the light showed the drawn stand-in: copy it over the
+    first time it's wanted (lights imported long ago included)."""
+    name = Path(str(name or "")).name
+    if not name.lower().endswith(".gdtf"):
+        return False
+    dest = config.GDTF_SHARE_CACHE / name
+    if dest.is_file():
+        return True
+    try:
+        found = next((p for p in config.INBOX.rglob("*") if p.name == name and p.is_file()), None)
+    except OSError:
+        found = None
+    if not found:
+        return False
+    try:
+        config.GDTF_SHARE_CACHE.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(found.read_bytes())
+    except OSError:
+        return False
+    gdtf_geom.clear_manifest_cache()            # a stand-in built before is stale now
+    return True

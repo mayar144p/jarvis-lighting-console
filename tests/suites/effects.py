@@ -6,7 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, suite
+from tests.common import ROOT, app_src, check, desk_css, stage_js, suite
 
 
 SETS: dict[str, list[str]] = {
@@ -684,14 +684,14 @@ def test_shapes_drawn_palettes_fit() -> None:
           "photoRoom(" in se and "beam(photo, ctx, px, hd, look, 1);" in se and "The real ones stay still." in se and "run(\"set" not in se, "")
     check("a palette the selected lights can't take is dimmed and says why", "export function paletteFits(p)" in dv
           and '(fits === false ? ".na" : "")' in dv and ".pool-tile.na {" in css, "")
-    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("...and the Beam / Colour / Position tabs list only the palettes the selected lights can take",
           "const fit = (pals[kind] || []).filter((p) => paletteFits(p) !== false);" in pj and "fit.map((p) => paletteTile(kind, p))" in pj, "")
     mj = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     check("the desktop app keeps one address, so the screen settings survive a restart", "function localPort()" in mj
           and "await localPort()" in mj and "saved._localPort" in mj, "")
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    vp = (web / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    st = stage_js()
+    vp = app_src("venuepanel.js")
     check("the floor's DJ / back / left / right follow where the DJ is, inside the room's own outline",
           "setSides(orient)" in st and "const reach = (u) =>" in st and "stage.setSides(stage.djView)" in (web / "view3d" / "stagepanel.js").read_text(encoding="utf-8"), "")
     dp = (web / "room" / "djplan.js").read_text(encoding="utf-8")

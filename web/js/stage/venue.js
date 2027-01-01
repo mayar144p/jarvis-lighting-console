@@ -37,7 +37,7 @@ const FLOOR_SHEEN = { concrete: 0.35, wood: 0.5, grass: 0, black: 1, carpet: 0, 
 // ---------------------------------------------------------------------------
 // the room when nothing was drawn: sized around the patch
 // ---------------------------------------------------------------------------
-export function autoVenue(fixtures) {
+function autoVenue(fixtures) {
   let spanX = 0, spanZ = 0, top = 0;
   for (const f of fixtures) {
     spanX = Math.max(spanX, Math.abs(f.x || 0));
@@ -75,7 +75,7 @@ export function autoVenue(fixtures) {
 }
 
 /** The venue to draw: the stored one, or a room around the patch. */
-export function effectiveVenue(venue, fixtures) {
+function effectiveVenue(venue, fixtures) {
   const r = venue && venue.room;
   if (!venue || venue.auto || !r || !r.width || !r.depth) return autoVenue(fixtures);
   return venue;
@@ -249,7 +249,7 @@ export function curveNearest(r, p) {
 }
 
 /** How long a piece is along its curve. */
-export function curveLength(r) {
+function curveLength(r) {
   const th = Math.abs((+r.bend || 0) * DEG);
   const chord = Math.hypot(r.b[0] - r.a[0], r.b[2] - r.a[2]);
   const flat = th < 1e-6 ? chord : chord * (th / 2) / Math.sin(th / 2);

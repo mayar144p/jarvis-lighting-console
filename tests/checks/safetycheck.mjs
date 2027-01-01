@@ -43,7 +43,7 @@ p.on("pageerror", (e) => errs.push(e.message));
 await p.addInitScript(() => { try { sessionStorage.setItem("haze.venuepick", "1"); localStorage.setItem("haze.noLockAsk", "1"); } catch {} });
 await p.goto(BASE);
 await sleep(3000);
-const ws = (w) => p.evaluate((w) => import("/app/shell/workspaces.js").then((m) => m.useWorkspace(w, { quiet: true })), w);
+const ws = (w) => p.evaluate((w) => import("/app/shell/workspaces.js").then((m) => m.usePage(w)), w);
 const blur = () => p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
 const cmdOpen = () => p.evaluate(() => !document.querySelector("#cmdbar-scrim").classList.contains("hidden"));
 const closeCmd = () => p.evaluate(() => import("/app/shell/cmdbar.js").then((m) => m.close()));
@@ -116,7 +116,7 @@ const fader = await p.evaluate(() => { const f = document.querySelector('.pb[dat
 check("a playback fader is at least 36 px wide", fader >= 35.5, String(fader));
 
 // Play: GO on screen above the buttons; one BLACKOUT
-await ws("live");
+await ws("play");
 await sleep(1200);
 const mini = await p.evaluate(() => [...document.querySelectorAll("#pb-mini .pbm:not([hidden])")].length);
 check("Live shows the playbacks that hold cues, with GO, above the buttons", mini === 2, String(mini));

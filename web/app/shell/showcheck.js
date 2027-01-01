@@ -3,7 +3,7 @@
 // with the lights it is about and the key that puts it right.  "Check the
 // show" anywhere - the show's menu, the box at the top - leads
 // here: it is the one place that says what is wrong.
-import { h, toast, confirmBox } from "../core/ui.js";
+import { confirmBox, h } from "../core/ui.js";
 import { state } from "../core/store.js";
 import { run } from "../core/actions.js";
 import { icon } from "../core/icons.js";

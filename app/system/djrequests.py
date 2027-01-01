@@ -1,4 +1,4 @@
-"""Requests from the DJ or the host, from a phone (web/requests.html).
+"""Requests from the DJ or the host, from a phone (web/requests/).
 
 They ask ("more energy", "speech in 2 minutes", "blackout for the intro");
 the operator sees it on the desk and taps Do it (the copilot does it, live,

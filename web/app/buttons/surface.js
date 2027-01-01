@@ -23,12 +23,12 @@ let opt = { cues: true, groups: true, rig: false };
 try { opt = { ...opt, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* private window */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch { /* private window */ } };
 
-export const onSurface = () => document.body.classList.contains("surface");
+const onSurface = () => document.body.classList.contains("surface");
 let bar = null, sel = null;                 // the foot; the button picked while editing
 const TABS = [["buttons", "button", "Buttons"], ["faders", "cues", "Cues"], ["timeline", "wave", "Timeline"], ["groups", "sliders", "Groups"]];
 
 /** The page of buttons on the whole screen. */
-export async function openSurface({ full = true } = {}) {
+async function openSurface({ full = true } = {}) {
   if (onSurface()) return;
   if (!bar) build();
   document.body.classList.add("surface");
@@ -37,7 +37,7 @@ export async function openSurface({ full = true } = {}) {
   draw();
   window.dispatchEvent(new Event("resize"));
 }
-export function closeSurface() {
+function closeSurface() {
   if (!onSurface()) return;
   if (desk.editing()) desk.setup(false);
   document.body.classList.remove("surface", "sf-cues", "sf-groups", "sf-rig");

@@ -1,5 +1,4 @@
-// The best-quality film of the 3D: drawn frame by frame (backlog A18,
-// step 7).
+// The best-quality film of the 3D: drawn frame by frame.
 //
 // Recording the 3D as it plays (videorec.js) films what the screen shows,
 // so a slow computer films a slow, rough picture.  This makes the film the
@@ -43,7 +42,7 @@ export async function pickCodec(w, h, fps, bits) {
 }
 
 /** The audio codec for the film's box, or null (a film with no sound). */
-export async function pickAudio(box, sampleRate, channels) {
+async function pickAudio(box, sampleRate, channels) {
   if (typeof AudioEncoder === "undefined") return null;
   const tries = box === "mp4" ? [{ codec: "mp4a.40.2", mux: "aac" }, { codec: "opus", mux: "opus" }] : [{ codec: "opus", mux: "A_OPUS" }];
   for (const a of tries) {

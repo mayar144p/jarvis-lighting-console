@@ -87,7 +87,7 @@ function paintSetup() {
     { name: "The room", page: "room", steps: [
       { at: "room", title: "Room and rigging", status: roomLine || "a plain room so far", ok: v.name || v.template || room.width ? true : null,
         buttons: [btn("Make the room…", lazy("../room/roomdialog.js", "openRoomDialog")), btn("Arrange in the 3D", () => in3d("arrange")),
-          btn("Where the DJ is…", lazy("../room/djplan.js", "openWhereDj")), btn("Add truss…", () => in3d("truss")), btn("Start again…", lazy("../room/venuepanel.js", "resetVenue"))] },
+          btn("Where the DJ is…", lazy("../room/djplan.js", "openWhereDj")), btn("Add truss…", () => in3d("truss")), btn("Start again…", lazy("../room/roomtab.js", "resetVenue"))] },
       { at: "room", title: "Match the real room", status: mv.length ? `${lined} of ${mv.length} moving lights land where the 3D shows` : "no moving lights",
         ok: mv.length ? lined === mv.length : null, buttons: [btn("Match…", lazy("../room/matchroom.js", "openMatchRoom"))] },
       { at: "room", title: "Zones", status: (areas.length ? areas.slice(0, 3).map((z) => z.name || z.kind).join(", ") + (areas.length > 3 ? "…" : "") : "none yet")

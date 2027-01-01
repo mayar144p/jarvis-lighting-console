@@ -50,7 +50,7 @@ export function peekAlong(node, what) {
 }
 
 /** Back to the live lights. */
-export function endPeek() {
+function endPeek() {
   clearTimeout(timer);
   el = null;
   if (ask) { ask.abort(); ask = null; }

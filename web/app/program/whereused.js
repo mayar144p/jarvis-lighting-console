@@ -27,7 +27,7 @@ async function open(u) {
   }
 }
 
-export async function openWhereUsed(kind, id, name) {
+async function openWhereUsed(kind, id, name) {
   const r = await usesOf(kind, id);
   if (!r.ok) { toast(r.error || "The desk didn't answer", "bad"); return; }
   let close = () => {};

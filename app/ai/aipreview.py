@@ -31,7 +31,7 @@ import os
 import threading
 import time
 
-from app.engine.core import undo_words
+from app.engine.undo import undo_words
 from app.engine.base import _READ_ONLY, UNDO_COALESCE, UNDO_EXCLUDED, UNDO_LIMIT
 
 # These start something that is not on the wire the same instant (a fade, a

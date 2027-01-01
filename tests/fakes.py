@@ -202,3 +202,21 @@ def three_ds(tri=((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     main = struct.pack("<HI", 0x4D4D,
                        6 + len(ver) + len(three_d)) + ver + three_d
     return main
+
+
+def make_light(db_path, maker: str, model: str, mode: str, channels: list[str]) -> dict:
+    """A light in the library from its channels' names, in order; "Pan = -270..270"
+    also says how far that one goes.  Made again: that mode is replaced."""
+    from app.engine.support import channel_role
+    from app.lights import fixtures
+    names, detail = [], []
+    for n, line in enumerate(channels, 1):
+        name, _, travel = (x.strip() for x in line.partition("="))
+        lo, hi = (float(x) for x in travel.split("..")) if travel else (None, None)
+        names.append(name)
+        detail.append({"role": channel_role(name), "attribute": name, "label": name, "bits": 8, "coarse": True, "n": n,
+                       "dmx_from": None if travel else 0, "dmx_to": None if travel else 255,
+                       "phys_from": lo, "phys_to": hi, "wheel": None})
+    made = {"name": mode, "channel_count": len(names), "channels": names, "detail": detail}
+    fixtures.store_parsed(db_path, [{"manufacturer": maker, "model": model, "modes": [made]}], "manual")
+    return next(r for r in fixtures.search(db_path, model) if r["manufacturer"] == maker)

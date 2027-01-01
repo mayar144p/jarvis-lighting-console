@@ -10,7 +10,8 @@ import zipfile
 from pathlib import Path
 from tests import fakes
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, dialogs_js, engine_source, suite
+from tests.common import ROOT, app_src, check, desk_css, engine_source, suite
+from tests.fakes import make_light
 
 
 @suite("auto patch")
@@ -457,7 +458,7 @@ def test_limits_and_lock(tmp: Path) -> None:
 
     db = tmp / "lim.db"
     fixtures.seed_generics(db)
-    fixtures.create_profile(db, "TestCo", "Mover", "3ch",
+    make_light(db, "TestCo", "Mover", "3ch",
                             ["Pan = -270..270", "Tilt = -117..117", "Dimmer"])
     e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "lim")
     try:
@@ -871,7 +872,7 @@ def test_light_test() -> None:
             check("and blackout still blacks it out", e.build_frames()[1][1] == 0, "")
         finally:
             e.shutdown()
-    js = dialogs_js()
+    js = app_src("dialogs.js")
     check("adding a light no longer pops up the test (it stays on the right-click menu)",
           "openLightTest(first)" not in js and "export async function openLightTest" in js, "")
 
@@ -886,7 +887,7 @@ def test_light_check_mode_and_strobe() -> None:
     print("Light check: the light's own mode, every head, the strobe")
     from app.ai import assistant
     from app.engine import core as eng
-    js = dialogs_js()
+    js = app_src("dialogs.js")
     check("the mode is the first question, with a one-press switch", "async function modeStep" in js and '"change_type"' in js)
     check("offered when a new, untested model is patched", "offerLightTest((r.heads || [])[0])" in js)
     with tempfile.TemporaryDirectory() as td:

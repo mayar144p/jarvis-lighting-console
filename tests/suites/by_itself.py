@@ -369,7 +369,7 @@ def test_handover() -> None:
     js = (ROOT / "web" / "plot" / "plot.js").read_text(encoding="utf-8")
     check("the sheet: what to do when something goes wrong, the cue lists, the buttons",
           "function handoverSheet(" in js and "If something goes wrong" in js and "only=handover" in js
-          and 'id="show-handover"' in (ROOT / "web" / "plot.html").read_text(encoding="utf-8"), "")
+          and 'id="show-handover"' in (ROOT / "web" / "plot" / "plot.html").read_text(encoding="utf-8"), "")
     check("the screen: the lock menu and the command box open it",
           "Hand over to a guest…" in (ROOT / "web" / "app" / "shell" / "topbar.js").read_text(encoding="utf-8")
           and "handOver" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")

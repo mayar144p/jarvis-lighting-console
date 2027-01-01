@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, app_js, check, suite
+from tests.common import ROOT, app_src, check, stage_js, suite
 
 
 @suite("How do I...? questions")
@@ -170,17 +170,17 @@ def test_shortcuts_off() -> None:
     guarded = {"playbacks.js": "if (!shortcutsOn()) return;", "quickbuttons.js": "if (!shortcutsOn()) return [];",
                "timeline.js": 'e.key === " " && e.shiftKey && shortcutsOn()'}
     check("...and so do a playback's and a button's own key, and the timeline's play",
-          all(g in app_js(f).read_text(encoding="utf-8") for f, g in guarded.items()), "")
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+          all(g in app_src(f) for f, g in guarded.items()), "")
+    st = stage_js()
     check("...and the 3D view's keys (the same switch)", 'localStorage.getItem("haze.shortcuts") === "1"' in st and "if (!keysOn()) return;" in st, "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    code = "".join(app_js(f).read_text(encoding="utf-8") for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
+    code = "".join(app_src(f) for f in ("topbar.js", "fixtures.js", "rigtools.js", "tempo.js", "stagepanel.js", "programmer.js", "help.js"))
     dead = [k for k in ("Blackout (X)", "(F1)", "(F2)", "(F3)", "<kbd>/</kbd>", "(Shift+Space)", "Full (F)", "(Ctrl+A)", "key F", "hint: \"G\"", "hint: \"X\"", "hint: \"T\"")
             if k in html or k in code]
     check("no tooltip or menu points at a key that does nothing", not dead, ", ".join(dead))
     msgs = "".join(f.read_text(encoding="utf-8") for f in web.rglob("*.js") if f.name not in ("keys.js", "shortcuts.js"))
     check("...and no message says Ctrl+Z (it says Undo, the title bar's key)",
           not any(m in msgs for m in ("Ctrl+Z brings", "Ctrl+Z undoes", "Ctrl+Z takes", "Ctrl+Z puts")), "")
-    qb, pb = (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8"), (web / "play" / "playbacks.js").read_text(encoding="utf-8")
+    qb, pb = app_src("quickbuttons.js"), (web / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("a button's and a playback's key fields show only while the shortcuts are on",
           'if (shortcutsOn()) kids.push(row("Keyboard key"' in qb and 'shortcutsOn() ? row("button", "GO key"' in pb, "")

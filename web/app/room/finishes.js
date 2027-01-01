@@ -5,7 +5,7 @@ import { state } from "../core/store.js";
 import { h } from "../core/ui.js";
 
 export const WALLS = [["plaster", "Painted"], ["brick", "Brick"], ["concrete", "Concrete"], ["wood", "Wood"], ["drape", "Drapes"], ["metal", "Metal"], ["tiles", "Tiles"]];
-export const FLOORS = [["concrete", "Concrete"], ["wood", "Wood"], ["black", "Black, shiny"], ["tiles", "Tiles"], ["carpet", "Carpet"], ["grass", "Grass"]];
+const FLOORS = [["concrete", "Concrete"], ["wood", "Wood"], ["black", "Black, shiny"], ["tiles", "Tiles"], ["carpet", "Carpet"], ["grass", "Grass"]];
 
 /** A row of pictures to pick one from; `kind`: "wall" or "floor".  The
  *  element's `value` is the one picked. */

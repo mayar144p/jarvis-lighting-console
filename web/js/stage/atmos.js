@@ -10,9 +10,9 @@
 // and hands the result to the beams (beams.js VOL).
 import * as THREE from "three";
 
-export const FILL_M3_PER_MIN = 400;       // what one hazer at full puts out
-export const SETTLE_S = 300;              // the room's haze halves in five minutes
-export const MAX_PLUMES = 4;
+const FILL_M3_PER_MIN = 400;       // what one hazer at full puts out
+const SETTLE_S = 300;              // the room's haze halves in five minutes
+const MAX_PLUMES = 4;
 
 export class Atmosphere {
   constructor() {

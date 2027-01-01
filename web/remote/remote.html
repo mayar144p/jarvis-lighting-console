@@ -7,17 +7,17 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1011">
 <!-- added to the home screen it opens as an app: no browser bars -->
-<link rel="manifest" href="remote/manifest.webmanifest">
+<link rel="manifest" href="/remote/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="{{REMOTE_NAME}}">
-<link rel="apple-touch-icon" href="remote/icon-180.png">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/remote/icon-180.png">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <title>{{REMOTE_NAME}}</title>
-<link rel="stylesheet" href="app/css/tokens.css">
-<link rel="stylesheet" href="app/css/match.css">
-<link rel="stylesheet" href="remote/remote.css">
+<link rel="stylesheet" href="/app/css/tokens.css">
+<link rel="stylesheet" href="/app/css/match.css">
+<link rel="stylesheet" href="/remote/remote.css">
 </head>
 <body>
 <div class="rm" id="rm">
@@ -60,7 +60,7 @@
   </div>
 </div>
 <section class="rm-connect" id="rm-connect" hidden>
-  <img src="remote/icon-180.png" alt="" width="72" height="72">
+  <img src="/remote/icon-180.png" alt="" width="72" height="72">
   <h1>Haze remote</h1>
   <p>Type the code. On the desk it is under <b>HAZE → Phones and other computers</b></p>
   <input id="rm-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345" inputmode="text">
@@ -68,7 +68,7 @@
   <button class="rm-yes" id="rm-join" type="button">Connect</button>
   <p class="rm-err" id="rm-err"></p>
 </section>
-<video id="rm-awake" src="remote/awake.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video>
-<script type="module" src="remote/remote.js"></script>
+<video id="rm-awake" src="/remote/awake.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video>
+<script type="module" src="/remote/remote.js"></script>
 </body>
 </html>

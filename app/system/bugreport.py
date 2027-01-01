@@ -1,4 +1,4 @@
-"""A bug report with the evidence attached ("bug bundle", backlog A11).
+"""A bug report with the evidence attached ("bug bundle").
 
 The desk gathers what a fix needs - the light's fixture file and how the
 desk read it, its live DMX, what the 3D thinks it does, a picture of the

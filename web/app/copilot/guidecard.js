@@ -51,7 +51,7 @@ function withTerms(text, seen) {
 
 // the text of a step: **names** as button chips, "A → B" as a breadcrumb,
 // *words* in italics - built as elements, never as HTML from the text
-export function richText(text, seen = null) {
+function richText(text, seen = null) {
   const out = [];
   const parts = String(text || "").split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\s→\s)/g);
   for (const p of parts) {
@@ -72,7 +72,7 @@ function uiName(name) {
 function norm(s) { return String(s || "").toLowerCase().replace(/[…\s]+$/g, "").replace(/\s+/g, " ").trim(); }
 
 /** The control on the screen now with that name (not inside help itself). */
-export function findOnScreen(name) {
+function findOnScreen(name) {
   const want = norm(String(name).replace(/\s*\(.*?\)\s*/g, " "));
   if (!want) return null;
   const all = [...document.querySelectorAll("button, [role=tab], a, summary, label, .tb-btn, h3, h4")]
@@ -117,7 +117,7 @@ const OPENERS = {
   "Ask the lights": lazy("../lights/checkin.js", "openCheckin"),
   "A light show per song": lazy("../music/songs.js", "openSongs"),
 };
-export function openerFor(card) {
+function openerFor(card) {
   const key = Object.keys(OPENERS).find((k) => (card.topic || "").startsWith(k));
   if (key) return OPENERS[key];
   const last = (card.where || [])[card.where.length - 1];
@@ -230,7 +230,7 @@ export async function openGuide(question) {
 // A small box says the step; the first button it names is lit up and stays
 // lit; pressing that button (doing the step) moves on.  Next / Back / Stop.
 let coach = null;
-export function startCoach(card) {
+function startCoach(card) {
   stopCoach();
   const steps = (card.steps || []).filter((s) => s.title || s.text);
   if (!steps.length) return;
@@ -270,7 +270,7 @@ export function startCoach(card) {
   coach = box;
   paint();
 }
-export function stopCoach() {
+function stopCoach() {
   if (!coach) return;
   coach._unlight();
   coach.remove();

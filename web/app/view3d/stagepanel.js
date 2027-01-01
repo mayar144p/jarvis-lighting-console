@@ -551,7 +551,7 @@ const LAYERS = [["room", "The room", "walls, floor, stage", "plot"], ["rigging",
 
 /** Layers: each part of the room shown or hidden, and locked so a click
  *  or a drag can't move it (remembered on this computer). */
-export function openLayers() {
+function openLayers() {
   const cur = () => stage.layers || {};
   const save = () => { try { localStorage.setItem("haze.layers", JSON.stringify(cur())); } catch (e) { /* private */ } };
   const row = ([k, label, hint, ic]) => {

@@ -19,7 +19,7 @@ const btn = (label, run2, cls = "") => h("button.btn.small" + cls, { type: "butt
 // ------------------------------------------------- a designed show, drawn
 /** The song's shape: a block per part, as long as it lasts, as high as its
  *  energy, in the colours the lights have in it. */
-export function sectionBar(sections) {
+function sectionBar(sections) {
   return h("div.auto-bar", ...sections.map((s) => {
     const cols = [...new Set((s.looks || []).filter((lk) => lk.intensity > 0).sort((x, y) => y.intensity - x.intensity).map((lk) => lk.colour).filter(Boolean))].slice(0, 3);
     return h("div.auto-part", { title: s.name, style: { flexGrow: String(Math.max(0.5, s.bars)) } },
@@ -29,7 +29,7 @@ export function sectionBar(sections) {
 }
 
 /** A part of a designed show as a picture of the rig. */
-export function sectionPic(sec, groups, cls = "") {
+function sectionPic(sec, groups, cls = "") {
   const by = new Map();
   for (const lk of sec.looks || []) for (const n of (groups[lk.group] || {}).heads || []) by.set(n, [n, (+lk.intensity || 0) / 100, lk.colour || "#ffffff"]);
   return lookThumb([...by.values()], cls);

@@ -8,8 +8,9 @@ import zipfile
 import zlib
 from pathlib import Path
 from app import config
+from app.lights.gdtf import _xyY_hex, parse_gdtf
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, stage_js, suite
+from tests.common import ROOT, app_src, check, desk_css, stage_js, suite
 
 
 @suite("every channel gets a control")
@@ -107,7 +108,7 @@ def test_aux_channels() -> None:
               fixlib.apply_aux({"fx_kind": "", "modes": [{"channels": ["X"], "detail": [
                   {"label": "X", "name": "X", "role": "raw", "caps": [[None, 1, "a"], [2, 3, "b"], [4, 9, "c"]]}]}]})
               ["modes"][0]["detail"][0]["role"] == "aux1", "")
-    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    js = app_src("programmer.js")
     check("the Beam tab shows them under their own names", "a.name || attrName(a.role)" in js, "")
 
 
@@ -176,9 +177,9 @@ def test_multi_head() -> None:
             check("...and draws the light as that many heads", e.snapshot()["patch"][0]["body"].get("heads") == 4, "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    js = app_src("programmer.js")
     ac = (ROOT / "web" / "app" / "core" / "actions.js").read_text(encoding="utf-8")
-    md = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    md = stage_js("models.js")
     sj = stage_js()
     check("a multi-head 3D model: heads on a bar, each tilting and coloured on its own",
           "function multiHead" in md and "sk.cells" in sj and "L.cells" in sj, "")
@@ -265,7 +266,7 @@ def test_mixed_selection_targets() -> None:
             check("the selection is left as it was", sorted(e.selected) == sorted(mv + par), str(e.selected))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    js = app_src("programmer.js")
     check("the Beam tab: a section per kind of light; plain words",
           "attr-kind" in js and "reaches all" not in js and "Own channels" in js, "")
 
@@ -319,7 +320,7 @@ def test_only_what_it_can() -> None:
                   not e.act("set_colour", hex="#ff0000").get("ok"))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     mj = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     bh = (ROOT / "web" / "app" / "program" / "byhand.js").read_text(encoding="utf-8")
     check("tabs count real lights; the pad stripes what they can't reach; movements need their axes",
@@ -490,10 +491,10 @@ def test_shutter_rest() -> None:
         gdtf(tmp / "b.gdtf", "HighlightSpot", '<ChannelFunction Name="Shutter" DMXFrom="0/1"/>',
              highlight=' Highlight="32/1"')
         gdtf(tmp / "c.gdtf", "OpenAtZero", zero_open)
-        parsed = fixtures.parse_gdtf(tmp / "a.gdtf")[0]["modes"][0]["detail"]
+        parsed = parse_gdtf(tmp / "a.gdtf")[0]["modes"][0]["detail"]
         check("a ChannelSet named Open gives the shutter's open value",
               parsed[2].get("open_from") == 4, str(parsed[2]))
-        parsed = fixtures.parse_gdtf(tmp / "b.gdtf")[0]["modes"][0]["detail"]
+        parsed = parse_gdtf(tmp / "b.gdtf")[0]["modes"][0]["detail"]
         check("so does the channel's Highlight value",
               parsed[2].get("open_from") == 32, str(parsed[2]))
         for f in ("a", "b", "c"):
@@ -561,9 +562,9 @@ def test_wheel_slots() -> None:
         '<ChannelFunction Name="Dimmer" DMXFrom="0/1"/></LogicalChannel></DMXChannel>'
         '</DMXChannels></DMXMode></DMXModes></FixtureType></GDTF>')
     check("CIE xyY slot colours become RGB",
-          fixtures._xyY_hex("0.64,0.33,21") == "#ff0000"
-          and fixtures._xyY_hex("0.3127,0.3290,100") in ("#ffffff", "#fffffe", "#feffff"),
-          str((fixtures._xyY_hex("0.64,0.33,21"), fixtures._xyY_hex("0.3127,0.3290,100"))))
+          _xyY_hex("0.64,0.33,21") == "#ff0000"
+          and _xyY_hex("0.3127,0.3290,100") in ("#ffffff", "#fffffe", "#feffff"),
+          str((_xyY_hex("0.64,0.33,21"), _xyY_hex("0.3127,0.3290,100"))))
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         db = tmp / "w.db"
@@ -571,7 +572,7 @@ def test_wheel_slots() -> None:
         path = tmp / "w.gdtf"
         with zipfile.ZipFile(path, "w") as zf:
             zf.writestr("description.xml", xml)
-        slots = fixtures.parse_gdtf(path)[0]["modes"][0]["detail"][1]["slots"]
+        slots = parse_gdtf(path)[0]["modes"][0]["detail"][1]["slots"]
         check("every slot is read with its name and DMX range",
               [(x["name"], x["from"], x["to"]) for x in slots]
               == [("Open", 0, 5), ("Red", 6, 11), ("Green", 12, 17), ("Blue", 18, 127)],
@@ -627,7 +628,7 @@ def test_remember_open() -> None:
              '<ChannelFunction Name="Shutter" DMXFrom="0/1"><ChannelSet Name="Shutter closed" DMXFrom="0/1"/>'
              '<ChannelSet Name="Shutter open" DMXFrom="8/1"/><ChannelSet Name="Strobe" DMXFrom="16/1"/></ChannelFunction>')
         gdtf(tmp / "b.gdtf", "Cobra Silent", '<ChannelFunction Name="Shutter1" DMXFrom="0/1"/>')
-        det = fixtures.parse_gdtf(tmp / "a.gdtf")[0]["modes"][0]["detail"][2]
+        det = parse_gdtf(tmp / "a.gdtf")[0]["modes"][0]["detail"][2]
         check("'Shutter open' is read as the open value (not only a set named 'Open')",
               det["open_from"] == 8, str(det))
         fixtures.import_file(db, tmp / "a.gdtf")
@@ -695,7 +696,7 @@ def test_teach_wheel() -> None:
             check("forget: back to the file", not gobo(1).get("slots"), "")
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    js = app_src("programmer.js")
     check("the programmer: teach links, white presets, spin rows, an Advanced fold",
           "openTeachWheel" in js and "White presets" in js and "rotateRow" in js and "attr-adv" in js, "")
 
@@ -797,7 +798,7 @@ def test_own_strobe() -> None:
                   old["quick"][0]["default"] == 31 and new["quick"][0]["default"] == 47, str((old["quick"], new["quick"])))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("the programmer: Buttons use -> From Haze / Its own", '"own_strobe"' in pj and '"Buttons use"' in pj and '"From Haze"' in pj and '"Its own"' in pj, "")
 
 
@@ -1070,7 +1071,7 @@ def test_b1_real_lights() -> None:
             check("...the desk strobe strobes it (the level flashes, like Strobe all)", e._looks()[0].get("hz") == 8, str(e._looks()[0]))
             e.act("clear_programmer")
             check("...and Clear stops it", not e.__dict__.get("desk_strobe") and not e._looks()[0].get("hz"), str(e._looks()[0]))
-            pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+            pj = app_src("programmer.js")
             check("...the programmer has its strobe from Haze", '"desk_strobe"' in pj and '"From Haze"' in pj, "")
             # -- per head: head 1 red, head 2 blue, each keeps its own
             e.selected = [3]
@@ -1110,7 +1111,7 @@ def test_b1_real_lights() -> None:
                                                        "b": [x + 0.5 if i == 0 else x for i, x in enumerate(V.rig(e.venue, rid)["b"])]})
                 check("...and stays so when the truss is slid afterwards", all(
                     abs(((e._head_yaw(e._head(n)) - yaw0[n] + 180) % 360) - 180) < 0.5 for n in heads), "")
-            vp = (web / "room" / "venuepanel.js").read_text(encoding="utf-8")
+            vp = app_src("venuepanel.js")
             check("...the screen asks: did the real truss turn too?", "askTurned" in vp and '"keep_facing"' in vp
                   and "Did the real truss turn too?" in vp, "")
         finally:
@@ -1244,7 +1245,7 @@ def test_batch_e() -> None:
         with zipfile.ZipFile(f, "w") as z:
             z.writestr("description.xml", xml)
             z.writestr("wheels/star.png", png(200))
-        det = fixtures.parse_gdtf(f)[0]["modes"][0]["detail"]
+        det = parse_gdtf(f)[0]["modes"][0]["detail"]
         slots = next((d.get("slots") for d in det if d.get("role") == "gobo"), None) or []
         check("an imported GDTF's gobo slots carry the maker's pictures",
               any(s.get("img", "").startswith("gdtf:") and s["name"] == "Star" for s in slots), str(slots))
@@ -1320,10 +1321,10 @@ def test_product_fit() -> None:
             check("...nor in Blackout", e._looks()[0]["a"] == 0, "")
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("the colour picker is for lights that mix any colour (all of RGB or CMY)",
           '["red", "green", "blue"].every((r) => lightRoles.has(r))' in pj, "")
     check("a light that can't mix gets its own colours as buttons", "const MAKES = [" in pj and "These lights make" in pj, "")
-    mj = (ROOT / "web" / "js" / "stage" / "models.js").read_text(encoding="utf-8")
+    mj = stage_js("models.js")
     sj = stage_js()
     check("a pixel bar's cells are each coloured in 3D", "sk.pixels = inst" in mj and "if (sk.pixels)" in sj, "")

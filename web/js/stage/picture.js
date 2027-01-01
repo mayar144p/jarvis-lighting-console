@@ -18,7 +18,7 @@ const curve = (c) => c.mul(c.add(0.0245786)).sub(0.000090537)
   .div(c.mul(c.mul(0.983729).add(0.4329510)).add(0.238081));
 
 /** Linear light (exposure applied) -> linear colour the screen can show. */
-export const trueColour = Fn(([colour]) => {
+const trueColour = Fn(([colour]) => {
   const x = max(colour.rgb, vec3(0)).mul(toneMappingExposure.div(0.6));
   const peak = max(max(x.r, x.g), max(x.b, 1e-6)).toVar();
   const f = clamp(curve(peak), 0, 1).toVar();
@@ -35,7 +35,7 @@ export function pictureOut(colourNode) {
 }
 
 // The standard exposure: mid-grey lands where the old curve put it.
-export const BASE_EXPOSURE = 1.05;
+const BASE_EXPOSURE = 1.05;
 
 /** The renderer's exposure for an exposure setting in stops (the slider's
  *  -2 .. +2, plus what a bright sky takes: sky.js). */

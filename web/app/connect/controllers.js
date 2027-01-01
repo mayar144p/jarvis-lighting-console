@@ -1,4 +1,4 @@
-// Hardware controllers with feedback (backlog A10 item 1).  An Akai APC
+// Hardware controllers with feedback.  An Akai APC
 // mini (mk1 / mk2), a Novation Launchpad Mini MK3 / X or a Mackie Control
 // surface (Behringer X-Touch, X-Touch Compact...) plugged into this
 // computer is recognised by name and just works:
@@ -12,7 +12,8 @@ import { state, on } from "../core/store.js";
 import { act } from "../core/api.js";
 import { PROFILES, profileFor, hexRgb } from "./ctrlprofiles.js";
 import { claimInput, onMidiChange, midiAccess } from "./webmidi.js";
-import { currentPage, setPage, tileColour } from "../buttons/quickbuttons.js";
+import { currentPage, setPage } from "../buttons/quickbuttons.js";
+import { tileColour } from "../buttons/qbkinds.js";
 
 const bound = new Map();                 // input id -> { prof, id, input, output, leds, touch, sent }
 

@@ -8,7 +8,7 @@
 // Pure: frames and times go in, a reading comes out; the browser plumbing
 // is in soundin.js.  So it runs under node for the tests.
 
-export const BANDS = { bass: [30, 150], mid: [150, 2000], high: [2000, 12000] };
+const BANDS = { bass: [30, 150], mid: [150, 2000], high: [2000, 12000] };
 
 export function createAnalysis(sampleRate, binCount) {
   const peak = { level: 0.02, bass: 1e-9, mid: 1e-9, high: 1e-9 };

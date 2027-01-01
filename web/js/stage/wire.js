@@ -20,16 +20,16 @@ export const WIRE = line(0xeceae4);            // the lights
 export const WIRE_RIG = line(0xa9a7a1);        // truss, pipes, objects
 export const WIRE_ROOM = line(0x4a4c50);       // walls, floor, stage edges
 export const WIRE_SEL = line(0x4fd0ee);        // selected lights
-export const FILL = fill(0x3a3d41);
-export const FILL_RIG = fill(0x1b1c1e);
-export const FILL_ROOM = fill(0x141516);
-export const FILL_SEL = fill(0x10404b);
+const FILL = fill(0x3a3d41);
+const FILL_RIG = fill(0x1b1c1e);
+const FILL_ROOM = fill(0x141516);
+const FILL_SEL = fill(0x10404b);
 const FILL_BG = fill(WIRE_BG);
 // a lattice drawn as its centre lines has no fill: its tubes would hide them
 const NO_FILL = new THREE.MeshBasicMaterial({ visible: false });
 // the floor grid: a line every metre, a brighter one every five
 export const GRID = new THREE.LineBasicMaterial({ color: 0x1c1d1f, toneMapped: false, depthWrite: false });
-export const GRID_MAJOR = new THREE.LineBasicMaterial({ color: 0x2b2d30, toneMapped: false, depthWrite: false });
+const GRID_MAJOR = new THREE.LineBasicMaterial({ color: 0x2b2d30, toneMapped: false, depthWrite: false });
 
 const FILL_OF = new Map([[WIRE, FILL], [WIRE_RIG, FILL_RIG], [WIRE_ROOM, FILL_ROOM], [WIRE_SEL, FILL_SEL]]);
 

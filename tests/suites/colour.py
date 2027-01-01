@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, check, engine_source, suite
+from tests.common import ROOT, app_src, check, engine_source, suite
+from tests.fakes import make_light
 
 
     # `style.css` and `viz.js` are SHARED.  The assistant page loaded them
@@ -332,7 +333,7 @@ def test_palette_tile_colour() -> None:
         fixtures.seed_generics(db)
         e = eng_mod.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
-            fixtures.create_profile(db, "TestCo", "Wheel Spot", "6ch", ["Dimmer", "Shutter", "Color Wheel", "Gobo", "Pan", "Tilt"])
+            make_light(db, "TestCo", "Wheel Spot", "6ch", ["Dimmer", "Shutter", "Color Wheel", "Gobo", "Pan", "Tilt"])
             e.act("add_heads", query="TestCo Wheel Spot", qty=1, universe=1, address=1)
             e.act("add_heads", query="LED PAR 4ch", mode="4ch RGBW", qty=2, universe=1, address=40)
             wheel_light = e.patch[0]
@@ -443,7 +444,7 @@ def test_colour_row() -> None:
             check("600 presses in any order: always one on while a finger is down, none left held", not bad and on() in ("", "R", "Y"), bad or on())
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     pjs = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("FX -> Running: a button's / cue's effect has Stop only, no knobs (no changing a playing button by accident)",
           "isMine(f) ? h(\"button.fx-run-n\"" in pjs and "const list = all().filter(isMine);" in pjs, "")
@@ -489,6 +490,6 @@ console.log(JSON.stringify(mainColours(px)));
           "askWithPhoto(f, LOOK_ASK)" in src and "A PHOTO OF A SHOW'S LOOK" in (ROOT / "app" / "ai" / "aiprompt.py").read_text(encoding="utf-8"), "")
     check("the screen: Program's colour tab and the command box open it",
           'id="photo-look"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-          and "openPhotoLook" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+          and "openPhotoLook" in app_src("programmer.js")
           and "openPhotoLook" in (ROOT / "web" / "app" / "shell" / "cmdbar.js").read_text(encoding="utf-8"), "")
     check("the guide tells it", "### Make it look like this (a photo)" in (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), "")

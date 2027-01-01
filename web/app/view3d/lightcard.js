@@ -187,7 +187,7 @@ function draw() {
     h("div.lc-foot",
       one ? null : h("button.btn.ghost", { type: "button", "aria-haspopup": "menu", title: "In a line, evenly spaced or mirrored, in the room", onclick: (e) => arrangeMenu(e.currentTarget, heads.map((x) => x.head_no)) }, "Arrange ▾"),
       h("button.btn.ghost", { type: "button", title: "Let the programmer go: the lights go back to the cues and buttons", onclick: () => run("clear_programmer") }, "Clear"),
-      h("button.btn", { type: "button", "aria-haspopup": "menu", title: "Keep this as a cue, a button, a look…", onclick: (e) => { const b = e.currentTarget; import("../program/programmer.js").then((m) => m.saveMenu(b)); } }, "Save ▾")));
+      h("button.btn", { type: "button", "aria-haspopup": "menu", title: "Keep this as a cue, a button, a look…", onclick: (e) => { const b = e.currentTarget; import("../program/progsave.js").then((m) => m.saveMenu(b)); } }, "Save ▾")));
   paintLevel(heads);
 }
 

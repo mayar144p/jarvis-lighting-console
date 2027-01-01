@@ -10,18 +10,13 @@ import zipfile
 from pathlib import Path
 from app import config
 from tests import fakes
+from app.lights.gdtf import parse_gdtf
 from app.lights import fixtures
 from tests.common import (
-    ROOT,
-    SPEC_GDTF,
-    SYNTHETIC_GDTF,
-    _share_gdtf_bytes,
-    _share_login_ok,
-    _share_transport,
-    check,
-    dialogs_js,
-    suite,
+    ROOT, SPEC_GDTF, SYNTHETIC_GDTF, _share_gdtf_bytes, _share_login_ok, _share_transport, app_src, check,
+    server_source, suite,
 )
+from tests.fakes import make_light
 
 
 @suite("gdtf parser")
@@ -31,7 +26,7 @@ def test_gdtf(tmp: Path) -> None:
     with zipfile.ZipFile(gdtf_path, "w") as zf:
         zf.writestr("GDTF", SYNTHETIC_GDTF)
 
-    parsed = fixtures.parse_gdtf(gdtf_path)
+    parsed = parse_gdtf(gdtf_path)
     check("one fixture parsed", len(parsed) == 1, str(parsed))
     fix = parsed[0]
     check("manufacturer", fix["manufacturer"] == "TestBrand", fix["manufacturer"])
@@ -76,7 +71,7 @@ def test_gdtf_spec(tmp: Path) -> None:
             zf.writestr("2020-10-23.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
             zf.writestr("models/3ds/Body.3ds", b"3ds\x00" + b"\x00" * 32)
 
-        parsed = fixtures.parse_gdtf(path)
+        parsed = parse_gdtf(path)
         check("one fixture parsed", len(parsed) == 1, str(len(parsed)))
         fix = parsed[0]
         check("manufacturer comes from the FixtureType attribute",
@@ -105,20 +100,20 @@ def test_gdtf_spec(tmp: Path) -> None:
             zf.writestr("wheels/Gobo 1.xml", "<notgdtf/>")
             zf.writestr("description.xml", SPEC_GDTF)
         check("a non-GDTF sibling entry is not parsed as the document",
-              fixtures.parse_gdtf(other)[0]["model"] == "Beam900", "")
+              parse_gdtf(other)[0]["model"] == "Beam900", "")
 
         # A legacy entry name must still work, so older exports keep importing.
         legacy = here / "legacy.gdtf"
         with zipfile.ZipFile(legacy, "w") as zf:
             zf.writestr("GDTF", SYNTHETIC_GDTF)
         check("a legacy 'GDTF' entry name still parses",
-              fixtures.parse_gdtf(legacy)[0]["model"] == "Beam400", "")
+              parse_gdtf(legacy)[0]["model"] == "Beam400", "")
 
         empty = here / "empty.gdtf"
         with zipfile.ZipFile(empty, "w") as zf:
             zf.writestr("readme.txt", "nothing here")
         try:
-            fixtures.parse_gdtf(empty)
+            parse_gdtf(empty)
             check("an archive with no document is an error", False, "no raise")
         except ValueError as exc:
             check("an archive with no document is an error",
@@ -896,7 +891,7 @@ def test_fixture_search() -> None:
         check("a bad installed fixture can be deleted", gone and fixtures.search(db, "intimidator 110", fuzzy=True) == []
               and fixtures.get(db, bad["id"]) is None, str(gone))
         check("deleting one that isn't there says so", fixtures.delete(db, 99999) is None, "")
-    js = dialogs_js()
+    js = app_src("dialogs.js")
     check("the Add dialog can delete an installed fixture and shows channel counts",
           "/api/fixtures/delete" in js and "modesText(it.modes)" in js, "")
     check("only the newest search may fill the list", js.count("if (my !== seq || shut) return;") >= 3, str(js.count("if (my !== seq || shut) return;")))
@@ -1293,9 +1288,9 @@ def test_fixture_requests() -> None:
     fields = set(q) - {"template", "title", "labels"}
     check("every field the desk fills in is on the form", fields <= ids, f"{sorted(fields - ids)} not in {sorted(ids)}")
     check("the form asks for the manual", "manual" in ids)
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main = server_source()
     check("the desk serves the request link", '"/api/fixtures/request"' in main)
-    dlg = dialogs_js()
+    dlg = app_src("dialogs.js")
     check("Add lights offers 'Request it...' with the others, behind Can't find it?",
           "export function requestFixture" in dlg and '"Can\'t find it?"' in dlg
           and all(f'label: "{t}…"' in dlg for t in ("From its manual", "Build it yourself", "Request it")))
@@ -1606,49 +1601,19 @@ def test_physical_ranges(tmp: Path) -> None:
         check("but a LOGICAL value still works on a mixed selection",
               r.get("ok") and r["heads"] == 2, str(r))
 
-        # -- a hand-written profile can carry travel too ---------------------
-        made = fixtures.create_profile(db, "Hand", "Written", "d",
+        # -- a light from the library with travel, and one without ---------------------
+        make_light(db, "Hand", "Written", "d",
                                        ["Pan = -180..180", "Tilt = -45..45",
                                         "Dimmer"])
-        check("a hand-written profile can declare travel inline",
-              made["ranges"] == 2, str(made))
-        check("and the summary says it has physical ranges",
-              "physical range" in made["summary"], made["summary"])
         rr = fixtures.role_ranges(db, "Hand", "Written", "d")
         check("which the console then reads back for those roles",
               rr["tilt"]["min"] == -45.0 and rr["tilt"]["unit"] == "degree",
               str(rr.get("tilt")))
-        for bad, frag in ((["Pan = 90.."], "look like"),
-                          (["Pan = 0..0"], "no range"),
-                          (["Tilt = a..b"], "look like")):
-            refused = False
-            try:
-                fixtures.create_profile(db, "Bad", "Travel", "d", bad)
-            except ValueError as exc:
-                refused = frag in str(exc)
-            check("inline travel %r is refused" % bad[0], refused, bad[0])
-
-        # -- the range can be edited and taken away --------------------------
         e.act("add_heads", query="Hand", mode="d", qty=1,
               universe=1, address=60, x=6, y=0, z=1)
         hand = e.patch[-1]["head_no"]
-        mode_id = next(m for f in fixtures.search(db, "Written")
-                       for m in fixtures.list_modes(db, f["id"]))["id"]
-        done = fixtures.set_channel_range(db, mode_id, 1, -270, 270)
-        check("a travel can be changed after the fact",
-              done["min"] == -270.0 and "range -270..270" in done["summary"],
-              str(done))
-        e.remap_heads()
-        e.act("select_heads", heads=[hand])
-        st = e.attribute_state([hand])
-        tilt = [a for p in st["pages"] for a in p["attrs"]
-                if a["role"] == "tilt"][0]
-        check("and the console sees the new one immediately",
-              tilt["max"] == 270.0, str(tilt))
-        done = fixtures.set_channel_range(db, mode_id, 1, None, None)
-        check("a travel can be cleared again",
-              done["min"] is None and "range cleared" in done["summary"],
-              str(done))
+        make_light(db, "Hand", "Written", "d", ["Pan = -180..180", "Tilt", "Dimmer"])
+        fixtures.invalidate_cache()
         e.remap_heads()
         e.act("select_heads", heads=[hand])
         r = e.act("set_attr_range", attribute="tilt", value=45, unit="degree")
@@ -1688,30 +1653,25 @@ def test_fixture_editor(tmp: Path) -> None:
     e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "fe")
     try:
         # -- a brand with no GDTF gets a profile --------------------------
-        made = fixtures.create_profile(db, "Acme", "T12 USB", "3ch",
+        made = make_light(db, "Acme", "T12 USB", "3ch",
                                        ["CTO", "Motor Speed", "Custom 7"])
-        check("a profile can be written by hand",
-              made["channels"] == 3 and made["controllable"] == 0,
-              str(made))
-        check("and it says up front that nothing maps yet",
-              "not yet mapped" in made["summary"], made["summary"])
         e.act("add_heads", query="Acme T12", mode="3ch", qty=2,
               universe=1, address=1, x=0, y=0, z=1)
         rep = e.channel_report([1, 2])
-        check("patched from it, every channel is raw",
-              rep["uncontrolled"] == 6 and rep["driven"] == 0,
+        check("a channel Haze doesn't know gets a plain control of its own",
+              rep["uncontrolled"] == 0 and {c["role"] for c in rep["heads"][0]["channels"]} == {"aux1", "aux2", "aux3"},
               str(rep["summary"]))
-        check("and the vendor's own names are shown, not 'raw'",
+        check("and the vendor's own names are shown",
               [c["label"] for c in rep["heads"][0]["channels"]]
-              == ["CTO", "Motor Speed", "Custom 7"],
+              == ["Aux 1 · CTO", "Aux 2 · Motor Speed", "Aux 3 · Custom 7"],
               str([c["label"] for c in rep["heads"][0]["channels"]]))
 
         # -- give channel 1 a control -------------------------------------
         mode_id = fixtures.list_modes(
-            db, made["fixture_id"])[0]["id"]
+            db, made["id"])[0]["id"]
         done = fixtures.set_channel_label(db, mode_id, 0, "Color Wheel")
         check("renaming a channel reports the role it now maps to",
-              done["was_role"] == "raw" and done["role"] == "wheel", str(done))
+              done["was_role"] == "aux1" and done["role"] == "wheel", str(done))
         check("and names the channel it changed",
               "channel 1" in done["summary"], done["summary"])
 
@@ -1720,11 +1680,9 @@ def test_fixture_editor(tmp: Path) -> None:
               remap["heads"] == 2 and len(remap["gained"]) == 2, str(remap))
         check("and it names the controls that were gained",
               remap["gained"][0]["role"] == "wheel", str(remap["gained"]))
-        check("heads still carrying raw channels are reported",
-              remap["still_raw"] == [1, 2], str(remap["still_raw"]))
         rep = e.channel_report([1, 2])
-        check("the channel sheet now shows a control behind it",
-              rep["driven"] == 2, str(rep["summary"]))
+        check("the channel sheet now shows the new control behind it",
+              rep["heads"][0]["channels"][0]["role"] == "wheel", str(rep["heads"][0]["channels"][0]))
 
         e.act("select_heads", heads=[1, 2])
         r = e.act("set_attr_range", attribute="wheel", value=200)
@@ -1737,7 +1695,7 @@ def test_fixture_editor(tmp: Path) -> None:
         # -- `raw` and `unused` are different things -----------------------
         e2db = tmp / "unused.db"
         fixtures.seed_generics(e2db)
-        fixtures.create_profile(e2db, "Acme", "Spare", "2ch",
+        make_light(e2db, "Acme", "Spare", "2ch",
                                 ["Dimmer", "NoFeature"])
         modes = fixtures.list_modes(
             e2db, fixtures.search(e2db, "Spare")[0]["id"])
@@ -1762,30 +1720,10 @@ def test_fixture_editor(tmp: Path) -> None:
                               .get("1", {})), "")
         check("and the summary explains it",
               "dropped" in remap2["summary"], remap2["summary"])
+        check("heads with a channel nothing drives are reported",
+              remap2["still_raw"] == [1, 2], str(remap2["still_raw"]))
 
-        # -- re-running a profile REPLACES, so correcting is the same act --
-        again = fixtures.create_profile(db, "Acme", "T12 USB", "3ch",
-                                        ["Dimmer", "Red", "Blue"])
-        check("re-creating the same mode replaces it rather than duplicating",
-              again["controllable"] == 3
-              and len(fixtures.list_modes(db, made["fixture_id"])) == 1,
-              str(again))
-        check("and the summary says 'replaced'",
-              "replaced" in again["summary"], again["summary"])
-
-        # -- validation -----------------------------------------------------
-        for kwargs, frag in (({"manufacturer": "", "model": "X",
-                               "mode": "D", "channels": ["Dimmer"]},
-                              "manufacturer"),
-                             ({"manufacturer": "A", "model": "B",
-                               "mode": "D", "channels": []},
-                              "at least one channel")):
-            refused = False
-            try:
-                fixtures.create_profile(db, **kwargs)
-            except ValueError:
-                refused = True
-            check("a profile without %s is refused" % frag, refused, str(kwargs))
+        # -- a mode that isn't there ---------------------------------------
         bad = tmp / "b.db"
         fixtures.seed_generics(bad)
         try:

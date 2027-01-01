@@ -6,7 +6,7 @@ import math
 import tempfile
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, _node_stage, check, stage_js, suite
+from tests.common import ROOT, _node_stage, app_src, check, stage_js, suite
 
 
 @suite("rigging: turn, length, stand up, ceiling, stays inside the room")
@@ -255,7 +255,7 @@ def test_curved_rigging() -> None:
     check("...and its truss is drawn round that curve (the lattice round the middle of the piece)",
           all(b[0][i] - 0.3 <= mid[i] <= b[1][i] + 0.3 for i in range(3)), str(b))
     rd = (ROOT / "web" / "app" / "room" / "rigdialog.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("Arc / Spiral / S curve in the rigging library, and as tiles under Arrange, Add",
           all(k in rd for k in ('["arc", "Arc"', '["spiral", "Spiral"', '["scurve", "S curve"'))
           and all(k in vp for k in ('rigShapes("arc")', 'rigShapes("spiral")', 'rigShapes("scurve")', 'rigShapes("circle")')), "")
@@ -343,7 +343,7 @@ def test_curve_snap_and_shape() -> None:
         check("Arrange's snap finds the same point as the desk", abs(got.get("t", 9) - t) < 1e-3, str(got))
     del r_
     ed = (ROOT / "web" / "js" / "stage" / "editor.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("Arrange: snaps on the curve, no end handles on a curve's piece, the inspector says the shape changes as one",
           "curveNearest(r, p)" in ed and "if (!it.bend)" in ed and "A piece of a curve: its length, height and turn change the whole shape." in vp, "")
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")

@@ -33,7 +33,7 @@ export const spreadWord = (deg) => (WORDS.find(([d]) => d === Math.round(deg)) |
 
 /** How it spreads: a bar for each light, as high as it is in the wave at one
  *  moment.  Drag across: from all together to two whole waves over them. */
-export function spreadGraph({ value, count, onSet }) {
+function spreadGraph({ value, count, onSet }) {
   const n = Math.max(2, Math.min(24, count || 8));
   const bars = Array.from({ length: n }, () => h("i"));
   const word = h("span.sg-word");

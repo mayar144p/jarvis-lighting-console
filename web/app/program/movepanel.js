@@ -186,7 +186,7 @@ const params = () => ({
   ...(knobs.zone && zoneKinds().some(([k]) => k === knobs.zone) ? { zone: knobs.zone } : {}),
 });
 // the room's zones (dance floor, DJ booth...) a movement can be kept on
-export const zoneKinds = () => [...new Map((((state.snap && state.snap.venue) || {}).zones || [])
+const zoneKinds = () => [...new Map((((state.snap && state.snap.venue) || {}).zones || [])
   .map((z) => [z.kind, z.name || z.kind])).entries()];
 const zoneName = () => ((zoneKinds().find(([k]) => k === knobs.zone) || [])[1] || "zone").toLowerCase();
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from app import config
 from tests import fakes
 from app.lights import fixtures
-from tests.common import ROOT, _desk, _stack, check, suite
+from tests.common import ROOT, _desk, _stack, app_src, check, suite
 
 
 @suite("quick buttons")
@@ -252,7 +252,7 @@ def test_custom_buttons() -> None:
             check("page names are saved with the show", (e.quick_names or {}).get("5") == "Drops", str(e.quick_names))
         finally:
             e.shutdown()
-    js = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    js = app_src("quickbuttons.js")
     check("the editor offers every option as a tap",
           all(k in js for k in ('b.capture = true', '"Hold down"', "SPLITS", "exclusive", "quick_move",
                                 "quick_page", "Timed shot", '"Leave it"')), "")
@@ -308,7 +308,7 @@ def test_button_fades() -> None:
             check("a dim button eases down to its level", 60 < easing < 255, str(easing))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the editor sets fades and a key; keys play buttons", "fade_in" in qb and "RESERVED" in qb and '"keydown"' in qb, "")
 
 
@@ -339,7 +339,7 @@ def test_button_tiles() -> None:
                   and moved[0].get("icon") == "moon", str(moved))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     m = re.search(r"const ICONS = \{(.*?)\n\};", qb, re.S)
     ui = set(re.findall(r"^\s+(\w+):", m.group(1), re.M)) if m else set()
     check("the editor's icons are the engine's icons", ui == set(eng.Engine.QUICK_ICONS),
@@ -388,7 +388,7 @@ def test_button_speed() -> None:
             check("a button without effects has no speed", not r.get("ok"), str(r))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the tile changes speed by scroll and right-click", '"wheel"' in qb and '"contextmenu"' in qb
           and "quick_rate" in qb, "")
 
@@ -430,7 +430,7 @@ def test_button_midi() -> None:
             check("other notes still go to the map", (m.status.get("last_note") or {}).get("number") == 50, "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the editor learns a note from the MIDI input", "learnMidi" in qb and "last_note" in qb, "")
     wm = (ROOT / "web" / "app" / "connect" / "webmidi.js").read_text(encoding="utf-8")
     check("a controller on this computer plays buttons too (Web MIDI, off until switched on)",
@@ -735,8 +735,8 @@ def test_b3_buttons() -> None:
                   and e._ordered([1, 2, 3, 4, 5], "ends_in")[:2] == [1, 5], "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
+    pj = app_src("programmer.js")
     check("the screen: Edit in Program / Update button, page tiles, patterns, order, offsets, what goes in",
           '"quick_edit"' in qb and qb.count('"Edit in Program"') == 2 and '"quick_update"' in pj and "Update button" in pj and "folderBack" in qb
           and "PATTERNS" in qb and "Pan offset" in qb and "What goes in" in pj and "keep: [...keep]" in pj, "")
@@ -903,7 +903,7 @@ def test_button_names() -> None:
         n = len(e.fx)
         e.act("record_cue", playback=4, keep=True)
         check("a cue recorded with the lights kept: its effect runs on too", n == 1 and len(e.fx) == 1 and _stack(e, 4)[0].get("fx"), str(e.fx))
-        prog = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+        prog = app_src("programmer.js")
         check("a button and the next cue: the cue keeps the lights for the button (it was made empty)", 'name: name.value.trim(), keep: true' in prog, "")
 
 
@@ -954,7 +954,7 @@ def test_button_profiles() -> None:
                 check(f"refused: {bad}", not r.get("ok", True), str(r))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the buttons bar has the profile picker", "quick_profile_use" in qb and "Button set: " in qb, "")
 
 
@@ -1059,8 +1059,8 @@ def test_pages_and_venue_reset() -> None:
             check("...or the room too: it sizes itself round the lights again", e.venue.get("auto") is True, "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
+    vp = app_src("venuepanel.js")
     check("Pages: any page there can be deleted (an empty one without asking); Remove the empty pages",
           "disabled: !used.has(p)" in qb and 'run("quick_page", { tidy: true }' in qb, "")
     check("Clear the venue in Arrange, Room, on the Room page and in the command bar",
@@ -1104,8 +1104,8 @@ def test_buttons_between_pages() -> None:
             check("Make a button saves on the page picked", r.get("ok") and look.get("page") == 4, str((r.get("error"), look)))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
+    pj = app_src("programmer.js")
     check("the screen: Page in the button editor, drop on a page's tab, a named empty page stays, the spare tab is a +",
           'row("Page", pickList([[null, pageChoices()]]' in qb and 'to_slot: "free"' in qb and "function pagesThere" in qb
           and '"+"' in qb and "openNewPage()" in qb, "")
@@ -1153,7 +1153,7 @@ def test_page_flow() -> None:
             check("...one Ctrl+Z brings it back", any(b["page"] == 2 for b in e.quick), "")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the screen: Pages... (name, open, move up / down, delete, add), On the way / And turn on",
           "function editPages" in qb and 'id="qb-pages-btn"' in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
           and "release_here" in qb and "turn_on" in qb, "")

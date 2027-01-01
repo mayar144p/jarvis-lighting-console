@@ -1,4 +1,4 @@
-// Offline programming with a video render (backlog A10 item 7): record the
+// Offline programming with a video render: record the
 // 3D view as a video for the client - while the timeline plays from the
 // start, or for as long as you like while you run the show by hand.  The
 // browser makes the file itself (MediaRecorder); nothing leaves the

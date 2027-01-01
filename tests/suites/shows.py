@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, _desk, _raises, _raises_ok, _show, _stack, check, dialogs_js, suite
+from tests.common import ROOT, _desk, _raises, _raises_ok, _show, _stack, app_src, check, suite
 
 
 @suite("auto show")
@@ -268,7 +268,7 @@ def test_show_building() -> None:
 
 @suite("Show templates, New show, the demo")
 def test_show_templates() -> None:
-    """A new show that starts 80 % done (A10 item 2): each template builds
+    """A new show that starts 80 % done: each template builds
     a room, real lights from the library on the right trusses, groups,
     colour and position palettes, a page of buttons and a first set of
     cues, as ONE undo step; the demo starts playing; New show empties
@@ -521,7 +521,7 @@ def test_show_backup() -> None:
     from app.ai import aitools
     check("where the backups go is never the AI's; bringing a show back waits for a tap", "backup" in aitools.NEVER and "backup_restore" in aitools.CONFIRM and not {"backup", "backup_restore"} & set(aitools.MORE))
     st = (ROOT / "web" / "app" / "shell" / "settings.js").read_text(encoding="utf-8")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     check("Settings -> Show backups, and the show's name -> Backup -> Restore from backup…", '"backup", "Show backups"' in st and "Restore from backup…" in dj)
 
 

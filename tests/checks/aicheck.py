@@ -1,5 +1,5 @@
 """Does the AI run the whole desk?  ~50 real sentences, each checked on the
-desk afterwards (backlog A13): patched, placed on the right truss, the right
+desk afterwards: patched, placed on the right truss, the right
 colour, flashing, roaming the dance floor, at 20 %; impossible requests
 answered honestly; off-topic ones in one line; going live, arming, firing,
 saving and deleting only PREPARED for the operator's tap.

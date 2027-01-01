@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, check, dialogs_js, suite
+from tests.common import ROOT, app_src, check, suite
 
 
 @suite("update on launch")
@@ -167,7 +167,7 @@ def test_update_check() -> None:
 
 @suite("Report a problem: the bug bundle and the GitHub link")
 def test_bug_report() -> None:
-    """Report a problem from the desk (A11): the bug bundle carries the
+    """Report a problem from the desk: the bug bundle carries the
     light's file, its DMX, what the 3D is told, a picture, the version and
     recent errors, and (ticked) the show; no secret survives in it; the
     GitHub link opens the right form, filled in."""
@@ -230,7 +230,7 @@ def test_bug_report() -> None:
             cfg.DATA, cfg.LLM_API_KEY = saved
     fj = (ROOT / "web" / "app" / "lights" / "fixtures.js").read_text(encoding="utf-8")
     sp = (ROOT / "web" / "app" / "view3d" / "stagepanel.js").read_text(encoding="utf-8")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     bj = (ROOT / "web" / "app" / "shell" / "bugreport.js").read_text(encoding="utf-8")
     check("right-click a light (list or 3D) -> Report a problem with this light; Help -> Report a bug",
           "Report a problem with this light" in fj and '"contextmenu"' in fj and "onMenu:" in sp

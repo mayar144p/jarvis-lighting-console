@@ -9,7 +9,8 @@ import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, suite
+from tests.common import ROOT, app_src, check, desk_css, stage_js, suite
+from tests.fakes import make_light
 
 
 class _RealRig:
@@ -96,7 +97,7 @@ def test_match_room() -> None:
         tmp = Path(td)
         db = tmp / "a.db"
         fixtures.seed_generics(db)
-        fixtures.create_profile(db, "TestCo", "Mover2", "5ch",
+        make_light(db, "TestCo", "Mover2", "5ch",
                                 ["Pan = -270..270", "Pan fine", "Tilt = -135..135", "Tilt fine", "Dimmer"])
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
@@ -303,7 +304,7 @@ def test_room_by_pointing() -> None:
     check("keep-out zones always show in the 3D, a wall as a band along it", 'buildZones(v, (z) => z.kind === "keepout")' in vj
           and "zoneOutline" in vj, "")
 
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     css = desk_css()
     pt = (ROOT / "web" / "app" / "program" / "palettes.js").read_text(encoding="utf-8")
     check("a palette tile is lit only while the selection holds it, and a second tap takes it off - the same tile on the Palettes page and in the tabs",
@@ -333,11 +334,11 @@ def test_room_by_pointing() -> None:
           "function zonesBlock" in mv and "[zonesBlock(), floorBlock()," in mv and "snap.floor_lock ? toggle(" in mv, "")
 
     css = desk_css()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("faders fill to their level, with a cap a finger can catch", "export function slide(tile" in (ROOT / "web" / "app" / "buttons" / "qbslide.js").read_text(encoding="utf-8")
           and ".qs-fill { position: absolute;" in css and "height: calc((100% - var(--cap-l)) * var(--v) + 3px)" in css and "--cap-l: calc(18px * var(--ctl))" in css, "")
 
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the button editor in three tabs (what it does / look / how it plays), Timing explained, Try it",
           '["does", "What it does"], ["look", "How it looks"], ["play", "How it plays"]' in qb and 'row("When it starts"' in qb
           and '[1, "On the next beat"]' in qb and "function tryIt(btn, save)" in qb and 'row("Fires"' not in qb, "")
@@ -379,7 +380,7 @@ def test_room_by_pointing() -> None:
     check("Match the real room: the crosses are dragged on a plan of the room, with how far each is from the wall and the stage",
           "onMark(held.mark" in mp and "from the ${m.side}" in mp and "from the ${m.deep}" in mp, "")
 
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
+    st = stage_js()
     (ROOT / "web" / "app" / "room" / "roomdialog.js").read_text(encoding="utf-8")
     rb = (ROOT / "web" / "app" / "room" / "roomboard.js").read_text(encoding="utf-8")
     zb = (ROOT / "web" / "app" / "room" / "zoneboard.js").read_text(encoding="utf-8")
@@ -394,7 +395,7 @@ def test_room_model() -> None:
     upload knows each kind by its bytes, the venue keeps where it sits."""
     print("room model: kinds of file, placing it")
     from app.engine import core as eng
-    from app import main as app_main
+    from app.server import uploads
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -409,18 +410,18 @@ def test_room_model() -> None:
                 "stl": b"solid room\nendsolid room\n",
                 "obj": b"# room\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
             }
-            got = {k: app_main.save_shell({"data": b64(raw)})["type"] for k, raw in kinds.items()}
+            got = {k: uploads.save_shell({"data": b64(raw)})["type"] for k, raw in kinds.items()}
             check("each kind of room model is known by its bytes", got == {k: k for k in kinds}, str(got))
             bad = []
             for raw in (b"\x00\x01 not a model", b'{"asset": {}, "buffers": [{"uri": "room.bin"}]}'):
                 try:
-                    app_main.save_shell({"data": b64(raw)})
+                    uploads.save_shell({"data": b64(raw)})
                     bad.append(raw[:12])
                 except ValueError:
                     pass
             check("...and a file that isn't one, or a .gltf with its data in a separate .bin, is refused", not bad, str(bad))
-            ident = app_main.save_shell({"data": b64(kinds["dae"])})["id"]
-            check("...kept, to be read again", app_main.shell_path(ident) is not None, "")
+            ident = uploads.save_shell({"data": b64(kinds["dae"])})["id"]
+            check("...kept, to be read again", uploads.shell_path(ident) is not None, "")
         finally:
             config.DATA = old
         db = tmp / "f.db"
@@ -440,7 +441,7 @@ def test_room_model() -> None:
             e.shutdown()
     from app.ai import assistant
     cp = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     check("a room from a photo or sketch: the Copilot is told how to read its sizes and build it",
           "A PHOTO OR SKETCH OF THE ROOM" in assistant.SYSTEM and "a door is 2 m high" in assistant.SYSTEM
           and "venue_build" in assistant.SYSTEM and "export async function askWithPhoto(file, text)" in cp

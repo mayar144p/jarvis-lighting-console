@@ -20,7 +20,7 @@ const DEG = Math.PI / 180;
 
 /** How wide a projector throws, as tangents of its half angles across and
  *  up, and its lens's circle (the cone round the picture's corners). */
-export function throwOf(throwRatio, aspect) {
+function throwOf(throwRatio, aspect) {
   const tx = 0.5 / Math.max(0.2, +throwRatio || 1.5);
   const ty = tx / Math.max(0.2, +aspect || 16 / 9);
   const td = Math.hypot(tx, ty);
@@ -29,7 +29,7 @@ export function throwOf(throwRatio, aspect) {
 
 /** The light (candela, in the shader's units: CD_PER_UNIT) of `lm` lumens
  *  over a picture tx by ty (tangents of the half angles). */
-export function projectorPower(lm, tx, ty) {
+function projectorPower(lm, tx, ty) {
   const a = Math.atan(tx), b = Math.atan(ty);
   const omega = 4 * Math.asin(Math.sin(a) * Math.sin(b));       // the picture's solid angle
   return (Math.max(0, lm) / Math.max(1e-4, omega)) * 10.5 / 3000;

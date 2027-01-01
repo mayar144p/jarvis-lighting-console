@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, _desk, _rig, _show, _stack, check, dialogs_js, suite
+from tests.common import ROOT, _desk, _rig, _show, _stack, app_src, check, suite
 
 
 @suite("cue-list editing")
@@ -220,7 +220,7 @@ def test_cue_list_modes() -> None:
             del stack
         finally:
             e.shutdown()
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     check("the cue list drags to reorder, Update offers merge / replace, the record dialog says where",
           '"dragstart"' in dj and 'rec("merge")' in dj and "Put it before" in dj and "New, at the end" in dj, "")
 
@@ -300,8 +300,8 @@ def test_cue_fx_parts() -> None:
         finally:
             e.shutdown()
     mv = (ROOT / "web" / "app" / "program" / "savedfx.js").read_text(encoding="utf-8")
-    check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8"), "")
-    dl = dialogs_js()
+    check("a movement, a saved effect or a roam becomes a button", "makeButton(" in mv and "makeHoldButton" in app_src("programmer.js"), "")
+    dl = app_src("dialogs.js")
     check("the cue list shows effects and part times", "cue-fx" in dl and "Its parts in times of their own" in dl, "")
 
 
@@ -511,7 +511,7 @@ def test_several() -> None:
     from app.engine.several import STEPS
     check("the editor offers every step the desk can do, for a button and for a cue", offered == set(STEPS)
           and "stepEditor" in (ROOT / "web" / "app" / "play" / "cuedialogs.js").read_text(encoding="utf-8")
-          and "stepEditor" in (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8"), str(offered ^ set(STEPS)))
+          and "stepEditor" in app_src("quickbuttons.js"), str(offered ^ set(STEPS)))
     check("the command box makes one", '"newButton", "several"' in cj and "openMacros" not in cj, "")
 
 

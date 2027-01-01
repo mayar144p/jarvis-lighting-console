@@ -1,4 +1,4 @@
-// How the desk's screen looks, per computer (backlog A10 item 10):
+// How the desk's screen looks, per computer:
 //   Show dark - the panels in dim red, so eyes stay used to a dark venue
 //               (the 3D view keeps its true colours: it shows the lights);
 //   accent    - what "lit" is: the colour of what is selected or switched

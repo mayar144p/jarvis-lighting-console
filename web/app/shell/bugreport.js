@@ -1,4 +1,4 @@
-// Report a problem, with the evidence attached (backlog A11): the light's
+// Report a problem, with the evidence attached: the light's
 // file, its DMX, what the 3D is told, a picture of the 3D, the desk version
 // and recent errors, and (ticked) the whole show.  The reporter sees the
 // list before anything is saved; the zip is saved and a pre-filled GitHub

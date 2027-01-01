@@ -477,7 +477,7 @@ def test_streamdeck_plugin() -> None:
 
 @suite("Controllers: APC mini, Launchpad, Mackie Control")
 def test_controller_layouts() -> None:
-    """Ready layouts for hardware controllers (A10 item 1): each one's
+    """Ready layouts for hardware controllers: each one's
     pads, faders and buttons decoded, and the exact bytes that light a pad
     in a button's colour, blink a button and move a motor fader."""
     print("Controllers: APC mini / mk2, Launchpad Mini MK3 / X, Mackie Control")

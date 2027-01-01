@@ -101,7 +101,7 @@ export const VOL = {
 // how far along a line of sight (from the camera, direction D) the room's
 // first solid surface is at this pixel
 /** How far in front of the camera (positive metres) a depth reading is. */
-export const depthToDistance = (d) => {
+const depthToDistance = (d) => {
   const n = VOL.near, f = VOL.far;
   const zGpu = n.mul(f).div(f.sub(n).mul(d).sub(f));
   const zGl = n.mul(f).mul(2).div(f.sub(n).mul(d.mul(2).sub(1)).sub(f.add(n)));
@@ -116,7 +116,7 @@ const roomDistance = Fn(([D]) => {
 
 /** How much thicker the haze is at P than the room's: inside a haze area
  *  (soft at its edges), in a hazer's cloud. */
-export const localHaze = Fn(([P]) => {
+const localHaze = Fn(([P]) => {
   const d = float(0).toVar();
   Loop({ start: int(0), end: VOL.areaCount, type: "int", condition: "<" }, ({ i }) => {
     const c = VOL.areaC.node.element(i), hb = VOL.areaH.node.element(i);

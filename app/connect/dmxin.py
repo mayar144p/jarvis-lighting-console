@@ -203,7 +203,7 @@ class DmxInputState:
             self._frames.clear()
 
     def snapshot(self, now: float | None = None) -> dict:
-        """Observable state for /api/console/input and tests."""
+        """Observable state for /api/status and tests."""
         now = time.monotonic() if now is None else now
         with self._lock:
             rows = []
@@ -423,7 +423,7 @@ def stop() -> None:
 
 
 def snapshot() -> dict:
-    """API shape for /api/console/input and /api/status."""
+    """API shape for /api/status."""
     if STATE is None:
         return {"enabled": False, "running": False, "universes": [],
                 "stats": {"packets": 0, "malformed": 0, "ignored": 0},

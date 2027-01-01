@@ -1,4 +1,4 @@
-// Help built in (backlog A10 item 11): hover any control and a short
+// Help built in: hover any control and a short
 // explanation shows - quicker and easier to read than the browser's own
 // tooltip, and controls that had none get one here.  Off in Settings ->
 // Screen & 3D.  The control's title stays its title (it's only borrowed

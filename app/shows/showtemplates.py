@@ -1,4 +1,4 @@
-"""Show templates (backlog A10 item 2): a new show that starts 80 % done.
+"""Show templates: a new show that starts 80 % done.
 
 Each template is a room (app/room/venue.py's templates), real lights from the
 bundled library hung where that kind of show hangs them, groups, colour

@@ -8,7 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, _desk, _node_three, _rig, check, stage_js, suite
+from tests.common import ROOT, _desk, _node_three, _rig, app_src, check, server_source, stage_js, suite
+from tests.fakes import make_light
 
 
 @suite("moving-head aim")
@@ -199,7 +200,7 @@ def test_aim() -> None:
               for t in (0.0, 0.5, 1.0)), "")
 
     # -- served assets must never be stale against the API ---------------
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    main = server_source()
     check("static assets are revalidated, never reused blindly",
           '"Cache-Control", "no-cache"' in main and "If-None-Match" in main,
           "a cached client silently ignores new API fields")
@@ -641,7 +642,7 @@ def test_motion() -> None:
             e.shutdown()
     js = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("tidy: an 'In the programmer' bar, Effects tab without movements, keyed Stop / Record",
           '"clear_attrs"' in pj and "MOVE_FX.has(fx.name)" in ej and "runKey" in ej and "looksKey" in pj
@@ -712,7 +713,7 @@ def test_my_moves() -> None:
     js = (ROOT / "web" / "app" / "program" / "savedfx.js").read_text(encoding="utf-8")
     check("Saved lists your effects with save / play / rename / delete",
           all(k in js for k in ('"move_save"', '"move_play"', '"move_rename"', '"move_delete"'))
-          and "As an effect…" in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8"), "")
+          and "As an effect…" in app_src("programmer.js"), "")
 
 
 @suite("aiming: towers, scanners, out-of-reach, fine pan without fine tilt")
@@ -1029,7 +1030,7 @@ def test_inverted_aim_matches() -> None:
         tmp = Path(td)
         db = tmp / "a.db"
         fixtures.seed_generics(db)
-        fixtures.create_profile(db, "TestCo", "Mover", "3ch", ["Pan = -270..270", "Tilt = -117..117", "Dimmer"])
+        make_light(db, "TestCo", "Mover", "3ch", ["Pan = -270..270", "Tilt = -117..117", "Dimmer"])
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
             e.act("add_heads", query="Mover", mode="3ch", qty=1, universe=1, address=1)
@@ -1392,7 +1393,7 @@ def test_b4_movement() -> None:
         finally:
             e.shutdown()
     mv = (ROOT / "web" / "app" / "program" / "movepanel.js").read_text(encoding="utf-8")
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     ej = (ROOT / "web" / "app" / "program" / "effects.js").read_text(encoding="utf-8")
     check("the Effects tab: A -> B in degrees, whole travel, bounce / loop / once, per head, the live degrees",
           '"range"' in mv and "tilt_speed" in mv and "pan_speed" in mv and "pan and tilt at speeds of their own keep their balance" in mv and "replace: true" in mv and "applying" in mv and "haze.moveKnobs" in mv and "loadKnobs(sel)" in mv and "const f = currentMove();" in mv and '(f.from || "programmer") === "programmer"' in ej and "they will play the new one too" in (ROOT / "web" / "app" / "program" / "whereused.js").read_text(encoding="utf-8") and "whole pan" in mv and "once" in mv and "Per head" in mv and "nowText" in mv
@@ -1547,7 +1548,7 @@ def test_hang_types() -> None:
         tmp = Path(td)
         db = tmp / "a.db"
         fixtures.seed_generics(db)
-        fixtures.create_profile(db, "TestCo", "Hangtest", "3ch", ["Pan = -270..270", "Tilt = -135..135", "Dimmer"])
+        make_light(db, "TestCo", "Hangtest", "3ch", ["Pan = -270..270", "Tilt = -135..135", "Dimmer"])
         e = eng.Engine(db_path=db, dry_run=True, show_dir=tmp / "s")
         try:
             e.act("venue_shape", shape="rectangle", width=16, depth=16, height=8, layout=False)
@@ -1618,7 +1619,7 @@ def test_hang_types() -> None:
           len(out) == len(cases) and all(v < 0.1 for v in worst.values()), str(worst) + str(got.get("_error", ""))[:300])
     rest = got.get("rest") or [0, 0, 0]
     check("a light on a boom (left) points sideways at rest, in the 3D too", rest[0] < -0.99, str(rest))
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     jf = (ROOT / "web" / "app" / "room" / "itemform.js").read_text(encoding="utf-8")
     check("Arrange: a light's Hang (Hung, Standing, Bottom / Top front and rear, Boom left / right)",
           all(f'  {k}: ["' in jf for k in venue_mod.HANGS) and "export function howItHangs(now, set)" in jf

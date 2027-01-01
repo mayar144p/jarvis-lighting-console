@@ -21,7 +21,7 @@ export const ZONE_KINDS = ZONES.map(([k, l]) => [k, k === "keepout" ? "Keep out 
 /** Its colour in the 3D (the same as on the plans: tokens.css). */
 export const DUTY_HEX = { show: 0x8a70d2, gentle: 0xd9a32e, face: 0x4a8dd6, work: 0x3aa29a, dark: 0x686b70, never: 0xf0483e };
 /** The colour's name, for a style: `--zc: var(...)`. */
-export const DUTY_VAR = { show: "--s-violet", gentle: "--s-amber", face: "--s-blue", work: "--s-teal", dark: "--s-grey", never: "--live" };
+const DUTY_VAR = { show: "--s-violet", gentle: "--s-amber", face: "--s-blue", work: "--s-teal", dark: "--s-grey", never: "--live" };
 export const zoneTint = (kind) => `--zc: var(${DUTY_VAR[zoneOf(kind)[2]]})`;
 
 /** What a zone shows on the floor: a wall's keep-out reaches far beyond the

@@ -4,7 +4,7 @@ Works with any endpoint that speaks POST {base}/chat/completions: Google's
 Gemini OpenAI endpoint (the default), OpenAI, OpenRouter, Groq, a local
 Ollama or LM Studio, vLLM...
 
-Two AIs, one switch (backlog A12): **online** (Gemini by default - the key
+Two AIs, one switch: **online** (Gemini by default - the key
 from Settings -> AI or .env), **local** (an AI running on this computer:
 the desk's own, or Ollama / LM Studio - unlimited, no internet), and
 **auto** - online first; when it hits its limit, has no internet or doesn't

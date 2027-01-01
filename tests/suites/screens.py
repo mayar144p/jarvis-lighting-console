@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, app_js, check, desk_css, suite
+from tests.common import ROOT, app_src, check, desk_css, stage_js, suite
 
 
 @suite("Workspaces: the screen arranged for the job")
@@ -126,8 +126,8 @@ def test_b6_layouts() -> None:
     css = desk_css()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     ws = (web / "shell" / "workspaces.js").read_text(encoding="utf-8")
-    st = (ROOT / "web" / "js" / "stage" / "stage.js").read_text(encoding="utf-8")
-    qbj = (web / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    st = stage_js()
+    qbj = app_src("quickbuttons.js")
     check("no 3D in the desk's window: no 3D column (the 3D opts in), and the 3D stops drawing", "ws-nostage" in ws
           and ".workspace > .stage-wrap { grid-area: stage; display: none; }" in css
           and ":root.has3d .workspace > .stage-wrap { display: block; }" in css and 'classList.contains("ws-nostage")' in st, "")
@@ -144,7 +144,7 @@ def test_b6_layouts() -> None:
     pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
     check("Theatre: the cue list beside the faders, a tap is GO to that cue", 'id="pb-cues"' in html and "function renderCues" in pb
           and '"cue_go"' in pb, "")
-    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("Record cue says why it is off", 'id="prog-why"' in html and "Nothing to record yet" in pj, "")
     wj = (web / "shell" / "welcome.js").read_text(encoding="utf-8")
     check("a tour per mode (Set up, Program, Live), offered the first time in each",
@@ -172,7 +172,7 @@ def test_b6_layouts() -> None:
                          + (Path(_doc.__file__).parent / "showreview.py").read_text(encoding="utf-8")))
     check("...the Checklist turns each into a key", dos and all(re.search(rf"^  {d}: \[", sc, re.M) for d in dos), str(dos))
     check("...in one place: the page in the navigation, the box at the top and the Checklist all lead there",
-          all("openShowCheck" in app_js(f).read_text(encoding="utf-8") for f in ("cmdbar.js", "showcheck.js"))
+          all("openShowCheck" in app_src(f) for f in ("cmdbar.js", "showcheck.js"))
           and "doctor" not in (web / "copilot" / "copilot.js").read_text(encoding="utf-8"), "")
 
 
@@ -294,7 +294,7 @@ def test_dock_and_desk_fit() -> None:
     ui = (web / "core" / "ui.js").read_text(encoding="utf-8")
     css = desk_css()
     pb = (web / "play" / "playbacks.js").read_text(encoding="utf-8")
-    pj = (web / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     dv = (web / "program" / "palettes.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("a fader's cap travels inside its track", "cap.style.bottom = `calc((100% - var(--cap-h)) * ${pct})`" in ui and "--cap-h:" in css, "")
@@ -321,7 +321,7 @@ def test_dock_and_desk_fit() -> None:
           and '"tiny-scroll"' in (ROOT / "tests" / "checks" / "uicheck.mjs").read_text(encoding="utf-8"), "")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     check("what the programmer holds: a part for each kind in its foot row, saying how many lights", 'class="prog-head"' in html and '<div class="prog-in" id="prog-in" hidden></div>' in html
-          and "const lights = (n) => `${n} light${n === 1 ? \"\" : \"s\"}`" in (web / "program" / "programmer.js").read_text(encoding="utf-8"), "")
+          and "const lights = (n) => `${n} light${n === 1 ? \"\" : \"s\"}`" in app_src("programmer.js"), "")
 
 
 @suite("Stylesheets: every file linked in order, colours by name, !important only in the base")

@@ -8,13 +8,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 from app import config
-from tests.common import ROOT, check, desk_css, dialogs_js, suite
+from tests.common import ROOT, app_src, check, desk_css, suite
 
 
 @suite("desktop only: no phone / tablet parts; reconnects at once")
 def test_desktop_only() -> None:
     """The desk is desktop only: no phone layout squeezed into it (a phone
-    gets the separate remote, web/remote.html, with its own manifest);
+    gets the separate remote, web/remote/, with its own manifest);
     a dead link (the computer slept, changed Wi-Fi) is still noticed and
     re-synced."""
     print("desktop only")
@@ -24,14 +24,14 @@ def test_desktop_only() -> None:
     check("the desk has no manifest or tablet module; the phone remote is its own page",
           not (web / "manifest.webmanifest").exists() and not (web / "app" / "tablet.js").exists()
           and 'rel="manifest"' not in html and "apple-touch-icon" not in html
-          and (web / "remote.html").exists() and (web / "remote" / "manifest.webmanifest").exists(), "")
+          and (web / "remote" / "remote.html").exists() and (web / "remote" / "manifest.webmanifest").exists(), "")
     check("no phone layout: no bottom tabs, no narrow-screen rules, a desktop minimum width",
           "mobile-tabs" not in html and "mobile-tabs" not in css and "min-width: 1280px;" in css
           and "(max-width: 820px)" not in css, "")
     api = (web / "app" / "core" / "api.js").read_text(encoding="utf-8")
     check("a quiet stream is dropped and re-opened; coming back online retries at once",
           "watchdog" in api and '"online"' in api and "wakeWait" in api, "")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     check("Settings has no keep-awake / install / remote rows", "wakeRow" not in dj and "installRow" not in dj
           and "remote.html" not in dj, "")
 
@@ -131,7 +131,7 @@ def test_desktop_frame() -> None:
     ic = (ROOT / "web" / "app" / "core" / "icons.js").read_text(encoding="utf-8")
     check("the keys have icons, as on a pro desk: Record, Update, Fade in, Delay, Fan, Flip, Mirror...",
           all(f"  {k}: '" in ic for k in ("rec", "update", "fadein", "fadeout", "delay", "fan", "flip", "mirror", "locate", "go", "stop"))
-          and 'rec.prepend(icon("rec"))' in (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+          and 'rec.prepend(icon("rec"))' in app_src("programmer.js")
           and 'icon("fadein")' in (ROOT / "web" / "app" / "play" / "cuedialogs.js").read_text(encoding="utf-8")
           and 'icon("stop")' in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8"), "")
 
@@ -176,10 +176,6 @@ def test_renamed_haze() -> None:
         dest = showbackup._dest(d)
         check("the old backup folder is renamed to 'Haze shows', its shows with it",
               dest.name == "Haze shows" and (dest / "gig.json").is_file(), str(dest))
-    osc = (ROOT / "app" / "engine" / "osc.py").read_text(encoding="utf-8")
-    check("OSC controllers set up with the old address keep working", f'parts[0] not in ("haze", "{old}")' in osc, "")
-    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    check("settings saved under the old name move to the new one", f'o="{old}."' in html and '"haze."+k.slice' in html, "")
     left = [str(f) for f in ROOT.rglob("*") if old in f.name.lower() and "node_modules" not in f.parts
             and "data" not in f.parts and not any(x.startswith(".") for x in f.relative_to(ROOT).parts)]
     check("no file or folder carries the old name", not left, left[:3])

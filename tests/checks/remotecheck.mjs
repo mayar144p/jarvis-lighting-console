@@ -1,4 +1,4 @@
-// The phone and tablet remote (web/remote.html), in a real browser at the
+// The phone and tablet remote (web/remote/), in a real browser at the
 // sizes of the phones and tablets of the last ten years: it fits (no
 // sideways scroll, every button a thumb wide), it plays the desk's buttons,
 // the risky ones need a hold, and the bottom strip does what it says.

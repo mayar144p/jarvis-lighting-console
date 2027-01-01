@@ -10,7 +10,7 @@ const norm = (v) => { const n = Math.hypot(...v) || 1; return [v[0] / n, v[1] / 
 const turn = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
 
 /** The family a light is drawn as. */
-export function familyOf(body) {
+function familyOf(body) {
   const t = (body && body.type) || "";
   if (t.startsWith("moving") || t === "scanner") return t === "moving_bar" ? "bar" : "mover";
   if (/^(bar|tube|matrix|cyc)$/.test(t)) return "bar";
@@ -249,7 +249,7 @@ function truss(ctx, a, b, th) {
 
 /** Where a light's beam starts and ends on the picture, its half-widths, and
  *  how side-on it is seen (1: across the picture, 0: straight at you). */
-export function beamOf(scene, o, look) {
+function beamOf(scene, o, look) {
   const d = aimOf(o.hd, look.pan, look.tilt, look.span, scene.room);
   const start = [o.x, o.y + (o.fam === "mover" ? (o.hung ? 1 : -1) * o.s * 0.62 : 0)];
   const L = reach(scene, o.p, d), end = add(o.p, d, L), e = scene.at(end);

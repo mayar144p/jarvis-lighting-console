@@ -3,7 +3,7 @@
 Two free, community-maintained collections cover most of the lights a
 club actually hangs - including the budget DJ fixtures GDTF Share does
 not carry (a Chauvet Intimidator Wave 360, say).  This module reads both
-formats into exactly the shape `fixtures.parse_gdtf` returns, so they are
+formats into exactly the shape `gdtf.parse_gdtf` returns, so they are
 stored, patched, pan/tilt-ranged, shutter-opened and wheel-buttoned by
 the same code as a GDTF file:
 
@@ -802,7 +802,6 @@ _LIGHT_WORDS = r"\bpar(\b|\d)|parcan|\bwash|\bspot(\b|\d)|\bbeam|\bbar\b|\bpanel
 
 _OFF_TEXT = re.compile(r"\b(off|no (function|output|effect|fire)|closed|disabled?|safe|blackout|stop|none|idle)\b|^0$", re.I)
 _FIRE_TEXT = re.compile(r"\b(on|fire|firing|shoot|shot|launch|burst|blast|output|valve open|open|go|max|full|trigger|ignit\w*)\b", re.I)
-_ARM_TEXT = re.compile(r"\b(enabled?|armed?|ready|safety off|active|on)\b", re.I)
 _DANGER_TEXT = re.compile(r"\btest\b|\breset\b|\bpurge\b|\bclean", re.I)
 
 
@@ -1265,4 +1264,3 @@ def gobo_picture(ref: str) -> tuple[bytes, str] | None:
             if cand in names:
                 return zf.read(cand), GOBO_TYPES.get(Path(cand).suffix.lower(), "application/octet-stream")
     return None
-

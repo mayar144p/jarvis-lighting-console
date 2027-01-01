@@ -1,4 +1,4 @@
-// Settings -> AI (backlog A12): the switch (Online / Local / Auto), the
+// Settings -> AI: the switch (Online / Local / Auto), the
 // online key, and the desk's own offline AI - download (pause / resume), an
 // AI pack from a USB stick, remove.  The key is sent once and never shown.
 import { get, post, token } from "../core/api.js";

@@ -13,7 +13,9 @@ import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, _free_port, _free_udp_port, _valueerror, _wait_until, check, dialogs_js, suite
+from tests.common import (
+    ROOT, _free_port, _free_udp_port, _valueerror, _wait_until, app_src, check, server_source, suite,
+)
 
 
 @suite("artnet packets")
@@ -1171,7 +1173,7 @@ def test_rdm() -> None:
         reqs.clear()
         rdm.discover([1], host="127.0.0.1", port=port, net=3, timeout=0.4, per_request=0.1)
         check("the configured DMX Net is asked", reqs and reqs[0][0] == 3, str(reqs))
-        mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        mj = server_source()
         check("the RDM route passes the DMX Net", mj.count("net=config.DMX_NET") >= 2, "")
         r = rdm.set_address("02A0:DEADBEEF", 1, 101, host="127.0.0.1", port=port)
         check("a light can be readdressed from the desk", r.get("ok") and lights[bytes.fromhex("02A0DEADBEEF")]["addr"] == 101, str(r))
@@ -1268,7 +1270,7 @@ def test_virtual_node() -> None:
     finally:
         config.DMX_PORT = saved_port
     mj = (ROOT / "web" / "app" / "connect" / "monitors.js").read_text(encoding="utf-8")
-    dj = dialogs_js()
+    dj = app_src("dialogs.js")
     check("Settings opens the node monitor, which draws the 512 channels",
           "openNodeMonitor" in dj and "/api/console/vnode" in mj and "512" in mj, "")
 
@@ -1422,7 +1424,7 @@ def test_open_dmx() -> None:
 
 @suite("Output: a node per universe, sACN priority; the wheels")
 def test_output_routes_and_wheels() -> None:
-    """More universes (A10 item 5): a universe can go to a node of its own
+    """More universes: a universe can go to a node of its own
     (one node per truss), Art-Net and sACN; sACN's priority per show.  And
     the on-screen wheels (item 9): any attribute moves by a share of its
     travel, coarse or fine."""

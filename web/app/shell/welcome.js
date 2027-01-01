@@ -1,4 +1,4 @@
-// A new desk's first minute (backlog A10 item 2): a welcome with the demo
+// A new desk's first minute: a welcome with the demo
 // show (lights moving in seconds), a show template (a room, real lights,
 // groups, palettes, buttons and cues - the show starts 80 % done) or an
 // empty show; New show… under the show's name; and a short tour of the desk.

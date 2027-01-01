@@ -72,7 +72,7 @@ async function lightReadings(spots) {
 // Can the AI answering now see a picture?  (The desk's offline AI: only a
 // model that came with its picture part.  The desk never sends a picture to
 // one that can't - it tells it one was there - so this is just to say so.)
-export function aiSees() {
+function aiSees() {
   const ai = state.status && state.status.ai;
   return !(ai && ai.can_see === false);
 }

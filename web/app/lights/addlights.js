@@ -49,7 +49,7 @@ const share = async (q) => ((await get("/api/gdtf/search?limit=30&q=" + encodeUR
 
 /** "6x slimpar" -> [6, "slimpar"]; "slimpar" -> [1, "slimpar"].  In a pasted
  *  list the x may be left out ("6 slimpar"). */
-export function howMany(text, list = false) {
+function howMany(text, list = false) {
   const t = String(text || "").trim().replace(/^[-*•]\s+/, "");
   const m = (list ? /^(\d{1,2})\s*(?:[x×*]\s*|\s)(.+)$/i : /^(\d{1,2})\s*[x×*]\s*(.+)$/i).exec(t);
   if (m) return [clampN(m[1]), m[2].trim()];
@@ -59,7 +59,7 @@ export function howMany(text, list = false) {
 
 /** A whole rig on one line: "8 mac aura, 6 slimpar 64 and 2 hazers" -> its
  *  parts; anything else -> none (a comma in a name is no list). */
-export function rigList(text) {
+function rigList(text) {
   const parts = String(text || "").split(/[\n;,]+|\s\+\s|\s(?:and|och)\s/i).map((x) => x.trim()).filter(Boolean);
   return parts.length > 1 && parts.every((x) => howMany(x, true)[1] !== x) ? parts.slice(0, 40) : [];
 }

@@ -31,7 +31,7 @@ function nearOnRig(r, p) {
 
 /** Everything the check finds: [{kind, what, text, head|id, fix?}] - `what`
  *  is the light or the truss, `text` what is wrong with it. */
-export function checkPlot(stage) {
+function checkPlot(stage) {
   const v = (state.snap && state.snap.venue) || (stage.built && stage.built.venue) || {};
   const room = v.room || {};
   const out = [];

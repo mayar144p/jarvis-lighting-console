@@ -5,7 +5,7 @@ import tempfile
 import time
 from pathlib import Path
 from app.lights import fixtures
-from tests.common import ROOT, check, desk_css, suite
+from tests.common import ROOT, app_src, check, desk_css, suite
 
 
 @suite("Hold button: a button of what the lights do now")
@@ -65,7 +65,7 @@ def test_hold_button() -> None:
             check("on again: the same movement round the same aim", len(set(p)) > 1 and all(abs(x - 128) < 30 for x in p), str(p))
         finally:
             e.shutdown()
-    pj = (ROOT / "web" / "app" / "program" / "programmer.js").read_text(encoding="utf-8")
+    pj = app_src("programmer.js")
     check("one Save… on every tab (a button, the next cue, both), with the held strip",
           ">Save…</button>" in (ROOT / "web" / "index.html").read_text(encoding="utf-8") and "prog-record" in pj
           and "function saveMenu(" in pj and "makeHoldButton" in pj
@@ -284,7 +284,7 @@ def test_newest_button_wins() -> None:
             check("a name-only tile can sit beside its buttons (Spot 260 | Red | Blue | UV)",
                   r["button"].get("sits") == "side" and "sits" not in r2["button"]
                   and e.act("quick_press", id=r["id"], down=True).get("active") is False, str((r["button"], r2["button"])))
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the strobe button editor: Speed from - its own / the strobe-speed fader",
           '"Speed from"' in qb and "follow_fader" in qb, "")
     check("Edit: a button whose lights aren't its row's heading group gets a warning (a Spot colour in the Cobra row)",
@@ -369,7 +369,7 @@ def test_flash_base_speed() -> None:
                   r1 == 0.5 and r2 == 2.0, f"{r1} {r2}")
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the editor: Going off - its lights' colour buttons too; empty cells blank while playing",
           '"Going off"' in qb and "b.base = true" in qb and '".blank"' in qb, "")
 
@@ -380,7 +380,7 @@ def test_one_finger_per_button() -> None:
     it held (a BLACKOUT held with one finger stays on while the other taps a
     Flash) - it used to let go of every held button."""
     print("Touch: a finger lets go only of its own button")
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("held buttons remember their finger; a lifted finger releases only its own",
           "const held = new Map();" in qb and "press(b, true, e.pointerId)" in qb
           and "finger !== e.pointerId" in qb and 'addEventListener("pointercancel", liftFinger, true)' in qb, "")
@@ -497,7 +497,7 @@ def test_lights_fader() -> None:
                   mine["label"] == "Movers FX speed" and mine.get("default") == 70, str(mine))
         finally:
             e.shutdown()
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("the screen: Effect speed and Strobe speed faders; a group's menu puts its faders on the page",
           '"Effect speed"' in qb and '"Strobe speed"' in qb and "faderHome" in qb and "qmini" in qb
           and "state.lite.master" in (ROOT / "web" / "app" / "play" / "playbacks.js").read_text(encoding="utf-8")
@@ -573,7 +573,7 @@ def test_touch_surface() -> None:
     check("the Windows desktop check reads back what Windows took",
           "no edge swipes while full screen" in dc and "three- and four-finger gestures off" in dc, "")
     ui = (ROOT / "web" / "app" / "core" / "ui.js").read_text(encoding="utf-8")
-    qb = (ROOT / "web" / "app" / "buttons" / "quickbuttons.js").read_text(encoding="utf-8")
+    qb = app_src("quickbuttons.js")
     check("one finger per fader, button, pad, Flash and knob",
           "if (dragging !== null) return;" in ui and "if (finger !== null || sameTip(e)) return;" in qb
           and "|| held || " in (ROOT / "web" / "app" / "buttons" / "qbslide.js").read_text(encoding="utf-8")

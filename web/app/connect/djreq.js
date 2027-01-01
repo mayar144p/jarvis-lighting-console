@@ -1,4 +1,4 @@
-// DJ / host requests (web/requests.html) on the desk: each one a card -
+// DJ / host requests (web/requests/) on the desk: each one a card -
 // Do it (the copilot does it now, live, within the room's rules) or Not
 // now.  The phone sees the answer.  And the link to hand the DJ.
 import { get, post } from "../core/api.js";

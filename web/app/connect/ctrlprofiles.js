@@ -1,4 +1,4 @@
-// Ready layouts for hardware controllers (backlog A10 item 1): which pad,
+// Ready layouts for hardware controllers: which pad,
 // fader and button is which, and the bytes that light a pad, blink a
 // button or move a motor fader.  Pure data and functions - no screen, no
 // MIDI port - so the selftest checks every byte (tests/suites).

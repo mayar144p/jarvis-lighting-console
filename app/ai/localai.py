@@ -1,4 +1,4 @@
-"""The desk's own offline AI (backlog A12): llama.cpp's server, shipped
+"""The desk's own offline AI: llama.cpp's server, shipped
 inside the desktop app, running one model file kept in DATA/ai/.
 
 - Nothing to install: the runtime is in the app (desktop/llama/, or

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, _which, check, suite
+from tests.common import ROOT, _which, app_src, check, suite
 
 
 # Two GIFs made with Pillow: 3 frames 6 x 4 (red, green, then blue with a
@@ -629,7 +629,7 @@ def test_screen_media() -> None:
             srv.shutdown()
             srv.server_close()
             main_mod.config.DATA = old
-    vp = (ROOT / "web" / "app" / "room" / "venuepanel.js").read_text(encoding="utf-8")
+    vp = app_src("venuepanel.js")
     vj = (ROOT / "web" / "js" / "stage" / "venue.js").read_text(encoding="utf-8")
     check("the screen inspector offers a file from this computer",
           "A clip or picture from this computer" in vp and "/api/console/screen_media" in vp, "")

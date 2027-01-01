@@ -274,7 +274,7 @@ async function openVersions(x) {
 }
 
 // a file with lights in it, opened over a show that has some already
-export function addOrStart(file, lights, add, fresh) {
+function addOrStart(file, lights, add, fresh) {
   return new Promise((done) => {
     let how = "add";
     const close = modal({

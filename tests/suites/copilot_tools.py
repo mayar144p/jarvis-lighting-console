@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
-from tests.common import ROOT, _raises_ok, check, suite
+from tests.common import ROOT, _raises_ok, check, server_source, suite
 
 
 @suite("AI console compiler")
@@ -326,7 +326,7 @@ def test_ai_assistant() -> None:
                 {"content": "", "tool_calls": [tool("ask", question="Which truss - front or rear?", options=["Front", "Rear"])]},
             ])
             r = assistant.run_turn(e, "fire the CO2 and chase the truss", session="t", chat=chat)
-            check("pyro and deleting: only prepared for the operator's tap (A13)",
+            check("pyro and deleting: only prepared for the operator's tap",
                   [c["action"] for c in r["confirm"]] == ["fx_fire", "delete_cue"] and not r["changed"], str(r)[:400])
             check("it asks, with answers to tap", r["question"] == "Which truss - front or rear?" and r["options"] == ["Front", "Rear"])
             check("nothing changed: no preview, no undo step", not r["preview"] and not r["changed"] and not e.blind_public()["on"])
@@ -783,7 +783,7 @@ def test_ai_operator() -> None:
             e.shutdown()
             cfg.DATA = saved
     tb = (ROOT / "web" / "app" / "play" / "runsby.js").read_text(encoding="utf-8")
-    mj = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    mj = server_source()
     check("the pill says the AI has the lights, with I've got the lights", "op-pill" in tb and "The AI has the lights" in tb and "I've got the lights" in tb, "")
     check("any action from a screen goes past take_over first", "ai_operator.take_over(eng, action)" in mj, "")
 
@@ -840,7 +840,7 @@ def test_ai_fixture_library() -> None:
             e.shutdown()
 
 
-@suite("The AI runs the whole desk (A13)")
+@suite("The AI runs the whole desk")
 def test_ai_runs_desk() -> None:
     """Backlog A13: the AI has a hand on every part of the desk - what each
     light can really do (from its file), lights placed in words, the room,
@@ -1189,7 +1189,7 @@ def test_ai_shows_listen_import_change() -> None:
     cj = (ROOT / "web" / "app" / "copilot" / "copilot.js").read_text(encoding="utf-8")
     check("the screen: change part of the show (Copilot, and each song), songs from a rekordbox USB",
           "Change one part, in three versions" in cj and "changeSong(" in sj and "askCopilot(`Three versions of a change to the song" in sj
-          and "openRekordboxImport" in sj and "/api/console/rekordbox" in (ROOT / "app" / "main.py").read_text(encoding="utf-8"), "")
+          and "openRekordboxImport" in sj and "/api/console/rekordbox" in server_source(), "")
 
 
 @suite("Better shows: the song, safety, the screen, palettes")
