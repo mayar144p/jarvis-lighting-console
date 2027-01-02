@@ -710,7 +710,8 @@ for each truss. With no groups in the list, **Make them for me** makes those.
    - **Bottom** or **Side**: along the bottom, or a column beside the grand
      master. (Where a page is too narrow for
      the column they stand at the bottom, and the menu says so.)
-   - **Horizontal** or **Vertical** sliders.
+   - **Horizontal** or **Vertical** sliders. (Vertical ones lie down in Program
+     while Buttons or Cues are open under it on a screen too low for both.)
    - The groups in a list: drag one to its place (or the up and down arrows on
      its handle), the **eye** hides one or shows it again, and its colour square
      opens twelve colours and **Any colour…**. (The square on the fader itself

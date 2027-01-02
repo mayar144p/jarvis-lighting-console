@@ -37,8 +37,9 @@ const dock = () => $("#grp-dock");
 const playing = () => document.body.classList.contains("surface");
 
 // ------------------------------------------------------------ where they are
+const UP_ROOM = 680;                          // (upright ones, the programmer and the buttons under it need this much height)
 const SIDE_ROOM = 760;                         // (a column beside less than this leaves the page too little)
-let put = "", narrow = false, why = null;     // (why: the menu's line that says so)
+let put = "", instead = "", why = null;      // (why: the menu's line that says what this page has no room for)
 /** Puts them where they belong on the page that is open. */
 export function placeGroupFaders() {
   const el = dock(), work = $("#work"), b = document.body, d = b.dataset;
@@ -57,18 +58,27 @@ export function placeGroupFaders() {
   el.classList.toggle("strip", strip);
   el.classList.toggle("tab", inTab);
   el.classList.toggle("side", side);
-  el.classList.toggle("upright", set.way === "upright");
+  // (Program with the buttons or cues open under it, on a low or a touch screen: they lie down)
+  const ctl = (parseFloat(getComputedStyle($("#grp-set")).width) || 30) / 30;
+  const low = strip && !side && set.way === "upright" && d.page === "program" && !b.classList.contains("dock-fold") && work.clientHeight / ctl < UP_ROOM;
+  el.classList.toggle("upright", set.way === "upright" && !low);
   b.classList.toggle("gf-side", side);
-  narrow = strip && set.side === "side" && !side;
-  if (why) why.hidden = !narrow;
-  const now = [strip, inTab, side, set.way, home.id].join();
+  instead = [strip && set.side === "side" && !side ? "Too narrow for a column here: on this page they stand along the bottom." : "",
+    low ? "Too low for vertical ones here: on this page they lie down." : ""].join(" ").trim();
+  if (why) { why.hidden = !instead; why.textContent = instead; }
+  const now = [strip, inTab, side, set.way, low, home.id].join();
   if (now !== put) { put = now; requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))); }
   overflow();
 }
 // (more than fit: a finger on a name moves the list, one on a fader its level)
 function overflow() {
-  const box = $("#grp-masters");
-  if (box) box.classList.toggle("scrolls", box.scrollHeight > box.clientHeight + 2);
+  const box = $("#grp-masters"), el = dock();
+  if (!box || !el) return;
+  // (how many rows they make: upright, the strip is as tall as they need)
+  const rows = Math.max(1, Math.ceil(shown().length / getComputedStyle(box).gridTemplateColumns.split(" ").length));
+  el.style.setProperty("--rows", rows);
+  el.style.setProperty("--peek", rows > 1 ? "14px" : "0px");
+  box.classList.toggle("scrolls", box.scrollHeight > box.clientHeight + 2);
 }
 
 // ------------------------------------------------------------ the faders
@@ -198,7 +208,7 @@ function carry(e, row) {
 export function groupFadersMenu(anchor) {
   open = 0;
   list = h("div.gf-list", { role: "list", "aria-label": "The groups" });
-  why = h("p.muted.small.gf-why", { hidden: !narrow }, "Too narrow for a column here: on this page they stand along the bottom.");
+  why = h("p.muted.small.gf-why", { hidden: !instead }, instead);
   menu(anchor, [pick("where", "Group faders"), { el: h("div.gf-two", pick("side", "Place").el(), pick("way", "Sliders").el(), why) }, "-",
     ...(all().length ? [{ head: "Drag for the order, the eye hides one" }, { el: list }] : [{ el: h("p.muted.small", "No groups yet. Select some lights and press Group: each group gets a fader.") }])]);
   drawList();

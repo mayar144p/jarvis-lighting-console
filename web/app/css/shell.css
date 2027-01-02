@@ -412,7 +412,9 @@ body.dock-max .qb-pages button:is(.qb-newpage, .qb-back) { min-width: var(--h-l)
 .grp-dock.tab { display: flex; flex: 1; }
 .grp-dock.strip { display: flex; flex: none; height: var(--strip-h, auto); max-height: 46vh; border-top: 1px solid var(--line); }
 .work > .grp-dock.strip:not(.side) { max-height: 34vh; }
-body[data-page="program"] .work > .grp-dock.strip:not(.side, .folded) { flex-shrink: 1; min-height: calc(94px * var(--ctl)); }
+/* (in Program they give way before the buttons or cues under the programmer do) */
+body[data-page="program"] .work > .grp-dock.strip:not(.side, .folded) { flex-shrink: 4; min-height: calc(94px * var(--ctl) + var(--peek, 0px)); }
+body[data-page="program"] .work > .grp-dock.strip.upright:not(.side, .folded) { flex-shrink: 1; min-height: calc(150px * var(--ctl)); }
 .grp-dock.folded.strip:not(.side) { height: calc(12px * var(--ctl)); }
 body[data-bottom="groups"]:not([data-mode="live"]) .dock-body { display: none; }
 /* (the page makes room for the column beside it) */
@@ -444,13 +446,17 @@ body.surface .grp-dock:not(.side) .grp-masters { padding-right: var(--pad); }
 .grp-dock:is(.sized, .tab, .side) .grp-masters { grid-auto-rows: minmax(var(--row), calc(118px * var(--ctl))); }
 .grp-dock.side .grp-masters { --row: calc(56px * var(--ctl)); --col: 100%; max-width: none; padding: 8px; }
 /* standing up: narrow ones side by side, as tall as there is room */
-.grp-dock.upright .grp-masters { --row: calc(190px * var(--ctl)); --col: calc(88px * var(--ctl)); --most: 128px; }
+.grp-dock.upright .grp-masters { --row: calc(190px * var(--ctl)); --fit: max(calc(116px * var(--ctl)), calc(100% - var(--peek, 0px))); --col: calc(88px * var(--ctl)); --most: 128px; grid-auto-rows: min(var(--row), var(--fit)); }
+/* (less room than that: shorter sliders, so the level under them is still
+   read, and the edge of the next row when there is one) */
+.grp-dock.upright.strip:not(.side, .sized, .folded) { height: calc(var(--rows, 1) * (190px * var(--ctl) + 8px) + 9px); }
 .grp-dock.upright .grp-masters:is([data-many="1"], [data-many="2"]) { --col: calc(72px * var(--ctl)); gap: 6px; }
-.grp-dock.upright:is(.sized, .tab, .side) .grp-masters { --row: calc(156px * var(--ctl)); grid-auto-rows: minmax(var(--row), 1fr); }
-.grp-dock.upright.side .grp-masters { --col: calc(84px * var(--ctl)); }
+.grp-dock.upright:is(.sized, .tab, .side) .grp-masters { --row: calc(156px * var(--ctl)); grid-auto-rows: minmax(min(var(--row), var(--fit)), 1fr); }
+.grp-dock.upright.side .grp-masters { --row: calc(176px * var(--ctl)); --col: calc(84px * var(--ctl)); grid-auto-rows: minmax(var(--row), calc(330px * var(--ctl))); }
 /* (more than fit: a finger on a name moves them all, one on a fader only that) */
 .grp-masters.scrolls .master.grp { touch-action: pan-y; }
-.grp-masters > .dock-empty { grid-column: 1 / -1; }
+.grp-masters > .dock-empty { grid-column: 1 / -1; align-self: center; }
+.grp-masters:has(> .dock-empty) { max-width: none; }
 /* one group: its colour, its name and its level over its fader (buttons.css, "a fader") */
 .master.grp { --k: var(--c); position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; overflow: hidden; container: grp / size; border-radius: var(--r); background: var(--raised); touch-action: none; user-select: none; }
 .master.grp .qfader-name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }

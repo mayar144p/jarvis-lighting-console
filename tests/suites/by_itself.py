@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import tempfile
+import time
 from pathlib import Path
 from app import config
 from app.lights import fixtures
@@ -237,7 +238,8 @@ def test_runs_by_itself() -> None:
             check("switched while it runs: the AI has the lights, told what kind of night, 8 bars at least",
                   pub["running"] == "ai" and pub["bars"] == 8 and op.status(e)["brief"] == "dark techno" and not e.autopilot["on"], str(pub))
             check("changing its settings is not taking over", not op.take_over(e, "autopilot") and not op.take_over(e, "schedule") and op.running(e), "")
-            e.act("schedule", add={"time": "00:00", "do": "blackout"})
+            # (two hours ago, not midnight: just after midnight that one is due)
+            e.act("schedule", add={"time": time.strftime("%H:%M", time.localtime(time.time() - 7200)), "do": "blackout"})
             check("a time that has passed today isn't caught up on when it is added at the desk", e.clock_tick() == [] and not e.blackout, "")
             check("what runs: the AI and the clock", e.lite()["by_itself"] == {"on": ["ai", "clock"], "stopped": []}, str(e.lite()["by_itself"]))
             r = e.act("by_itself", state=False)
