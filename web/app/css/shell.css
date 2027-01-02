@@ -450,6 +450,8 @@ body.surface .grp-dock:not(.side) .grp-masters { padding-right: var(--pad); }
 /* (less room than that: shorter sliders, so the level under them is still
    read, and the edge of the next row when there is one) */
 .grp-dock.upright.strip:not(.side, .sized, .folded) { height: calc(var(--rows, 1) * (190px * var(--ctl) + 8px) + 9px); }
+/* (the buttons or cues open under the programmer: one row, and the next one's edge) */
+body[data-page="program"]:not(.dock-fold) .grp-dock.upright.strip:not(.side, .sized, .folded) { height: calc(190px * var(--ctl) + 17px + var(--peek, 0px)); }
 .grp-dock.upright .grp-masters:is([data-many="1"], [data-many="2"]) { --col: calc(72px * var(--ctl)); gap: 6px; }
 .grp-dock.upright:is(.sized, .tab, .side) .grp-masters { --row: calc(156px * var(--ctl)); grid-auto-rows: minmax(min(var(--row), var(--fit)), 1fr); }
 .grp-dock.upright.side .grp-masters { --row: calc(176px * var(--ctl)); --col: calc(84px * var(--ctl)); grid-auto-rows: minmax(var(--row), calc(330px * var(--ctl))); }

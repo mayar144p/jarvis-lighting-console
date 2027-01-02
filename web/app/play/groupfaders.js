@@ -37,7 +37,7 @@ const dock = () => $("#grp-dock");
 const playing = () => document.body.classList.contains("surface");
 
 // ------------------------------------------------------------ where they are
-const UP_ROOM = 680;                          // (upright ones, the programmer and the buttons under it need this much height)
+const UP_ROOM = 780;                          // (upright ones, the programmer and the buttons under it need this much height)
 const SIDE_ROOM = 760;                         // (a column beside less than this leaves the page too little)
 let put = "", instead = "", why = null;      // (why: the menu's line that says what this page has no room for)
 /** Puts them where they belong on the page that is open. */

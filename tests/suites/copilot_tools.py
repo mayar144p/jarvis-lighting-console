@@ -1686,8 +1686,8 @@ def test_three_takes() -> None:
         asked.append(msgs[-1]["content"])
         return {"name": "Take", "palette": ["#ff0000", "#0000ff"],
                 "sections": [{"name": "Intro", "bars": 8, "energy": 0.3, "looks": [{"group": "par@stage_lip", "intensity": 50}]}]}
-    avail, real = llm.available, llm.structured
-    llm.available, llm.structured = (lambda: True), fake
+    avail, real, looked = llm.available, llm.structured, autoshow.websearch.inspiration
+    llm.available, llm.structured, autoshow.websearch.inspiration = (lambda: True), fake, lambda *_a, **_k: ""      # (nothing goes online)
     with tempfile.TemporaryDirectory() as td:
         os.environ["CONSOLE_DATA_DIR"] = td
         e = E.Engine()
@@ -1701,7 +1701,7 @@ def test_three_takes() -> None:
             js = (ROOT / "web" / "app" / "copilot" / "aicards.js").read_text(encoding="utf-8")
             check("the copilot shows them as cards to open and build", "function versionsView(x, on)" in js and "Use this one" in js, "")
         finally:
-            llm.available, llm.structured = avail, real
+            llm.available, llm.structured, autoshow.websearch.inspiration = avail, real, looked
             e.shutdown()
             if old is None:
                 os.environ.pop("CONSOLE_DATA_DIR", None)
